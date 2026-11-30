@@ -409,8 +409,16 @@ const PRIDE_ART = {
         return `
         <g id="pr-room-back"><g class="pr-room-baked"></g></g>
         <g id="pr-room-floor"><g class="pr-room-baked"></g>
-            <ellipse id="pr-room-shadow" cx="${PRIDE_ROOM.CX}" cy="${(this.Y_FEET + 4).toFixed(0)}"
-                     rx="0" ry="0" fill="${P.ink}" opacity="0.4"/>
+            <!-- Тень у ног — мягкая и узкая: темно только под самим телом и тает
+                 к краю. Ровный тёмный овал шириной в уши читался на ковре
+                 лужей (игрок). Цвет — сумрак гримёрки, а не чёрный. -->
+            <defs><radialGradient id="pr-room-shadow-g">
+                <stop offset="0" stop-color="${P.dressing.shade[900]}" stop-opacity="0.55"/>
+                <stop offset="0.45" stop-color="${P.dressing.shade[900]}" stop-opacity="0.28"/>
+                <stop offset="1" stop-color="${P.dressing.shade[900]}" stop-opacity="0"/>
+            </radialGradient></defs>
+            <ellipse id="pr-room-shadow" cx="${PRIDE_ROOM.CX}" cy="${(this.Y_FEET + 2).toFixed(0)}"
+                     rx="0" ry="0" fill="url(#pr-room-shadow-g)"/>
         </g>
         <g id="pr-room-l"><g class="pr-room-baked"></g>${PRIDE_ROOM.bulbsOverlay()}</g>
         <g id="pr-room-r"><g class="pr-room-baked"></g></g>`;

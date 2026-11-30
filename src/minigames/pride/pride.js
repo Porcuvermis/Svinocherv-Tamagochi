@@ -588,9 +588,11 @@ const PrideMinigame = {
         }
         const rs = this.roomEl.querySelector('#pr-room-shadow');
         if (rs) {
+            // Габарит червя — вместе с ушами, а стоит он на узком хвосте:
+            // тень по полной ширине выходила втрое шире опоры.
             const r = PRIDE_ROOM.WORM_K;
-            rs.setAttribute('rx', (this.wormBox.w * 0.42 * r).toFixed(1));
-            rs.setAttribute('ry', (this.wormBox.w * 0.11 * r).toFixed(1));
+            rs.setAttribute('rx', (this.wormBox.w * 0.3 * r).toFixed(1));
+            rs.setAttribute('ry', (this.wormBox.w * 0.07 * r).toFixed(1));
         }
     },
 
