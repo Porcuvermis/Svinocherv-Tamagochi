@@ -9,13 +9,12 @@
 // Без видеокарты показывается проход baked: тот же рисунок с градиентами и
 // нарисованными тенями (классы fx и hl).
 //
-// ---------- ЧЕТЫРЕ КУСКА, И ЭТО НЕ УКРАШАТЕЛЬСТВО ----------
-// На старте выхода гримёрка разъезжается, как декорации у рабочих сцены:
-// стена вверх, пол вниз, туалетный столик с зеркалом влево, шкаф вправо
-// (pride.js, setDecor). Поэтому рисунок собран из четырёх частей — back,
-// floor, left, right, — и каждую можно вывести отдельно: силуэтом (проход
-// mask) по ним режется освещённая картинка, а в запасном виде каждая часть
-// ложится в свою группу.
+// ---------- ЧЕТЫРЕ ЧАСТИ РИСУНКА ----------
+// Рисунок собран из частей — back, floor, left (столик с зеркалом), right
+// (шкаф), — и каждую можно вывести отдельно: в запасном виде без видеокарты
+// каждая ложится в свою группу, а ревизия (tools/pride-room-audit.js) режет
+// по ним силуэты. На старте выхода гримёрка уезжает ДВУМЯ кусками по линии
+// пола — задник вверх, пол вниз (pride-room-lit.js, splitRoom).
 //
 // ---------- ПОЧЕМУ ЧЕРВЬ НЕ ПО ЦЕНТРУ ----------
 // Справа висит колонка ячеек наряда, и между ней и червём выезжает список
@@ -26,13 +25,16 @@ const PRIDE_ROOM = {
     W: 390,
     H: 844,
     CX: 137,          // где стоит червь в гримёрке (на дорожке — PRIDE_ART.CX)
-    WORM_K: 0.94,     // во сколько раз червь в гримёрке мельче, чем на дорожке:
-                      // рядом с колонкой ячеек и зеркалом полный рост не влезал
+    WORM_K: 1.0,      // масштаб червя в гримёрке относительно дорожки. Был
+                      // 0.94 — звезда терялась на фоне зеркала и мебели
+                      // (ревизия 11.12); место под полный рост есть
     FLOOR_Y: 584,     // стык стены и пола
     RAIL_Y: 452,      // поручень над ореховыми панелями
     // Рама зеркала (снаружи) и стекло в ней.
-    MIR: { x: 44, y: 116, w: 186, h: 274, r: 12 },
-    GLASS: { x: 62, y: 134, w: 150, h: 238, r: 8 },
+    // Над рамой — просвет обоев под плашку кошелька: рама выше упиралась в
+    // неё, и плашка закрывала верхние лампы (ревизия 11.12).
+    MIR: { x: 44, y: 128, w: 186, h: 262, r: 12 },
+    GLASS: { x: 62, y: 146, w: 150, h: 226, r: 8 },
     WARD: { x: 252, y: 110, w: 150 },
     // Карта высот: щели до −6, самое высокое (шкаф, розы) — до 30.
     K: (typeof Lit !== 'undefined') ? Lit.kit({ H0: 6, HMAX: 36, prefix: 'prr' }) : null,
@@ -64,7 +66,7 @@ const PRIDE_ROOM = {
             // шкаф с рамой зеркала отходят от стены, а не лежат на ней.
             light: [-0.5, -0.6, 0.6],
             key: 0.86, keyRgb: [1.0, 0.95, 0.88], amb: 0.46,
-            shadow: 0.62, depthK: 0.3, vignette: 0.3,
+            shadow: 0.62, depthK: 0.3, vignette: 0.42,
             relief: 16, ao: 0.55,
             floorY: this.FLOOR_Y, floorGloss: 0.16,
             lights: [
@@ -198,13 +200,15 @@ const PRIDE_ROOM = {
         let s = K.T(0, 'walnut', `<rect x="0" y="${FY}" width="${W}" height="${H - FY}" fill="${D.oak[500]}"/>`);
         // Паркет: доски сходятся к точке над полом, швы — щелью (pit).
         const rnd = this.rng(5);
-        const tones = [D.oak[500], D.oak[300], D.oak[700], D.oak[300]];
+        // Тона досок близко друг к другу: пёстрый паркет спорил с червём и
+        // кнопкой выхода за внимание (ревизия 11.12).
+        const tones = [D.oak[500], D.oak[300], D.oak[500], D.oak[100]];
         let planks = '', seams = '';
         const step = 46;
         for (let i = -14; i <= 14; i++) {
             const a = VX + i * step, b = a + step;
             const tone = tones[Math.floor(rnd() * tones.length)];
-            planks += `<polygon points="${f(at(a, FY))},${FY} ${f(at(b, FY))},${FY} ${b},${H} ${a},${H}" fill="${tone}" opacity="0.55"/>`;
+            planks += `<polygon points="${f(at(a, FY))},${FY} ${f(at(b, FY))},${FY} ${b},${H} ${a},${H}" fill="${tone}" opacity="0.32"/>`;
             seams += `<path d="M${f(at(a, FY))} ${FY} L${a} ${H}"/>`;
             // Торцевые стыки досок — в перспективе: чем ближе, тем реже.
             let u = rnd() * 0.25;
@@ -426,50 +430,59 @@ const PRIDE_ROOM = {
     // Рукав в блёстках свисает из щели: блёстки — мелкие купола, каждый ловит
     // свет по-своему, и от наклона телефона они мерцают.
     sleeve(x, y) {
+        // Рукав, а не «клинок»: расширяется книзу и кончается манжетой с
+        // кантом — по манжете его и узнают (ревизия 11.12). Блёстки — ровной
+        // сеткой со сдвигом рядов, как пришиты: россыпь наугад читалась
+        // крошками. Шаг сетки больше блёстки — купола не налезают друг на
+        // друга и не дают канав (ловушка 175).
         const K = this.K, D = PALETTE.dressing, P = D.props, f = K.f;
-        const rnd = this.rng(41);
-        const path = `M${x} ${y} C${x + 10} ${y + 30} ${x + 14} ${y + 70} ${x + 8} ${y + 116} L${x - 6} ${y + 120} C${x - 2} ${y + 80} ${x - 4} ${y + 36} ${x - 8} ${y + 4} Z`;
+        const L = 98, top0 = [x - 4, x + 6], bot0 = [x - 10, x + 13];
+        const at = (t) => [top0[0] + (bot0[0] - top0[0]) * t, top0[1] + (bot0[1] - top0[1]) * t];
+        const path = `M${top0[0]} ${y} L${top0[1]} ${y} Q${x + 12} ${y + L * 0.5} ${bot0[1]} ${y + L} L${bot0[0]} ${y + L} Q${x - 8} ${y + L * 0.5} ${top0[0]} ${y} Z`;
         let seq = '';
-        for (let i = 0; i < 46; i++) {
-            const t = rnd(), u = rnd();
-            const yy = y + 6 + t * 110;
-            const half = 5 + t * 4;
-            const xx = x + (u - 0.5) * 2 * half + t * 6 - 2;
-            const c = rnd() < 0.6 ? P.sequin : P.sequinLo;
-            seq += `<circle cx="${f(xx)}" cy="${f(yy)}" r="1.7" fill="${c}"/>` + K.domeH(xx, yy, 1.7, 0.9 + rnd() * 0.8);
-        }
-        return K.T(15, 'sequin', `<path d="${path}" fill="${P.sequinLo}" stroke="${D.walnut[900]}" stroke-width="${STROKE.hairline}"/>` + seq);
-    },
-
-    // Боа свисает с верха двери: пух без блика, мягкий край.
-    boa(x, y) {
-        const K = this.K, P = PALETTE.dressing.props, f = K.f;
-        // Пух — россыпь мелких перьев вокруг извилистой оси, а не бусы из
-        // одинаковых шаров: бусы читались гусеницей.
-        // Высота — одним валиком вдоль оси боа, а пушки — только цветом (nh):
-        // купол на каждом пушке ложился на пик соседнего, и между ними шли
-        // канавы (ревизия 28.11) — гроздь из куполов без канав не сложить.
-        const rnd = this.rng(77);
-        let axis = '';
-        for (let i = 0; i <= 12; i++) {
-            const t = i / 12;
-            axis += (i ? ' L' : 'M') + f(x - 4 + Math.sin(t * 5.5) * 5 - t * 6) + ' ' + f(y + t * 150);
-        }
-        let puffs = '', fluff = '';
-        for (let i = 0; i < 64; i++) {
-            const t = i / 63;
-            const ax = x - 4 + Math.sin(t * 5.5) * 5 - t * 6, ay = y + t * 150;
-            const a = rnd() * Math.PI * 2, d = rnd() * 6;
-            const xx = ax + Math.cos(a) * d, yy = ay + Math.sin(a) * d * 0.7;
-            const r = 3 + rnd() * 3.4;
-            puffs += `<circle class="nh" cx="${f(xx)}" cy="${f(yy)}" r="${f(r)}" fill="${rnd() < 0.55 ? P.boa : P.boaLo}"/>`;
-            if (i % 2 === 0) {
-                const ex = ax + Math.cos(a) * 8, ey = ay + Math.sin(a) * 6;
-                fluff += `<path class="nh" d="M${f(ax)} ${f(ay)} L${f(ex)} ${f(ey)}" stroke="${P.boa}" stroke-width="0.9" fill="none" opacity="0.8"/>`;
+        // Основа — тёмное вино, блёстки — золото и слоновая кость: на бежевой
+        // основе ровная сетка точек читалась тёркой для сыра (ревизия 11.12).
+        const tones = [P.sequin, D.brass[300], D.ivory[300], P.sequin, D.brass[500]];
+        for (let r = 0; r * 4.2 < L - 4; r++) {
+            const t = (r * 4.2 + 3) / L, [l, rr] = at(t), yy = y + r * 4.2 + 3;
+            for (let xx = l + 2.2 + (r % 2) * 2; xx < rr - 1.6; xx += 4.2) {
+                const c = tones[(r * 7 + Math.round(xx * 3)) % tones.length];
+                seq += `<circle cx="${f(xx)}" cy="${f(yy)}" r="1.5" fill="${c}"/>` + K.domeH(xx, yy, 1.5, 0.9);
             }
         }
-        return K.T(16, 'feather', `<path d="${axis}" fill="none" stroke="${P.boaLo}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity="0.001"/>` +
-            K.rodH(axis, 14, 3) + fluff + puffs);
+        const cuff = `<path d="M${bot0[0] - 1} ${y + L} L${bot0[1] + 1} ${y + L} L${bot0[1]} ${y + L + 10} L${bot0[0]} ${y + L + 10} Z"
+                           fill="${D.velvet[500]}" stroke="${D.brass[700]}" stroke-width="${STROKE.hairline}"/>` +
+                     `<path d="M${bot0[0]} ${y + L + 3} H${bot0[1]}" stroke="${D.brass[300]}" stroke-width="1.2"/>`;
+        const folds = `<path class="nh" d="M${x + 1} ${y + 8} Q${x - 1} ${y + L * 0.5} ${x - 3} ${y + L - 4} M${x + 6} ${y + 14} Q${x + 7} ${y + L * 0.55} ${x + 8} ${y + L - 6}"
+                              fill="none" stroke="${D.velvet[900]}" stroke-width="1.6" opacity="0.7"/>`;
+        return K.T(15, 'sequin', `<path d="${path}" fill="${D.velvet[700]}" stroke="${D.velvet[900]}" stroke-width="${STROKE.hairline}"/>` + folds + seq) +
+               K.T(15.5, 'satin', cuff + K.cylH(bot0[0], y + L, bot0[1] - bot0[0], 10, 15.5, 1.2, { vertical: false }));
+    },
+
+    // Боа свисает с верха двери: пух без блика.
+    boa(x, y) {
+        // Перья — тонкими изогнутыми штрихами во все стороны от оси, а не
+        // кружками: кружки на любом масштабе читались бусами и гусеницей
+        // (ревизии 28.11 и 11.12). Высота — одним валиком вдоль оси: купол на
+        // каждом комочке ложился на пик соседнего (ловушка 175). Штрихи —
+        // только цвет (nh).
+        const K = this.K, P = PALETTE.dressing.props, D = PALETTE.dressing, f = K.f;
+        const rnd = this.rng(77), N = 300;
+        const ax = (t) => x - 3 + Math.sin(t * 4.6) * 6 - t * 8, ay = (t) => y + t * 156;
+        let axis = '';
+        for (let i = 0; i <= 14; i++) axis += (i ? ' L' : 'M') + f(ax(i / 14)) + ' ' + f(ay(i / 14));
+        let fe = '';
+        const cols = [P.boa, P.boaLo, D.rose[100], P.boa];
+        for (let i = 0; i < N; i++) {
+            const t = rnd(), a = rnd() * Math.PI * 2, len = 9 + rnd() * 9 * (1 - Math.abs(t - 0.45) * 0.6);
+            const x0 = ax(t), y0 = ay(t), x1 = x0 + Math.cos(a) * len, y1 = y0 + Math.sin(a) * len * 0.8;
+            const cx = (x0 + x1) / 2 + Math.cos(a + 1.57) * 2.4, cy = (y0 + y1) / 2 + Math.sin(a + 1.57) * 2.4;
+            fe += `<path class="nh" d="M${f(x0)} ${f(y0)} Q${f(cx)} ${f(cy)} ${f(x1)} ${f(y1)}" stroke="${cols[i % 4]}"
+                         stroke-width="${f(1.4 + rnd() * 1.2)}" fill="none" stroke-linecap="round" opacity="0.92"/>`;
+        }
+        // Сердцевина тонкая и светлая — видно перья, а не колбасу под ними.
+        return K.T(16, 'feather', `<path d="${axis}" fill="none" stroke="${P.boa}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>` +
+            K.rodH(axis, 12, 3) + fe);
     },
 
     // Шляпная коробка на шкафу: в полоску, со звездой на крышке.

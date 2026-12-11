@@ -18,6 +18,7 @@ Object.assign(PrideMinigame, {
         this.params = Backend.prideRun();
         this.phase = 'change';
         this.renderUI();
+        this.renderHud();
         this.setDecor('carpet', true);
         // Червь выходит из-за колонки ячеек на середину дорожки и вырастает в
         // полный рост — тем же ходом, что едут декорации.
@@ -452,6 +453,9 @@ Object.assign(PrideMinigame, {
         const x = this.safe.x0 + 16, y = this.safe.y0 + 34;
         // В гримёрке кошелёк — латунная плашка той же комнаты, что ячейки и
         // табличка выхода; на дорожке — значок и число, лёгкие поверх толпы.
+        // На переезде и отсчёте кошелька нет вовсе: плашка гримёрки висела
+        // над уезжающими декорациями, а счёт дорожки ещё не к месту.
+        if (this.phase === 'change' || this.phase === 'count') { this.hudEl.innerHTML = ''; return; }
         if (this.phase !== 'run' && this.phase !== 'done') {
             this.ensureDefs();
             const L = this.roomLayout();

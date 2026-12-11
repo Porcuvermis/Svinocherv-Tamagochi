@@ -79,11 +79,16 @@ const PRIDE_UI = {
             ${inner}`;
     },
     // Силуэт гнезда пунктиром — по сетке 24×24 из PRIDE_WARDROBE.slots.
+    // Вписывается по НАСТОЯЩЕМУ габариту силуэта (pr-fit, как вещи): силуэты
+    // на сетке 24×24 разные по размеру — сигара занимала треть клетки и
+    // сидела внизу, пиджак — всю. Линия одной толщины при любом масштабе
+    // (non-scaling-stroke): иначе мелкий силуэт рисовался толстым, крупный —
+    // тонким (ревизия 11.12).
     ghost(shape, s) {
-        const D = PALETTE.dressing, k = s * 0.66 / 24, o = (s - 24 * k) / 2;
-        return `<g transform="translate(${this.f(o)},${this.f(o)}) scale(${k.toFixed(3)})" fill="none" stroke="${D.brass[300]}"
-                   stroke-width="${(1.7 / (k * 1.5)).toFixed(2)}" stroke-dasharray="2.4 1.6" stroke-linejoin="round" opacity="0.85">
-                   <path d="${shape}"/></g>`;
+        const D = PALETTE.dressing, p = s * 0.25;
+        return `<g class="pr-fit" data-box="${this.f(p)},${this.f(p)},${this.f(s - p * 2)},${this.f(s - p * 2)}" fill="none"
+                   stroke="${D.brass[300]}" opacity="0.85"><path d="${shape}" vector-effect="non-scaling-stroke"
+                   stroke-width="1.8" stroke-dasharray="3.2 2.4" stroke-linejoin="round" stroke-linecap="round"/></g>`;
     },
     // Галочка «надето»: латунная медалька в углу.
     check(x, y, r) {
@@ -157,8 +162,14 @@ const PRIDE_UI = {
     // Звезда в лучах прожектора — прокачка шоу.
     icoStar(cx, cy) {
         const D = PALETTE.dressing;
-        return `<path d="M${cx - 34} ${cy + 20} L${cx - 14} ${cy - 6} M${cx + 34} ${cy + 20} L${cx + 14} ${cy - 6}"
-                      stroke="${D.bulb.body}" stroke-width="2.4" stroke-linecap="round" opacity="0.7"/>
+        // Лучи — короткие, вокруг звезды: длинные лучи от звезды вниз
+        // читались крышей палатки (ревизия 11.12).
+        let rays = '';
+        [-150, -110, -70, -30, 30, 70, 110, 150].forEach((a, i) => {
+            const r = a * Math.PI / 180, r0 = 21, r1 = i % 2 ? 27 : 31;
+            rays += `M${(cx + Math.sin(r) * r0).toFixed(1)} ${(cy + 2 - Math.cos(r) * r0).toFixed(1)} L${(cx + Math.sin(r) * r1).toFixed(1)} ${(cy + 2 - Math.cos(r) * r1).toFixed(1)} `;
+        });
+        return `<path d="${rays}" stroke="${D.bulb.body}" stroke-width="2.4" stroke-linecap="round" opacity="0.85"/>
             <path d="M${cx} ${cy - 17} l5.1 10.4 11.4 1.7 -8.3 8 2 11.3 -10.2 -5.4 -10.2 5.4 2 -11.3 -8.3 -8 11.4 -1.7 Z"
                   fill="url(#pru-brass)" stroke="${D.brass[900]}" stroke-width="${STROKE.hairline}" stroke-linejoin="round"/>`;
     },
@@ -213,7 +224,9 @@ const PRIDE_UI = {
         const n = 2 + lvl;
         // Дальний ряд темнее и мельче, ближний — светлее и крупнее: толпа
         // читается глубиной, а не гребёнкой (как и на дорожке).
-        const tones = [PALETTE.dressing.walnut[300], PALETTE.dressing.walnut[500], PALETTE.dressing.walnut[700]];
+        // Тона светлые: толпу освещает прожектор ниши, тёмные силуэты на
+        // тёмном фоне сливались (ревизия 11.12).
+        const tones = [PALETTE.dressing.oak[100], PALETTE.dressing.oak[300], PALETTE.dressing.oak[500]];
         const people = [];
         for (let i = 0; i < n; i++) {
             const row = Math.min(2, Math.floor(i / 3));
@@ -271,7 +284,6 @@ const PRIDE_UI = {
     // Выбранные опущены ниже соседей и горят бархатом.
     hanger(key, cx, top, w, h, shape, on) {
         const D = PALETTE.dressing, f = this.f, dy = on ? 7 : 0;
-        const k = Math.min(w, h) * 0.62 / 24;
         return `<g class="pr-hanger${on ? ' on' : ''}" data-cat="${key}">
             <rect x="${f(cx - w / 2)}" y="${top - 12}" width="${w}" height="${h + 20}" fill="transparent"/>
             <path d="M${cx} ${top - 9} q0 -5 4 -5" fill="none" stroke="${D.brass[300]}" stroke-width="1.6" stroke-linecap="round"/>
@@ -279,8 +291,9 @@ const PRIDE_UI = {
                   fill="none" stroke="url(#pru-brass)" stroke-width="2.2" stroke-linejoin="round"/>
             <rect x="${f(cx - w / 2)}" y="${top + 6 + dy}" width="${w}" height="${h}" rx="9"
                   fill="${on ? 'url(#pru-velvet)' : 'url(#pru-pad)'}" stroke="${on ? D.brass[100] : D.brass[700]}" stroke-width="${on ? 2.4 : 1.4}"/>
-            <g transform="translate(${f(cx - 12 * k)},${f(top + 6 + dy + h / 2 - 12 * k)}) scale(${k.toFixed(3)})" fill="none"
-               stroke="${on ? D.bulb.body : D.brass[300]}" stroke-width="${(1.6 / k).toFixed(2)}" stroke-linejoin="round"><path d="${shape}"/></g></g>`;
+            <g class="pr-fit" data-box="${f(cx - w * 0.3)},${f(top + 6 + dy + h * 0.2)},${f(w * 0.6)},${f(h * 0.6)}" fill="none"
+               stroke="${on ? D.bulb.body : D.brass[300]}"><path d="${shape}" vector-effect="non-scaling-stroke" stroke-width="1.8"
+               stroke-linejoin="round" stroke-linecap="round"/></g></g>`;
     },
 
     // Зеркало примерки: овал в эмалевой раме, лампы по верхней дуге.

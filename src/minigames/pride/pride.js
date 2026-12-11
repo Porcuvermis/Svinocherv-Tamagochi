@@ -308,7 +308,7 @@ const PrideMinigame = {
     // ---------- СМЕНА ДЕКОРАЦИЙ ----------
     // Один вызов на обе стороны: 'room' — костюмерная на месте, дорожка
     // разъехалась; 'carpet' — наоборот. Двигаются КУСКИ, и каждый в свою
-    // сторону: занавес вверх, помост вниз, зеркало и вешалка по бокам, а
+    // сторону: задник гримёрки вверх, пол вниз, а
     // дорожка приезжает им на смену теми же путями. Читается это работой
     // сцены — увезли одно, привезли другое.
     //
@@ -318,7 +318,7 @@ const PrideMinigame = {
         const room = which === 'room';
         const hide = [], moved = [];
         // Свет гримёрки едет КУСКАМИ: картинка шейдера одна, и на время
-        // переезда она режется на стену, пол, столик и шкаф (pride-room-lit.js).
+        // переезда она режется по линии пола на задник и пол (pride-room-lit.js).
         const litHost = document.getElementById('pr-room-lit');
         const gl = this.roomMode === 'gl' && this.lit && this.lit.alive;
         const pieces = gl && animated && this.splitRoom();
@@ -344,10 +344,12 @@ const PrideMinigame = {
             moved.push(el);
         };
         const W = PRIDE_ART.W, H = PRIDE_ART.H;
+        // Гримёрка — двумя кусками, как задник и сценический пол: всё, что
+        // стоит у стены (зеркало с лампами, шкаф), взлетает вместе со стеной.
         put('pr-room-back', 0, -H, room);
         put('pr-room-floor', 0, H, room);
-        put('pr-room-l', -W, 0, room);
-        put('pr-room-r', W, 0, room);
+        put('pr-room-l', 0, -H, room);
+        put('pr-room-r', 0, -H, room);
         put('pr-far', 0, -H, !room);
         put('pr-ground', 0, H, !room);
         put('pr-side-l', -W, 0, !room);
@@ -356,8 +358,6 @@ const PrideMinigame = {
         if (pieces) {
             put('pr-lit-back', 0, -H, room);
             put('pr-lit-floor', 0, H, room);
-            put('pr-lit-l', -W, 0, room);
-            put('pr-lit-r', W, 0, room);
         } else if (litHost && room) {
             // Гримёрка на месте без переезда (закрыли посреди выхода, вошли
             // заново): куски обязаны стоять дома, иначе следующий старт

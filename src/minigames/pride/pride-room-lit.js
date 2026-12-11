@@ -64,9 +64,6 @@ Object.assign(PrideMinigame, {
             clearTimeout(this._bakedTimer);
             host.classList.add('on');
             this.clearBakedRoom();
-            // Силуэты кусков для смены декораций — заранее, пока игрок одевается,
-            // а не в момент старта, которого он ждёт.
-            this._maskTimer = setTimeout(() => this.prepareSplitMasks(), 900);
             return true;
         })().catch((e) => {
             if (typeof console !== 'undefined') console.error('[lit] гримёрка: ' + (e && e.message));
@@ -96,10 +93,8 @@ Object.assign(PrideMinigame, {
     roomLitStop() {
         this._litRun = (this._litRun || 0) + 1;
         clearTimeout(this._bakedTimer);
-        clearTimeout(this._maskTimer);
         if (this.lit) { this.lit.destroy(); this.lit = null; }
         this._litP = null;
-        this._masks = null;
         this.roomMode = 'none';
         const host = document.getElementById('pr-room-lit');
         if (host) {
@@ -162,32 +157,24 @@ Object.assign(PrideMinigame, {
     },
 
     // ---------- КУСКИ ДЛЯ СМЕНЫ ДЕКОРАЦИЙ ----------
-    // Силуэты столика и шкафа — проходом mask, в холст на единицу сцены:
-    // куски едут три четверти секунды, и резкость в движении не видна.
-    prepareSplitMasks() {
-        if (this._masks || this._maskP || !this.lit || typeof LitGL === 'undefined') return this._maskP;
-        const W = PRIDE_ART.W, H = PRIDE_ART.H;
-        this._maskP = Promise.all([
-            LitGL.raster(PRIDE_ROOM.svg('mask', ['left']), W, H),
-            LitGL.raster(PRIDE_ROOM.svg('mask', ['right']), W, H)
-        ]).then(([l, r]) => { this._masks = { l, r }; this._maskP = null; })
-          .catch(() => { this._maskP = null; });
-        return this._maskP;
-    },
-
-    // Свежая картинка света → четыре холста-куска. Шейдер рисует, и тут же,
-    // в той же задаче, картинка копируется: буфер видеокарты не хранится
-    // между кадрами (preserveDrawingBuffer выключен ради скорости).
+    // ДВА куска по линии пола, как в театре: задник со столиком и шкафом
+    // взлетает вверх, пол уезжает вниз. Было четыре (стена, пол, столик,
+    // шкаф) — силуэтами из прохода mask. На богатой картинке это читалось
+    // рвано: стена уезжала с дырами на месте мебели, и посреди переезда
+    // летали обрывки панелей между дырами (ревизия 11.12). Линия пола —
+    // единственный разрез, который не режет ни одной вещи: ножки столика и
+    // цоколь шкафа кончаются на ней.
+    //
+    // Шейдер рисует, и тут же, в той же задаче, картинка копируется: буфер
+    // видеокарты не хранится между кадрами (preserveDrawingBuffer выключен).
     splitRoom() {
         const host = document.getElementById('pr-room-lit');
         if (!host || !this.lit || !this.lit.alive) return false;
         const W = PRIDE_ART.W, H = PRIDE_ART.H, FY = PRIDE_ROOM.FLOOR_Y;
         const T = this._litT || { lx: 0, ly: 0 };
         this.lit.draw({ x: T.lx, y: T.ly });
-        const src = this.lit.canvas, M = this._masks;
-        const ids = ['pr-lit-back', 'pr-lit-floor', 'pr-lit-l', 'pr-lit-r'];
-        const cv = {};
-        ids.forEach(id => {
+        const src = this.lit.canvas, sy = FY * src.height / H;
+        [['pr-lit-back', 0, sy, 0, FY], ['pr-lit-floor', sy, src.height - sy, FY, H - FY]].forEach(([id, y0, h0, y1, h1]) => {
             let c = host.querySelector('#' + id);
             if (!c) {
                 c = document.createElement('canvas');
@@ -196,33 +183,9 @@ Object.assign(PrideMinigame, {
             }
             if (c.width !== W) { c.width = W; c.height = H; }
             const g = c.getContext('2d');
-            g.globalCompositeOperation = 'source-over';
             g.clearRect(0, 0, W, H);
-            cv[id] = { c, g };
+            g.drawImage(src, 0, y0, src.width, h0, 0, y1, W, h1);
         });
-        const full = (g) => g.drawImage(src, 0, 0, W, H);
-        // Пол — всё ниже стыка. Стена — всё выше, без столика и шкафа.
-        const fl = cv['pr-lit-floor'].g;
-        fl.drawImage(src, 0, FY * src.height / H, src.width, src.height - FY * src.height / H, 0, FY, W, H - FY);
-        const bk = cv['pr-lit-back'].g;
-        bk.drawImage(src, 0, 0, src.width, FY * src.height / H, 0, 0, W, FY);
-        if (M) {
-            ['l', 'r'].forEach(k => {
-                // Силуэт, потом картинка внутрь него (source-in).
-                const g = cv['pr-lit-' + k].g;
-                g.drawImage(M[k], 0, 0, W, H);
-                g.globalCompositeOperation = 'source-in';
-                full(g);
-                g.globalCompositeOperation = 'source-over';
-                bk.globalCompositeOperation = 'destination-out';
-                bk.drawImage(M[k], 0, 0, W, H);
-            });
-            bk.globalCompositeOperation = 'source-over';
-            // Ножки столика и цоколь шкафа уходят со своими кусками и с пола.
-            fl.globalCompositeOperation = 'destination-out';
-            fl.drawImage(M.l, 0, 0, W, H); fl.drawImage(M.r, 0, 0, W, H);
-            fl.globalCompositeOperation = 'source-over';
-        }
         this._pieces = true;
         host.classList.add('split');
         return true;

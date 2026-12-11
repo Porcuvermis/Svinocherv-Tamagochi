@@ -286,36 +286,38 @@ Object.assign(PrideMinigame, {
         cats.forEach((c, i) => {
             out += PRIDE_UI.hanger(c.key, P.x + 14 + step * (i + 0.5), railY + 10, hw, 38, c.shape, c.key === key);
         });
-        // Зеркало примерки.
-        const mrx = 78, mry = 98, mcx = P.x + P.w / 2, mcy = railY + 72 + mry;
+        // ---------- ВЫСОТЫ: ЗЕРКАЛУ — ВСЁ, ЧТО ОСТАЛОСЬ ----------
+        // Полка и билет — сколько им нужно, зеркало — остальное. При
+        // постоянном зеркале треть окна внизу стояла пустой (полка обычно в
+        // одну строку), а зеркало примерки — главное, что здесь есть.
+        const items = this.tabItems();
+        const cols = 3, gx = 14, rowsN = Math.max(1, Math.ceil(items.length / cols));
+        const s = Math.min(88, (P.w - 28 - gx * (cols - 1)) / cols);
+        const gridH = rowsN * s + (rowsN - 1) * 18;
+        const bottom = P.y + P.h - 18, mTop = railY + 64;
+        const mry = Math.max(80, Math.min(128, (bottom - gridH - 22 - 50 - 22 - 13 - mTop) / 2));
+        const mrx = Math.round(mry * 0.8), mcx = P.x + P.w / 2, mcy = mTop + 13 + mry;
         this._tryOval = { x: mcx - mrx, y: mcy - mry, w: mrx * 2, h: mry * 2, cat: key };
         out += PRIDE_UI.tryMirror(mcx, mcy, mrx, mry);
-        // Билет покупки — отдельной кнопкой, под зеркалом (решение игрока).
-        const items = this.tabItems();
+        // Примеряется всегда что-нибудь: открыл полку — первая вещь уже на
+        // червe в зеркале, а под зеркалом её билет. Пустой пунктир на месте
+        // билета «пока ничего не выбрано» читался дырой (ревизия 11.12).
         if (this.trySel && !items.some(i => i.id === this.trySel)) this.trySel = null;
+        if (!this.trySel && items.length) this.trySel = items[0].id;
         const sel = this.trySel && PRIDE_WARDROBE.items.find(i => i.id === this.trySel);
         const wallet = GameState.currency('pride_kiss');
-        const by = mcy + mry + 22;
+        const by = mcy + mry + 13 + 22;
         if (sel) {
             const price = sel.price.pride_kiss;
             out += PRIDE_UI.ticket(mcx - 84, by, 168, 50, price, wallet >= price ? 'rich' : 'poor', 'pr-buy-wear');
-        } else if (items.length) {
-            // Ничего не выбрано — пустой контур билета: место, где появится цена.
-            out += `<rect x="${mcx - 84}" y="${by}" width="168" height="50" rx="8" fill="none" stroke="${D.brass[500]}"
-                          stroke-width="1.6" stroke-dasharray="6 5" opacity="0.35"/>`;
         }
         // Полка: только некупленное.
-        const gy = by + 50 + 22, cols = 3, gx = 14;
-        // Клетка — сколько влезает до низа окна: полка на одну строку крупнее,
-        // на две — мельче, но не мельче пальца.
-        const rowsN = Math.max(1, Math.ceil(items.length / cols));
-        const availH = P.y + P.h - 16 - gy;
-        const s = Math.max(56, Math.min(92, (P.w - 28 - gx * (cols - 1)) / cols, (availH - (rowsN - 1) * 18) / rowsN));
+        const gy = by + 50 + 22;
         if (!items.length) {
             // Раскупили полку — она пустая не потому, что сломалась: силуэт
             // гнезда и медалька «здесь всё твоё».
             const slot = cats.find(c => c.key === key);
-            out += `<g class="pr-shelf-done" transform="translate(${mcx - 34},${gy + 4})">` +
+            out += `<g class="pr-shelf-done" transform="translate(${mcx - 34},${gy - 40})">` +
                    PRIDE_UI.cell(68, PRIDE_UI.ghost(slot.shape, 68), '') + PRIDE_UI.check(62, 6, 12) + '</g>';
             return out;
         }
@@ -431,9 +433,12 @@ Object.assign(PrideMinigame, {
     },
 
     // ---------- ДЕЙСТВИЯ ----------
-    // Нажатие на вещь — примерка, второе нажатие на ту же — снять примерку.
+    // Нажатие на вещь — примерить её. Снять примерку нечем и незачем:
+    // примеряется всегда одна вещь полки, а надетое не трогается, пока не
+    // куплено.
     tryOn(itemId) {
-        this.trySel = this.trySel === itemId ? null : itemId;
+        if (this.trySel === itemId) return;
+        this.trySel = itemId;
         this.renderStore();
     },
 

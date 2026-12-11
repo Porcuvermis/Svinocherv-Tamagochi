@@ -401,9 +401,9 @@ const PRIDE_ART = {
     // колбы ламп с ореолом и тень червя, плюс по пустой группе на каждый кусок
     // (запасной вид без видеокарты кладёт туда нарисованную гримёрку).
     //
-    // Четыре группы — не украшение: на старте стена уезжает вверх, пол вниз,
-    // столик с зеркалом влево, шкаф вправо (pride.js, setDecor), и колбы
-    // обязаны уехать вместе со своим зеркалом.
+    // Четыре группы — по частям рисунка (их занимает запасной вид). На старте
+    // стена, столик и шкаф с колбами уезжают вверх, пол — вниз (pride.js,
+    // setDecor): колбы обязаны уехать вместе со своим зеркалом.
     room() {
         const P = PALETTE;
         return `
@@ -417,7 +417,7 @@ const PRIDE_ART = {
                 <stop offset="0.45" stop-color="${P.dressing.shade[900]}" stop-opacity="0.28"/>
                 <stop offset="1" stop-color="${P.dressing.shade[900]}" stop-opacity="0"/>
             </radialGradient></defs>
-            <ellipse id="pr-room-shadow" cx="${PRIDE_ROOM.CX}" cy="${(this.Y_FEET + 2).toFixed(0)}"
+            <ellipse id="pr-room-shadow" cx="${PRIDE_ROOM.CX}" cy="${(this.Y_FEET - 3).toFixed(0)}"
                      rx="0" ry="0" fill="url(#pr-room-shadow-g)"/>
         </g>
         <g id="pr-room-l"><g class="pr-room-baked"></g>${PRIDE_ROOM.bulbsOverlay()}</g>
