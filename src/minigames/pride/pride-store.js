@@ -167,10 +167,20 @@ Object.assign(PrideMinigame, {
         });
     },
 
-    // ---------- ОКНО ПОКУПОК ----------
+    // ---------- ОКНО ПОКУПОК: ВЕСЬ ЭКРАН ----------
+    // Фон окна заливает ВСЮ видимую сцену и уходит под рамку из фотоаппаратов
+    // (рамка — слой выше, она остаётся поверх). Было окно-карточка с отступом:
+    // вокруг торчала полоска гримёрки, а кнопки ютились внутри (игрок,
+    // 11.12). Кнопки и цифры — только в STORE_VIS: там, где фотоаппараты не
+    // заходят на сцену ни в одном месте (снято сеткой поверх окна: слева они
+    // доходят до 38 на высоте ~620, справа до 349 на высоте ~270, сверху до
+    // ~66, снизу видно до ~818).
+    STORE_VIS: { x0: 40, y0: 72, x1: 348, y1: 814 },
     storeBox() {
-        const V = this.vis();
-        return { x: V.x0 + 4, y: V.y0 + 8, w: V.x1 - V.x0 - 8, h: V.y1 - V.y0 - 14 };
+        const S = this.safe, V = this.STORE_VIS;
+        return { bg: { x: S.x0, y: S.y0, w: S.x1 - S.x0, h: S.y1 - S.y0 },
+                 x: Math.max(S.x0 + 8, V.x0), y: Math.max(S.y0 + 8, V.y0),
+                 x1: Math.min(S.x1 - 8, V.x1), y1: Math.min(S.y1 - 6, V.y1) };
     },
 
     openStore(tab) {
@@ -212,16 +222,20 @@ Object.assign(PrideMinigame, {
             return;
         }
         if (!this.storeOpen) { this.storeEl.innerHTML = ''; this.previewDestroy(); return; }
-        const P = this.storeBox();
+        const P = this.storeBox(), W = P.x1 - P.x;
         const boost = this.storeTab === 'boost';
         if (!boost) { this.storeTab = this.wearKey(); this.wearCat = this.storeTab; }
-        let out = PRIDE_UI.panel(P.x, P.y, P.w, P.h);
-        out += PRIDE_UI.purse(P.x + 14, P.y + 14, GameState.currency('pride_kiss'));
-        out += PRIDE_UI.close(P.x + P.w - 31, P.y + 31, 17);
-        const tw = (P.w - 28 - 12) / 2, ty = P.y + 66, th = 58;
-        out += PRIDE_UI.tab('boost', P.x + 14, ty, tw, th, PRIDE_UI.icoStar(P.x + 14 + tw / 2, ty + th / 2 + 2), boost);
-        out += PRIDE_UI.tab('wear', P.x + 26 + tw, ty, tw, th, PRIDE_UI.icoHanger(P.x + 26 + tw * 1.5, ty + th / 2 + 1), !boost);
-        const top = ty + th + 20;
+        let out = PRIDE_UI.panel(P.bg.x, P.bg.y, P.bg.w, P.bg.h);
+        // ---------- ШАПКА: НАЗАД СЛЕВА, КОШЕЛЁК СПРАВА ----------
+        // Закрытие — стрелкой «назад», а не крестиком: крестик рамки (выход
+        // из игры) висит прямо над правым углом, и два крестика рядом —
+        // это промах, который выбрасывает из тщеславия целиком.
+        out += PRIDE_UI.back(P.x + 24, P.y + 26, 22);
+        out += PRIDE_UI.purse(P.x1 - 128, P.y + 9, GameState.currency('pride_kiss'), 128);
+        const ty = P.y + 60, th = 66, tw = (W - 12) / 2;
+        out += PRIDE_UI.tab('boost', P.x, ty, tw, th, PRIDE_UI.icoStar(P.x + tw / 2, ty + th / 2 + 2), boost);
+        out += PRIDE_UI.tab('wear', P.x + tw + 12, ty, tw, th, PRIDE_UI.icoHanger(P.x + tw * 1.5 + 12, ty + th / 2 + 1), !boost);
+        const top = ty + th + 16;
         out += boost ? this.storeBoost(P, top) : this.storeWear(P, top);
         this.storeEl.innerHTML = out;
         this.fitArt(this.storeEl);
@@ -229,15 +243,15 @@ Object.assign(PrideMinigame, {
     },
 
     // ---------- ВКЛАДКА 1: ПРОКАЧКА ----------
-    // Три карточки, все видны сразу. На каждой — мини-сцена с прожектором и
-    // картинкой ТЕКУЩЕЙ ступени (толпа, машина, ковёр), шесть лампочек
-    // ступеней, значок того, что меняется, «было → станет» и билет с ценой.
+    // Три карточки на всю высоту, все видны сразу. На каждой — ниша с
+    // прожектором и картинкой ТЕКУЩЕЙ ступени (толпа, машина, ковёр), шесть
+    // лампочек ступеней, значок того, что меняется, «было → станет» и билет.
     storeBoost(P, top) {
         const conf = ECONOMY.minigames.pride.upgrades;
         const wallet = GameState.currency('pride_kiss');
         const D = PALETTE.dressing;
-        const gap = 12, avail = P.y + P.h - 14 - top, ch = (avail - gap * 2) / 3;
-        const x = P.x + 14, w = P.w - 28;
+        const gap = 12, ch = (P.y1 - top - gap * 2) / 3;
+        const x = P.x, w = P.x1 - P.x;
         let defs = '';
         const cards = conf.order.map((key, i) => {
             const br = conf[key], lvl = GameState.upgradeLevel('pride_' + key), max = br.levels.length;
@@ -245,8 +259,8 @@ Object.assign(PrideMinigame, {
             const price = next ? next.price.pride_kiss : 0;
             const state = !next ? 'done' : (wallet >= price ? 'rich' : 'poor');
             const y = top + i * (ch + gap);
-            const sw = Math.min(112, w * 0.4), sh = ch - 20, sx = x + 10, sy = y + 10;
-            const cx = sx + sw / 2, base = sy + sh - 16;
+            const sw = Math.round(w * 0.39), sh = ch - 20, sx = x + 10, sy = y + 10;
+            const cx = sx + sw / 2, base = sy + sh - 18;
             let ill = '';
             if (key === 'crowd') ill = PRIDE_UI.crowdArt(cx, base, lvl);
             else if (key === 'car') ill = PRIDE_UI.carArt(cx, base, lvl);
@@ -255,48 +269,54 @@ Object.assign(PrideMinigame, {
             defs += `<clipPath id="pru-stage-${key}"><rect x="${sx}" y="${sy.toFixed(1)}" width="${sw}" height="${sh.toFixed(1)}" rx="12"/></clipPath>`;
             const cur = lvl ? br.levels[lvl - 1].bonus : br.base;
             const fmt = (v) => key === 'car' ? '×' + v : key === 'carpet' ? String(+(v / 1000).toFixed(2)) : String(v);
-            const rx = sx + sw + 16, rw = x + w - 12 - rx;
-            const step = Math.min(24, (rw - 14) / (max - 1));
+            const rx = sx + sw + 14, rw = x + w - 12 - rx;
+            const step = (rw - 18) / (max - 1);
             const val = next ? `${fmt(cur)} → ${fmt(next.bonus)}` : fmt(cur);
+            const th = Math.min(58, ch * 0.32);
             return `<g class="pr-boost${state === 'rich' ? ' rich' : ''}" data-boost="${key}">
                 <rect x="${x}" y="${y.toFixed(1)}" width="${w}" height="${ch.toFixed(1)}" rx="18" fill="url(#pru-pad)"
-                      stroke="${state === 'rich' ? D.brass[300] : D.brass[700]}" stroke-width="${state === 'rich' ? 2.2 : 1.4}"/>
+                      stroke="${state === 'rich' ? D.brass[300] : D.brass[700]}" stroke-width="${state === 'rich' ? 2.4 : 1.4}"/>
                 ${PRIDE_UI.stage(sx, sy, sw, sh)}
                 <g clip-path="url(#pru-stage-${key})">${ill}</g>
-                ${PRIDE_UI.pips(rx + 7, y + 26, max, lvl, step)}
-                ${PRIDE_UI.effectIcon(key, rx + 14, y + 64)}
-                <text x="${rx + 34}" y="${(y + 70).toFixed(1)}" font-size="17" font-weight="700" fill="${D.ivory[300]}"
+                ${PRIDE_UI.pips(rx + 9, y + 30, max, lvl, step, 8.5)}
+                ${PRIDE_UI.effectIcon(key, rx + 14, y + ch * 0.46)}
+                <text x="${rx + 34}" y="${(y + ch * 0.46 + 7).toFixed(1)}" font-size="20" font-weight="700" fill="${D.ivory[300]}"
                       style="font-variant-numeric:tabular-nums">${val}</text>
-                ${PRIDE_UI.ticket(rx, y + ch - 62, rw, 50, price, state, 'pr-ticket')}
+                ${PRIDE_UI.ticket(rx, y + ch - th - 12, rw, th, price, state, 'pr-ticket')}
             </g>`;
         }).join('');
         return `<defs>${defs}</defs>` + cards;
     },
 
     // ---------- ВКЛАДКА 2: МАГАЗИН ----------
-    // Плечики-категории на штанге, под ними зеркало примерки со вторым
-    // червём, билет покупки и полка вещей с бирками.
+    // Слева колонкой — гнёзда (те же ячейки, что в гримёрке: одна вещь — одна
+    // картинка), справа — зеркало примерки со вторым червём и билет покупки,
+    // внизу во всю ширину — полка вещей с бирками. Было: семь плечиков в ряд
+    // по ширине окна — по сорок единиц на гнездо, значок в спичечный коробок
+    // (игрок: «кнопочки ютятся», 11.12).
     storeWear(P, top) {
         const D = PALETTE.dressing;
         const cats = PRIDE_WARDROBE.slots, n = cats.length;
         const key = this.storeTab;
-        const railY = top + 6;
-        const span = P.w - 28, step = span / n, hw = Math.min(40, step - 4);
-        let out = `<path d="M${P.x + 10} ${railY} H${P.x + P.w - 10}" stroke="url(#pru-brass)" stroke-width="4" stroke-linecap="round"/>`;
-        cats.forEach((c, i) => {
-            out += PRIDE_UI.hanger(c.key, P.x + 14 + step * (i + 0.5), railY + 10, hw, 38, c.shape, c.key === key);
-        });
-        // ---------- ВЫСОТЫ: ЗЕРКАЛУ — ВСЁ, ЧТО ОСТАЛОСЬ ----------
-        // Полка и билет — сколько им нужно, зеркало — остальное. При
-        // постоянном зеркале треть окна внизу стояла пустой (полка обычно в
-        // одну строку), а зеркало примерки — главное, что здесь есть.
+        const W = P.x1 - P.x;
         const items = this.tabItems();
+        // Полка внизу — сколько ей нужно; колонка гнёзд и зеркало — остальное.
         const cols = 3, gx = 14, rowsN = Math.max(1, Math.ceil(items.length / cols));
-        const s = Math.min(88, (P.w - 28 - gx * (cols - 1)) / cols);
-        const gridH = rowsN * s + (rowsN - 1) * 18;
-        const bottom = P.y + P.h - 18, mTop = railY + 64;
-        const mry = Math.max(80, Math.min(128, (bottom - gridH - 22 - 50 - 22 - 13 - mTop) / 2));
-        const mrx = Math.round(mry * 0.8), mcx = P.x + P.w / 2, mcy = mTop + 13 + mry;
+        const s = Math.min(96, (W - gx * (cols - 1)) / cols);
+        const gridH = rowsN * s + (rowsN - 1) * 16;
+        const railH = P.y1 - top - gridH - 18;
+        const cg = 9, ch = Math.min(66, (railH - cg * (n - 1)) / n), cw = 62;
+        const railTop = top + (railH - (ch * n + cg * (n - 1))) / 2;
+        let out = '';
+        cats.forEach((c, i) => {
+            out += PRIDE_UI.catCell(c.key, P.x, railTop + i * (ch + cg), cw, ch, c.shape, c.key === key);
+        });
+        // ---------- ЗЕРКАЛО И БИЛЕТ — СПРАВА ОТ КОЛОНКИ ----------
+        const zx0 = P.x + cw + 22, zw = P.x1 - zx0, tkH = 56;
+        const mrx = Math.min(108, (zw - 26) / 2);
+        const mry = Math.max(90, Math.min(mrx * 1.42, (railH - tkH - 16 - 26) / 2));
+        const blockH = mry * 2 + 26 + 16 + tkH;
+        const mcx = zx0 + zw / 2, mcy = top + (railH - blockH) / 2 + 13 + mry;
         this._tryOval = { x: mcx - mrx, y: mcy - mry, w: mrx * 2, h: mry * 2, cat: key };
         out += PRIDE_UI.tryMirror(mcx, mcy, mrx, mry);
         // Примеряется всегда что-нибудь: открыл полку — первая вещь уже на
@@ -306,27 +326,27 @@ Object.assign(PrideMinigame, {
         if (!this.trySel && items.length) this.trySel = items[0].id;
         const sel = this.trySel && PRIDE_WARDROBE.items.find(i => i.id === this.trySel);
         const wallet = GameState.currency('pride_kiss');
-        const by = mcy + mry + 13 + 22;
+        const by = mcy + mry + 13 + 16, tkW = Math.min(zw, 200);
         if (sel) {
             const price = sel.price.pride_kiss;
-            out += PRIDE_UI.ticket(mcx - 84, by, 168, 50, price, wallet >= price ? 'rich' : 'poor', 'pr-buy-wear');
+            out += PRIDE_UI.ticket(mcx - tkW / 2, by, tkW, tkH, price, wallet >= price ? 'rich' : 'poor', 'pr-buy-wear');
         }
-        // Полка: только некупленное.
-        const gy = by + 50 + 22;
+        // ---------- ПОЛКА: ТОЛЬКО НЕКУПЛЕННОЕ ----------
+        const gy = P.y1 - gridH;
         if (!items.length) {
             // Раскупили полку — она пустая не потому, что сломалась: силуэт
-            // гнезда и медалька «здесь всё твоё».
+            // гнезда и медалька «здесь всё твоё» — на месте полки и билета.
             const slot = cats.find(c => c.key === key);
-            out += `<g class="pr-shelf-done" transform="translate(${mcx - 34},${gy - 40})">` +
-                   PRIDE_UI.cell(68, PRIDE_UI.ghost(slot.shape, 68), '') + PRIDE_UI.check(62, 6, 12) + '</g>';
+            out += `<g class="pr-shelf-done" transform="translate(${(mcx - 40).toFixed(1)},${(by - 6).toFixed(1)})">` +
+                   PRIDE_UI.cell(80, PRIDE_UI.ghost(slot.shape, 80), '') + PRIDE_UI.check(74, 6, 13) + '</g>';
             return out;
         }
         const cn = Math.min(items.length, cols);
         const rowW = cn * s + (cn - 1) * gx;
-        const x0 = P.x + (P.w - rowW) / 2;
+        const x0 = P.x + (W - rowW) / 2;
         items.forEach((it, i) => {
             const r = Math.floor(i / cols), c = i % cols;
-            const x = x0 + c * (s + gx), y = gy + r * (s + 18);
+            const x = x0 + c * (s + gx), y = gy + r * (s + 16);
             const on = it.id === this.trySel;
             const price = it.price.pride_kiss;
             const ip = s * 0.2;

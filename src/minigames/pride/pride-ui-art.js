@@ -126,20 +126,41 @@ const PRIDE_UI = {
     },
 
     // ---------- ОКНО ПОКУПОК ----------
+    // Фон окна во весь экран — тёмный орех с полосой тех же обоев, что в
+    // гримёрке, едва заметной: окно читается её продолжением (шкатулкой
+    // гримёрки), а не чужой панелью. Края уходят под рамку.
     panel(x, y, w, h) {
-        const D = PALETTE.dressing;
-        return `<rect class="pr-store-back" x="${x}" y="${y}" width="${w}" height="${h}" rx="24" fill="url(#pru-panel)"
-                      stroke="url(#pru-brass)" stroke-width="3"/>
-            <rect x="${x + 7}" y="${y + 7}" width="${w - 14}" height="${h - 14}" rx="18" fill="none"
-                  stroke="${D.brass[500]}" stroke-width="${STROKE.hairline}" opacity="0.6"/>`;
+        const D = PALETTE.dressing, f = this.f;
+        let st = '';
+        for (let sx = x - 6; sx < x + w; sx += 34) st += `<rect x="${f(sx)}" y="${y}" width="14" height="${h}"/>`;
+        return `<rect class="pr-store-back" x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#pru-panel)"/>
+            <g fill="${D.paper[100]}" opacity="0.035">${st}</g>`;
     },
-    close(cx, cy, r) {
-        const D = PALETTE.dressing;
+    // «Назад» — изогнутая стрелка в латунной кнопке. Не крестик: крестик
+    // рамки (выход из игры) висит над правым углом, два крестика рядом —
+    // промах, который выбрасывает из тщеславия целиком.
+    back(cx, cy, r) {
+        const D = PALETTE.dressing, k = r / 22;
         return `<g class="pr-store-close" transform="translate(${cx},${cy})">
-            <circle r="${r + 8}" fill="transparent"/>
+            <circle r="${r + 10}" fill="transparent"/>
             <circle r="${r}" fill="url(#pru-pad)" stroke="url(#pru-brass)" stroke-width="2.4"/>
-            <path d="M${-r * 0.36} ${-r * 0.36} L${r * 0.36} ${r * 0.36} M${r * 0.36} ${-r * 0.36} L${-r * 0.36} ${r * 0.36}"
-                  stroke="${D.brass[100]}" stroke-width="3" stroke-linecap="round"/></g>`;
+            <g transform="scale(${k.toFixed(3)})" fill="none" stroke="${D.brass[100]}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 7 C9 -2 2 -6 -6 -6 H-11"/><path d="M-5 -12 L-11 -6 L-5 0"/></g></g>`;
+    },
+    // Гнездо в колонке магазина — та же ячейка, что в гримёрке (одна вещь —
+    // одна картинка): тёмная подушка в латунной оправе, силуэт гнезда.
+    // Выбранное выдвинуто вправо и горит бархатом — как вынутый ящик.
+    catCell(key, x, y, w, h, shape, on) {
+        const D = PALETTE.dressing, f = this.f, dx = on ? 8 : 0, p = Math.min(w, h) * 0.24;
+        return `<g class="pr-hanger${on ? ' on' : ''}" data-cat="${key}">
+            <rect x="${f(x - 6)}" y="${f(y - 4)}" width="${f(w + 20)}" height="${f(h + 8)}" fill="transparent"/>
+            <rect x="${f(x + dx)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="${f(Math.min(w, h) * 0.22)}"
+                  fill="${on ? 'url(#pru-velvet)' : 'url(#pru-pad)'}" stroke="${on ? D.bulb.body : 'url(#pru-brass)'}" stroke-width="${on ? 3 : 2}"/>
+            <rect x="${f(x + dx + 4)}" y="${f(y + 4)}" width="${f(w - 8)}" height="${f(h - 8)}" rx="${f(Math.min(w, h) * 0.16)}" fill="none"
+                  stroke="${D.brass[500]}" stroke-width="${STROKE.hairline}" opacity="0.6"/>
+            <g class="pr-fit" data-box="${f(x + dx + p)},${f(y + p)},${f(w - p * 2)},${f(h - p * 2)}" fill="none"
+               stroke="${on ? D.bulb.body : D.brass[300]}"><path d="${shape}" vector-effect="non-scaling-stroke" stroke-width="2"
+               stroke-linejoin="round" stroke-linecap="round"/></g></g>`;
     },
 
     // Вкладка-табличка. Активная обведена горящими лампами, как зеркало
@@ -190,8 +211,8 @@ const PRIDE_UI = {
         const rich = state === 'rich', done = state === 'done';
         const face = done
             ? this.check(x + w / 2, y + h / 2, h * 0.3)
-            : this.lips(x + stub / 2, y + h / 2, 0.9) +
-              `<text x="${f(x + stub + (w - stub) / 2)}" y="${f(y + h / 2 + 7)}" text-anchor="middle" font-size="20" font-weight="800"
+            : this.lips(x + stub / 2, y + h / 2, h / 54) +
+              `<text x="${f(x + stub + (w - stub) / 2)}" y="${f(y + h / 2 + h * 0.15)}" text-anchor="middle" font-size="${f(h * 0.42)}" font-weight="800"
                      fill="${rich ? D.walnut[900] : D.walnut[500]}" style="font-variant-numeric:tabular-nums">${price}</text>`;
         return `<g class="${cls || 'pr-ticket'}${rich ? ' rich' : ''}" opacity="${rich || done ? 1 : 0.62}">
             <path d="${d}" fill="${done ? 'none' : 'url(#pru-ticket)'}" stroke="${done ? D.brass[500] : D.brass[700]}"
@@ -201,9 +222,9 @@ const PRIDE_UI = {
     },
 
     // Ступени — шесть лампочек: купленные горят.
-    pips(x, y, n, lvl, step) {
+    pips(x, y, n, lvl, step, r) {
         let s = '';
-        for (let i = 0; i < n; i++) s += this.bulb(x + i * step, y, 7, i < lvl);
+        for (let i = 0; i < n; i++) s += this.bulb(x + i * step, y, r || 7, i < lvl);
         return s;
     },
 
@@ -280,22 +301,6 @@ const PRIDE_UI = {
             <path d="M${x} ${y - 7} V${y} H${x + 6}"/></g>`;
     },
 
-    // ---------- КАТЕГОРИИ МАГАЗИНА: ПЛЕЧИКИ НА ШТАНГЕ ----------
-    // Выбранные опущены ниже соседей и горят бархатом.
-    hanger(key, cx, top, w, h, shape, on) {
-        const D = PALETTE.dressing, f = this.f, dy = on ? 7 : 0;
-        return `<g class="pr-hanger${on ? ' on' : ''}" data-cat="${key}">
-            <rect x="${f(cx - w / 2)}" y="${top - 12}" width="${w}" height="${h + 20}" fill="transparent"/>
-            <path d="M${cx} ${top - 9} q0 -5 4 -5" fill="none" stroke="${D.brass[300]}" stroke-width="1.6" stroke-linecap="round"/>
-            <path d="M${f(cx - w / 2 + 2)} ${top + 6 + dy} L${cx} ${top - 9 + dy * 0.3} L${f(cx + w / 2 - 2)} ${top + 6 + dy}"
-                  fill="none" stroke="url(#pru-brass)" stroke-width="2.2" stroke-linejoin="round"/>
-            <rect x="${f(cx - w / 2)}" y="${top + 6 + dy}" width="${w}" height="${h}" rx="9"
-                  fill="${on ? 'url(#pru-velvet)' : 'url(#pru-pad)'}" stroke="${on ? D.brass[100] : D.brass[700]}" stroke-width="${on ? 2.4 : 1.4}"/>
-            <g class="pr-fit" data-box="${f(cx - w * 0.3)},${f(top + 6 + dy + h * 0.2)},${f(w * 0.6)},${f(h * 0.6)}" fill="none"
-               stroke="${on ? D.bulb.body : D.brass[300]}"><path d="${shape}" vector-effect="non-scaling-stroke" stroke-width="1.8"
-               stroke-linejoin="round" stroke-linecap="round"/></g></g>`;
-    },
-
     // Зеркало примерки: овал в эмалевой раме, лампы по верхней дуге.
     tryMirror(cx, cy, rx, ry) {
         const D = PALETTE.dressing, f = this.f;
@@ -321,18 +326,18 @@ const PRIDE_UI = {
     // Вещь в магазине: подушечка с бархатом и бирка на нитке с ценой.
     itemCell(x, y, s, on, rich, price) {
         const D = PALETTE.dressing, f = this.f;
-        const tw = 58, th = 22, tx = x + s - tw + 6, ty = y - 8;
+        const k = s / 84, tw = 58 * k, th = 22 * k, tx = x + s - tw + 6, ty = y - 8 * k;
         return `<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="16" fill="url(#pru-pad)"
                       stroke="${on ? D.bulb.body : D.brass[700]}" stroke-width="${on ? 3 : 1.5}"/>
-            <ellipse cx="${f(x + s / 2)}" cy="${f(y + s - 18)}" rx="${f(s * 0.34)}" ry="6" fill="${D.velvet[500]}" opacity="0.8"/>
+            <ellipse cx="${f(x + s / 2)}" cy="${f(y + s * 0.8)}" rx="${f(s * 0.34)}" ry="${f(s * 0.07)}" fill="${D.velvet[500]}" opacity="0.8"/>
             <path d="M${f(x + s - 16)} ${f(y + 14)} Q${f(x + s - 22)} ${f(y + 2)} ${f(tx + 6)} ${f(ty + th / 2)}" fill="none"
                   stroke="${D.brass[300]}" stroke-width="1.2"/>
             <g opacity="${rich ? 1 : 0.6}">
             <path d="M${f(tx)} ${f(ty + th / 2)} L${f(tx + 9)} ${ty} H${f(tx + tw)} V${f(ty + th)} H${f(tx + 9)} Z" fill="url(#pru-ticket)"
                   stroke="${D.brass[700]}" stroke-width="${STROKE.hairline}"/>
             <circle cx="${f(tx + 8)}" cy="${f(ty + th / 2)}" r="2" fill="${D.walnut[700]}"/>
-            ${this.lips(tx + 19, ty + th / 2, 0.5)}
-            <text x="${f(tx + tw - 5)}" y="${f(ty + th / 2 + 4.6)}" text-anchor="end" font-size="13" font-weight="800"
+            ${this.lips(tx + 19 * k, ty + th / 2, 0.5 * k)}
+            <text x="${f(tx + tw - 5 * k)}" y="${f(ty + th / 2 + 4.6 * k)}" text-anchor="end" font-size="${f(13 * k)}" font-weight="800"
                   fill="${D.walnut[900]}" style="font-variant-numeric:tabular-nums">${price}</text></g>`;
     }
 };
