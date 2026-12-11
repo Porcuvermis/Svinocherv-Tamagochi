@@ -124,8 +124,15 @@ Object.assign(PrideMinigame, {
         const w = cs + pad * 2, h = rowsN * cs + (rowsN - 1) * gap + pad * 2;
         const x = L.colX - 10 - w;
         const ci = PRIDE_WARDROBE.slots.indexOf(slot);
+        // Встаёт на высоте ячейки; не помещается ниже — растёт ВВЕРХ от её
+        // низа. Низ ограничен кнопкой выхода, если список над ней по
+        // ширине: у нижних гнёзд список ложился на табличку (ревизия 11.12).
+        const startTop = L.startY - L.startH / 2 - 12;
+        const overStart = x < L.startX + L.startW / 2 + 6;
+        const bottomMax = overStart ? startTop : V.y1 - 20;
         let y = L.rows[ci];
-        y = Math.max(V.y0 + 20, Math.min(y, V.y1 - 20 - h));
+        if (y + h > bottomMax) y = L.rows[ci] + L.cell - h;
+        y = Math.max(V.y0 + 20, Math.min(y, bottomMax - h));
         let out = `<rect class="pr-store-back" x="${V.x0}" y="${V.y0}" width="${V.x1 - V.x0}" height="${V.y1 - V.y0}"
                          fill="${D.shade[900]}" fill-opacity="0.35"/>
             <rect x="${x}" y="${y.toFixed(1)}" width="${w}" height="${h}" rx="16" fill="url(#pru-panel)"
@@ -190,13 +197,30 @@ Object.assign(PrideMinigame, {
         this.trySel = null;
         this.renderStore();
         this.renderHud();      // свой кошелёк у окна — плашка гримёрки прячется
+        this.roomSleep(true);
+    },
+
+    // ---------- ГРИМЁРКА СПИТ ПОД ОКНОМ ----------
+    // Окно покупок непрозрачно и во весь экран: под ним гримёрку не видно,
+    // но она продолжала жить — червь дышал и моргал (полная сборка тела на
+    // кадр), свет пересчитывался от наклона, композитор сводил холст света и
+    // сцену. Пока окно открыто — червь на паузе, а слои гримёрки не рисуются
+    // вовсе (visibility: раскладка и габариты остаются, покраски нет).
+    roomSleep(on) {
+        if (this.wormHandle && this.wormHandle.setPaused) this.wormHandle.setPaused(!!on);
+        ['pr-room-lit', 'pr-svg', 'pr-worm'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.style.visibility = on ? 'hidden' : '';
+        });
     },
 
     closeStore() {
+        const was = this.storeOpen;
         this.storeOpen = false;
         this.openSlot = null;
         this.trySel = null;
         this.previewDestroy();
+        if (was) this.roomSleep(false);
         if (this.storeEl) this.storeEl.innerHTML = '';
         if (this.hudEl) this.renderHud();
     },
@@ -415,7 +439,6 @@ Object.assign(PrideMinigame, {
             this.preview.setLivePose(PRIDE_FACE);
             const pos = this.wormHandle.getPosition();
             this.preview.setPosition(pos.x, pos.y);
-            if (this.wormHandle.setPaused) this.wormHandle.setPaused(true);
             host.style.transition = 'none';
         } else {
             this.preview.update(model);
@@ -446,7 +469,6 @@ Object.assign(PrideMinigame, {
         if (this.preview) {
             this.preview.destroy();
             this.preview = null;
-            if (this.wormHandle && this.wormHandle.setPaused) this.wormHandle.setPaused(false);
         }
         const clip = document.getElementById('pr-preview');
         if (clip) clip.remove();
@@ -470,6 +492,7 @@ Object.assign(PrideMinigame, {
         const answer = Backend.buyWardrobe(item.id);
         if (!answer.ok) { this.deny('.pr-buy-wear'); return; }
         Backend.wearCosmetic(item.slot, item.id);
+        this.buzzResult(true);
         this.trySel = null;
         this.refreshWorm();
         this.renderStore();
@@ -484,6 +507,7 @@ Object.assign(PrideMinigame, {
     buyBoost(key) {
         const answer = Backend.buyUpgrade(key, 'pride');
         if (!answer.ok) { this.deny(`.pr-boost[data-boost="${key}"] .pr-ticket`); return; }
+        this.buzzResult(true);
         this.resetRun();          // числа следующего выхода изменились
         this.renderAll();
     },
@@ -522,9 +546,22 @@ Object.assign(PrideMinigame, {
         }
     },
 
+    // ---------- ОТДАЧА В ПАЛЕЦ ----------
+    // Как у магазинов лени и кухни: щелчок на нажатие, «успех» на покупку,
+    // «ошибка» на отказ. Без неё кнопки гримёрки были немыми на фоне
+    // соседних грехов (ревизия 11.12).
+    buzz(kind) {
+        if (typeof Haptics !== 'undefined') Haptics.impact(kind || 'light');
+    },
+    buzzResult(ok) {
+        if (typeof Haptics === 'undefined') return;
+        if (ok) Haptics.notify('success'); else Haptics.notify('error', true);
+    },
+
     // Отказ — там же, где нажали: вещь дёргается и остаётся тусклой. Текста
     // «не хватает» нет и быть не может (инвариант 9).
     deny(selector) {
+        this.buzzResult(false);
         const el = this.screenElement.querySelector(selector);
         if (!el) return;
         el.classList.remove('pr-deny');

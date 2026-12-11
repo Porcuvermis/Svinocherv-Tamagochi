@@ -146,7 +146,7 @@ Object.assign(PrideMinigame, {
         return T.live ? { x: T.x, y: T.y } : { x: 0, y: 0 };
     },
     litStep(now) {
-        if (!this.lit || !this.lit.alive || this.phase !== 'wardrobe' || this._pieces) return;
+        if (!this.lit || !this.lit.alive || this.phase !== 'wardrobe' || this._pieces || this.storeOpen) return;
         const S = this._litT, want = this.litTilt();
         S.x += (want.x - S.x) * 0.15; S.y += (want.y - S.y) * 0.15;
         if (Math.abs(S.x - S.lx) > this.TILT_DEAD || Math.abs(S.y - S.ly) > this.TILT_DEAD) { S.lx = S.x; S.ly = S.y; }

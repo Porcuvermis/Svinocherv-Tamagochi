@@ -194,14 +194,17 @@ Object.assign(PrideMinigame, {
         return null;
     },
 
-    // Зона целиком в кадре: половина зоны за краем экрана — это половина
-    // зоны, по которой нельзя попасть.
+    // Зона в кадре: половина зоны за краем экрана — это половина зоны, по
+    // которой нельзя попасть. Край — НУТРО рамки, а не холста: фотоаппараты
+    // заходят на сцену, и зона у края толпы вставала серединой под них —
+    // пропущенная зона рвёт серию не по вине игрока (ревизия 11.12). Под
+    // рамку может уйти только кромка зоны, кольцо-таймер всегда видно.
     clampSpot(x, y) {
-        const r = this.params.radius, S = this.safe;
+        const r = this.params.radius, V = this.vis(), m = r * 0.6;
         return {
-            x: Math.max(S.x0 + r, Math.min(S.x1 - r, x)),
-            y: Math.max(Math.max(S.y0 + r, PRIDE_ART.HORIZON - r * 0.2),
-                        Math.min(S.y1 - r, y))
+            x: Math.max(V.x0 + m, Math.min(V.x1 - m, x)),
+            y: Math.max(Math.max(V.y0 + m, PRIDE_ART.HORIZON - r * 0.2),
+                        Math.min(V.y1 - m, y))
         };
     },
 
@@ -256,10 +259,10 @@ Object.assign(PrideMinigame, {
         // невозможны.
         if (this.openSlot) {
             const pick = hit('.pr-slot-item');
-            if (pick) { this.pickSlotItem(pick.dataset.slotItem); return; }
+            if (pick) { this.buzz(); this.pickSlotItem(pick.dataset.slotItem); return; }
             // Тап по другой ячейке — её список; по той же или мимо — закрыть.
             const slot = hit('.pr-slot');
-            if (slot && slot.dataset.slot !== this.openSlot) { this.tapSlot(slot.dataset.slot); return; }
+            if (slot && slot.dataset.slot !== this.openSlot) { this.buzz(); this.tapSlot(slot.dataset.slot); return; }
             this.openSlot = null;
             this.renderUI();
             this.renderStore();
@@ -269,13 +272,13 @@ Object.assign(PrideMinigame, {
         // Окно покупок съедает ввод целиком: под ним гримёрка, и тап мимо
         // кнопки не должен улетать в неё.
         if (this.storeOpen) {
-            if (hit('.pr-store-close')) { this.closeStore(); return; }
+            if (hit('.pr-store-close')) { this.buzz(); this.closeStore(); return; }
             const tab = hit('.pr-tab');
-            if (tab) { this.storeTab = tab.dataset.tab === 'boost' ? 'boost' : 'wear'; this.trySel = null; this.renderStore(); return; }
+            if (tab) { this.buzz(); this.storeTab = tab.dataset.tab === 'boost' ? 'boost' : 'wear'; this.trySel = null; this.renderStore(); return; }
             const cat = hit('.pr-hanger');
-            if (cat) { this.storeTab = cat.dataset.cat; this.wearCat = cat.dataset.cat; this.trySel = null; this.renderStore(); return; }
+            if (cat) { this.buzz(); this.storeTab = cat.dataset.cat; this.wearCat = cat.dataset.cat; this.trySel = null; this.renderStore(); return; }
             const item = hit('.pr-item');
-            if (item) { this.tryOn(item.dataset.item); return; }
+            if (item) { this.buzz(); this.tryOn(item.dataset.item); return; }
             if (hit('.pr-buy-wear')) { this.buySelected(); return; }
             const boost = hit('.pr-boost');
             if (boost) { this.buyBoost(boost.dataset.boost); return; }
@@ -284,10 +287,10 @@ Object.assign(PrideMinigame, {
 
         if (this.phase === 'wardrobe') {
             const slot = hit('.pr-slot');
-            if (slot) { this.tapSlot(slot.dataset.slot); return; }
-            if (hit('#pr-start-btn')) { this.startShow(); return; }
+            if (slot) { this.buzz(); this.tapSlot(slot.dataset.slot); return; }
+            if (hit('#pr-start-btn')) { this.buzz('medium'); this.startShow(); return; }
             // Червь, зеркало, шкаф — одна зона: окно покупок.
-            if (hit('.pr-open-store')) { this.openStore(); return; }
+            if (hit('.pr-open-store')) { this.buzz(); this.openStore(); return; }
             return;
         }
         if (this.phase !== 'run') return;
@@ -450,7 +453,11 @@ Object.assign(PrideMinigame, {
         const wallet = GameState.currency('pride_kiss');
         // Строка счёта — от ВИДИМОГО верха, а не от верха холста: иначе на
         // телефоне, где холст обрезан, цифры уезжают под край окна.
-        const x = this.safe.x0 + 16, y = this.safe.y0 + 34;
+        // От видимого НУТРА рамки, а не от края холста: фотоаппараты рамки
+        // заходят на сцену, и множитель справа уезжал под них целиком —
+        // главная цифра выхода, которую игрок теряет за одну ошибку
+        // (ревизия 11.12).
+        const V = this.vis(), x = V.x0 + 6, y = V.y0 + 30;
         // В гримёрке кошелёк — латунная плашка той же комнаты, что ячейки и
         // табличка выхода; на дорожке — значок и число, лёгкие поверх толпы.
         // На переезде и отсчёте кошелька нет вовсе: плашка гримёрки висела
@@ -479,7 +486,7 @@ Object.assign(PrideMinigame, {
                 ? `<text x="${px}" y="${y}" font-size="22" fill="${C.flash[500]}"
                          font-weight="700" opacity="${this.phase === 'done' ? 1 : 0.85}">+${gain}</text>`
                 : '') +
-            this.multBadge(this.safe.x1 - 18, y - 4);
+            this.multBadge(V.x1 - 4, y - 4);
     },
 
     // ---------- МНОЖИТЕЛЬ НА ЭКРАНЕ ----------
