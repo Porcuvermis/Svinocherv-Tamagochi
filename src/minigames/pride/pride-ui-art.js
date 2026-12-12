@@ -64,8 +64,8 @@ const PRIDE_UI = {
     },
 
     // ---------- ЯЧЕЙКА НАРЯДА ----------
-    // Бархатная подушечка в латунной оправе, как у шкатулки. Пустая — силуэт
-    // гнезда пунктиром; надетая — сама вещь. open — список этой ячейки
+    // Бархатная подушечка в латунной оправе, как у шкатулки. Пустая — значок
+    // гнезда, приглушённый (ghost); надетая — сама вещь. open — список этой ячейки
     // раскрыт: оправа горит.
     cell(s, inner, state) {
         const D = PALETTE.dressing, f = this.f;
@@ -78,17 +78,44 @@ const PRIDE_UI = {
                   fill="${D.ivory[300]}" opacity="0.12"/>
             ${inner}`;
     },
-    // Силуэт гнезда пунктиром — по сетке 24×24 из PRIDE_WARDROBE.slots.
-    // Вписывается по НАСТОЯЩЕМУ габариту силуэта (pr-fit, как вещи): силуэты
-    // на сетке 24×24 разные по размеру — сигара занимала треть клетки и
-    // сидела внизу, пиджак — всю. Линия одной толщины при любом масштабе
-    // (non-scaling-stroke): иначе мелкий силуэт рисовался толстым, крупный —
-    // тонким (ревизия 11.12).
+    // ---------- НАБОР ЗНАЧКОВ ----------
+    // Все значки окна и гримёрки — ОДИН набор (ревизия 12.12): сетка 24×24,
+    // рабочее поле 3…21, середина зрительной массы в точке 12,12, только
+    // линия одной толщины ICON_W, скругления на стыках и концах. Значки
+    // гнёзд лежат в PRIDE_WARDROBE.slots[].shape (данные), остальные — здесь.
+    //
+    // Ставятся ПО СЕТКЕ, с одним масштабом на размер значка, а не вписываются
+    // по габариту: по габариту широкие (очки, бабочка) выходили вдвое мельче
+    // высоких (пиджак, носок), и набор рассыпался. Толщина линии растёт
+    // вместе со значком — вес линии к размеру один на всех размерах.
+    ICON_W: 1.8,
+    ICONS: {
+        // звезда в лучах — прокачка шоу (звезда заливается латунью)
+        star: 'M12 4.9L14.3 9.6L19.5 10.3L15.7 13.9L16.6 19.1L12 16.6L7.4 19.1L8.3 13.9L4.5 10.3L9.7 9.6Z',
+        // плечики — магазин одежды
+        hanger: 'M12 10.4V9.6A1.9 1.9 0 1 0 10.1 7.7 M12 10.4L3.6 16.6Q2.9 17.7 4.1 17.9H19.9Q21.1 17.7 20.4 16.6Z',
+        // зона шире — массовка
+        wider: 'M12 9A3 3 0 1 1 12 15A3 3 0 1 1 12 9Z M3.4 12H7.6M5.6 9.8L3.4 12L5.6 14.2 M20.6 12H16.4M18.4 9.8L20.6 12L18.4 14.2',
+        // множитель — машина
+        mult: 'M12 3.5A8.5 8.5 0 1 1 12 20.5A8.5 8.5 0 1 1 12 3.5Z M8.9 8.9L15.1 15.1M15.1 8.9L8.9 15.1',
+        // время зоны — дорожка
+        clock: 'M12 3.5A8.5 8.5 0 1 1 12 20.5A8.5 8.5 0 1 1 12 3.5Z M12 7.4V12L15.1 14',
+        // назад — стрелка с изгибом
+        back: 'M9 6 L4 11 L9 16 M4.6 11 H14.4 Q20 11 20 16.6 V18'
+    },
+    // d — путь на сетке 24×24, (cx, cy) — центр, size — сторона сетки.
+    // o: { color, fill, opacity, w (толщина в единицах сетки), extra }.
+    icon(d, cx, cy, size, o) {
+        const O = o || {}, k = size / 24, f = this.f;
+        return `<g transform="translate(${f(cx - 12 * k)},${f(cy - 12 * k)}) scale(${k.toFixed(4)})"
+                   fill="${O.fill || 'none'}" stroke="${O.color || PALETTE.dressing.brass[300]}" stroke-width="${O.w || this.ICON_W}"
+                   stroke-linecap="round" stroke-linejoin="round"${O.opacity != null ? ` opacity="${O.opacity}"` : ''}>
+                   <path d="${d}"/>${O.extra || ''}</g>`;
+    },
+    // Пустое гнездо — тот же значок, приглушённый. Не пунктир: на малом
+    // размере пунктир рябил и читался сломанным (ревизия 12.12).
     ghost(shape, s) {
-        const D = PALETTE.dressing, p = s * 0.25;
-        return `<g class="pr-fit" data-box="${this.f(p)},${this.f(p)},${this.f(s - p * 2)},${this.f(s - p * 2)}" fill="none"
-                   stroke="${D.brass[300]}" opacity="0.85"><path d="${shape}" vector-effect="non-scaling-stroke"
-                   stroke-width="1.8" stroke-dasharray="3.2 2.4" stroke-linejoin="round" stroke-linecap="round"/></g>`;
+        return this.icon(shape, s / 2, s / 2, s * 0.6, { color: PALETTE.dressing.brass[300], opacity: 0.55 });
     },
     // Галочка «надето»: латунная медалька в углу.
     check(x, y, r) {
@@ -97,12 +124,12 @@ const PRIDE_UI = {
             <path d="M${f(x - r * 0.45)} ${f(y)} l${f(r * 0.32)} ${f(r * 0.34)} l${f(r * 0.6)} ${f(-r * 0.66)}" fill="none"
                   stroke="${D.walnut[900]}" stroke-width="${f(r * 0.28)}" stroke-linecap="round" stroke-linejoin="round"/>`;
     },
-    // «Ничего»: пустое гнездо, перечёркнутое.
+    // «Ничего»: пустое гнездо, перечёркнутое — черта той же толщины, что
+    // линии значка, по диагонали его рабочего поля.
     nothing(shape, s) {
-        const D = PALETTE.dressing, f = this.f;
-        return this.ghost(shape, s) +
-            `<path d="M${f(s * 0.24)} ${f(s * 0.76)} L${f(s * 0.76)} ${f(s * 0.24)}" stroke="${D.brass[300]}" stroke-width="2.4"
-                   stroke-linecap="round" opacity="0.8"/>`;
+        const D = PALETTE.dressing;
+        return this.icon(shape, s / 2, s / 2, s * 0.6, { color: D.brass[300], opacity: 0.45 }) +
+               this.icon('M4.5 19.5L19.5 4.5', s / 2, s / 2, s * 0.6, { color: D.brass[100], opacity: 0.9 });
     },
 
     // ---------- КНОПКА ВЫХОДА ----------
@@ -140,27 +167,24 @@ const PRIDE_UI = {
     // рамки (выход из игры) висит над правым углом, два крестика рядом —
     // промах, который выбрасывает из тщеславия целиком.
     back(cx, cy, r) {
-        const D = PALETTE.dressing, k = r / 22;
+        const D = PALETTE.dressing;
         return `<g class="pr-store-close" transform="translate(${cx},${cy})">
             <circle r="${r + 10}" fill="transparent"/>
             <circle r="${r}" fill="url(#pru-pad)" stroke="url(#pru-brass)" stroke-width="2.4"/>
-            <g transform="scale(${k.toFixed(3)})" fill="none" stroke="${D.brass[100]}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M9 7 C9 -2 2 -6 -6 -6 H-11"/><path d="M-5 -12 L-11 -6 L-5 0"/></g></g>`;
+            ${this.icon(this.ICONS.back, 0, 0, r * 1.25, { color: D.brass[100], w: 2.1 })}</g>`;
     },
     // Гнездо в колонке магазина — та же ячейка, что в гримёрке (одна вещь —
     // одна картинка): тёмная подушка в латунной оправе, силуэт гнезда.
     // Выбранное выдвинуто вправо и горит бархатом — как вынутый ящик.
     catCell(key, x, y, w, h, shape, on) {
-        const D = PALETTE.dressing, f = this.f, dx = on ? 8 : 0, p = Math.min(w, h) * 0.24;
+        const D = PALETTE.dressing, f = this.f, dx = on ? 8 : 0;
         return `<g class="pr-hanger${on ? ' on' : ''}" data-cat="${key}">
             <rect x="${f(x - 6)}" y="${f(y - 4)}" width="${f(w + 20)}" height="${f(h + 8)}" fill="transparent"/>
             <rect x="${f(x + dx)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="${f(Math.min(w, h) * 0.22)}"
                   fill="${on ? 'url(#pru-velvet)' : 'url(#pru-pad)'}" stroke="${on ? D.bulb.body : 'url(#pru-brass)'}" stroke-width="${on ? 3 : 2}"/>
             <rect x="${f(x + dx + 4)}" y="${f(y + 4)}" width="${f(w - 8)}" height="${f(h - 8)}" rx="${f(Math.min(w, h) * 0.16)}" fill="none"
                   stroke="${D.brass[500]}" stroke-width="${STROKE.hairline}" opacity="0.6"/>
-            <g class="pr-fit" data-box="${f(x + dx + p)},${f(y + p)},${f(w - p * 2)},${f(h - p * 2)}" fill="none"
-               stroke="${on ? D.bulb.body : D.brass[300]}"><path d="${shape}" vector-effect="non-scaling-stroke" stroke-width="2"
-               stroke-linejoin="round" stroke-linecap="round"/></g></g>`;
+            ${this.icon(shape, x + dx + w / 2, y + h / 2, Math.min(w, h) * 0.6, { color: on ? D.bulb.body : D.brass[300] })}</g>`;
     },
 
     // Вкладка-табличка. Активная обведена горящими лампами, как зеркало
@@ -180,25 +204,21 @@ const PRIDE_UI = {
                   stroke="${D.brass[500]}" stroke-width="${STROKE.hairline}" opacity="${on ? 0.7 : 0.35}"/>
             <g opacity="${on ? 1 : 0.55}">${icon}</g>${bulbs}</g>`;
     },
-    // Звезда в лучах прожектора — прокачка шоу.
+    // Звезда в лучах — прокачка шоу. Лучи короткие, вокруг звезды: длинные
+    // лучи от звезды вниз читались крышей палатки (ревизия 11.12).
     icoStar(cx, cy) {
         const D = PALETTE.dressing;
-        // Лучи — короткие, вокруг звезды: длинные лучи от звезды вниз
-        // читались крышей палатки (ревизия 11.12).
         let rays = '';
         [-150, -110, -70, -30, 30, 70, 110, 150].forEach((a, i) => {
-            const r = a * Math.PI / 180, r0 = 21, r1 = i % 2 ? 27 : 31;
-            rays += `M${(cx + Math.sin(r) * r0).toFixed(1)} ${(cy + 2 - Math.cos(r) * r0).toFixed(1)} L${(cx + Math.sin(r) * r1).toFixed(1)} ${(cy + 2 - Math.cos(r) * r1).toFixed(1)} `;
+            const r = a * Math.PI / 180, r0 = 9.8, r1 = i % 2 ? 11.4 : 12.4;
+            rays += `M${(12 + Math.sin(r) * r0).toFixed(2)} ${(12.4 - Math.cos(r) * r0).toFixed(2)}L${(12 + Math.sin(r) * r1).toFixed(2)} ${(12.4 - Math.cos(r) * r1).toFixed(2)}`;
         });
-        return `<path d="${rays}" stroke="${D.bulb.body}" stroke-width="2.4" stroke-linecap="round" opacity="0.85"/>
-            <path d="M${cx} ${cy - 17} l5.1 10.4 11.4 1.7 -8.3 8 2 11.3 -10.2 -5.4 -10.2 5.4 2 -11.3 -8.3 -8 11.4 -1.7 Z"
-                  fill="url(#pru-brass)" stroke="${D.brass[900]}" stroke-width="${STROKE.hairline}" stroke-linejoin="round"/>`;
+        return this.icon(rays, cx, cy, 52, { color: D.bulb.body, w: 1.1, opacity: 0.9 }) +
+               this.icon(this.ICONS.star, cx, cy, 44, { color: D.brass[900], fill: 'url(#pru-brass)', w: 0.7 });
     },
     // Плечики — магазин одежды.
     icoHanger(cx, cy) {
-        const D = PALETTE.dressing;
-        return `<path d="M${cx} ${cy - 6} q0 -9 7 -9 q7 0 7 7 q0 5 -7 7.5 L${cx - 26} ${cy + 13} q-4 3 0 4 H${cx + 26} q4 -1 0 -4 L${cx} ${cy - 1}"
-                      fill="none" stroke="url(#pru-brass)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+        return this.icon(this.ICONS.hanger, cx, cy, 46, { color: PALETTE.dressing.brass[300] });
     },
 
     // Билет: кнопка покупки. Цена — цифрами, корешок — с поцелуем. Не хватает
@@ -212,7 +232,7 @@ const PRIDE_UI = {
         const face = done
             ? this.check(x + w / 2, y + h / 2, h * 0.3)
             : this.lips(x + stub / 2, y + h / 2, h / 54) +
-              `<text x="${f(x + stub + (w - stub) / 2)}" y="${f(y + h / 2 + h * 0.15)}" text-anchor="middle" font-size="${f(h * 0.42)}" font-weight="800"
+              `<text class="pr-ink" x="${f(x + stub + (w - stub) / 2)}" y="${f(y + h / 2 + h * 0.15)}" text-anchor="middle" font-size="${f(h * 0.42)}" font-weight="800"
                      fill="${rich ? D.walnut[900] : D.walnut[500]}" style="font-variant-numeric:tabular-nums">${price}</text>`;
         return `<g class="${cls || 'pr-ticket'}${rich ? ' rich' : ''}" opacity="${rich || done ? 1 : 0.62}">
             <path d="${d}" fill="${done ? 'none' : 'url(#pru-ticket)'}" stroke="${done ? D.brass[500] : D.brass[700]}"
@@ -292,13 +312,8 @@ const PRIDE_UI = {
     },
     // Значки того, что меняет линия: шире зона, выше множитель, дольше висит.
     effectIcon(key, x, y) {
-        const D = PALETTE.dressing, c = D.ivory[500];
-        if (key === 'crowd') return `<g fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="${x}" cy="${y}" r="6"/><path d="M${x - 15} ${y} h5 M${x - 15} ${y} l3 -3 M${x - 15} ${y} l3 3 M${x + 15} ${y} h-5 M${x + 15} ${y} l-3 -3 M${x + 15} ${y} l-3 3"/></g>`;
-        if (key === 'car') return `<g fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round">
-            <circle cx="${x}" cy="${y}" r="11"/><path d="M${x - 5} ${y - 5} l10 10 M${x + 5} ${y - 5} l-10 10"/></g>`;
-        return `<g fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"><circle cx="${x}" cy="${y}" r="11"/>
-            <path d="M${x} ${y - 7} V${y} H${x + 6}"/></g>`;
+        const d = { crowd: this.ICONS.wider, car: this.ICONS.mult }[key] || this.ICONS.clock;
+        return this.icon(d, x, y, 28, { color: PALETTE.dressing.ivory[500] });
     },
 
     // Зеркало примерки: овал в эмалевой раме, лампы по верхней дуге.
@@ -332,13 +347,12 @@ const PRIDE_UI = {
             <ellipse cx="${f(x + s / 2)}" cy="${f(y + s * 0.8)}" rx="${f(s * 0.34)}" ry="${f(s * 0.07)}" fill="${D.velvet[500]}" opacity="0.8"/>
             <path d="M${f(x + s - 16)} ${f(y + 14)} Q${f(x + s - 22)} ${f(y + 2)} ${f(tx + 6)} ${f(ty + th / 2)}" fill="none"
                   stroke="${D.brass[300]}" stroke-width="1.2"/>
-            <g opacity="${rich ? 1 : 0.6}">
-            <path d="M${f(tx)} ${f(ty + th / 2)} L${f(tx + 9)} ${ty} H${f(tx + tw)} V${f(ty + th)} H${f(tx + 9)} Z" fill="url(#pru-ticket)"
+            <path d="M${f(tx)} ${f(ty + th / 2)} L${f(tx + 9)} ${f(ty)} H${f(tx + tw)} V${f(ty + th)} H${f(tx + 9)} Z" fill="url(#pru-ticket)"
                   stroke="${D.brass[700]}" stroke-width="${STROKE.hairline}"/>
             <circle cx="${f(tx + 8)}" cy="${f(ty + th / 2)}" r="2" fill="${D.walnut[700]}"/>
-            ${this.lips(tx + 19 * k, ty + th / 2, 0.5 * k)}
-            <text x="${f(tx + tw - 5 * k)}" y="${f(ty + th / 2 + 4.6 * k)}" text-anchor="end" font-size="${f(13 * k)}" font-weight="800"
-                  fill="${D.walnut[900]}" style="font-variant-numeric:tabular-nums">${price}</text></g>`;
+            <g opacity="${rich ? 1 : 0.5}">${this.lips(tx + 19 * k, ty + th / 2, 0.5 * k)}</g>
+            <text class="pr-ink" x="${f(tx + tw - 5 * k)}" y="${f(ty + th / 2 + 4.6 * k)}" text-anchor="end" font-size="${f(13 * k)}" font-weight="800"
+                  fill="${rich ? D.walnut[900] : D.walnut[500]}" style="font-variant-numeric:tabular-nums">${price}</text>`;
     }
 };
 
