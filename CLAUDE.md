@@ -105,7 +105,7 @@
 | Алчность: деталь аппарата выглядит не так (ореол, полосы, свет) | `docs/bench/greed-audit.md`, съёмка — `tools/greed-part.js` |
 | Зависть: рамка из глаз, переход, индикаторы делений, новое поле — договорённости и порядок работ | `docs/plan/26-envy-eyes.md` |
 | Похоть: ванная, магазин, хвост, шкала-жетон | `docs/plan/21-lust-bath.md`, `lust/lust-shop.js`, `lust/lust-shot.js` |
-| Тщеславие: дорожка, гримёрка, ячейки наряда, окно покупок | `docs/plan/17-pride.md` (разд. 8, 11); рисунок гримёрки — `pride/pride-room.js`, свет — `pride-room-lit.js`; дорожки — `pride-run.js`, на экране — `pride-run-lit.js`, эффекты — `pride-fx.js` |
+| Тщеславие: дорожка, гримёрка, ячейки наряда, окно покупок | `docs/plan/17-pride.md` (разд. 8, 11); рисунок гримёрки — `pride/pride-room.js`, свет — `pride-room-lit.js`; дорожки — `pride-run.js`, толпа — `pride-run-crowd.js`, на экране — `pride-run-lit.js`, эффекты — `pride-fx.js` |
 | Кухня: предметы, проверки, магазин | `docs/kitchen-objects.md`, `docs/kitchen-checks.md`, `gluttony/kitchen-shop.js` |
 | Лень: грядки, камера, зум, магазин | `docs/plan/19-sloth-garden.md`, `sloth/sloth-shop.js` |
 | Меню грехов, ворота награды | `docs/sins-menu.md` |

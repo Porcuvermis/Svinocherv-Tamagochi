@@ -262,12 +262,13 @@ const PRIDE_UI = {
 
     // ---------- КАРТИНКИ СТУПЕНЕЙ ----------
     // Толпа: зрители с фотоаппаратами, сколько ступеней — столько рядов
-    // гуще. Люди — те же, что стоят у дорожки (PRIDE_RUN.person).
+    // гуще. Силуэты — те же, что стоят у дорожки (PRIDE_RUN.person).
     crowdArt(cx, base, lvl) {
         const rnd = PRIDE_ART.rng(11);
         const n = 2 + lvl;
         // Дальний ряд темнее и мельче, ближний — светлее и крупнее: толпа
         // читается глубиной, а не гребёнкой (как и на дорожке).
+        const tones = [PALETTE.dressing.oak[100], PALETTE.dressing.oak[300], PALETTE.dressing.oak[500]];
         const people = [];
         for (let i = 0; i < n; i++) {
             const row = Math.min(2, Math.floor(i / 3));
@@ -275,7 +276,10 @@ const PRIDE_UI = {
         }
         return people.reverse().map(p => {
             const k = 0.066 - p.row * 0.008;
-            const q = { x: 0, y: 0, k: 1, dark: p.row * 0.2, pose: Math.floor(rnd() * 5) };
+            // Силуэты в нише — светлые: её освещает прожектор, тёмные на
+            // тёмном фоне сливались (ревизия 11.12).
+            const q = { x: 0, y: 0, k: 1, dark: 0, pose: PRIDE_RUN.POSES[Math.floor(rnd() * PRIDE_RUN.POSES.length)],
+                        tone: { fill: tones[p.row], rim: PALETTE.dressing.bulb.body } };
             return `<g transform="translate(${this.f(p.x)},${this.f(p.y)}) scale(${k.toFixed(3)})">${PRIDE_RUN.person(rnd, q, p.x < cx ? -1 : 1, [])}</g>`;
         }).join('');
     },

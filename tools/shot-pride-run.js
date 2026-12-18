@@ -17,7 +17,7 @@ const { chromium } = require('playwright');
   if (!modes.length) modes.push('lit', 'baked');
   const browser = await chromium.launch({ executablePath: require('./chrome-path'),
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: +(process.env.DPR || 1) });
   page.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text()); });
   page.on('pageerror', e => console.log('PAGEERR', e.message));
   for (const m of modes) {

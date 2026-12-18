@@ -13,6 +13,7 @@
 <script src="../src/core/lit-gl.js"></script>
 <script src="../src/minigames/pride/pride-art.js"></script>
 <script src="../src/minigames/pride/pride-run.js"></script>
+<script src="../src/minigames/pride/pride-run-crowd.js"></script>
 <script>
 const q = new URLSearchParams(location.search);
 const scene = q.get('scene') || 'back', mode = q.get('mode') || 'lit';
@@ -22,15 +23,16 @@ const put = (cv, w, h) => { cv.style.cssText = `position:absolute;left:0;top:0;w
 (async () => {
   if (scene === 'crowd') {
     // Шесть гроздей: три сида на каждую сторону, как в игре.
-    const rows = +(q.get('rows') || 4), k = 0.2;
-    let x = 0;
-    for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
+    // Две колонки: левые грозди слева, правые справа — как стоят у дорожки.
+    const rows = +(q.get('rows') || 4), k = +(q.get('k') || 0.15);
+    let n = 0;
+    for (let i = 0; i < 3; i++) for (const side of [-1, 1]) {
       const c = PRIDE_RUN.cluster(rows, 11 + i * 17 + (side > 0 ? 5 : 0), side), B = PRIDE_RUN.box(side);
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${B.x} ${B.y} ${B.w} ${B.h}">${c.svg}</svg>`;
       const cv = await LitGL.raster(svg, Math.round(B.w * k), Math.round(B.h * k));
-      cv.style.cssText = `position:absolute;left:${x % 480}px;top:${Math.floor(x / 480) * 350}px;width:${B.w * k}px;height:${B.h * k}px;background:${PALETTE.redCarpet.night[500]}`;
+      cv.style.cssText = `position:absolute;left:${side < 0 ? 0 : 390 - B.w * k}px;top:${Math.floor(n / 2) * B.h * k}px;width:${B.w * k}px;height:${B.h * k}px;background:${PALETTE.redCarpet.night[500]}`;
       document.getElementById('pic').appendChild(cv);
-      x += 240;
+      n++;
     }
     document.title = 'READY'; return;
   }
