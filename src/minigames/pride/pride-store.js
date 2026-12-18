@@ -287,7 +287,7 @@ Object.assign(PrideMinigame, {
             const cx = sx + sw / 2, base = sy + sh - 18;
             let ill = '';
             if (key === 'crowd') ill = PRIDE_UI.crowdArt(cx, base, lvl);
-            else if (key === 'car') ill = PRIDE_UI.carArt(cx, base, lvl);
+            else if (key === 'car') ill = PRIDE_UI.carArt(cx, base, lvl, sw);
             else ill = PRIDE_UI.carpetArt(cx, base, lvl, sw);
             // Картинка не вылезает из ниши мини-сцены.
             defs += `<clipPath id="pru-stage-${key}"><rect x="${sx}" y="${sy.toFixed(1)}" width="${sw}" height="${sh.toFixed(1)}" rx="12"/></clipPath>`;

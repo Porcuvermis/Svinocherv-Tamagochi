@@ -299,13 +299,14 @@ Object.assign(PrideMinigame, {
             g.drawImage(src, Math.round(b.x * k), Math.round(b.y * k), cv.width, cv.height, 0, 0, cv.width, cv.height);
             g.globalCompositeOperation = 'destination-in';
             g.drawImage(mask, Math.round(b.x * k), Math.round(b.y * k), cv.width, cv.height, 0, 0, cv.width, cv.height);
-            return { cv, x: b.x - b.ax, y: b.y - b.ay, w: b.w, h: b.h };
+            // В местные единицы: машина на листе мельче своих (CAR_K).
+            return { cv, x: (b.x - b.ax) / b.k, y: (b.y - b.ay) / b.k, w: b.w / b.k, h: b.h / b.k };
         };
         const car = cut(B.car), post = cut(B.post);
         if (R) R.destroy(); else { src.width = 1; src.height = 1; }
         mask.width = 1; mask.height = 1;
         [S.car, S.post].forEach(o => { if (o) { o.cv.width = 1; o.cv.height = 1; } });
-        S.car = car; S.post = post; S.lamps = B.car.lamps; S.lampLvl = body;
+        S.car = car; S.post = post; S.carInfo = B.car;
         return true;
     },
 
@@ -324,6 +325,8 @@ Object.assign(PrideMinigame, {
         // ровный тёмный овал читался лужей).
         S.shadow = radial(128, [[0, rgba(PALETTE.ink, 0.62)], [0.45, rgba(PALETTE.ink, 0.3)], [1, rgba(PALETTE.ink, 0)]]);
         S.glow = radial(64, [[0, rgba(C.car.lamp[300], 0.95)], [0.25, rgba(C.car.lamp[500], 0.5)], [1, rgba(C.car.lamp[700], 0)]]);
+        S.glowW = radial(64, [[0, rgba(C.car.head[300], 0.95)], [0.3, rgba(C.car.head[500], 0.4)], [1, rgba(C.car.head[500], 0)]]);
+        S.glowA = radial(64, [[0, rgba(C.car.amber[300], 0.95)], [0.3, rgba(C.car.amber[500], 0.45)], [1, rgba(C.car.amber[500], 0)]]);
         S.petals = [0, 1, 2].map(i => {
             const cv = document.createElement('canvas'); cv.width = 72; cv.height = 56;
             LitGL.raster(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -19 48 38">${PRIDE_RUN.petal(i)}</svg>`, 72, 56)
@@ -339,15 +342,17 @@ Object.assign(PrideMinigame, {
     drawMovers() {
         const D = this._runDom, S = this.runS;
         if (!D || !S || !D.movers.width || !S.common) return;
+        if (this._roadCtx !== D.movers) { this._roadG = null; this._roadCtx = D.movers; }
         const A = PRIDE_ART, sc = this._moversSc || this._runSc, g = D.movers.getContext('2d');
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.clearRect(0, 0, D.movers.width, D.movers.height);
         g.setTransform(sc, 0, 0, sc, 0, -this.RUN.MOVERS_TOP * sc);
         const K = (z) => A.CROWD_H * A.s(z) / 1000;
-        const zEnd = this.carpetEnd();
+        const zEnd = this.carpetEnd(), zCar = this.carZ();
         this.drawCover(g, zEnd);
+        this.drawRoad(g, zEnd);
 
-        // Торец раскатанного ковра — тёмная кромка поперёк.
+        // Торец ковра у бордюра — тёмная кромка поперёк.
         const yE = A.y(zEnd), hE = A.half(zEnd);
         g.fillStyle = PALETTE.redCarpet.carpetDeep;
         g.fillRect(A.CX - hE, yE - 0.4, hE * 2, Math.max(0.8, 1.6 * A.s(zEnd) * 4));
@@ -355,9 +360,15 @@ Object.assign(PrideMinigame, {
         // Тени.
         const shadow = (x, y, rx, ry) => { if (rx > 0.5) g.drawImage(S.shadow, x - rx, y - ry, rx * 2, ry * 2); };
         if (this.wormBox) shadow(A.CX, A.Y_FEET - 2, this.wormBox.w * 0.34, this.wormBox.w * 0.085);
-        if (this.car && S.car) { const k = K(this.car.z), w = PRIDE_RUN.carDims(S.carBody).w; shadow(A.CX, A.y(this.car.z) - 6 * k, w * 0.62 * k, 70 * k); }
-        // Столбики и лепестки — только на расстеленном ковре.
-        const posts = (this.posts || []).filter(p => p.z < zEnd - 0.5);
+        const CI = S.car && S.carInfo;
+        if (this.car && CI) {
+            // Под машиной — во всю длину и на всю её ширину в глубину.
+            const k = K(zCar), yN = A.y(zCar), yF = A.y(zCar + 4.5);
+            shadow(A.CX + (CI.x0 + CI.x1) / 2 * k, (yN + yF) / 2, (CI.x1 - CI.x0) * 0.54 * k, (yN - yF) * 0.7 + 3 * k);
+            this.drawBeams(g, zCar, k, CI);
+        }
+        // Столбики, лепестки и толпа — только по эту сторону бордюра.
+        const posts = (this.posts || []).filter(p => p.z < zEnd - 0.2);
         posts.forEach(p => {
             const k = K(p.z);
             if (k < 0.01) return;
@@ -376,9 +387,9 @@ Object.assign(PrideMinigame, {
 
         // Стоящее — по глубине, от горизонта к камере.
         const items = [];
-        (this.clusters || []).forEach(c => items.push({ z: c.z, t: 0, o: c }));
+        (this.clusters || []).forEach(c => { if (c.z < zEnd - 0.2) items.push({ z: c.z, t: 0, o: c }); });
         posts.forEach(p => items.push({ z: p.z, t: 1, o: p }));
-        if (this.car && S.car) items.push({ z: this.car.z, t: 2, o: this.car });
+        if (this.car && S.car) items.push({ z: zCar, t: 2, o: this.car });
         items.sort((a, b) => b.z - a.z || a.t - b.t);
         // Соседи столбиков по стороне — канат натянут от ближнего к дальнему.
         const far = new Map();
@@ -419,27 +430,109 @@ Object.assign(PrideMinigame, {
                 if (x + P.w * k < -4 || x - P.w * k > A.W + 4) continue;
                 g.drawImage(P.cv, x + P.x * k, y + P.y * k, P.w * k, P.h * k);
             } else {
-                const P = S.car, x = A.CX, y = A.y(o.z);
+                const P = S.car, x = A.CX, y = A.y(it.z);
                 g.drawImage(P.cv, x + P.x * k, y + P.y * k, P.w * k, P.h * k);
-                // Фонари горят — ореол сложением: машина у горизонта — это
-                // два красных огонька, по ним и видно, сколько осталось.
-                g.save(); g.globalCompositeOperation = 'lighter';
-                (S.lamps || []).forEach(l => {
-                    const r = Math.max(3.5, 150 * k);
-                    g.drawImage(S.glow, x + l.x * k - r, y + l.y * k - r, r * 2, r * 2);
-                });
-                g.restore();
+                this.drawLamps(g, x, y, k, CI);
             }
         }
         this.drawFog(g);
         this.drawAmbient(g, K);
     },
 
+    // ---------- ПОПЕРЕЧНАЯ ДОРОГА ----------
+    // Полоса поперёк кадра от бордюра (конец ковра) вглубь: верх бордюра,
+    // мостовая с разметкой, лицо дальнего бордюра, дальний тротуар, который
+    // тает в задник. Вдоль строки всё одинаково, поэтому это не картинка, а
+    // пять заливок — дешевле любого спрайта и точно в перспективе на любой
+    // глубине. Свет нарисован цветом: дорога едет, видеокарта её не видит.
+    drawRoad(g, zEnd) {
+        const A = PRIDE_ART, V = PRIDE_VIEW, R = PALETTE.redCarpet.road, W = A.W;
+        const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+        if (!this._roadG) {
+            // Градиенты в единичной полосе: растягиваются на строку кадра.
+            // Дальняя сторона — площадь до самого горизонта: за дорогой
+            // улица не продолжается, иначе линии задника, сходящиеся к
+            // точке схода, читались бы «ковровая улица идёт дальше». У
+            // горизонта площадь тает — там зарево и дымка задника.
+            const wg = g.createLinearGradient(0, 0, 0, 1);
+            wg.addColorStop(0, rgba(R.walk, 0.15)); wg.addColorStop(0.3, rgba(R.walk, 0.85)); wg.addColorStop(1, rgba(R.walk, 1));
+            const rg = g.createLinearGradient(0, 0, 0, 1);
+            rg.addColorStop(0, R[500]); rg.addColorStop(0.35, R[700]); rg.addColorStop(1, R[900]);
+            this._roadG = { walk: wg, road: rg };
+        }
+        const z0 = zEnd, z1 = z0 + V.CURB_D, z2 = z0 + V.ROAD_D;
+        const y0 = A.y(z0), y1 = A.y(z1), y2 = A.y(z2);
+        const kz = (z) => A.CROWD_H * A.s(z) / 1000;
+        const band = (fill, ya, yb) => { g.save(); g.translate(0, ya); g.scale(1, yb - ya); g.fillStyle = fill; g.fillRect(0, 0, W, 1); g.restore(); };
+        // Дальний тротуар и площадь за ним: верх — на высоте бордюра (15 см
+        // ≈ 88 единиц), швы плит — поперечными линиями, сгущаются к горизонту.
+        const lift = 88 * kz(z2);
+        band(this._roadG.walk, A.HORIZON, y2 - lift);
+        g.fillStyle = R[900]; g.globalAlpha = 0.5;
+        for (let z = z2 + 3; z < z2 + 60; z += 3 + (z - z2) * 0.25) {
+            const yz = A.y(z) - 88 * kz(z);
+            g.fillRect(0, yz, W, Math.max(0.4, 6 * kz(z)));
+        }
+        g.globalAlpha = 1;
+        // Лицо дальнего бордюра — смотрит на камеру, освещено.
+        g.fillStyle = R.curbHi; g.fillRect(0, y2 - lift, W, Math.max(0.6, lift));
+        // Мостовая: у дальнего края светлее — мокрый отлив зарева.
+        band(this._roadG.road, y2, y1);
+        // Разметка: прерывистая по оси, сплошная у дальнего края. Штрихи
+        // стоят на месте вдоль дороги (мир едет только вглубь).
+        const lane = (z, th, dash, gap, a) => {
+            const ya = A.y(z + th / 2), yb = A.y(z - th / 2), mpx = A.half(z) / 0.95;
+            g.globalAlpha = a; g.fillStyle = R.line;
+            if (!dash) { g.fillRect(0, ya, W, Math.max(0.5, yb - ya)); g.globalAlpha = 1; return; }
+            const step = (dash + gap) * mpx, x0 = A.CX - 1.3 * mpx - Math.ceil((A.CX + 2) / step) * step;
+            for (let x = x0; x < W; x += step) g.fillRect(x, ya, dash * mpx, Math.max(0.5, yb - ya));
+            g.globalAlpha = 1;
+        };
+        lane((z1 + z2) / 2, 0.45, 3, 3.5, 0.55);
+        lane(z2 - 1, 0.35, 0, 0, 0.3);
+        // Краевая линия у ближнего бордюра — единственная разметка, которую
+        // не закрывает машина: по ней полоса перед колёсами и читается дорогой.
+        lane(z1 + 0.7, 0.4, 0, 0, 0.75);
+        // Верх ближнего бордюра и светлая кромка — по ней ковёр и кончается;
+        // за бордюром — тень его спуска на мостовую.
+        g.fillStyle = R.curb; g.fillRect(0, y1, W, y0 - y1);
+        g.fillStyle = R.curbHi; g.fillRect(0, y0 - Math.max(0.5, (y0 - y1) * 0.35), W, Math.max(0.5, (y0 - y1) * 0.35));
+        g.fillStyle = R[900]; g.fillRect(0, y1 - Math.max(0.5, (y0 - y1) * 0.3), W, Math.max(0.5, (y0 - y1) * 0.3));
+    },
+
+    // Фары светят на дорогу перед машиной, задний фонарь — красным пятном
+    // на мокром асфальте за ней. Сложением, как ореолы.
+    drawBeams(g, zCar, k, CI) {
+        const A = PRIDE_ART, S = this.runS;
+        const yN = A.y(zCar), yF = A.y(zCar + 5), ym = (yN + yF) / 2, ry = Math.max(1.5, (yN - yF) * 0.55);
+        g.save(); g.globalCompositeOperation = 'lighter';
+        g.globalAlpha = 0.28;
+        g.drawImage(S.glowW, A.CX + (CI.x0 - 520) * k, ym - ry, 1000 * k, ry * 2);
+        g.globalAlpha = 0.22;
+        g.drawImage(S.glow, A.CX + (CI.x1 - 120) * k, ym - ry * 0.7, 420 * k, ry * 1.4);
+        g.restore();
+    },
+
+    // Огни: фара, задний фонарь и аварийка — машина стоит, высаживает.
+    // Дальняя машина у горизонта — это огоньки, по ним и видно, сколько
+    // осталось.
+    drawLamps(g, x, y, k, CI) {
+        const S = this.runS;
+        if (!CI) return;
+        const at = (p, spr, r) => { r = Math.max(2.5, r * k); g.drawImage(spr, x + p[0] * k - r, y + p[1] * k - r, r * 2, r * 2); };
+        g.save(); g.globalCompositeOperation = 'lighter';
+        at(CI.head, S.glowW, 170);
+        at(CI.tail, S.glow, 150);
+        if ((performance.now() % 900) < 470) CI.amber.forEach(p => at(p, S.glowA, 110));
+        g.restore();
+    },
+
     // ---------- ВСПЫШКИ В ТОЛПЕ ----------
     // Фоновые щелчки — не зоны: по ним не тапают. Вспыхивает конкретный
     // фотограф конкретной грозди и едет вместе с ней.
     ambientFlash(big) {
-        const list = (this.clusters || []).filter(c => c.z > 8 && c.z < 70);
+        const zE = this.carpetEnd() - 0.2;
+        const list = (this.clusters || []).filter(c => c.z > 8 && c.z < Math.min(70, zE));
         const S = this.runS;
         if (!list.length || !S || !S.crowd) return;
         const c = list[Math.floor(Math.random() * list.length)];

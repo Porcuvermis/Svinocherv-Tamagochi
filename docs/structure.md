@@ -156,7 +156,7 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
   декораций), pride-run-lit (дорожка на экране: задник, спрайты, кадр
   подвижного), pride-fx (эффекты выхода), pride-store (ячейки, список, окно
   покупок); рисунок — отдельными объектами: PRIDE_ART (перспектива дорожки),
-  PRIDE_RUN (рисунок дорожки под свет, pride-run.js; силуэты толпы — pride-run-crowd.js), PRIDE_ROOM (гримёрка, pride-room.js),
+  PRIDE_RUN (рисунок дорожки под свет, pride-run.js; силуэты толпы — pride-run-crowd.js; машина — pride-run-car.js, колёса/проём/дверь — pride-run-car-parts.js), PRIDE_ROOM (гримёрка, pride-room.js),
   PRIDE_UI (вид интерфейса гримёрки, pride-ui-art.js); sloth/ — sloth-work, garden-art-bed,
   garden-art-ui; kitchen-art-food; bath-art-wash; envy/ — envy-play;
   wrath/ — wrath-rogue-screens; core — worm-studio-panel;

@@ -222,12 +222,13 @@ Object.assign(PrideMinigame, {
         return this.clampSpot(b.x + b.w / 2, b.y + b.h * 0.4);
     },
 
-    // Вспышка — за ограждением. Глубина случайна, поэтому вспышки идут и
-    // вблизи, и у горизонта: толпа стоит вдоль всей дорожки.
+    // Вспышка — за ограждением. Глубина случайна, но не дальше бордюра:
+    // за ним дорога с машиной, людей там нет.
     pickFlashSpot() {
         const A = PRIDE_ART;
+        const zMax = Math.max(A.Z_CROWD_MIN + 4, Math.min(PRIDE_VIEW.FLASH_MAX_Z, this.carpetEnd() - 1.5));
         for (let i = 0; i < PRIDE_VIEW.SPAWN_TRIES; i++) {
-            const z = A.Z_CROWD_MIN + Math.random() * (PRIDE_VIEW.FLASH_MAX_Z - A.Z_CROWD_MIN);
+            const z = A.Z_CROWD_MIN + Math.random() * (zMax - A.Z_CROWD_MIN);
             const side = Math.random() < 0.5 ? -1 : 1;
             const x = A.CX + side * A.half(z) * A.LANE;
             const y = A.y(z) - A.CROWD_H * A.s(z) * (0.5 + Math.random() * 0.35);

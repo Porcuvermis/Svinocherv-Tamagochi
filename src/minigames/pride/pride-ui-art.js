@@ -283,14 +283,20 @@ const PRIDE_UI = {
             return `<g transform="translate(${this.f(p.x)},${this.f(p.y)}) scale(${k.toFixed(3)})">${PRIDE_RUN.person(rnd, q, p.x < cx ? -1 : 1, [])}</g>`;
         }).join('');
     },
-    // Машина: та же, что ждёт у начала дорожки (PRIDE_RUN.car), в
+    // Машина: та же, что ждёт у конца дорожки (PRIDE_RUN.car), в
     // нарисованном виде — карты высот здесь прячет css (.hpass).
-    carArt(cx, base, lvl) {
-        const K = PRIDE_RUN.KS;
+    // Машина стоит боком, длина у кузовов разная (корыто короче лимузина
+    // вдвое) — масштаб подгоняется под ширину ниши, а не один на всех:
+    // иначе лимузин режется рамкой, а корыто тонет в пустоте.
+    carArt(cx, base, lvl, w) {
+        const K = PRIDE_RUN.KS, D = PRIDE_RUN.carDims(lvl);
         K.pass = 'baked'; K._gid = 0;
-        // Открытая дверь машины торчит влево — центр кузова сдвинут вправо,
-        // чтобы машина целиком стояла в нише.
-        return `<g transform="translate(${cx + 12},${base}) scale(0.056)">${PRIDE_RUN.car(PRIDE_RUN.carBody(lvl))}</g>`;
+        const len = D.x1 - D.x0 + 120;
+        const k = Math.min(0.05, (w || 140) * 0.94 / len);
+        // Открытая дверь опускается к зрителю ниже колёс — поднимаем кузов
+        // на её вынос, чтобы дверь не резалась низом ниши.
+        const tx = cx - k * (D.x0 + D.x1) / 2, ty = base - k * 140;
+        return `<g transform="translate(${tx.toFixed(1)},${ty.toFixed(1)}) scale(${k.toFixed(4)})">${PRIDE_RUN.car(lvl)}</g>`;
     },
     // Дорожка: ковёр уходит вглубь, с каждой ступенью длиннее, и столбиков
     // с бархатным канатом больше.

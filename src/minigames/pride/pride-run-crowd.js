@@ -41,7 +41,9 @@ Object.assign(PRIDE_RUN, {
         // золотого сечения: ровно, но без строя; глубина — своя у каждого.
         for (let i = 0; i < rows; i++) {
             const d = rows > 1 ? (i + rnd() * 0.85) / rows : 0;
-            const u = -140 + ((i * 0.618 + rnd() * 0.3) % 1) * 540;
+            // Поперёк — от линии ограждения наружу: внутрь к ковру гроздь не
+            // лезет, иначе первая гроздь у бордюра закрывает нос машины.
+            const u = -40 + ((i * 0.618 + rnd() * 0.3) % 1) * 540;
             people.push({ x: side * u, y: -d * 210, k: 1 - d * 0.22, dark: d * 0.6,
                           pose: this.POSES[Math.floor(rnd() * this.POSES.length)] });
         }

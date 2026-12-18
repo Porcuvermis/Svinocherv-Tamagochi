@@ -13,7 +13,7 @@
 // едет и рисуется спрайтами поверх (pride-run-lit.js).
 //
 // ---------- СПРАЙТЫ ПОД СВЕТОМ ----------
-// Машина и латунный столбик — тоже свет видеокарты, но не каждый кадр: один
+// Машина (pride-run-car.js) и латунный столбик — тоже свет видеокарты, но не каждый кадр: один
 // лист рисуется шейдером ОДИН раз при сборке, вырезается по силуэту (проход
 // mask) и дальше ездит картинкой. Свет на них стоит, а блеск лака и латуни
 // остаётся — дёшево, а выглядит дорого (CLAUDE.md, разд. 6).
@@ -281,7 +281,9 @@ const PRIDE_RUN = {
     // Машина и столбик рисуются в местных единицах человека из толпы (1000 —
     // его рост, ноги в нуле), как и прежде: масштаб на экране один на всё,
     // что стоит на дорожке (PRIDE_ART.CROWD_H · s(z) / 1000).
-    SHEET: { W: 2000, H: 1260, carX: 820, postX: 1830, ground: 1180 },
+    // Машина на листе в половину масштаба (CAR_K): она дальше столбика и
+    // к камере не подходит, а лимузин в полный масштаб не влез бы в лист.
+    SHEET: { W: 2600, H: 1300, carX: 1560, postX: 2440, ground: 1190 },
     POST_TOP: 515,      // где на столбике крепится канат (над землёй)
     POST_H: 600,
 
@@ -289,7 +291,7 @@ const PRIDE_RUN = {
         const K = this.KS, S = this.SHEET;
         K.pass = pass; K._gid = 0;
         return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S.W} ${S.H}">` + K.passStyle(pass) +
-            `<g transform="translate(${S.carX} ${S.ground})">${this.car(level)}</g>` +
+            `<g transform="translate(${S.carX} ${S.ground}) scale(${this.CAR_K})">${this.car(level)}</g>` +
             `<g transform="translate(${S.postX} ${S.ground})">${this.post()}</g></svg>`;
     },
 
@@ -303,159 +305,22 @@ const PRIDE_RUN = {
             key: 1.0, keyRgb: [1.0, 0.94, 0.88], amb: 0.5,
             shadow: 0.5, depthK: 0.1, vignette: 0, ao: 0.45, relief: 9,
             // Отсвет зарева сверху-сзади: холодная кромка по крыше.
-            lights: [{ x: S.carX, y: S.ground - 1100, z: 200, r: 700, rgb: [0.12, 0.08, 0.14] }]
+            lights: [{ x: S.carX, y: S.ground - 700, z: 200, r: 900, rgb: [0.12, 0.08, 0.14] }]
         };
     },
 
-    // Габарит спрайтов на листе — в его единицах, якорь — точка на земле.
+    // Габарит спрайтов на листе — в его единицах, якорь — точка на земле;
+    // k — во сколько раз спрайт мельче своих местных единиц.
     sprites(level) {
-        const S = this.SHEET, c = this.carDims(level);
-        const half = c.w / 2 + c.door + 40;
+        const S = this.SHEET, c = this.carDims(level), k = this.CAR_K;
         return {
-            car: { x: S.carX - half, y: S.ground - c.h - 60, w: half * 2, h: c.h + 100, ax: S.carX, ay: S.ground, lamps: c.lamps },
-            post: { x: S.postX - 130, y: S.ground - this.POST_H - 20, w: 260, h: this.POST_H + 60, ax: S.postX, ay: S.ground }
+            car: { x: S.carX + (c.x0 - 60) * k, y: S.ground - 1200 * k, w: (c.x1 - c.x0 + 120) * k, h: 1400 * k, ax: S.carX, ay: S.ground, k,
+                   head: c.head, tail: c.tail, amber: c.amber, x0: c.x0, x1: c.x1 },
+            post: { x: S.postX - 130, y: S.ground - this.POST_H - 20, w: 260, h: this.POST_H + 60, ax: S.postX, ay: S.ground, k: 1 }
         };
     },
 
-    // ---------- МАШИНА (вид сзади) ----------
-    // Четыре ступени покупки — четыре кузова, и различаются они тем, что видно
-    // сзади: шириной, посадкой, фонарями, хромом. Ржавое корыто узкое и
-    // высокое, лимузин широкий, низкий и весь в хроме.
-    // Ступень покупки → кузов: ступеней у машины может быть больше, чем
-    // кузовов; верхние ступени ездят на лимузине.
-    carBody(level) { return Math.max(0, Math.min(3, level | 0)); },
-
-    carDims(level) {
-        const l = Math.max(0, Math.min(3, level | 0));
-        const w = [860, 930, 1010, 1080][l], h = [820, 760, 610, 690][l];
-        const belt = h * [0.5, 0.52, 0.56, 0.54][l];
-        const lampY = -belt + 24, lampH = [70, 64, 60, 44][l];
-        const lamps = [-1, 1].map(sd => ({ x: sd * (w / 2 - 92), y: lampY + lampH / 2 }));
-        return { l, w, h, belt, lampY, lampH, door: 300, lamps };
-    },
-
-    car(level) {
-        const K = this.KS, C = PALETTE.redCarpet, P = PALETTE, f = K.f;
-        const c = this.carDims(level), l = c.l, w = c.w, h = c.h, hw = w / 2, belt = c.belt;
-        const body = C.car.body[l];
-        const paint = l === 0 ? 'paint' : 'carpaint';
-        const U = 7;                                        // толщина линий в местных единицах
-        const line = (k) => (STROKE[k] * U).toFixed(1);
-        const tw = l === 2 ? 170 : 132;
-        let s = '';
-        // Колёса — по бокам под кузовом.
-        [-1, 1].forEach(sd => {
-            const x = sd * (hw - tw / 2 - 14) - tw / 2;
-            s += K.T(5, 'rubber', `<rect x="${f(x)}" y="-240" width="${tw}" height="240" rx="44" fill="${C.car.tyre}"/>` +
-                K.cylH(x, -240, tw, 240, 5, 7, { rx: 44 }) +
-                `<rect class="nh" x="${f(x + 18)}" y="-226" width="${tw - 36}" height="10" rx="5" fill="${C.car.glass}" opacity="0.5"/>`);
-        });
-        // Днище между колёсами — тень.
-        s += K.T(2, 'rubber', `<rect x="${-hw + 60}" y="-150" width="${w - 120}" height="110" fill="${C.car.inner}"/>`);
-
-        // ---------- ОТКРЫТАЯ ДВЕРЬ ----------
-        // Слева, створкой к нам: видна внутренняя обивка и рамка стекла. Она и
-        // объясняет, откуда червь взялся.
-        const dx0 = -hw + 20, dx1 = -hw - c.door, dTop0 = -h * 0.86, dTop1 = -h * 0.98, dBot0 = -170, dBot1 = -120;
-        s += K.T(9, paint,
-            `<path d="M${dx0} ${f(dTop0)} L${dx1} ${f(dTop1)} L${dx1} ${dBot1} L${dx0} ${dBot0} Z" fill="${body[700]}"
-                   stroke="${P.ink}" stroke-width="${line('contour')}" stroke-linejoin="round"/>`);
-        s += K.T(10, 'plastic',
-            `<path d="M${dx0 - 26} ${f(dTop0 * 0.62)} L${dx1 + 26} ${f(dTop1 * 0.64)} L${dx1 + 26} ${dBot1 - 30} L${dx0 - 26} ${dBot0 - 26} Z" fill="${C.car.inner}"/>` +
-            `<path class="nh" d="M${dx0 - 60} ${f(dTop0 * 0.4)} L${dx1 + 60} ${f(dTop1 * 0.42)}" stroke="${body[300]}" stroke-width="${line('structure')}" opacity="0.6" fill="none"/>`);
-        s += K.T(8, 'glass',
-            `<path d="M${dx0 - 30} ${f(dTop0 + 26)} L${dx1 + 30} ${f(dTop1 + 30)} L${dx1 + 30} ${f(dTop1 * 0.7)} L${dx0 - 30} ${f(dTop0 * 0.68)} Z" fill="${C.car.glass}"/>` +
-            `<path class="nh" d="M${dx1 + 60} ${f(dTop1 + 40)} L${dx1 + 120} ${f(dTop1 * 0.72)}" stroke="${C.car.chrome}" stroke-width="${U * 3}" opacity="0.3"/>`);
-
-        // ---------- КУЗОВ ----------
-        // Нижняя часть: багажник и бока, скруглена поперёк — валиком.
-        const bodyD = `M${-hw} -130 V${f(-belt + 40)} Q${-hw} ${f(-belt)} ${-hw + 40} ${f(-belt)} H${hw - 40} Q${hw} ${f(-belt)} ${hw} ${f(-belt + 40)} V-130 Q${hw} -100 ${hw - 30} -100 H${-hw + 30} Q${-hw} -100 ${-hw} -130 Z`;
-        s += K.T(12, paint,
-            `<path d="${bodyD}" fill="${body[500]}"/>` +
-            K.cylH(-hw, -belt, w, belt - 100, 11, 9, { rx: 40 }) +
-            `<path d="${bodyD}" fill="none" stroke="${P.ink}" stroke-width="${line('contour')}"/>` +
-            // линия крышки багажника — щелью
-            `<path class="nh" d="M${-hw + 70} ${f(-belt + 12)} H${hw - 70}" stroke="${body[700]}" stroke-width="${line('structure')}"/>`);
-        // Салон: трапеция к крыше, скруглённые плечи.
-        const t0 = hw * 0.86, t1 = hw * [0.66, 0.62, 0.56, 0.64][l], top = -h;
-        const cabD = `M${f(-t0)} ${f(-belt + 2)} L${f(-t1)} ${f(top + 40)} Q${f(-t1 + 6)} ${top} ${f(-t1 + 50)} ${top} H${f(t1 - 50)} Q${f(t1 - 6)} ${top} ${f(t1)} ${f(top + 40)} L${f(t0)} ${f(-belt + 2)} Z`;
-        s += K.T(10, paint,
-            `<path d="${cabD}" fill="${body[500]}"/>` + K.cylH(-t0, top, t0 * 2, h - belt, 9, 9, { rx: 40 }) +
-            `<path d="${cabD}" fill="none" stroke="${P.ink}" stroke-width="${line('contour')}" stroke-linejoin="round"/>`);
-        // Заднее стекло — утоплено в салон; у лимузина тонировка темнее.
-        const g0 = t0 * 0.84, g1 = t1 * 0.8, gT = top + 50, gB = -belt - 26;
-        const glassC = l === 3 ? C.car.inner : C.car.glass;
-        s += K.T(8, 'glass',
-            `<path d="M${f(-g0)} ${f(gB)} L${f(-g1)} ${f(gT)} H${f(g1)} L${f(g0)} ${f(gB)} Z" fill="${glassC}"/>` +
-            // отражение зарева в стекле — косая светлая полоса
-            `<path class="nh" d="M${f(-g1 * 0.2)} ${f(gT + 4)} L${f(g1 * 0.25)} ${f(gT + 4)} L${f(-g0 * 0.35)} ${f(gB - 4)} L${f(-g0 * 0.8)} ${f(gB - 4)} Z" fill="${C.sky[300]}" opacity="0.32"/>` +
-            `<path d="M${f(-g0)} ${f(gB)} L${f(-g1)} ${f(gT)} H${f(g1)} L${f(g0)} ${f(gB)} Z" fill="none" stroke="${P.ink}" stroke-width="${line('structure')}"/>`);
-
-        // ---------- ХРОМ, ФОНАРИ, НОМЕР ----------
-        const bump = l === 0 ? C.asphalt[300] : C.car.chrome;
-        s += K.T(15, l === 0 ? 'plastic' : 'chrome',
-            `<rect x="${-hw - 10}" y="-168" width="${w + 20}" height="58" rx="26" fill="${bump}" stroke="${P.ink}" stroke-width="${line('structure')}"/>` +
-            K.cylH(-hw - 10, -168, w + 20, 58, 14, 6, { vertical: false, rx: 26 }) +
-            `<rect class="hl" x="${-hw + 20}" y="-160" width="${w - 40}" height="10" rx="5" fill="${P.dressing.ivory[300]}" opacity="0.5"/>`);
-        if (l === 3) {
-            // Хромовая полоса по поясу — лимузин.
-            s += K.T(14, 'chrome', `<rect x="${-hw + 16}" y="${f(-belt - 8)}" width="${w - 32}" height="18" rx="9" fill="${C.car.chrome}"/>` +
-                K.cylH(-hw + 16, -belt - 8, w - 32, 18, 13, 3, { vertical: false, rx: 9 }));
-        }
-        if (l === 2) {
-            // Антикрыло спорткара над багажником.
-            s += K.T(16, 'carpaint',
-                `<rect x="${-hw * 0.48}" y="${f(-belt - 34)}" width="14" height="40" fill="${body[700]}"/>` +
-                `<rect x="${hw * 0.48 - 14}" y="${f(-belt - 34)}" width="14" height="40" fill="${body[700]}"/>` +
-                `<rect x="${-hw * 0.92}" y="${f(-belt - 60)}" width="${hw * 1.84}" height="30" rx="10" fill="${body[500]}" stroke="${P.ink}" stroke-width="${line('structure')}"/>` +
-                K.cylH(-hw * 0.92, -belt - 60, hw * 1.84, 30, 15, 4, { vertical: false, rx: 10 }));
-        }
-        // Фонари: у каждого кузова свои. Светятся сами — ореол поверх
-        // кладёт pride-run-lit.js, здесь только стекло.
-        let lamps = '';
-        c.lamps.forEach((p, i) => {
-            const lw = [96, 150, 0, 210][l];
-            if (l === 2) {
-                [-1, 1].forEach(o => {
-                    const cx = p.x + o * 34;
-                    lamps += `<circle cx="${f(cx)}" cy="${f(p.y)}" r="30" fill="${C.car.lamp[500]}" stroke="${P.ink}" stroke-width="${line('structure')}"/>` +
-                        `<circle class="nh" cx="${f(cx)}" cy="${f(p.y)}" r="14" fill="${C.car.lamp[300]}"/>` + K.domeH(cx, p.y, 30, 4);
-                });
-                return;
-            }
-            const x = p.x - lw / 2, y = c.lampY;
-            lamps += `<rect x="${f(x)}" y="${f(y)}" width="${lw}" height="${c.lampH}" rx="${l === 3 ? 14 : 18}" fill="${C.car.lamp[500]}" stroke="${P.ink}" stroke-width="${line('structure')}"/>` +
-                `<rect class="nh" x="${f(x + 12)}" y="${f(y + 10)}" width="${lw - 24}" height="${c.lampH * 0.36}" rx="8" fill="${C.car.lamp[300]}" opacity="0.8"/>` +
-                K.cylH(x, y, lw, c.lampH, 13, 3, { vertical: false, rx: 14 });
-            // У корыта один фонарь треснул.
-            if (l === 0 && i === 1) lamps += `<path class="nh" d="M${f(x + 20)} ${f(y + 8)} L${f(x + 46)} ${f(y + 34)} L${f(x + 34)} ${f(y + 60)}" fill="none" stroke="${C.car.lamp[700]}" stroke-width="${U * 1.6}"/>`;
-        });
-        s += K.T(13, 'lens', lamps);
-        // Номер без знаков: светлая табличка с рамкой и двумя винтами. У
-        // корыта висит криво.
-        const pw = 230, ph = 72, py = -belt + 74;
-        s += K.T(12, 'paint',
-            `<g transform="rotate(${l === 0 ? -4 : 0} 0 ${py + ph / 2})">` +
-            `<rect x="${-pw / 2}" y="${py}" width="${pw}" height="${ph}" rx="10" fill="${C.car.plate}" stroke="${P.ink}" stroke-width="${line('structure')}"/>` +
-            `<rect class="nh" x="${-pw / 2 + 12}" y="${py + 10}" width="${pw - 24}" height="${ph - 20}" rx="6" fill="none" stroke="${C.car.glass}" stroke-width="${U}" opacity="0.5"/>` +
-            `<circle cx="${-pw / 2 + 26}" cy="${py + ph / 2}" r="7" fill="${C.car.chrome}"/><circle cx="${pw / 2 - 26}" cy="${py + ph / 2}" r="7" fill="${C.car.chrome}"/></g>`);
-        // Выхлоп: у корыта одна закопчённая труба, у остальных хром.
-        const pipes = [[-hw * 0.5], [-hw * 0.5], [-hw * 0.56, -hw * 0.4, hw * 0.4, hw * 0.56], [-hw * 0.52, hw * 0.52]][l];
-        let pp = '';
-        pipes.forEach(x => {
-            pp += `<ellipse cx="${f(x)}" cy="-86" rx="30" ry="20" fill="${l === 0 ? C.asphalt[300] : C.car.chrome}" stroke="${P.ink}" stroke-width="${line('structure')}"/>` +
-                `<ellipse class="pit" cx="${f(x)}" cy="-86" rx="17" ry="10" fill="${C.car.inner}"/>`;
-        });
-        s += K.T(13, 'chrome', pp);
-        // Ржавчина и вмятина у корыта — пятнами цвета.
-        if (l === 0) {
-            s += `<g class="nh">` +
-                `<path d="M${-hw + 60} -220 q30 -40 70 -10 q30 30 -10 50 q-50 10 -60 -40 Z" fill="${C.car.rust}" opacity="0.8"/>` +
-                `<path d="M${hw - 150} ${f(-belt + 30)} q40 -10 60 20 q-10 30 -50 20 Z" fill="${C.car.rust}" opacity="0.7"/>` +
-                `<path d="M${hw * 0.1} -240 q60 -30 110 6" fill="none" stroke="${body[700]}" stroke-width="${U * 2}"/></g>`;
-        }
-        return s;
-    },
+    // Машина — продолжение pride-run-car.js (вид сбоку, кузова, ракурс).
 
     // ---------- СТОЛБИК ОГРАЖДЕНИЯ ----------
     // Полированная латунь: тяжёлое основание, шест, шар наверху. Канаты между
