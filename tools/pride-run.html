@@ -1,0 +1,56 @@
+<!doctype html><html><head><meta charset="utf-8">
+<!-- Дорожка тщеславия отдельно от игры (рисунок — pride-run.js): задник и
+     лист спрайтов — проходом как картинка или светом шейдером; толпа —
+     гроздьями. Снимает tools/shot-pride-run.js.
+       ?scene=back|sheet|crowd  &mode=lit|baked|albedo|height|mat|mask
+       &level=0..3 (машина), &rows=4..7 (толпа), &tx, &ty — наклон -->
+<style>body{margin:0;background:#222}#wrap{position:relative;width:390px;height:844px}
+#wrap>*{position:absolute;left:0;top:0}</style></head><body>
+<div id="wrap"><canvas id="cv"></canvas><div id="pic"></div></div>
+<script src="../src/core/palette.js"></script>
+<script src="../src/core/materials.js"></script>
+<script src="../src/core/lit.js"></script>
+<script src="../src/core/lit-gl.js"></script>
+<script src="../src/minigames/pride/pride-art.js"></script>
+<script src="../src/minigames/pride/pride-run.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+const scene = q.get('scene') || 'back', mode = q.get('mode') || 'lit';
+const T = { x: +(q.get('tx') || 0), y: +(q.get('ty') || 0) };
+const level = +(q.get('level') || 0);
+const put = (cv, w, h) => { cv.style.cssText = `position:absolute;left:0;top:0;width:${w}px;height:${h}px`; document.getElementById('pic').appendChild(cv); };
+(async () => {
+  if (scene === 'crowd') {
+    // Шесть гроздей: три сида на каждую сторону, как в игре.
+    const rows = +(q.get('rows') || 4), k = 0.2;
+    let x = 0;
+    for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
+      const c = PRIDE_RUN.cluster(rows, 11 + i * 17 + (side > 0 ? 5 : 0), side), B = PRIDE_RUN.box(side);
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${B.x} ${B.y} ${B.w} ${B.h}">${c.svg}</svg>`;
+      const cv = await LitGL.raster(svg, Math.round(B.w * k), Math.round(B.h * k));
+      cv.style.cssText = `position:absolute;left:${x % 480}px;top:${Math.floor(x / 480) * 350}px;width:${B.w * k}px;height:${B.h * k}px;background:${PALETTE.redCarpet.night[500]}`;
+      document.getElementById('pic').appendChild(cv);
+      x += 240;
+    }
+    document.title = 'READY'; return;
+  }
+  const S = PRIDE_RUN.SHEET;
+  const W = scene === 'sheet' ? S.W : 390, H = scene === 'sheet' ? S.H : 844;
+  const k = scene === 'sheet' ? 390 / S.W : 1;
+  if (mode === 'lit') {
+    const O = scene === 'sheet' ? PRIDE_RUN.sheetOptions(level, +(q.get('scale') || 0.5)) : PRIDE_RUN.litOptions(+(q.get('scale') || 2));
+    if (q.get('dbg')) O.dbg = q.get('dbg');
+    const cv = document.getElementById('cv');
+    const R = await LitGL.create(cv, O);
+    if (!R) { document.title = 'NOGL'; return; }
+    R.draw(T);
+    cv.style.cssText = `width:${W * k}px;height:${H * k}px`;
+    document.title = 'READY';
+  } else {
+    const svg = scene === 'sheet' ? PRIDE_RUN.sheetSvg(mode, level) : PRIDE_RUN.svg(mode);
+    const cv = await LitGL.raster(svg, Math.round(W * k * 2), Math.round(H * k * 2));
+    put(cv, W * k, H * k);
+    document.title = 'READY';
+  }
+})().catch(e => { document.title = 'ERR ' + e.message; console.error(e); });
+</script></body></html>

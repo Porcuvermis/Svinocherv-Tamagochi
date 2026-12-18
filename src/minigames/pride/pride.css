@@ -53,50 +53,29 @@
     filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.55));
 }
 
-/* ---------- ЩЕЛЧКИ ТОЛПЫ ---------- */
-/* Фоновая вспышка: короткая и без раздувания — она за ограждением, далеко.
-   Раздувающееся пятно читалось бы зоной, по которой надо тапать. */
-#pride-game .pr-ambient {
-    animation: pr-ambient 0.4s ease-out forwards;
-    pointer-events: none;
-}
-
-@keyframes pr-ambient {
-    0%   { opacity: 0; }
-    18%  { opacity: 0.95; }
-    100% { opacity: 0; }
-}
-
-/* ---------- ЭФФЕКТЫ НА МЕСТЕ ПОПАДАНИЯ ---------- */
-#pride-game .pr-fx-kiss {
-    animation: pr-kiss 0.6s ease-out forwards;
-    pointer-events: none;
-}
-
-@keyframes pr-kiss {
-    0%   { opacity: 1; }
-    100% { opacity: 0; transform: translateY(-26px); }
-}
-
-/* Ключевой кадр правит ТОЛЬКО прозрачность и сдвиг по вертикали: положение
-   эффекта записано в собственный transform узла, и анимация с translate()
-   в css его бы стёрла. Поэтому губы едут вверх через отдельный
-   transform-box/origin, а не через подмену всей строки. */
-#pride-game .pr-fx-kiss {
+/* Значок в зоне дышит — живая зона отличается от нарисованного пятна.
+   Только scale значка, сама зона (и её кромка = попадание) неподвижна. */
+#pride-game .pr-zone-icon {
+    animation: pr-zone-icon 0.9s ease-in-out infinite alternate;
     transform-box: fill-box;
     transform-origin: center;
 }
-
-#pride-game .pr-fx-flash {
-    animation: pr-flash 0.26s ease-out forwards;
-    transform-box: fill-box;
-    transform-origin: center;
-    pointer-events: none;
+@keyframes pr-zone-icon {
+    from { transform: scale(0.9); }
+    to   { transform: scale(1.08); }
 }
 
-@keyframes pr-flash {
-    0%   { opacity: 1; transform: scale(0.6); }
-    100% { opacity: 0; transform: scale(3.4); }
+/* Эффекты попаданий — холст (pride-fx.js), здесь их нет. */
+
+/* ---------- ИТОГ ВЫХОДА ---------- */
+#pride-game .pr-result-in {
+    animation: pr-result 0.5s cubic-bezier(.2, 1.6, .4, 1) both;
+    transform-box: fill-box;
+    transform-origin: center;
+}
+@keyframes pr-result {
+    from { opacity: 0; transform: scale(0.4); }
+    to   { opacity: 1; transform: scale(1); }
 }
 
 /* ---------- КОСТЮМЕРНАЯ ---------- */
@@ -161,6 +140,18 @@
 }
 
 #pride-game .pr-count { pointer-events: none; }
+#pride-game .pr-count text { font-family: system-ui, -apple-system, sans-serif; }
+/* Кольцо за цифрой расходится на каждом счёте. */
+#pride-game .pr-count-ring {
+    animation: pr-count-ring 0.5s ease-out forwards;
+    transform-box: fill-box;
+    transform-origin: center;
+}
+#pride-game .pr-count-ring2 { animation-delay: 0.08s; opacity: 0; }
+@keyframes pr-count-ring {
+    0%   { opacity: 0.95; transform: scale(0.55); }
+    100% { opacity: 0; transform: scale(1.45); }
+}
 
 /* ---------- МНОЖИТЕЛЬ ---------- */
 /* Сорванный множитель — самое обидное событие в игре, и случиться молча оно
@@ -178,20 +169,6 @@
     30%  { transform: scale(1.05) translateX(-5px); }
     55%  { transform: scale(1.05) translateX(5px); }
     100% { transform: scale(1); }
-}
-
-/* ---------- ЛУЖА СВЕТА У СТАРТА ---------- */
-/* Единственная «кнопка» игры, и она без слов: пятно света на ковре впереди
-   дышит, пока выход не начался. */
-#pride-game .pr-start-mark {
-    animation: pr-breathe 1.5s ease-in-out infinite;
-    transform-box: fill-box;
-    transform-origin: center;
-}
-
-@keyframes pr-breathe {
-    0%, 100% { opacity: 0.55; }
-    50%      { opacity: 1; }
 }
 
 /* Отказ — короткий толчок вбок: «нет» здесь сказано движением, а не
@@ -350,4 +327,85 @@
     background: linear-gradient(125deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.16) 38%,
                 rgba(255, 255, 255, 0) 46%, rgba(255, 255, 255, 0.08) 52%, rgba(255, 255, 255, 0) 58%);
     box-shadow: inset 0 0 18px rgba(40, 24, 12, 0.45);
+}
+
+/* ---------- ДОРОЖКА ПОД СВЕТОМ ---------- */
+/* Слой тем же правилом, что гримёрка: 390×844 px, вписан как svg сцены
+   (fitRoomLit), пиксель внутри — единица сцены. Два куска (небо и улица)
+   едут при смене декораций, как куски гримёрки (pride-run-lit.js). */
+#pride-game .pr-run-lit {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 390px;
+    height: 844px;
+    transform-origin: 0 0;
+    pointer-events: none;
+}
+#pride-game .pr-run-lit.away { visibility: hidden; }
+#pride-game .pr-run-set {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 390px;
+    height: 844px;
+}
+/* Фон холстов прозрачный ЯВНО (docs/traps.md, п. 174): общее правило
+   canvas в style.css красит каждый холст тёмным, и холст подвижного
+   закрыл бы улицу целиком. */
+#pride-game .pr-run-lit canvas {
+    position: absolute;
+    display: block;
+    background: transparent;
+    z-index: auto;
+}
+#pride-game .pr-run-beams {
+    position: absolute;
+    left: 0;
+    top: 0;
+}
+#pride-game .pr-run-beams { width: 390px; height: 190px; }
+/* Луч прожектора — конус от основания вверх, качается на композиторе
+   (css-анимация transform): перерисовки неба нет вовсе. */
+#pride-game .pr-beam {
+    position: absolute;
+    width: 100px;
+    transform-origin: 50% 100%;
+    clip-path: polygon(45% 100%, 55% 100%, 100% 0, 0 0);
+    -webkit-clip-path: polygon(45% 100%, 55% 100%, 100% 0, 0 0);
+    animation-name: pr-beam;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+    animation-direction: alternate;
+}
+/* Углы — у каждого луча свои, в переменных. Если переменные в ключевых
+   кадрах браузер не понимает, луч просто стоит под углом from. */
+@keyframes pr-beam {
+    from { transform: rotate(var(--a0)); }
+    to   { transform: rotate(var(--a1)); }
+}
+/* Карты высот машины в карточке витрины не рисуются: там нужен только
+   нарисованный вид (PRIDE_UI.carArt). */
+#pride-game .hpass { display: none; }
+
+/* ---------- ХОЛСТ ЭФФЕКТОВ ---------- */
+/* Над червём, под зонами и счётом; вписан тем же правилом (fitRoomLit). */
+#pride-game .pr-fx-host {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 390px;
+    height: 844px;
+    transform-origin: 0 0;
+    pointer-events: none;
+}
+#pride-game .pr-fx-host canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    background: transparent;
+    z-index: auto;
 }

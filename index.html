@@ -776,6 +776,9 @@
              холст ПОД сценой. Над ним в сцене лежат только колбы ламп и тень
              червя, а на время смены декораций — четыре куска этой картинки. -->
         <div id="pr-room-lit" class="pr-room-lit"></div>
+        <!-- Дорожка под светом (pride-run.js, pride-run-lit.js): небо, улица с
+             ковром и всё подвижное — холстами под сценой. -->
+        <div id="pr-run-lit" class="pr-run-lit away"></div>
         <svg id="pr-svg" class="pr-svg" viewBox="0 0 390 844"
              preserveAspectRatio="xMidYMid slice">
             <!-- ДВЕ ДЕКОРАЦИИ В ОДНОМ ХОЛСТЕ: костюмерная и дорожка. Они не
@@ -786,6 +789,9 @@
             <g id="pr-scene"></g>
         </svg>
         <div id="pr-worm" class="pr-worm"></div>
+        <!-- Эффекты выхода (pride-fx.js): искры, губы, конфетти — один холст
+             между червём и зонами, рисуется только пока жива частица. -->
+        <div id="pr-fx-host" class="pr-fx-host"></div>
         <!-- Верхний холст ЛОВИТ ВЕСЬ ВВОД, нижний не ловит вовсе (css). Так
              тап приходит туда же, где нарисованы зоны и ценники: иначе
              ценник, лежащий в верхнем холсте, не получал бы касания вовсе. -->
@@ -1073,6 +1079,7 @@
 <script src="src/minigames/gluttony/gluttony-feed.js?v=__BUILD__"></script>
 <script src="src/minigames/pride/pride-art.js?v=__BUILD__"></script>
 <script src="src/minigames/pride/pride-room.js?v=__BUILD__"></script>
+<script src="src/minigames/pride/pride-run.js?v=__BUILD__"></script>
 <script src="src/minigames/pride/pride-ui-art.js?v=__BUILD__"></script>
 <script src="src/minigames/pride/pride-flash.js?v=__BUILD__"></script>
 <script src="src/minigames/pride/pride-cameras.js?v=__BUILD__"></script>
@@ -1080,6 +1087,8 @@
 <script src="src/minigames/pride/pride.js?v=__BUILD__"></script>
 <script src="src/minigames/pride/pride-show.js?v=__BUILD__"></script>
 <script src="src/minigames/pride/pride-room-lit.js?v=__BUILD__"></script>
+<script src="src/minigames/pride/pride-run-lit.js?v=__BUILD__"></script>
+<script src="src/minigames/pride/pride-fx.js?v=__BUILD__"></script>
 <script src="src/minigames/pride/pride-store.js?v=__BUILD__"></script>
 <!-- three.js ЗДЕСЬ НЕ ПОДКЛЮЧЁН, и это осознанно.
      Библиотека нужна ровно одной мини-игре из семи (зависть), а весит

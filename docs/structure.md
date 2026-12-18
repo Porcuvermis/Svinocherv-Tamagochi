@@ -153,8 +153,10 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
   lust/ — lust-wash, lust-tail, lust-finale; gluttony/ — gluttony-cook,
   gluttony-input, gluttony-feed, kitchen-counter, kitchen-table;
   pride/ — pride-show, pride-room-lit (свет гримёрки, куски для смены
-  декораций), pride-store (ячейки, список, окно покупок); рисунок — отдельными
-  объектами: PRIDE_ART (дорожка), PRIDE_ROOM (гримёрка, pride-room.js),
+  декораций), pride-run-lit (дорожка на экране: задник, спрайты, кадр
+  подвижного), pride-fx (эффекты выхода), pride-store (ячейки, список, окно
+  покупок); рисунок — отдельными объектами: PRIDE_ART (перспектива дорожки),
+  PRIDE_RUN (рисунок дорожки под свет, pride-run.js), PRIDE_ROOM (гримёрка, pride-room.js),
   PRIDE_UI (вид интерфейса гримёрки, pride-ui-art.js); sloth/ — sloth-work, garden-art-bed,
   garden-art-ui; kitchen-art-food; bath-art-wash; envy/ — envy-play;
   wrath/ — wrath-rogue-screens; core — worm-studio-panel;

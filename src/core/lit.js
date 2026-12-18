@@ -11,6 +11,12 @@
 //   height  — карта высот: оттенок серого = высота детали над стеной;
 //   mat     — карта материалов: R — сила блика, G — острота, B — металл.
 //
+// Классы деталей: fx/hl — нарисованный свет (только baked), nh — только цвет
+// (нет в высотах), air — ВОЗДУХ: дымка, туман, зарево, отсвет — только цвет и
+// ни в высотах, ни в материалах, ни в силуэте. Дымка поверх асфальта в
+// проходе материалов гасила его блеск ровной полосой по своему краю
+// (дорожка тщеславия, 18.12).
+//
 // ---------- ПОЧЕМУ ЗАВОД, А НЕ ОДИН ОБЪЕКТ ----------
 // У каждой сцены свой размах высот: корпус аппарата — 12 вниз и 32 вверх,
 // гримёрка — шкаф глубиной в полметра. Одно общее число делило бы 256
@@ -79,20 +85,20 @@ const Lit = {
                     return `<style>*{fill:${g(0)}!important;stroke:${g(0)}!important}` +
                         `.bump,.bump *{fill:${g(0.03)}!important;stroke:${g(0.03)}!important}` +
                         `.pit,.pit *{fill:${g(-0.06)}!important;stroke:${g(-0.06)}!important}` +
-                        off + `.fx,.hl,.nh{display:none}` +
+                        off + `.fx,.hl,.nh,.air{display:none}` +
                         (pass === 'heightmax' ? `*{mix-blend-mode:lighten}.pit,.pit *,.sunk,.sunk *{mix-blend-mode:normal}` : '') +
                         `</style>`;
                 }
                 if (pass === 'mat') {
                     return `<style>*{fill:var(--m,rgb(0,0,0))!important;stroke:var(--m,rgb(0,0,0))!important}` +
                         `.pit,.pit *{fill:rgb(0,0,0)!important;stroke:rgb(0,0,0)!important}` +
-                        off + `.fx,.hl,.hpass{display:none}</style>`;
+                        off + `.fx,.hl,.hpass,.air{display:none}</style>`;
                 }
                 // Силуэт: всё нарисованное — белым, остальное прозрачно. По нему
                 // освещённую картинку режут на куски (смена декораций).
                 if (pass === 'mask') {
                     return `<style>*{fill:#fff!important;stroke:#fff!important}` + off +
-                        `.fx,.hl,.hpass,.nomask{display:none}</style>`;
+                        `.fx,.hl,.hpass,.nomask,.air{display:none}</style>`;
                 }
                 return '';
             },

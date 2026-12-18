@@ -24,6 +24,9 @@ const PRIDE_UI = {
             <stop offset="0" stop-color="${D.walnut[700]}"/><stop offset="1" stop-color="${D.shade[900]}"/></linearGradient>
         <linearGradient id="pru-ticket" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stop-color="${D.ivory[300]}"/><stop offset="1" stop-color="${D.ivory[700]}"/></linearGradient>
+        <linearGradient id="pru-count" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="${D.ivory[300]}"/><stop offset="0.55" stop-color="${D.brass[100]}"/>
+            <stop offset="1" stop-color="${D.brass[300]}"/></linearGradient>
         <radialGradient id="pru-bulb" cx="0.42" cy="0.4" r="0.62"><stop offset="0" stop-color="${D.bulb.core}"/>
             <stop offset="0.55" stop-color="${D.bulb.body}"/><stop offset="1" stop-color="${D.bulb.glow}"/></radialGradient>
         <radialGradient id="pru-halo"><stop offset="0" stop-color="${D.bulb.glow}" stop-opacity="0.5"/>
@@ -258,31 +261,32 @@ const PRIDE_UI = {
     },
 
     // ---------- КАРТИНКИ СТУПЕНЕЙ ----------
-    // Толпа: силуэты зрителей с фотоаппаратами, сколько ступеней — столько
-    // рядов гуще. Рисунок толпы — тот же, что на дорожке (PRIDE_ART.person).
+    // Толпа: зрители с фотоаппаратами, сколько ступеней — столько рядов
+    // гуще. Люди — те же, что стоят у дорожки (PRIDE_RUN.person).
     crowdArt(cx, base, lvl) {
         const rnd = PRIDE_ART.rng(11);
         const n = 2 + lvl;
         // Дальний ряд темнее и мельче, ближний — светлее и крупнее: толпа
         // читается глубиной, а не гребёнкой (как и на дорожке).
-        // Тона светлые: толпу освещает прожектор ниши, тёмные силуэты на
-        // тёмном фоне сливались (ревизия 11.12).
-        const tones = [PALETTE.dressing.oak[100], PALETTE.dressing.oak[300], PALETTE.dressing.oak[500]];
         const people = [];
         for (let i = 0; i < n; i++) {
             const row = Math.min(2, Math.floor(i / 3));
             people.push({ row, x: cx + ((i % 3) - 1) * 26 + (rnd() - 0.5) * 14 + (row % 2) * 13, y: base - row * 13 });
         }
         return people.reverse().map(p => {
-            const k = 0.07 - p.row * 0.009;
-            return `<g transform="translate(${this.f(p.x)},${this.f(p.y)}) scale(${k.toFixed(3)})">${PRIDE_ART.person(rnd, tones[p.row])}</g>`;
+            const k = 0.066 - p.row * 0.008;
+            const q = { x: 0, y: 0, k: 1, dark: p.row * 0.2, pose: Math.floor(rnd() * 5) };
+            return `<g transform="translate(${this.f(p.x)},${this.f(p.y)}) scale(${k.toFixed(3)})">${PRIDE_RUN.person(rnd, q, p.x < cx ? -1 : 1, [])}</g>`;
         }).join('');
     },
-    // Машина: та же, что ждёт у начала дорожки (PRIDE_ART.car).
+    // Машина: та же, что ждёт у начала дорожки (PRIDE_RUN.car), в
+    // нарисованном виде — карты высот здесь прячет css (.hpass).
     carArt(cx, base, lvl) {
+        const K = PRIDE_RUN.KS;
+        K.pass = 'baked'; K._gid = 0;
         // Открытая дверь машины торчит влево — центр кузова сдвинут вправо,
         // чтобы машина целиком стояла в нише.
-        return `<g transform="translate(${cx + 12},${base}) scale(0.056)">${PRIDE_ART.car(lvl)}</g>`;
+        return `<g transform="translate(${cx + 12},${base}) scale(0.056)">${PRIDE_RUN.car(PRIDE_RUN.carBody(lvl))}</g>`;
     },
     // Дорожка: ковёр уходит вглубь, с каждой ступенью длиннее, и столбиков
     // с бархатным канатом больше.

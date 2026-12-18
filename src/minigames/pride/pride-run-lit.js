@@ -1,0 +1,476 @@
+// ================= ТЩЕСЛАВИЕ: ДОРОЖКА НА ЭКРАНЕ =================
+// Как рисунок дорожки (pride-run.js) попадает на экран и едет. Продолжение
+// PrideMinigame (pride.js): `this` в методах — он же.
+//
+// ---------- СЛОИ ----------
+// Слой #pr-run-lit лежит ПОД svg сцены и вписан тем же правилом (как свет
+// гримёрки, fitRoomLit): пиксель внутри — единица сцены. В нём два куска,
+// и каждый едет при смене декораций своим путём, как в театре:
+//   небо  — холст неба и лучи прожекторов (вверх);
+//   земля — холст улицы с ковром, крышка нераскатанного ковра, пятно
+//           прожектора на ковре, холст ПОДВИЖНОГО и дымка (вниз).
+//
+// ---------- ПОЧЕМУ ВСЁ ПОДВИЖНОЕ НА ОДНОМ ХОЛСТЕ ----------
+// Раньше толпа, машина и поперечины ехали узлами svg: каждый кадр — запись в
+// дерево и перерисовка всей сцены. Теперь это картинки, нарисованные один раз
+// (машина и столбик — светом видеокарты, толпа — кистью), и кадр — это
+// пара десятков drawImage на одном холсте. Порядок в глубину — сортировка
+// массива, а не перестановка узлов.
+//
+// ---------- ПОЧЕМУ ЗАДНИК БЕЗ НАКЛОНА ----------
+// Задник собирается видеокартой ОДИН раз и копируется в два обычных холста,
+// а контекст отдаётся сразу. Улица плоская, а на дорожке телефон держат
+// ровно и тапают: блеск каймы от наклона не стоит второго полноэкранного
+// контекста рядом с гримёркой (видеопамять в Telegram не бесконечна).
+Object.assign(PrideMinigame, {
+    runS: null,          // спрайты: машина, столбик, толпа, лепестки, тень, ореол
+    runMode: 'none',     // 'gl' | 'baked' — чем собран задник
+    _runP: null,
+    _runSc: 2,
+
+    // ---------- ЧИСЛА ВИДА ДОРОЖКИ ----------
+    RUN: {
+        CROWD_SEEDS: 3,      // разных гроздей на сторону (холсты — память)
+        GAP_LAT: 1.06,       // откуда брать асфальт для крышки: между ковром и бордюром
+        ROPE_W: 34,          // толщина каната, местные единицы (1000 — рост)
+        ROPE_SAG: 110,       // провис каната посередине
+        FLASH_MS: 260,       // жизнь фоновой вспышки в толпе
+        // Холст подвижного перерисовывается КАЖДЫЙ кадр, и его цена — это
+        // его площадь. Поэтому он начинается ниже неба (выше MOVERS_TOP не
+        // поднимается ни одна голова) и не плотнее MOVERS_SC точек на
+        // единицу: замер под 4× замедлением — площадь холста отнимала
+        // больше кадров, чем всё нарисованное на нём.
+        MOVERS_TOP: 130,
+        MOVERS_SC: 2
+    },
+
+    runScale() {
+        // Шаг полпикселя: шов неба и земли ложится ровно на пиксель холста.
+        return Math.max(1.5, Math.min(2.5, Math.round(this.litScale() * 2) / 2));
+    },
+
+    // ---------- КАРКАС СЛОЯ ----------
+    runDom() {
+        if (this._runDom) return this._runDom;
+        const host = document.getElementById('pr-run-lit');
+        if (!host) return null;
+        const A = PRIDE_ART, C = PALETTE.redCarpet, HZ = A.HORIZON, W = A.W, H = A.H;
+        const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+        // Лучи прожекторов — css-анимация на видеокарте, вне холста: качающийся
+        // луч внутри общей картинки заставлял бы перерисовывать её всю
+        // (docs/traps.md, п. 36). Основание луча прозрачное: он выходит из-за
+        // домов, а не стоит на крыше.
+        const beam = (x, h, a0, a1, d, delay) => `<div class="pr-beam" style="left:${x - 50}px;top:${HZ - h}px;height:${h}px;` +
+            `--a0:${a0}deg;--a1:${a1}deg;animation-duration:${d}s;animation-delay:${delay}s;` +
+            `background:linear-gradient(to top, ${rgba(C.window[300], 0)} 0%, ${rgba(C.window[300], 0.2)} 30%, ${rgba(C.window[300], 0.08)} 72%, ${rgba(C.window[300], 0)} 100%)"></div>`;
+        // Слоёв — меньше некуда: небо с лучами и улица с подвижным. Пятно
+        // прожектора впечатано в холст улицы, а крышка ковра и дымка рисуются
+        // холстом подвижного. Каждый лишний слой во весь экран композитор
+        // смешивает каждый кадр — замер под 4× замедлением: семь слоёв дорожки
+        // съедали треть кадра, хотя шесть из них стояли на месте.
+        host.innerHTML =
+            `<div id="pr-run-skyset" class="pr-run-set">` +
+                `<canvas class="pr-run-sky" style="left:0;top:0;width:${W}px;height:${HZ}px"></canvas>` +
+                `<div class="pr-run-beams">${beam(120, 250, -32, 6, 7.5, -2)}${beam(268, 270, -4, 30, 9, -5)}${beam(196, 230, -18, 18, 11, -1)}</div>` +
+            `</div>` +
+            `<div id="pr-run-groundset" class="pr-run-set">` +
+                `<canvas class="pr-run-ground" style="left:0;top:${HZ}px;width:${W}px;height:${H - HZ}px"></canvas>` +
+                `<canvas class="pr-run-movers" style="left:0;top:${this.RUN.MOVERS_TOP}px;width:${W}px;height:${H - this.RUN.MOVERS_TOP}px"></canvas>` +
+            `</div>`;
+        this._runDom = {
+            host,
+            sky: host.querySelector('.pr-run-sky'),
+            ground: host.querySelector('.pr-run-ground'),
+            // Крышка — холст вне страницы: из него каждый кадр берётся кусок.
+            cover: document.createElement('canvas'),
+            movers: host.querySelector('.pr-run-movers')
+        };
+        return this._runDom;
+    },
+
+    // Крышка нераскатанного ковра: прямоугольник от дальнего конца ковра до
+    // машины на старте, по ширине ковра с каймой и щелью до бордюра.
+    coverBox() {
+        const A = PRIDE_ART;
+        const y0 = Math.floor(A.y(A.Z_FAR) - 3), y1 = Math.ceil(A.y(A.Z_START) + 8);
+        const hw = this.RUN.GAP_LAT * A.HALF0 * (y1 - A.HORIZON) / (A.GROUND - A.HORIZON);
+        return { x0: Math.floor(A.CX - hw - 1), x1: Math.ceil(A.CX + hw + 1), y0, y1 };
+    },
+
+    // ---------- СБОРКА ----------
+    // Свет гримёрки — первым: он нужен под покровом, а дорожка — только после
+    // кнопки выхода. Две сборки видеокартой разом спорили бы за неё в тот
+    // момент, когда покров ждёт гримёрку.
+    runLitStart() {
+        if (this._runP) return this._runP;
+        const D = this.runDom();
+        if (!D || typeof PRIDE_RUN === 'undefined' || !PRIDE_RUN.K) return Promise.resolve(false);
+        this.fitRoomLit();
+        const run = this._runRun = (this._runRun || 0) + 1;
+        const sc = this._runSc = this.runScale();
+        const A = PRIDE_ART;
+        this._runP = (async () => {
+            if (this._litP) await this._litP.catch(() => false);
+            await LitGL.yieldFrame();
+            if (run !== this._runRun) return false;
+            let ok = false;
+            const tmp = document.createElement('canvas');
+            const R = await LitGL.create(tmp, PRIDE_RUN.litOptions(sc));
+            if (run !== this._runRun) { if (R) R.destroy(); return false; }
+            if (R) {
+                // Буфер видеокарты не хранится между кадрами — копия в той же задаче.
+                R.draw({ x: 0, y: 0 });
+                this.runPaint(R.canvas, sc);
+                R.destroy();
+                this.runMode = 'gl';
+                ok = true;
+            }
+            if (!ok) {
+                const cv = await LitGL.raster(PRIDE_RUN.svg('baked'), Math.round(A.W * sc), Math.round(A.H * sc));
+                if (run !== this._runRun) return false;
+                this.runPaint(cv, sc);
+                cv.width = 1; cv.height = 1;
+                this.runMode = 'baked';
+            }
+            const P = this.params || Backend.prideRun();
+            await this.runSprites(P.levels, sc, run);
+            if (run !== this._runRun) return false;
+            this.drawMovers();
+            return true;
+        })().catch((e) => {
+            if (typeof console !== 'undefined') console.error('[lit] дорожка: ' + (e && e.message));
+            return false;
+        });
+        return this._runP;
+    },
+
+    runLitStop() {
+        this._runRun = (this._runRun || 0) + 1;
+        this._runP = null;
+        this.runMode = 'none';
+        if (this._runDom) {
+            ['sky', 'ground', 'cover', 'movers'].forEach(k => { const c = this._runDom[k]; if (c) { c.width = 1; c.height = 1; } });
+            this._fog = null;
+        }
+        // Спрайты держим: при следующем входе машина и толпа те же, а память
+        // холстов спрайтов мала против задника.
+    },
+
+    // Задник → два холста (небо, земля) и крышка ковра.
+    runPaint(src, sc) {
+        const D = this._runDom, A = PRIDE_ART, HZ = A.HORIZON;
+        const W = Math.round(A.W * sc), hz = Math.round(HZ * sc), Hh = Math.round(A.H * sc);
+        const put = (cv, w, h) => { if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } return cv.getContext('2d'); };
+        put(D.sky, W, hz).drawImage(src, 0, 0, W, hz, 0, 0, W, hz);
+        const gg = put(D.ground, W, Hh - hz);
+        gg.drawImage(src, 0, hz, W, Hh - hz, 0, 0, W, Hh - hz);
+        // Пятно следящего прожектора: звезда стоит в свету, куда бы ни шла, —
+        // потому что свет идёт за ней. Овал: пятно лежит на полу в перспективе.
+        // Червь не сходит с места, поэтому пятно впечатано в улицу навсегда.
+        const C = PALETTE.redCarpet;
+        const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+        gg.save();
+        gg.setTransform(sc, 0, 0, sc * 0.36, A.CX * sc, (A.Y_FEET - HZ) * sc);
+        const sp = gg.createRadialGradient(0, 0, 0, 0, 0, 170);
+        sp.addColorStop(0, rgba(C.spot, 0.3)); sp.addColorStop(0.52, rgba(C.spot, 0.13)); sp.addColorStop(1, rgba(C.spot, 0));
+        gg.fillStyle = sp;
+        gg.fillRect(-170, -170, 340, 340);
+        gg.restore();
+        // ---------- КРЫШКА НЕРАСКАТАННОГО КОВРА ----------
+        // Ковёр в заднике нарисован целиком, до горизонта, а раскатан он только
+        // от машины до камеры. Дальнюю часть прячет крышка — асфальт, взятый
+        // из щели между ковром и бордюром на ТОЙ ЖЕ строке и растянутый
+        // вбок. Мостовая вдоль строки одинакова (туман, мокрый отлив, свет —
+        // всё по строкам), поэтому шва не видно, а крышка — один холст,
+        // который каждый кадр только подрезается снизу (clip-path).
+        const B = this.coverBox();
+        const g = put(D.cover, Math.round((B.x1 - B.x0) * sc), Math.round((B.y1 - B.y0) * sc));
+        g.clearRect(0, 0, D.cover.width, D.cover.height);
+        const band = 2;
+        for (let y = B.y0; y < B.y1; y += band / sc) {
+            const ym = y + band / sc / 2;
+            const hw = this.RUN.GAP_LAT * A.HALF0 * (ym - HZ) / (A.GROUND - HZ);
+            const sy = Math.round(y * sc), dy = Math.round((y - B.y0) * sc);
+            const cl = Math.round((A.CX - hw) * sc), cr = Math.round((A.CX + hw) * sc) - 1;
+            const dl = Math.round((A.CX - hw - B.x0) * sc), dm = Math.round((A.CX - B.x0) * sc), dr = Math.round((A.CX + hw - B.x0) * sc);
+            g.drawImage(src, cl, sy, 1, band, dl, dy, dm - dl, band);
+            g.drawImage(src, cr, sy, 1, band, dm, dy, dr - dm, band);
+        }
+        const ms = this._moversSc = Math.min(sc, this.RUN.MOVERS_SC, this._moversCap || 9);
+        put(D.movers, Math.round(A.W * ms), Math.round((A.H - this.RUN.MOVERS_TOP) * ms));
+        this._fog = null;
+    },
+
+    // ---------- ЛЕСТНИЦА ПО НАГРУЗКЕ ----------
+    // Если телефон не вытягивает кадр (средний кадр дольше LOAD_MS), холст
+    // подвижного становится реже на четверть точки — до 1.25. Толпа и
+    // столбики чуть мягче, но идут плавно; дёргающаяся дорожка хуже мягкой.
+    // Найденный предел помнится до конца сессии: следующий выход сразу
+    // начинается с него.
+    LOAD_MS: 24,
+    runLoad(dtMs) {
+        const L = this._load || (this._load = { ema: 16, n: 0 });
+        L.ema += (Math.min(100, dtMs) - L.ema) * 0.05;
+        if (++L.n < 90 || L.ema <= this.LOAD_MS || !this._runDom || (this._moversSc || 0) <= 1.25) return;
+        const ms = this._moversSc = this._moversCap = Math.max(1.25, this._moversSc - 0.25);
+        const c = this._runDom.movers;
+        c.width = Math.round(PRIDE_ART.W * ms);
+        c.height = Math.round((PRIDE_ART.H - this.RUN.MOVERS_TOP) * ms);
+        L.n = 0; L.ema = 16;
+    },
+
+    // Сколько ковра раскатано: крышка показывает только то, что дальше
+    // машины, — её верхний кусок до строки края ковра.
+    drawCover(g, zEnd) {
+        const cv = this._runDom.cover;
+        if (!cv.width || cv.width < 2) return;
+        const B = this.coverBox(), y = PRIDE_ART.y(zEnd);
+        const h = Math.min(B.y1, y) - B.y0;
+        if (h <= 0) return;
+        const k = cv.height / (B.y1 - B.y0);
+        g.drawImage(cv, 0, 0, cv.width, Math.max(1, Math.round(h * k)), B.x0, B.y0, B.x1 - B.x0, h);
+    },
+
+    // Дымка у горизонта ПОВЕРХ толпы и машины: дальнее уходит в ночь, а не
+    // мельчает до точки.
+    drawFog(g) {
+        const A = PRIDE_ART, C = PALETTE.redCarpet, HZ = A.HORIZON;
+        if (!this._fog) {
+            const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+            const f = g.createLinearGradient(0, HZ - 4, 0, HZ + 150);
+            f.addColorStop(0, rgba(C.sky[700], 0.6)); f.addColorStop(0.38, rgba(C.sky[700], 0.22));
+            f.addColorStop(0.8, rgba(C.sky[700], 0.05)); f.addColorStop(1, rgba(C.sky[700], 0));
+            this._fog = f;
+        }
+        g.fillStyle = this._fog;
+        g.fillRect(0, Math.max(this.RUN.MOVERS_TOP, HZ - 4), A.W, HZ + 150 - Math.max(this.RUN.MOVERS_TOP, HZ - 4));
+    },
+
+    // ---------- СПРАЙТЫ ----------
+    async runSprites(levels, sc, run) {
+        const S = this.runS || (this.runS = {});
+        if (!S.common) this.runCommon();
+        const body = PRIDE_RUN.carBody(levels.car);
+        if (S.carBody !== body) {
+            const ok = await this.runSheet(body, sc);
+            if (run != null && run !== this._runRun) return;
+            if (ok) S.carBody = body;
+        }
+        const rows = PRIDE_VIEW.CROWD_ROWS + Math.ceil(levels.crowd / 2);
+        if (S.crowdRows !== rows) {
+            // Текселей на единицу: ближняя гроздь (z≈1..7) на экране — 0.3–0.45
+            // точки на единицу, на айфоне ×2.5. Больше 0.45 — шесть гроздей
+            // съедают десяток мегабайт ради людей, которых видно наполовину.
+            const k = Math.min(0.45, sc * 0.18), list = [];
+            for (const side of [-1, 1]) {
+                const B = PRIDE_RUN.box(side);
+                for (let i = 0; i < this.RUN.CROWD_SEEDS; i++) {
+                    const c = PRIDE_RUN.cluster(rows, 11 + i * 17 + (side > 0 ? 5 : 0), side);
+                    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${B.x} ${B.y} ${B.w} ${B.h}">${c.svg}</svg>`;
+                    list.push({ cv: await LitGL.raster(svg, Math.round(B.w * k), Math.round(B.h * k)), side, cams: c.cams, B });
+                }
+                await LitGL.yieldFrame();
+                if (run != null && run !== this._runRun) return;
+            }
+            (S.crowd || []).forEach(c => { c.cv.width = 1; c.cv.height = 1; });
+            S.crowd = list;
+            S.crowdRows = rows;
+        }
+    },
+
+    // Лист машины и столбика: свет видеокартой один раз, вырезка по силуэту.
+    async runSheet(body, sc) {
+        const S = this.runS, SH = PRIDE_RUN.SHEET;
+        // Текселей на местную единицу: столбик вблизи (z≈10) — самый крупный
+        // спрайт листа; меньше — латунь мылится, больше — лишняя память.
+        const k = Math.min(0.62, sc * 0.25);
+        const W = Math.round(SH.W * k), H = Math.round(SH.H * k);
+        const mask = await LitGL.raster(PRIDE_RUN.sheetSvg('mask', body), W, H);
+        const tmp = document.createElement('canvas');
+        const R = await LitGL.create(tmp, PRIDE_RUN.sheetOptions(body, k));
+        let src = null;
+        if (R) { R.draw({ x: 0, y: 0 }); src = R.canvas; }
+        else src = await LitGL.raster(PRIDE_RUN.sheetSvg('baked', body), W, H);
+        const B = PRIDE_RUN.sprites(body);
+        const cut = (b) => {
+            const cv = document.createElement('canvas');
+            cv.width = Math.round(b.w * k); cv.height = Math.round(b.h * k);
+            const g = cv.getContext('2d');
+            g.drawImage(src, Math.round(b.x * k), Math.round(b.y * k), cv.width, cv.height, 0, 0, cv.width, cv.height);
+            g.globalCompositeOperation = 'destination-in';
+            g.drawImage(mask, Math.round(b.x * k), Math.round(b.y * k), cv.width, cv.height, 0, 0, cv.width, cv.height);
+            return { cv, x: b.x - b.ax, y: b.y - b.ay, w: b.w, h: b.h };
+        };
+        const car = cut(B.car), post = cut(B.post);
+        if (R) R.destroy(); else { src.width = 1; src.height = 1; }
+        mask.width = 1; mask.height = 1;
+        [S.car, S.post].forEach(o => { if (o) { o.cv.width = 1; o.cv.height = 1; } });
+        S.car = car; S.post = post; S.lamps = B.car.lamps; S.lampLvl = body;
+        return true;
+    },
+
+    // Мелочь, которая не зависит от покупок: тень, ореол фонаря, лепестки.
+    runCommon() {
+        const S = this.runS, C = PALETTE.redCarpet;
+        const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+        const radial = (N, stops) => {
+            const cv = document.createElement('canvas'); cv.width = cv.height = N;
+            const g = cv.getContext('2d'), gr = g.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2);
+            stops.forEach(([o, c]) => gr.addColorStop(o, c));
+            g.fillStyle = gr; g.fillRect(0, 0, N, N);
+            return cv;
+        };
+        // Тень — мягкая, темно только под самим предметом (урок гримёрки:
+        // ровный тёмный овал читался лужей).
+        S.shadow = radial(128, [[0, rgba(PALETTE.ink, 0.62)], [0.45, rgba(PALETTE.ink, 0.3)], [1, rgba(PALETTE.ink, 0)]]);
+        S.glow = radial(64, [[0, rgba(C.car.lamp[300], 0.95)], [0.25, rgba(C.car.lamp[500], 0.5)], [1, rgba(C.car.lamp[700], 0)]]);
+        S.petals = [0, 1, 2].map(i => {
+            const cv = document.createElement('canvas'); cv.width = 72; cv.height = 56;
+            LitGL.raster(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -19 48 38">${PRIDE_RUN.petal(i)}</svg>`, 72, 56)
+                .then(r => { cv.getContext('2d').drawImage(r, 0, 0); r.width = 1; r.height = 1; }).catch(() => {});
+            return cv;
+        });
+        S.common = true;
+    },
+
+    // ---------- КАДР ПОДВИЖНОГО ----------
+    // Порядок: сначала всё, что ЛЕЖИТ на земле (тени, лепестки, торец ковра),
+    // потом то, что СТОИТ, — от дальнего к ближнему.
+    drawMovers() {
+        const D = this._runDom, S = this.runS;
+        if (!D || !S || !D.movers.width || !S.common) return;
+        const A = PRIDE_ART, sc = this._moversSc || this._runSc, g = D.movers.getContext('2d');
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.clearRect(0, 0, D.movers.width, D.movers.height);
+        g.setTransform(sc, 0, 0, sc, 0, -this.RUN.MOVERS_TOP * sc);
+        const K = (z) => A.CROWD_H * A.s(z) / 1000;
+        const zEnd = this.carpetEnd();
+        this.drawCover(g, zEnd);
+
+        // Торец раскатанного ковра — тёмная кромка поперёк.
+        const yE = A.y(zEnd), hE = A.half(zEnd);
+        g.fillStyle = PALETTE.redCarpet.carpetDeep;
+        g.fillRect(A.CX - hE, yE - 0.4, hE * 2, Math.max(0.8, 1.6 * A.s(zEnd) * 4));
+
+        // Тени.
+        const shadow = (x, y, rx, ry) => { if (rx > 0.5) g.drawImage(S.shadow, x - rx, y - ry, rx * 2, ry * 2); };
+        if (this.wormBox) shadow(A.CX, A.Y_FEET - 2, this.wormBox.w * 0.34, this.wormBox.w * 0.085);
+        if (this.car && S.car) { const k = K(this.car.z), w = PRIDE_RUN.carDims(S.carBody).w; shadow(A.CX, A.y(this.car.z) - 6 * k, w * 0.62 * k, 70 * k); }
+        // Столбики и лепестки — только на расстеленном ковре.
+        const posts = (this.posts || []).filter(p => p.z < zEnd - 0.5);
+        posts.forEach(p => {
+            const k = K(p.z);
+            if (k < 0.01) return;
+            shadow(A.CX + p.side * A.half(p.z) * PRIDE_VIEW.POST_LAT, A.y(p.z) - 10 * k, 130 * k, 34 * k);
+        });
+
+        // Лепестки — лежат, сплюснуты перспективой.
+        (this.petals || []).forEach(p => {
+            if (p.z < -1.5 || p.z > zEnd - 0.3) return;
+            const k = K(p.z) * 1.5, x = A.CX + p.lat * A.half(p.z), y = A.y(p.z);
+            if (y > A.H + 10 || k * 48 < 0.8) return;
+            g.save(); g.translate(x, y); g.rotate(p.rot); g.scale(1, 0.5);
+            g.drawImage(S.petals[p.kind], -24 * k, -19 * k, 48 * k, 38 * k);
+            g.restore();
+        });
+
+        // Стоящее — по глубине, от горизонта к камере.
+        const items = [];
+        (this.clusters || []).forEach(c => items.push({ z: c.z, t: 0, o: c }));
+        posts.forEach(p => items.push({ z: p.z, t: 1, o: p }));
+        if (this.car && S.car) items.push({ z: this.car.z, t: 2, o: this.car });
+        items.sort((a, b) => b.z - a.z || a.t - b.t);
+        // Соседи столбиков по стороне — канат натянут от ближнего к дальнему.
+        const far = new Map();
+        [-1, 1].forEach(side => {
+            const list = posts.filter(p => p.side === side).sort((a, b) => a.z - b.z);
+            for (let i = 0; i + 1 < list.length; i++) {
+                if (list[i + 1].z - list[i].z < PRIDE_VIEW.POST_STEP * 1.5) far.set(list[i], list[i + 1]);
+            }
+        });
+        const R = this.RUN, PT = PRIDE_RUN.POST_TOP;
+        const postTop = (p) => { const k = K(p.z); return { x: A.CX + p.side * A.half(p.z) * PRIDE_VIEW.POST_LAT, y: A.y(p.z) - PT * k, k }; };
+        for (const it of items) {
+            const o = it.o, k = K(o.z);
+            if (it.t === 0) {
+                const spr = S.crowd && S.crowd[o.spr];
+                if (!spr) continue;
+                const B = spr.B, x = A.CX + o.side * A.half(o.z) * A.LANE, y = A.y(o.z);
+                if (x + (B.x + B.w) * k < -4 || x + B.x * k > A.W + 4) continue;
+                g.drawImage(spr.cv, x + B.x * k, y + B.y * k, B.w * k, B.h * k);
+            } else if (it.t === 1) {
+                const P = S.post;
+                if (!P) continue;
+                const t = postTop(o), x = A.CX + o.side * A.half(o.z) * PRIDE_VIEW.POST_LAT, y = A.y(o.z);
+                const n = far.get(o);
+                if (n) {
+                    // Канат провисает дугой; толщина и провис — по средней глубине.
+                    const q = postTop(n), km = (t.k + q.k) / 2;
+                    const mx = (t.x + q.x) / 2, my = (t.y + q.y) / 2 + R.ROPE_SAG * km * 2;
+                    const lw = Math.max(0.7, R.ROPE_W * km);
+                    g.lineCap = 'round';
+                    g.strokeStyle = PALETTE.dressing.velvet[700];
+                    g.lineWidth = lw;
+                    g.beginPath(); g.moveTo(t.x, t.y); g.quadraticCurveTo(mx, my, q.x, q.y); g.stroke();
+                    g.strokeStyle = PALETTE.dressing.velvet[300];
+                    g.lineWidth = lw * 0.4;
+                    g.beginPath(); g.moveTo(t.x, t.y - lw * 0.22); g.quadraticCurveTo(mx, my - lw * 0.22, q.x, q.y - lw * 0.22); g.stroke();
+                }
+                if (x + P.w * k < -4 || x - P.w * k > A.W + 4) continue;
+                g.drawImage(P.cv, x + P.x * k, y + P.y * k, P.w * k, P.h * k);
+            } else {
+                const P = S.car, x = A.CX, y = A.y(o.z);
+                g.drawImage(P.cv, x + P.x * k, y + P.y * k, P.w * k, P.h * k);
+                // Фонари горят — ореол сложением: машина у горизонта — это
+                // два красных огонька, по ним и видно, сколько осталось.
+                g.save(); g.globalCompositeOperation = 'lighter';
+                (S.lamps || []).forEach(l => {
+                    const r = Math.max(3.5, 150 * k);
+                    g.drawImage(S.glow, x + l.x * k - r, y + l.y * k - r, r * 2, r * 2);
+                });
+                g.restore();
+            }
+        }
+        this.drawFog(g);
+        this.drawAmbient(g, K);
+    },
+
+    // ---------- ВСПЫШКИ В ТОЛПЕ ----------
+    // Фоновые щелчки — не зоны: по ним не тапают. Вспыхивает конкретный
+    // фотограф конкретной грозди и едет вместе с ней.
+    ambientFlash(big) {
+        const list = (this.clusters || []).filter(c => c.z > 8 && c.z < 70);
+        const S = this.runS;
+        if (!list.length || !S || !S.crowd) return;
+        const c = list[Math.floor(Math.random() * list.length)];
+        const spr = S.crowd[c.spr];
+        if (!spr || !spr.cams.length) return;
+        const cam = Math.floor(Math.random() * spr.cams.length);
+        (this.flashes || (this.flashes = [])).push({ c, cam, t0: performance.now(), big: !!big });
+    },
+    drawAmbient(g, K) {
+        if (!this.flashes || !this.flashes.length || typeof PrideFlash === 'undefined') return;
+        const A = PRIDE_ART, now = performance.now(), F = PrideFlash.bake(), life = this.RUN.FLASH_MS;
+        this.flashes = this.flashes.filter(f => now - f.t0 < life * (f.big ? 1.6 : 1));
+        g.save();
+        g.globalCompositeOperation = 'lighter';
+        this.flashes.forEach(f => {
+            const spr = this.runS.crowd[f.c.spr], cam = spr && spr.cams[f.cam];
+            if (!cam) return;
+            const k = K(f.c.z), x = A.CX + f.c.side * A.half(f.c.z) * A.LANE + cam.x * k, y = A.y(f.c.z) + cam.y * k;
+            const t = (now - f.t0) / (life * (f.big ? 1.6 : 1));
+            const a = t < 0.12 ? t / 0.12 : Math.pow(1 - (t - 0.12) / 0.88, 2);
+            const R = Math.max(5, (cam.phone ? 260 : 520) * k * (f.big ? 1.5 : 1)) * (0.75 + 0.25 * a);
+            g.globalAlpha = a;
+            g.drawImage(F.halo, x - R, y - R, R * 2, R * 2);
+            if (!cam.phone) {
+                const L = R * 1.3;
+                g.drawImage(F.ray, x - L, y - L * 0.05, L * 2, L * 0.1);
+                g.save(); g.translate(x, y); g.rotate(Math.PI / 2); g.drawImage(F.ray, -L * 0.7, -L * 0.04, L * 1.4, L * 0.08); g.restore();
+            }
+            const c = R * 0.14;
+            g.drawImage(F.core, x - c, y - c, c * 2, c * 2);
+        });
+        g.restore();
+    }
+});

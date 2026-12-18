@@ -110,15 +110,20 @@ Object.assign(PrideMinigame, {
     // слоя — одно и то же, и куски при смене декораций двигаются в единицах
     // сцены, как и группы svg. Размеры — раскладочные (offsetWidth), без
     // трансформаций предков: они действуют на слой и на svg одинаково.
+    // Тем же правилом вписаны и остальные слои-холсты под и над svg:
+    // дорожка (#pr-run-lit) и эффекты (#pr-fx-host).
     fitRoomLit() {
-        const host = document.getElementById('pr-room-lit');
         const svg = document.getElementById('pr-svg');
-        if (!host || !svg) return;
+        if (!svg) return;
         const W = svg.clientWidth || svg.offsetWidth, H = svg.clientHeight || svg.offsetHeight;
         if (!W || !H) return;
         const k = Math.max(W / PRIDE_ART.W, H / PRIDE_ART.H);
         const left = (W - PRIDE_ART.W * k) / 2, top = (H - PRIDE_ART.H * k) / 2;
-        host.style.transform = `translate(${left.toFixed(2)}px, ${top.toFixed(2)}px) scale(${k.toFixed(5)})`;
+        const tf = `translate(${left.toFixed(2)}px, ${top.toFixed(2)}px) scale(${k.toFixed(5)})`;
+        ['pr-room-lit', 'pr-run-lit', 'pr-fx-host'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.style.transform = tf;
+        });
     },
 
     // ---------- ЗАПАСНОЙ ВИД ----------
