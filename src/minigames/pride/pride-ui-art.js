@@ -144,12 +144,7 @@ const PRIDE_UI = {
         star: 'M12 4.9L14.3 9.6L19.5 10.3L15.7 13.9L16.6 19.1L12 16.6L7.4 19.1L8.3 13.9L4.5 10.3L9.7 9.6Z',
         // плечики — магазин одежды
         hanger: 'M12 10.4V9.6A1.9 1.9 0 1 0 10.1 7.7 M12 10.4L3.6 16.6Q2.9 17.7 4.1 17.9H19.9Q21.1 17.7 20.4 16.6Z',
-        // зона шире — массовка
-        wider: 'M12 9A3 3 0 1 1 12 15A3 3 0 1 1 12 9Z M3.4 12H7.6M5.6 9.8L3.4 12L5.6 14.2 M20.6 12H16.4M18.4 9.8L20.6 12L18.4 14.2',
-        // множитель — машина
-        mult: 'M12 3.5A8.5 8.5 0 1 1 12 20.5A8.5 8.5 0 1 1 12 3.5Z M8.9 8.9L15.1 15.1M15.1 8.9L8.9 15.1',
-        // время зоны — дорожка
-        clock: 'M12 3.5A8.5 8.5 0 1 1 12 20.5A8.5 8.5 0 1 1 12 3.5Z M12 7.4V12L15.1 14',
+        // (значки линий прокачки — не здесь: это рисунки, effectArt)
         // назад — стрелка с изгибом
         back: 'M9 6 L4 11 L9 16 M4.6 11 H14.4 Q20 11 20 16.6 V18'
     },
@@ -371,10 +366,74 @@ const PRIDE_UI = {
         }
         return s;
     },
-    // Значки того, что меняет линия: шире зона, выше множитель, дольше висит.
-    effectIcon(key, x, y) {
-        const d = { crowd: this.ICONS.wider, car: this.ICONS.mult }[key] || this.ICONS.clock;
-        return this.icon(d, x, y, 28, { color: PALETTE.dressing.ivory[500] });
+    // ---------- ЗНАЧКИ ТОГО, ЧТО МЕНЯЕТ ЛИНИЯ ----------
+    // Были контурные пиктограммы: «<-o->» (шире), «⊗» (множитель), часы.
+    // Игрок: «только я, зная, что делает прокачка, могу догадаться». Кружок
+    // со стрелками ничего не называл, а крестик в круге читался «отмена».
+    //
+    // Теперь значок — та же вещь, что игрок видит на дорожке, а не символ:
+    //   crowd  — белая зона вспышки (звезда в диске) и стрелки наружу:
+    //            «зона больше»;
+    //   car    — поцелуй: рядом стоит «×1 → ×2», читается «поцелуй ×2»;
+    //   carpet — секундомер с отбежавшим сектором: «зона живёт дольше».
+    // Цветные и залитые, а не нитка контура: на 30 точках контур тонул.
+    effectArt(key, cx, cy, s) {
+        const C = PALETTE.redCarpet, D = PALETTE.dressing, f = this.f;
+        if (key === 'car') return this.lips(cx, cy, s / 24);
+        if (key === 'crowd') {
+            const r = s * 0.27, q = r * 0.62, k = q * 0.16;
+            let a = '';
+            [45, 135, 225, 315].forEach(deg => {
+                const t = deg * Math.PI / 180, ux = Math.cos(t), uy = Math.sin(t);
+                const p0 = r + 2.5, p1 = r + 8.5, h = 3.2;
+                const tx = cx + ux * p1, ty = cy + uy * p1;
+                // стрелка: черта наружу и уголок на конце
+                a += `M${f(cx + ux * p0)} ${f(cy + uy * p0)}L${f(tx)} ${f(ty)}` +
+                     `M${f(tx - ux * h - uy * h)} ${f(ty - uy * h + ux * h)}L${f(tx)} ${f(ty)}L${f(tx - ux * h + uy * h)} ${f(ty - uy * h - ux * h)}`;
+            });
+            return `<path d="${a}" fill="none" stroke="${D.bulb.body}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r)}" fill="${C.flash[500]}" stroke="${C.gold[500]}" stroke-width="1.4"/>
+                <path d="M${f(cx)} ${f(cy - q)} Q${f(cx + k)} ${f(cy - k)} ${f(cx + q)} ${f(cy)} Q${f(cx + k)} ${f(cy + k)} ${f(cx)} ${f(cy + q)}
+                         Q${f(cx - k)} ${f(cy + k)} ${f(cx - q)} ${f(cy)} Q${f(cx - k)} ${f(cy - k)} ${f(cx)} ${f(cy - q)} Z"
+                      fill="${C.flash[300]}" stroke="${C.gold[500]}" stroke-width="1" stroke-linejoin="round"/>`;
+        }
+        // секундомер: головка, кнопка сбоку, циферблат, отбежавший сектор
+        const r = s * 0.34, y = cy + s * 0.06, ri = r - 2.6;
+        const at = (deg, R) => {
+            const t = (deg - 90) * Math.PI / 180;
+            return `${f(cx + Math.cos(t) * R)} ${f(y + Math.sin(t) * R)}`;
+        };
+        return `<path d="M${f(cx)} ${f(y - r)}V${f(y - r - 3)}" stroke="${D.brass[300]}" stroke-width="2.4"/>
+            <rect x="${f(cx - 3.4)}" y="${f(y - r - 6)}" width="6.8" height="3.2" rx="1.2" fill="${D.brass[300]}"/>
+            <path d="M${at(42, r - 0.5)}L${at(42, r + 3.6)}" stroke="${D.brass[300]}" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="${f(cx)}" cy="${f(y)}" r="${f(r)}" fill="${D.walnut[900]}" stroke="${D.ivory[500]}" stroke-width="1.9"/>
+            <path d="M${f(cx)} ${f(y)}L${at(0, ri)}A${f(ri)} ${f(ri)} 0 0 1 ${at(130, ri)}Z" fill="${C.flash[500]}" opacity="0.9"/>
+            <path d="M${f(cx)} ${f(y)}L${at(130, ri - 1)}" stroke="${D.ivory[300]}" stroke-width="1.7" stroke-linecap="round"/>
+            <circle cx="${f(cx)}" cy="${f(y)}" r="1.7" fill="${D.ivory[300]}"/>`;
+    },
+
+    // Строка «было → станет»: значок слева, цифры по обе стороны стрелки.
+    // Стрелка нарисована и стоит ПОСЕРЕДИНЕ поля цифр, цифры прижаты к ней с
+    // двух сторон — так строка выходит по центру без замера ширины текста
+    // (а ширина у шрифта айфона и прогона разная). Станет — светом лампочек,
+    // было — приглушённо: глаз сразу ловит, ЧТО покупается.
+    // next == null — линия выкуплена: одно число посередине.
+    effectRow(key, x, y, w, h, cur, next) {
+        const D = PALETTE.dressing, C = PALETTE.redCarpet, f = this.f;
+        const is = h * 0.78, ix = x + 8 + is / 2, cy = y + h / 2;
+        const vx0 = x + 8 + is + 4, vx1 = x + w - 8, mid = (vx0 + vx1) / 2, ty = cy + 6.3;
+        const num = (tx, anchor, v, color) =>
+            `<text x="${f(tx)}" y="${f(ty)}" text-anchor="${anchor}" font-size="18" font-weight="800" fill="${color}"
+                   style="font-variant-numeric:tabular-nums">${v}</text>`;
+        let vals;
+        if (next == null) vals = num(mid, 'middle', cur, D.bulb.body);
+        else vals = num(mid - 11, 'end', cur, D.ivory[700]) +
+            `<path d="M${f(mid - 5)} ${f(cy)}H${f(mid + 4)}M${f(mid + 0.5)} ${f(cy - 3.6)}L${f(mid + 4.4)} ${f(cy)}L${f(mid + 0.5)} ${f(cy + 3.6)}"
+                   fill="none" stroke="${D.brass[300]}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` +
+            num(mid + 11, 'start', next, D.bulb.body);
+        return `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="${f(h / 2)}" fill="${C.night[900]}" opacity="0.6"
+                      stroke="${D.brass[700]}" stroke-width="${STROKE.hairline}"/>
+            ${this.effectArt(key, ix, cy, is)}${vals}`;
     },
 
     // Зеркало примерки: овал в эмалевой раме, лампы по верхней дуге.

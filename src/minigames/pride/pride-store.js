@@ -271,15 +271,24 @@ Object.assign(PrideMinigame, {
     },
 
     // ---------- ВКЛАДКА 1: ПРОКАЧКА ----------
-    // Три карточки на всю высоту, все видны сразу. На каждой — ниша с
-    // прожектором и картинкой ТЕКУЩЕЙ ступени (толпа, машина, ковёр), шесть
-    // лампочек ступеней, значок того, что меняется, «было → станет» и билет.
+    // Три карточки на всю высоту, все видны сразу. Слева — ниша с прожектором
+    // и картинкой ТЕКУЩЕЙ ступени (толпа, машина, ковёр). Справа колонкой, по
+    // центру и с равными промежутками: лампочки ступеней, строка «было →
+    // станет» со значком того, что меняется, и билет.
+    //
+    // Было: лампочки прижаты к верху, строка эффекта — к левому краю, билет —
+    // к низу, а между ними дыры разной высоты; поля карточки слева 10, справа
+    // 12 (игрок: «причесать, отцентровать»).
+    //
+    // Числа — в понятных единицах: зона — в процентах от стартовой без
+    // знака (100 → 107; радиус «44 → 47» в единицах холста ничего не
+    // говорил), множитель — «×», время — секунды.
     storeBoost(P, top) {
         const conf = ECONOMY.minigames.pride.upgrades;
         const wallet = GameState.currency('pride_token');
         const D = PALETTE.dressing;
         const gap = 12, ch = (P.y1 - top - gap * 2) / 3;
-        const x = P.x, w = P.x1 - P.x;
+        const x = P.x, w = P.x1 - P.x, pad = 12;
         let defs = '';
         const cards = conf.order.map((key, i) => {
             const br = conf[key], lvl = GameState.upgradeLevel('pride_' + key), max = br.levels.length;
@@ -287,7 +296,8 @@ Object.assign(PrideMinigame, {
             const price = next ? next.price.pride_token : 0;
             const state = !next ? 'done' : (wallet >= price ? 'rich' : 'poor');
             const y = top + i * (ch + gap);
-            const sw = Math.round(w * 0.39), sh = ch - 20, sx = x + 10, sy = y + 10;
+            // ---------- НИША ----------
+            const sw = Math.round(w * 0.38), sh = ch - pad * 2, sx = x + pad, sy = y + pad;
             const cx = sx + sw / 2, base = sy + sh - 18;
             let ill = '';
             if (key === 'crowd') ill = PRIDE_UI.crowdArt(cx, base, lvl);
@@ -295,22 +305,24 @@ Object.assign(PrideMinigame, {
             else ill = PRIDE_UI.carpetArt(cx, base, lvl, sw);
             // Картинка не вылезает из ниши мини-сцены.
             defs += `<clipPath id="pru-stage-${key}"><rect x="${sx}" y="${sy.toFixed(1)}" width="${sw}" height="${sh.toFixed(1)}" rx="12"/></clipPath>`;
+            // ---------- КОЛОНКА: ЛАМПОЧКИ, ЭФФЕКТ, БИЛЕТ ----------
             const cur = lvl ? br.levels[lvl - 1].bonus : br.base;
-            const fmt = (v) => key === 'car' ? '×' + v : key === 'carpet' ? String(+(v / 1000).toFixed(2)) : String(v);
-            const rx = sx + sw + 14, rw = x + w - 12 - rx;
-            const step = (rw - 18) / (max - 1);
-            const val = next ? `${fmt(cur)} → ${fmt(next.bonus)}` : fmt(cur);
-            const th = Math.min(58, ch * 0.32);
+            const fmt = (v) => key === 'car' ? '×' + v
+                : key === 'carpet' ? String(+(v / 1000).toFixed(2))
+                : String(Math.round(v / br.base * 100));
+            const rx = sx + sw + 14, rw = x + w - pad - rx, rcx = rx + rw / 2;
+            const pr = 7, step = Math.min(22, (rw - pr * 2 - 8) / (max - 1));
+            const eh = 40, th = Math.min(54, ch * 0.32);
+            const g = (sh - pr * 2 - eh - th) / 2;            // два равных промежутка
+            const py = sy + pr, ey = py + pr + g, ty = ey + eh + g;
             return `<g class="pr-boost${state === 'rich' ? ' rich' : ''}" data-boost="${key}">
                 <rect x="${x}" y="${y.toFixed(1)}" width="${w}" height="${ch.toFixed(1)}" rx="18" fill="url(#pru-pad)"
                       stroke="${state === 'rich' ? D.brass[300] : D.brass[700]}" stroke-width="${state === 'rich' ? 2.4 : 1.4}"/>
                 ${PRIDE_UI.stage(sx, sy, sw, sh)}
                 <g clip-path="url(#pru-stage-${key})">${ill}</g>
-                ${PRIDE_UI.pips(rx + 9, y + 30, max, lvl, step, 8.5)}
-                ${PRIDE_UI.effectIcon(key, rx + 14, y + ch * 0.46)}
-                <text x="${rx + 34}" y="${(y + ch * 0.46 + 7).toFixed(1)}" font-size="20" font-weight="700" fill="${D.ivory[300]}"
-                      style="font-variant-numeric:tabular-nums">${val}</text>
-                ${PRIDE_UI.ticket(rx, y + ch - th - 12, rw, th, price, state, 'pr-ticket')}
+                ${PRIDE_UI.pips(rcx - step * (max - 1) / 2, py, max, lvl, step, pr)}
+                ${PRIDE_UI.effectRow(key, rx, ey, rw, eh, fmt(cur), next ? fmt(next.bonus) : null)}
+                ${PRIDE_UI.ticket(rx, ty, rw, th, price, state, 'pr-ticket')}
             </g>`;
         }).join('');
         return `<defs>${defs}</defs>` + cards;
