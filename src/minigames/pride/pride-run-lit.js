@@ -251,12 +251,17 @@ Object.assign(PrideMinigame, {
         const S = this.runS || (this.runS = {});
         if (!S.common) this.runCommon();
         const body = PRIDE_RUN.carBody(levels.car);
-        if (S.carBody !== body) {
-            const ok = await this.runSheet(body, sc);
+        const crown = PRIDE_RUN.carpetLook(levels.carpet).crown;
+        const sheet = body + (crown ? 'c' : '');
+        if (S.sheet !== sheet) {
+            const ok = await this.runSheet(body, sc, crown);
             if (run != null && run !== this._runRun) return;
-            if (ok) S.carBody = body;
+            if (ok) S.sheet = sheet;
         }
-        const rows = PRIDE_VIEW.CROWD_ROWS + Math.ceil(levels.crowd / 2);
+        // По человеку в грозди на КАЖДУЮ ступень массовки (было ceil(ур/2):
+        // толпа менялась через ступень, и +1 силуэт на три ступени глаз не
+        // замечал — покупка была невидимой). К шестой — десять в грозди, стена.
+        const rows = PRIDE_VIEW.CROWD_ROWS + (levels.crowd | 0);
         if (S.crowdRows !== rows) {
             // Текселей на единицу: ближняя гроздь (z≈1..7) на экране — 0.3–0.45
             // точки на единицу, на айфоне ×2.5. Больше 0.45 — шесть гроздей
@@ -279,18 +284,18 @@ Object.assign(PrideMinigame, {
     },
 
     // Лист машины и столбика: свет видеокартой один раз, вырезка по силуэту.
-    async runSheet(body, sc) {
+    async runSheet(body, sc, crown) {
         const S = this.runS, SH = PRIDE_RUN.SHEET;
         // Текселей на местную единицу: столбик вблизи (z≈10) — самый крупный
         // спрайт листа; меньше — латунь мылится, больше — лишняя память.
         const k = Math.min(0.62, sc * 0.25);
         const W = Math.round(SH.W * k), H = Math.round(SH.H * k);
-        const mask = await LitGL.raster(PRIDE_RUN.sheetSvg('mask', body), W, H);
+        const mask = await LitGL.raster(PRIDE_RUN.sheetSvg('mask', body, crown), W, H);
         const tmp = document.createElement('canvas');
-        const R = await LitGL.create(tmp, PRIDE_RUN.sheetOptions(body, k));
+        const R = await LitGL.create(tmp, PRIDE_RUN.sheetOptions(body, k, crown));
         let src = null;
         if (R) { R.draw({ x: 0, y: 0 }); src = R.canvas; }
-        else src = await LitGL.raster(PRIDE_RUN.sheetSvg('baked', body), W, H);
+        else src = await LitGL.raster(PRIDE_RUN.sheetSvg('baked', body, crown), W, H);
         const B = PRIDE_RUN.sprites(body);
         const cut = (b) => {
             const cv = document.createElement('canvas');
@@ -327,7 +332,7 @@ Object.assign(PrideMinigame, {
         S.glow = radial(64, [[0, rgba(C.car.lamp[300], 0.95)], [0.25, rgba(C.car.lamp[500], 0.5)], [1, rgba(C.car.lamp[700], 0)]]);
         S.glowW = radial(64, [[0, rgba(C.car.head[300], 0.95)], [0.3, rgba(C.car.head[500], 0.4)], [1, rgba(C.car.head[500], 0)]]);
         S.glowA = radial(64, [[0, rgba(C.car.amber[300], 0.95)], [0.3, rgba(C.car.amber[500], 0.45)], [1, rgba(C.car.amber[500], 0)]]);
-        S.petals = [0, 1, 2].map(i => {
+        S.petals = [0, 1, 2, 3].map(i => {
             const cv = document.createElement('canvas'); cv.width = 72; cv.height = 56;
             LitGL.raster(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -19 48 38">${PRIDE_RUN.petal(i)}</svg>`, 72, 56)
                 .then(r => { cv.getContext('2d').drawImage(r, 0, 0); r.width = 1; r.height = 1; }).catch(() => {});
@@ -352,6 +357,9 @@ Object.assign(PrideMinigame, {
         this.drawCover(g, zEnd);
         this.drawRoad(g, zEnd);
 
+        const P0 = this.params || {}, look = PRIDE_RUN.carpetLook(P0.levels && P0.levels.carpet);
+        this.drawGalloon(g, zEnd, look);
+
         // Торец ковра у бордюра — тёмная кромка поперёк.
         const yE = A.y(zEnd), hE = A.half(zEnd);
         g.fillStyle = PALETTE.redCarpet.carpetDeep;
@@ -375,13 +383,14 @@ Object.assign(PrideMinigame, {
             shadow(A.CX + p.side * A.half(p.z) * PRIDE_VIEW.POST_LAT, A.y(p.z) - 10 * k, 130 * k, 34 * k);
         });
 
-        // Лепестки — лежат, сплюснуты перспективой.
+        // Лепестки — лежат, сплюснуты перспективой. Сколько их — ступень ковра.
+        const nPet = PRIDE_VIEW.PETALS + look.petals * PRIDE_VIEW.PETALS_STEP;
         (this.petals || []).forEach(p => {
-            if (p.z < -1.5 || p.z > zEnd - 0.3) return;
+            if (p.u >= nPet || p.z < -1.5 || p.z > zEnd - 0.3) return;
             const k = K(p.z) * 1.5, x = A.CX + p.lat * A.half(p.z), y = A.y(p.z);
             if (y > A.H + 10 || k * 48 < 0.8) return;
             g.save(); g.translate(x, y); g.rotate(p.rot); g.scale(1, 0.5);
-            g.drawImage(S.petals[p.kind], -24 * k, -19 * k, 48 * k, 38 * k);
+            g.drawImage(S.petals[look.goldPetals && p.gold ? 3 : p.kind], -24 * k, -19 * k, 48 * k, 38 * k);
             g.restore();
         });
 
@@ -418,14 +427,25 @@ Object.assign(PrideMinigame, {
                     // Канат провисает дугой; толщина и провис — по средней глубине.
                     const q = postTop(n), km = (t.k + q.k) / 2;
                     const mx = (t.x + q.x) / 2, my = (t.y + q.y) / 2 + R.ROPE_SAG * km * 2;
-                    const lw = Math.max(0.7, R.ROPE_W * km);
+                    // Ступени ковра: канат толще, со второй — золотая нить
+                    // (пунктир по блику читается витым шнуром), с шестой —
+                    // золотой целиком.
+                    const lw = Math.max(0.7, R.ROPE_W * km * look.rope);
+                    const Vt = PALETTE.dressing.velvet, Gd = PALETTE.redCarpet.gold;
                     g.lineCap = 'round';
-                    g.strokeStyle = PALETTE.dressing.velvet[700];
+                    g.strokeStyle = look.goldRope ? Gd[700] : Vt[700];
                     g.lineWidth = lw;
                     g.beginPath(); g.moveTo(t.x, t.y); g.quadraticCurveTo(mx, my, q.x, q.y); g.stroke();
-                    g.strokeStyle = PALETTE.dressing.velvet[300];
+                    g.strokeStyle = look.goldRope ? Gd[300] : Vt[300];
                     g.lineWidth = lw * 0.4;
                     g.beginPath(); g.moveTo(t.x, t.y - lw * 0.22); g.quadraticCurveTo(mx, my - lw * 0.22, q.x, q.y - lw * 0.22); g.stroke();
+                    if (look.thread && lw > 1.5) {
+                        g.strokeStyle = look.goldRope ? PALETTE.dressing.ivory[300] : Gd[300];
+                        g.lineWidth = lw * 0.22;
+                        g.setLineDash([lw * 0.5, lw * 0.7]);
+                        g.beginPath(); g.moveTo(t.x, t.y + lw * 0.12); g.quadraticCurveTo(mx, my + lw * 0.12, q.x, q.y + lw * 0.12); g.stroke();
+                        g.setLineDash([]);
+                    }
                 }
                 if (x + P.w * k < -4 || x - P.w * k > A.W + 4) continue;
                 g.drawImage(P.cv, x + P.x * k, y + P.y * k, P.w * k, P.h * k);
@@ -437,6 +457,36 @@ Object.assign(PrideMinigame, {
         }
         this.drawFog(g);
         this.drawAmbient(g, K);
+    },
+
+    // ---------- ГАЛУН ВДОЛЬ КРОМКИ (ступени ковра) ----------
+    // Золотая лента рядом с запечённой каймой задника (TRIM): с первой
+    // ступени — широкая снаружи каймы, с четвёртой — ещё узкая внутри.
+    // Ковёр лежит на земле, его продольные линии в перспективе прямые, так
+    // что лента — четырёхугольник от камеры до бордюра: две заливки на
+    // сторону, кадр этого не заметит. Свет нарисован цветом — блик по
+    // середине ленты; задник под ней тот же, что без покупки.
+    drawGalloon(g, zEnd, look) {
+        if (!look.galloon) return;
+        const A = PRIDE_ART, T = PRIDE_RUN.TRIM, Gd = PALETTE.redCarpet.gold, zN = this.Z_NEAR;
+        const yN = A.y(zN), yE = A.y(zEnd), hN = A.half(zN), hE = A.half(zEnd);
+        const strip = (a, b, fill) => {
+            g.fillStyle = fill;
+            g.beginPath();
+            [-1, 1].forEach(sd => {
+                g.moveTo(A.CX + sd * a * hN, yN); g.lineTo(A.CX + sd * b * hN, yN);
+                g.lineTo(A.CX + sd * b * hE, yE); g.lineTo(A.CX + sd * a * hE, yE); g.closePath();
+            });
+            g.fill();
+        };
+        const band = (a, b) => {
+            const m = (a + b) / 2, w = (b - a);
+            strip(a, b, Gd[700]);
+            strip(a + w * 0.18, b - w * 0.18, Gd[500]);
+            strip(m - w * 0.1, m + w * 0.1, Gd[300]);
+        };
+        band(T + 0.016, T + 0.042);
+        if (look.galloon > 1) band(T - 0.075, T - 0.052);
     },
 
     // ---------- ПОПЕРЕЧНАЯ ДОРОГА ----------

@@ -53,9 +53,10 @@ Object.assign(PRIDE_RUN, {
         return -(A.GROUND - A.HORIZON) / A.CROWD_H * 1000;
     },
 
-    // Ступень покупки → кузов: ступеней у машины может быть больше, чем
-    // кузовов; верхние ступени ездят на лимузине.
-    carBody(level) { return Math.max(0, Math.min(3, level | 0)); },
+    // Ступень покупки → вид машины: у каждой из семи ступеней свой. Было
+    // «кузовов четыре, верхние ступени ездят на лимузине» — и три самые
+    // дорогие покупки машину не меняли вовсе (ревизия ступеней 18.12).
+    carBody(level) { return Math.max(0, Math.min(this.CARS.length - 1, level | 0)); },
 
     // ---------- КУЗОВА ДАННЫМИ ----------
     // prof — верхний контур от низа переднего бампера до низа заднего:
@@ -198,8 +199,13 @@ Object.assign(PRIDE_RUN, {
         const K = this.KS, P = PALETTE, C = P.redCarpet, CC = C.car;
         const l = this.carBody(level), c = this.CARS[l], D = c.door;
         const sx = -(D.x0 + D.x1) / 2, U = 7;
+        // Золотая отделка — тот же хром, другого металла: цвет и материал
+        // подменяются здесь, а детали берут их как обычно (CC.chrome).
+        const CCx = c.goldTrim ? Object.assign({}, CC, { chrome: C.gold[500], chromeHi: C.gold[300] })
+                               : Object.assign({}, CC, { chromeHi: P.dressing.ivory[300] });
         const G = {
-            K, P, C, CC, l, c, D, sx, U, f: K.f,
+            K, P, C, CC: CCx, l, c, D, sx, U, f: K.f,
+            chromeMat: c.goldTrim ? 'gilt' : 'chrome',
             body: CC.body[l],
             paint: l === 0 ? 'paint' : 'carpaint',
             line: (k) => (STROKE[k] * U).toFixed(1),
@@ -308,7 +314,7 @@ Object.assign(PRIDE_RUN, {
         (c.seams || []).forEach(x => { seams += `M${f(X(x))} ${c.clear - 24} V${c.belt + 4}`; });
         side += `<g class="pit" fill="none" stroke="${body[700]}" stroke-width="${line('detail')}">` +
             (seams ? `<path d="${seams}"/>` : '') +
-            (l === 1 || l === 3 ? `<circle cx="${f(X(c.xr - c.arch - 60))}" cy="${c.crease + 70}" r="38"/>` : '') + '</g>';
+            (l === 1 || c.limo ? `<circle cx="${f(X(c.xr - c.arch - 60))}" cy="${c.crease + 70}" r="38"/>` : '') + '</g>';
         b += K.T(12, paint, side);
         b += this.carSideExtras(G);
 
@@ -320,6 +326,8 @@ Object.assign(PRIDE_RUN, {
         b += this.carTrim(G);
         // ---------- ИЗНОС КОРЫТА ----------
         if (l === 0) b += this.carWear(G);
+        // ---------- ФЛАЖКИ НА КРЫЛЬЯХ ----------
+        if (c.flags) b += this.carFlags(G);
         s += `<g${G.tilt}>${b}</g>`;
 
         // ---------- ОТКРЫТАЯ ДВЕРЬ ----------
@@ -337,14 +345,14 @@ Object.assign(PRIDE_RUN, {
             const d0 = poly(w, 0), id = K.gid('cw');
             const bb = w.reduce((a, p) => [Math.min(a[0], p[0]), Math.max(a[1], p[0]), Math.min(a[2], p[1]), Math.max(a[3], p[1])], [1e9, -1e9, 1e9, -1e9]);
             let inner = `<path d="${d0}" fill="${CC.inner}"/>` +
-                `<path d="${poly(w.map(p => [p[0], p[1] - 12, p[2]]), c.W - 150)}" fill="${C.sky[300]}" opacity="${l === 3 ? 0.22 : 0.34}"/>`;
+                `<path d="${poly(w.map(p => [p[0], p[1] - 12, p[2]]), c.W - 150)}" fill="${C.sky[300]}" opacity="${c.limo ? 0.22 : 0.34}"/>`;
             // Подголовник — тёмный силуэт на светлом дальнем окне.
-            if (!(l === 0) && !(l === 3 && i === 0)) {
+            if (!(l === 0) && !(c.limo && i === 0)) {
                 const hr = pr((bb[0] + bb[1]) / 2 + 40, bb[2] + 120, c.W * 0.5);
                 inner += `<rect x="${f(hr[0] - 52)}" y="${f(hr[1] - 50)}" width="104" height="104" rx="36" fill="${CC.seat[500]}"/>`;
             }
             const gx = X(bb[0]), gw = bb[1] - bb[0], gh = bb[3] - bb[2];
-            inner += `<path d="${d0}" fill="${CC.glass}" opacity="${l === 3 ? 0.84 : 0.42}"/>` +
+            inner += `<path d="${d0}" fill="${CC.glass}" opacity="${c.limo ? 0.84 : 0.42}"/>` +
                 `<g class="nh" fill="${CC.glassHi}">` +
                 `<rect x="${f(gx)}" y="${bb[2]}" width="${gw}" height="${f(gh * 0.34)}" opacity="0.12"/>` +
                 `<path d="M${f(gx + gw * 0.34)} ${bb[2]} L${f(gx + gw * 0.56)} ${bb[2]} L${f(gx + gw * 0.3)} ${bb[3]} L${f(gx + gw * 0.08)} ${bb[3]} Z" opacity="0.2"/>` +
@@ -368,5 +376,25 @@ Object.assign(PRIDE_RUN, {
         return K.T(9, 'glass', wins);
     }
 });
+
+// ---------- ВЕРХНИЕ СТУПЕНИ: ЛИМУЗИН НАРЯЖАЕТСЯ ----------
+// Лимузин — потолок силуэта: длиннее в кадр не влезает, а «ещё дороже»
+// другим кузовом (спорткар, внедорожник) читалось бы шагом вбок, не вверх.
+// Поэтому ступени 4–6 — тот же лимузин, и каждая меняет то, что видно
+// издалека: цвет и металл отделки.
+//   4 — белый (свадебный, выпускной): самый заметный шаг — тёмная машина
+//       становится светлой;
+//   5 — президентский: чёрный, золотая отделка, флажки на крыльях;
+//   6 — золотой: золото и кузов, и отделка, флажки.
+// Отличие от соседа — крупное и цветом, а не мелкой приметой: машину на
+// старте видно секунду, в нише лавки — в спичечный коробок.
+(function () {
+    const L = PRIDE_RUN.CARS[3];
+    PRIDE_RUN.CARS.push(
+        Object.assign({}, L),
+        Object.assign({}, L, { goldTrim: true, flags: true }),
+        Object.assign({}, L, { goldTrim: true, flags: true })
+    );
+})();
 
 if (typeof window !== 'undefined') window.PRIDE_RUN = PRIDE_RUN;

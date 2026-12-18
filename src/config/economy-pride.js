@@ -102,14 +102,17 @@ ECONOMY.minigames.pride = {
         crowd: {
             name: 'Массовка', emoji: '👥',
             hint: 'зона попадания шире',
+            // Шаг +5 (было +3): на +3 соседние ступени глазом не
+            // отличались вовсе — 44 и 47 это шесть процентов, а доход
+            // ступени тонул в шуме (ревизия ступеней, 18.12).
             base: 44,          // радиус зоны без прокачки
             levels: [
-                { price: { pride_token: 6 },   bonus: 47 },
-                { price: { pride_token: 14 },  bonus: 50 },
-                { price: { pride_token: 23 },  bonus: 53 },
-                { price: { pride_token: 45 },  bonus: 56 },
-                { price: { pride_token: 82 },  bonus: 59 },
-                { price: { pride_token: 145 }, bonus: 62 }
+                { price: { pride_token: 6 },   bonus: 49 },
+                { price: { pride_token: 14 },  bonus: 54 },
+                { price: { pride_token: 23 },  bonus: 59 },
+                { price: { pride_token: 45 },  bonus: 64 },
+                { price: { pride_token: 82 },  bonus: 69 },
+                { price: { pride_token: 145 }, bonus: 74 }
             ]
         },
 
@@ -160,14 +163,16 @@ ECONOMY.minigames.pride = {
         carpet: {
             name: 'Дорожка', emoji: '🟥',
             hint: 'зона висит дольше',
+            // Шаг +0.25 с (было +0.15): вторая ступень на старом шаге
+            // давала +0.1 поцелуя за выход — покупка ни о чём.
             base: 1500,        // мс жизни зоны без прокачки
             levels: [
-                { price: { pride_token: 6 },   bonus: 1650 },
-                { price: { pride_token: 14 },  bonus: 1800 },
-                { price: { pride_token: 23 },  bonus: 1950 },
-                { price: { pride_token: 45 },  bonus: 2100 },
-                { price: { pride_token: 82 },  bonus: 2250 },
-                { price: { pride_token: 145 }, bonus: 2400 }
+                { price: { pride_token: 6 },   bonus: 1750 },
+                { price: { pride_token: 14 },  bonus: 2000 },
+                { price: { pride_token: 23 },  bonus: 2250 },
+                { price: { pride_token: 45 },  bonus: 2500 },
+                { price: { pride_token: 82 },  bonus: 2750 },
+                { price: { pride_token: 145 }, bonus: 3000 }
             ]
         }
     }

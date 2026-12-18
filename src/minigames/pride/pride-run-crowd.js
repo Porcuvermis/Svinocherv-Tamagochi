@@ -47,8 +47,14 @@ Object.assign(PRIDE_RUN, {
             people.push({ x: side * u, y: -d * 210, k: 1 - d * 0.22, dark: d * 0.6,
                           pose: this.POSES[Math.floor(rnd() * this.POSES.length)] });
         }
-        // Хоть один фотограф в грозди — без них вспышкам неоткуда взяться.
-        if (!people.some(p => p.pose === 0)) people[Math.min(1, rows - 1)].pose = 0;
+        // Фотографов — не меньше 1 + (rows−4)/2: без них вспышкам неоткуда
+        // взяться, а с массовкой папарацци прибывает заметно (4 силуэта — 1,
+        // 10 — 4). Добираем через одного, с ближних: их и видно.
+        const need = 1 + Math.max(0, Math.floor((rows - 4) / 2));
+        let have = people.filter(p => p.pose === 0).length;
+        for (let i = Math.min(1, rows - 1); have < need && i < rows; i += 2) {
+            if (people[i].pose !== 0) { people[i].pose = 0; have++; }
+        }
         people.sort((a, b) => a.y - b.y);
         let out = '';
         const cams = [];

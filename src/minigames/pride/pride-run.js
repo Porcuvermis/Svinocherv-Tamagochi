@@ -287,20 +287,22 @@ const PRIDE_RUN = {
     POST_TOP: 515,      // где на столбике крепится канат (над землёй)
     POST_H: 600,
 
-    sheetSvg(pass, level) {
+    // crown — короны на столбиках (ступень ковра, carpetLook): столбик
+    // живёт в одном листе с машиной, поэтому лист пересобирается и от неё.
+    sheetSvg(pass, level, crown) {
         const K = this.KS, S = this.SHEET;
         K.pass = pass; K._gid = 0;
         return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S.W} ${S.H}">` + K.passStyle(pass) +
             `<g transform="translate(${S.carX} ${S.ground}) scale(${this.CAR_K})">${this.car(level)}</g>` +
-            `<g transform="translate(${S.postX} ${S.ground})">${this.post()}</g></svg>`;
+            `<g transform="translate(${S.postX} ${S.ground})">${this.post(crown)}</g></svg>`;
     },
 
-    sheetOptions(level, scale) {
+    sheetOptions(level, scale, crown) {
         const S = this.SHEET;
         return {
             W: S.W, H: S.H, scale,
             H0: this.KS.H0, HMAX: this.KS.HMAX,
-            svg: (pass) => this.sheetSvg(pass, level),
+            svg: (pass) => this.sheetSvg(pass, level, crown),
             light: [-0.4, -0.6, 0.7],
             key: 1.0, keyRgb: [1.0, 0.94, 0.88], amb: 0.5,
             shadow: 0.5, depthK: 0.1, vignette: 0, ao: 0.45, relief: 9,
@@ -316,7 +318,8 @@ const PRIDE_RUN = {
         return {
             car: { x: S.carX + (c.x0 - 60) * k, y: S.ground - 1200 * k, w: (c.x1 - c.x0 + 120) * k, h: 1400 * k, ax: S.carX, ay: S.ground, k,
                    head: c.head, tail: c.tail, amber: c.amber, x0: c.x0, x1: c.x1 },
-            post: { x: S.postX - 130, y: S.ground - this.POST_H - 20, w: 260, h: this.POST_H + 60, ax: S.postX, ay: S.ground, k: 1 }
+            // Сверху запас под корону (post(crown)).
+            post: { x: S.postX - 130, y: S.ground - this.POST_H - 90, w: 260, h: this.POST_H + 130, ax: S.postX, ay: S.ground, k: 1 }
         };
     },
 
@@ -325,7 +328,7 @@ const PRIDE_RUN = {
     // ---------- СТОЛБИК ОГРАЖДЕНИЯ ----------
     // Полированная латунь: тяжёлое основание, шест, шар наверху. Канаты между
     // столбиками — бархат, их кладёт кадр (pride-run-lit.js), латунь — здесь.
-    post() {
+    post(crown) {
         const K = this.KS, D = PALETTE.dressing, P = PALETTE, f = K.f, U = 7;
         const ln = (STROKE.structure * U).toFixed(1);
         const top = -this.POST_H;
@@ -344,16 +347,50 @@ const PRIDE_RUN = {
         s += K.T(12, 'gilt',
             `<circle cx="0" cy="${top + 22}" r="40" fill="${D.brass[500]}" stroke="${P.ink}" stroke-width="${ln}"/>` +
             K.domeH(0, top + 22, 40, 12));
+        if (crown) {
+            // Корона на шаре — предпоследняя ступень ковра. Три зубца с
+            // жемчужинами: силуэт короны узнаётся и на столбике в палец
+            // ростом, а мельче зубцов глаз на бегу не разберёт.
+            const G = PALETTE.redCarpet.gold, y0 = top - 6;
+            s += K.T(14, 'gilt',
+                `<path d="M-38 ${y0} L-44 ${y0 - 52} L-20 ${y0 - 26} L0 ${y0 - 62} L20 ${y0 - 26} L44 ${y0 - 52} L38 ${y0} Z" fill="${G[500]}" stroke="${P.ink}" stroke-width="${ln}" stroke-linejoin="round"/>` +
+                `<rect x="-38" y="${y0 - 12}" width="76" height="12" rx="3" fill="${G[700]}"/>` +
+                // Объём — только обручу: фаска прямоугольником вылезла бы
+                // в высотах между зубцами, где короны нет.
+                K.cylH(-38, y0 - 12, 76, 12, 14, 5));
+            s += K.T(16, 'gilt', [[-44, y0 - 52], [0, y0 - 62], [44, y0 - 52]].map(([x, y]) =>
+                `<circle cx="${x}" cy="${y}" r="8" fill="${G[300]}" stroke="${P.ink}" stroke-width="${ln}"/>` + K.domeH(x, y, 8, 16)).join(''));
+        }
         return s;
+    },
+
+    // ---------- КОВЁР ПО СТУПЕНЯМ ----------
+    // Покупка ковра (дольше живут зоны) видна на самой дорожке: ревизия
+    // ступеней показала, что ковёр на всех семи одинаковый. Каждая ступень
+    // что-то добавляет, и всё дёшево: кадром поверх задника
+    // (pride-run-lit.js), кроме короны — она в листе спрайтов.
+    carpetLook(level) {
+        const l = Math.max(0, Math.min(6, level | 0));
+        return {
+            level: l,
+            petals: l,                    // лепестков: PETALS + l·PETALS_STEP
+            rope: 1 + l * 0.1,            // толщина каната
+            galloon: l >= 4 ? 2 : l >= 1 ? 1 : 0,   // золотые галуны у кромки
+            thread: l >= 2,               // золотая нить вплетена в канат
+            goldPetals: l >= 3,           // часть лепестков золотые
+            crown: l >= 5,                // короны на столбиках
+            goldRope: l >= 6              // канат целиком золотой
+        };
     },
 
     // Толпа — продолжение pride-run-crowd.js (box, cluster, person).
 
     // Лепесток на ковре: три формы, светлые — красное на красном не видно.
+    // i = 3 — золотой (ступени ковра от третьей): форма первой, цвет металла.
     petal(i) {
         const C = PALETTE.redCarpet;
-        const fill = [C.petal.ivory, C.petal.blush, C.petal.ivory][i % 3];
-        const lo = [C.petal.ivoryLo, C.petal.blushLo, C.petal.ivoryLo][i % 3];
+        const fill = i === 3 ? C.gold[300] : [C.petal.ivory, C.petal.blush, C.petal.ivory][i % 3];
+        const lo = i === 3 ? C.gold[700] : [C.petal.ivoryLo, C.petal.blushLo, C.petal.ivoryLo][i % 3];
         const d = ['M-20 0 Q-16 -16 0 -14 Q18 -12 20 0 Q14 14 0 13 Q-16 12 -20 0 Z',
                    'M-22 2 Q-10 -18 10 -12 Q24 -4 18 8 Q6 16 -22 2 Z',
                    'M-16 -6 Q0 -18 16 -6 Q12 12 0 14 Q-12 12 -16 -6 Z'][i % 3];

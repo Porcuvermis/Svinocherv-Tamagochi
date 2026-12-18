@@ -2,8 +2,8 @@
 <!-- Дорожка тщеславия отдельно от игры (рисунок — pride-run.js): задник и
      лист спрайтов — проходом как картинка или светом шейдером; толпа —
      гроздьями. Снимает tools/shot-pride-run.js.
-       ?scene=back|sheet|crowd|cars (&only=0..3 — один кузов крупно)  &mode=lit|baked|albedo|height|mat|mask
-       &level=0..3 (машина), &rows=4..7 (толпа), &tx, &ty — наклон -->
+       ?scene=back|sheet|crowd|cars (&only=0..6 — одна машина крупно)  &mode=lit|baked|albedo|height|mat|mask
+       &level=0..6 (машина), &rows=4..10 (толпа), &tx, &ty — наклон -->
 <style>body{margin:0;background:#222}#wrap{position:relative;width:390px;height:844px}
 #wrap>*{position:absolute;left:0;top:0}</style></head><body>
 <div id="wrap"><canvas id="cv"></canvas><div id="pic"></div></div>
@@ -40,7 +40,7 @@ const put = (cv, w, h) => { cv.style.cssText = `position:absolute;left:0;top:0;w
   }
   if (scene === 'cars') {
     // Машины крупно: лист каждого кузова, вырезка машины во всю ширину.
-    const only = q.get('only'), list = only != null ? [+only] : [0, 1, 2, 3];
+    const only = q.get('only'), list = only != null ? [+only] : PRIDE_RUN.CARS.map((_, i) => i);
     const dpr = window.devicePixelRatio || 1, sc = +(q.get('scale') || 0.62);
     let y = 0;
     for (const lv of list) {

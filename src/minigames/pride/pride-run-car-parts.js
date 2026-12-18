@@ -18,7 +18,7 @@ Object.assign(PRIDE_RUN, {
         let t = `<ellipse cx="${f(cx)}" cy="${f(cy + sq)}" rx="${r + sq}" ry="${r - sq}" fill="${CC.tyre}" ${ink}/>` + K.domeH(cx, cy, r, 7);
         t += `<g class="nh" fill="none"><circle cx="${f(cx)}" cy="${cy}" r="${f(rr + (r - rr) * 0.5)}" stroke="${CC.tyreHi}" stroke-width="${f((r - rr) * 0.62)}"/>` +
             `<path d="${arc(rr + (r - rr) * 0.55, Math.PI * 1.08, Math.PI * 1.42)}" stroke="${CC.trim[300]}" stroke-width="${U * 2.2}" stroke-linecap="round" opacity="0.9"/></g>`;
-        if (c.wheel === 'chrome') t += `<circle cx="${f(cx)}" cy="${cy}" r="${f(rr + (r - rr) * 0.42)}" fill="none" stroke="${P.dressing.ivory[300]}" stroke-width="${f((r - rr) * 0.4)}"/>`;
+        if (c.wheel === 'chrome') t += `<circle cx="${f(cx)}" cy="${cy}" r="${f(rr + (r - rr) * 0.42)}" fill="none" stroke="${CC.chromeHi}" stroke-width="${f((r - rr) * 0.4)}"/>`;
         let s = K.T(6, 'rubber', t);
 
         let d = '';
@@ -74,7 +74,7 @@ Object.assign(PRIDE_RUN, {
                 `<circle cx="${f(cx)}" cy="${cy}" r="${f(rr * 0.24)}" fill="${CC.alloy[300]}" ${ink}/>` + K.domeH(cx, cy, rr * 0.24, 3));
         } else {
             // Хромовая тарелка лимузина с турбинными рёбрами.
-            d += K.T(9, 'chrome', `<circle cx="${f(cx)}" cy="${cy}" r="${rr}" fill="${CC.chrome}" ${ink}/>` + K.domeH(cx, cy, rr, 5) +
+            d += K.T(9, G.chromeMat, `<circle cx="${f(cx)}" cy="${cy}" r="${rr}" fill="${CC.chrome}" ${ink}/>` + K.domeH(cx, cy, rr, 5) +
                 `<g class="nh">` + Array.from({ length: 16 }, (_, k) => {
                     const a = k * Math.PI / 8;
                     return `<path d="M${f(cx + Math.cos(a) * rr * 0.36)} ${f(cy + Math.sin(a) * rr * 0.36)} Q${f(cx + Math.cos(a + 0.25) * rr * 0.7)} ${f(cy + Math.sin(a + 0.25) * rr * 0.7)} ${f(cx + Math.cos(a + 0.3) * rr * 0.9)} ${f(cy + Math.sin(a + 0.3) * rr * 0.9)}" fill="none" stroke="${CC.alloy[500]}" stroke-width="${U}"/>`;
@@ -99,7 +99,7 @@ Object.assign(PRIDE_RUN, {
         const hood = c.prof.find(p => p[3] === 'p');
         const h0 = pr(hood[0] + 200, hood[1] - 30, c.W * 0.4);
         return `<g class="nh" fill="${CC.glassHi}">` +
-            `<ellipse cx="${f((r0[0] + r1[0]) / 2)}" cy="${f(r0[1] - 6)}" rx="${f((r1[0] - r0[0]) / 2 + 80)}" ry="12" opacity="${l === 3 ? 0.35 : 0.5}"/>` +
+            `<ellipse cx="${f((r0[0] + r1[0]) / 2)}" cy="${f(r0[1] - 6)}" rx="${f((r1[0] - r0[0]) / 2 + 80)}" ry="12" opacity="${c.limo ? 0.35 : 0.5}"/>` +
             `<ellipse cx="${f(h0[0] + 160)}" cy="${f(h0[1])}" rx="220" ry="14" opacity="0.35"/></g>`;
     },
 
@@ -120,13 +120,13 @@ Object.assign(PRIDE_RUN, {
             // Хромовая нитка по поясу — от основания лобового до кормы.
             const xs = c.prof.filter(p => p[3] === 'g').map(p => p[0]);
             const x0 = xs[0] + 60, x1 = c.wins.length ? Math.max(...c.wins.flat().map(p => p[0])) + 40 : 0;
-            s += K.T(16, 'chrome', clipped(`<rect x="${f(X(x0))}" y="${c.belt + 6}" width="${f(Math.max(x1, D.x1) - x0)}" height="16" rx="8" fill="${CC.chrome}"/>`));
-            if (c.limo) s += K.T(14, 'chrome', `<rect x="${f(X(c.xf + c.arch + 30))}" y="${c.clear - 54}" width="${c.xr - c.xf - c.arch * 2 - 60}" height="26" rx="13" fill="${CC.chrome}"/>`);
+            s += K.T(16, G.chromeMat, clipped(`<rect x="${f(X(x0))}" y="${c.belt + 6}" width="${f(Math.max(x1, D.x1) - x0)}" height="16" rx="8" fill="${CC.chrome}"/>`));
+            if (c.limo) s += K.T(14, G.chromeMat, `<rect x="${f(X(c.xf + c.arch + 30))}" y="${c.clear - 54}" width="${c.xr - c.xf - c.arch * 2 - 60}" height="26" rx="13" fill="${CC.chrome}"/>`);
         }
         if (c.intake) {
             // Воздухозаборник за дверью и чёрный порог-юбка.
             const p = c.intake.map(q => [X(q[0]), q[1]]);
-            s += K.T(7, 'plastic', `<path d="M${p.map(q => f(q[0]) + ' ' + f(q[1])).join('L')}Z" fill="${CC.trim[700]}" stroke="${CC.body[l][700]}" stroke-width="${U * 1.6}" stroke-linejoin="round"/>` +
+            s += K.T(7, 'plastic', `<path d="M${p.map(q => f(q[0]) + ' ' + f(q[1])).join('L')}Z" fill="${CC.trim[700]}" stroke="${G.body[700]}" stroke-width="${U * 1.6}" stroke-linejoin="round"/>` +
                 `<g class="nh" stroke="${CC.trim[300]}" stroke-width="${U}">` + [0.3, 0.55, 0.8].map(t => {
                     const a = [p[0][0] + (p[1][0] - p[0][0]) * t, p[0][1] + (p[1][1] - p[0][1]) * t + 14];
                     const b = [p[3][0] + (p[2][0] - p[3][0]) * t, p[3][1] + (p[2][1] - p[3][1]) * t - 10];
@@ -144,7 +144,7 @@ Object.assign(PRIDE_RUN, {
     carOpening(G) {
         const { K, C, CC, P, f, l, c, D, U, line, ink, pr, poly } = G;
         const op = poly(D.poly, 0), id = K.gid('co');
-        const lux = l === 3, W = c.W;
+        const lux = !!c.limo, W = c.W;
         const ys = D.poly.map(p => p[1]), bot = Math.max(...ys), topY = Math.min(...ys);
         const fx0 = D.x0 - 80, fx1 = D.x1 + 80;
         let s = `<path d="${op}" fill="${CC.inner}"/>`;
@@ -187,7 +187,7 @@ Object.assign(PRIDE_RUN, {
     // сам цвет, а линия добавила бы ещё одну черту поперёк.
     carSeat(G) {
         const { CC, f, l, c, D, U, pr, poly } = G;
-        const lux = l === 3, W = c.W;
+        const lux = !!c.limo, W = c.W;
         const col = lux ? CC.leather[300] : CC.seat[300], lo = lux ? CC.leather[500] : CC.seat[500];
         const dS = W * 0.34, low = l === 2 ? 70 : 0;
         let s = '';
@@ -239,8 +239,8 @@ Object.assign(PRIDE_RUN, {
         const bmp = (b, front) => {
             const [x0, x1, y0, y1] = b;
             const col = c.bumper === 'trim' ? CC.trim[500] : c.bumper === 'chrome' ? CC.chrome : body[500];
-            const hi = c.bumper === 'trim' ? CC.trim[300] : c.bumper === 'chrome' ? P.dressing.ivory[300] : body[300];
-            const mat = c.bumper === 'trim' ? 'plastic' : c.bumper === 'chrome' ? 'chrome' : G.paint;
+            const hi = c.bumper === 'trim' ? CC.trim[300] : c.bumper === 'chrome' ? CC.chromeHi : body[300];
+            const mat = c.bumper === 'trim' ? 'plastic' : c.bumper === 'chrome' ? G.chromeMat : G.paint;
             let g = clipped(`<rect x="${f(X(x0))}" y="${y0}" width="${x1 - x0}" height="${y1 - y0 + 10}" rx="30" fill="${col}"/>` +
                 `<rect class="nh" x="${f(X(x0))}" y="${y0}" width="${x1 - x0}" height="24" fill="${hi}" opacity="0.6"/>` +
                 K.cylH(X(x0), y0, x1 - x0, y1 - y0, 14, 4, { vertical: false, rx: 30 }));
@@ -285,11 +285,11 @@ Object.assign(PRIDE_RUN, {
         if (Array.isArray(c.mirror)) {
             const [mx, my] = c.mirror;
             const mc = c.chrome ? CC.chrome : body[500];
-            s += K.T(21, c.chrome ? 'chrome' : G.paint, `<path d="M${f(X(mx))} ${my + 30} l30 -40 h40 l-10 30 Z" fill="${CC.trim[500]}"/>` +
+            s += K.T(21, c.chrome ? G.chromeMat : G.paint, `<path d="M${f(X(mx))} ${my + 30} l30 -40 h40 l-10 30 Z" fill="${CC.trim[500]}"/>` +
                 `<path d="M${f(X(mx) - 40)} ${my - 20} q0 -64 80 -66 q86 2 84 56 q-2 46 -70 48 q-60 0 -94 -38 Z" fill="${mc}" ${ink} stroke-width="${line('structure')}"/>` +
                 `<path class="nh" d="M${f(X(mx) - 14)} ${my - 54} q40 -26 100 -10" fill="none" stroke="${P.dressing.ivory[300]}" stroke-width="${U * 1.2}" stroke-linecap="round" opacity="0.6"/>` + K.domeH(X(mx) + 42, my - 30, 70, 4));
         }
-        s += K.T(19, c.chrome ? 'chrome' : 'plastic', (c.handle || []).map(([hx, hy]) =>
+        s += K.T(19, c.chrome ? G.chromeMat : 'plastic', (c.handle || []).map(([hx, hy]) =>
             `<rect x="${f(X(hx) - 60)}" y="${hy - 8}" width="120" height="34" rx="14" fill="${CC.trim[700]}"/>` +
             `<rect x="${f(X(hx) - 56)}" y="${hy - 14}" width="112" height="26" rx="12" fill="${c.chrome ? CC.chrome : CC.trim[500]}" ${ink} stroke-width="${line('detail')}"/>`).join(''));
 
@@ -309,7 +309,7 @@ Object.assign(PRIDE_RUN, {
         if (c.limo) {
             // Фигурка на капоте — хром.
             const h0 = pr(c.prof[4][0] + 60, c.prof[4][1] - 6, 520);
-            s += K.T(18, 'chrome', `<path d="M${f(h0[0])} ${f(h0[1])} l22 -76 l44 -18 l-28 34 l10 60 Z" fill="${CC.chrome}" ${ink} stroke-width="${line('detail')}"/>`);
+            s += K.T(18, G.chromeMat, `<path d="M${f(h0[0])} ${f(h0[1])} l22 -76 l44 -18 l-28 34 l10 60 Z" fill="${CC.chrome}" ${ink} stroke-width="${line('detail')}"/>`);
         }
         return s;
     },
@@ -459,5 +459,42 @@ Object.assign(PRIDE_RUN, {
                 (l === 0 ? `<rect x="${f(m[0] - 100)}" y="${f(m[1] - 14)}" width="190" height="34" rx="3" fill="${CC.tape}" stroke="${CC.tapeLo}" stroke-width="3" transform="rotate(-10 ${f(m[0])} ${f(m[1])})"/>` : ''));
         }
         return s;
+    },
+
+    // ---------- ФЛАЖКИ НА КРЫЛЬЯХ ----------
+    // Примета «президентской» машины — флажки на передних крыльях: их
+    // узнают издалека, раньше, чем цвет отделки. Два: ближний и дальний
+    // (дальний торчит над капотом). Полотнище — цвет греха, звезда — золото
+    // отделки; держится на флагштоке того же металла, что хром машины.
+    carFlags(G) {
+        const { K, CC, P, f, c, U, line, ink, pr } = G;
+        const F = CC.flag, x0 = c.prof[4][0] + 300;
+        // высота капота в точке флагштока — по верхнему контуру
+        const a = c.prof[4], b = c.prof[5], t = (x0 - a[0]) / (b[0] - a[0]);
+        const yb = a[1] + (b[1] - a[1]) * t, H = 420, fw = 290, fh = 170;
+        const one = (d) => {
+            const q = (x, y) => { const p = pr(x, y, d); return f(p[0]) + ' ' + f(p[1]); };
+            const yt = yb - H;
+            // Полотнище чуть в волну: стоящую машину обдувает, и плоский
+            // прямоугольник читался табличкой, а не тканью.
+            const cloth = `M${q(x0, yt)} Q${q(x0 + fw * 0.5, yt - 26)} ${q(x0 + fw, yt + 14)}` +
+                ` L${q(x0 + fw, yt + fh + 14)} Q${q(x0 + fw * 0.5, yt + fh - 26)} ${q(x0, yt + fh)} Z`;
+            // звезда — по масштабу глубины: дальний флажок мельче
+            const sc = pr(x0 + fw * 0.48, yt + fh * 0.5, d), sr = 44 * this.CAR_BAKE / (this.CAR_BAKE + d * this.CAR_DU);
+            const top = pr(x0, yt - 34, d);
+            let star = '';
+            for (let i = 0; i < 10; i++) {
+                const ang = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? sr * 0.42 : sr;
+                star += (i ? 'L' : 'M') + f(sc[0] + Math.cos(ang) * rr) + ' ' + f(sc[1] + Math.sin(ang) * rr);
+            }
+            return K.T(22, G.chromeMat, `<path d="M${q(x0, yb)} L${q(x0, yt - 30)}" stroke="${P.ink}" stroke-width="${f(U * 4.4)}" stroke-linecap="round"/>` +
+                    `<path d="M${q(x0, yb)} L${q(x0, yt - 30)}" stroke="${CC.chrome}" stroke-width="${f(U * 2.4)}" stroke-linecap="round"/>` +
+                    `<circle cx="${f(top[0])}" cy="${f(top[1])}" r="${f(U * 3.4)}" fill="${CC.chrome}" ${ink} stroke-width="${line('detail')}"/>`) +
+                K.T(24, 'cloth', `<path d="${cloth}" fill="${F[500]}" ${ink} stroke-width="${line('structure')}"/>` +
+                    `<path class="nh" d="M${q(x0 + fw * 0.15, yt + fh * 0.2)} Q${q(x0 + fw * 0.55, yt - 4)} ${q(x0 + fw * 0.95, yt + 30)}" fill="none" stroke="${F[300]}" stroke-width="${f(U * 2)}" stroke-linecap="round" opacity="0.8"/>` +
+                    `<path class="nh" d="M${q(x0 + fw * 0.1, yt + fh * 0.92)} Q${q(x0 + fw * 0.55, yt + fh - 30)} ${q(x0 + fw * 0.95, yt + fh + 4)}" fill="none" stroke="${F[700]}" stroke-width="${f(U * 2.4)}" opacity="0.7"/>` +
+                    `<path d="${star}Z" fill="${CC.chromeHi}" stroke="${CC.chrome}" stroke-width="${f(U)}" stroke-linejoin="round"/>`);
+        };
+        return one(c.W - 120) + one(90);
     }
 });
