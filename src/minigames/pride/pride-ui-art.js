@@ -341,26 +341,30 @@ const PRIDE_UI = {
         return `<g transform="translate(${tx.toFixed(1)},${ty.toFixed(1)}) scale(${k.toFixed(4)})">${PRIDE_RUN.car(lvl)}</g>`;
     },
     // Дорожка: ковёр уходит вглубь, с каждой ступенью длиннее, и столбиков
-    // с бархатным канатом больше.
+    // больше. Металл и канат — те же, что на дорожке (PRIDE_RUN.carpetLook):
+    // сталь и цепь, хром и шнур, латунь и бархат, золото.
     carpetArt(cx, base, lvl, w) {
-        const C = PALETTE.redCarpet, D = PALETTE.dressing, f = this.f;
+        const C = PALETTE.redCarpet, D = PALETTE.dressing, f = this.f, L = PRIDE_RUN.carpetLook(lvl);
+        const metal = { cheap: C.shabby.steel[500], chrome: C.car.chrome, gold: C.gold[300] }[L.post] || D.brass[300];
+        const knob = { cheap: C.shabby.steel[700], chrome: C.car.chrome, gold: C.gold[300] }[L.post] || D.brass[100];
+        const rope = { chain: C.shabby.chainRed, cord: C.shabby.cord, gold: C.gold[500] }[L.rope] || D.velvet[300];
         const len = 30 + lvl * 13, half0 = w * 0.3, half1 = half0 * (1 - len / 140);
         let s = `<path d="M${f(cx - half0)} ${base} L${f(cx - half1)} ${f(base - len)} L${f(cx + half1)} ${f(base - len)} L${f(cx + half0)} ${base} Z"
-                       fill="${C.carpet[500]}" stroke="${C.carpet[700]}" stroke-width="${STROKE.hairline}"/>`;
+                       fill="${L.dust ? C.carpet[700] : C.carpet[500]}" stroke="${C.carpet[700]}" stroke-width="${STROKE.hairline}"/>`;
         const posts = Math.max(1, lvl);
         for (let i = 0; i <= posts; i++) {
             const t = i / Math.max(1, posts), y = base - t * len, hw = half0 + (half1 - half0) * t + 6;
             const ph = 15 * (1 - t * 0.5);
             [-1, 1].forEach(sd => {
-                s += `<path d="M${f(cx + sd * hw)} ${f(y)} V${f(y - ph)}" stroke="${D.brass[300]}" stroke-width="${f(2.4 - t)}"/>` +
-                     `<circle cx="${f(cx + sd * hw)}" cy="${f(y - ph)}" r="${f(2.2 - t * 0.8)}" fill="${D.brass[100]}"/>`;
+                s += `<path d="M${f(cx + sd * hw)} ${f(y)} V${f(y - ph)}" stroke="${metal}" stroke-width="${f(2.4 - t)}"/>` +
+                     `<circle cx="${f(cx + sd * hw)}" cy="${f(y - ph)}" r="${f(2.2 - t * 0.8)}" fill="${knob}"/>`;
             });
             if (i > 0) {
                 const tp = (i - 1) / Math.max(1, posts), yp = base - tp * len, hwp = half0 + (half1 - half0) * tp + 6;
                 const php = 15 * (1 - tp * 0.5);
                 [-1, 1].forEach(sd => {
                     s += `<path d="M${f(cx + sd * hwp)} ${f(yp - php * 0.8)} Q${f(cx + sd * (hw + hwp) / 2)} ${f((y + yp) / 2 - ph * 0.3)} ${f(cx + sd * hw)} ${f(y - ph * 0.8)}"
-                                fill="none" stroke="${D.velvet[300]}" stroke-width="1.6"/>`;
+                                fill="none" stroke="${rope}" stroke-width="1.6"${L.rope === 'chain' ? ' stroke-dasharray="2 1.4"' : ''}/>`;
                 });
             }
         }

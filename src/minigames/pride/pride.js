@@ -41,8 +41,10 @@ const PRIDE_VIEW = {
     CLUSTERS: 10,         // гроздей толпы на каждой стороне (от края кадра до горизонта)
     POST_STEP: 5.5,       // через сколько единиц глубины стоит столбик ограждения
     POST_LAT: 1.2,        // где он стоит поперёк: за бордюром (1.12), перед толпой (1.34)
-    PETALS: 26,           // лепестков на ковре на всю длину дорожки без покупки ковра
-    PETALS_STEP: 8,       // и ещё столько на каждую ступень ковра (PRIDE_RUN.carpetLook)
+    PETALS_MAX: 74,       // лепестков на всю длину на верхней ступени ковра;
+                          // сколько из них лежит — PRIDE_RUN.carpetLook
+    WEAR: 44,             // пятен и заплат на дешёвом ковре (две первые ступени)
+    LIGHT_STEP: 1.4,      // огни вдоль ковра на верхней ступени — шаг по глубине
     // ---------- ПОПЕРЕЧНАЯ ДОРОГА (у начала ковра) ----------
     // В единицах глубины (1 ≈ 0.36 м). Едет вместе с машиной: бордюр — это
     // конец ковра (carpetEnd), за ним дорога, на ней машина боком.
@@ -145,6 +147,8 @@ const PrideMinigame = {
     clusters: [],
     posts: [],
     petals: [],
+    wear: [],
+    lights: [],
     car: null,       // она же шкала выхода: см. шапку
     targets: [],
     bag: [],             // мешок типов зон, см. nextIsKiss()
@@ -457,13 +461,27 @@ const PrideMinigame = {
         // нужного числа: раскладка по глубине ровная на любой ступени, и
         // покупка не перетасовывает те, что уже лежали. gold — кандидат в
         // золотые (с третьей ступени).
-        const nPet = V.PETALS + 6 * V.PETALS_STEP;
+        const nPet = V.PETALS_MAX;
         for (let i = 0; i < nPet; i++) {
             this.petals.push({
                 z: NEAR + (i + rnd()) * (A.Z_FAR - NEAR) / nPet,
                 lat: (rnd() * 2 - 1) * 0.78, rot: rnd() * Math.PI * 2, kind: i % 3,
                 u: rnd() * nPet, gold: rnd() < 0.3
             });
+        }
+        // Износ дешёвого ковра — тем же порядком, что лепестки.
+        this.wear = [];
+        for (let i = 0; i < V.WEAR; i++) {
+            this.wear.push({
+                z: NEAR + (i + rnd()) * (A.Z_FAR - NEAR) / V.WEAR,
+                lat: (rnd() * 2 - 1) * 0.72, rot: (rnd() - 0.5) * 0.9, kind: i % 4, u: rnd()
+            });
+        }
+        // Огни вдоль кромки — как столбики, на целое число шагов.
+        this.lights = [];
+        const nL = Math.ceil(L / V.LIGHT_STEP);
+        for (let side = -1; side <= 1; side += 2) {
+            for (let i = 0; i < nL; i++) this.lights.push({ side, i, z: loop(A.Z_START - 0.2 - i * V.LIGHT_STEP, nL * V.LIGHT_STEP) });
         }
         // Ковёр кончается у бордюра поперечной дороги, на дороге — машина
         // боком, дверь открыта над ковром: червь только что из неё вышел.
@@ -481,6 +499,9 @@ const PrideMinigame = {
         const wrap = (o) => { o.z += dz; if (o.z > A.Z_FAR) o.z -= L; };
         this.clusters.forEach(wrap);
         this.petals.forEach(wrap);
+        (this.wear || []).forEach(wrap);
+        const LL = Math.ceil(L / PRIDE_VIEW.LIGHT_STEP) * PRIDE_VIEW.LIGHT_STEP;
+        (this.lights || []).forEach(o => { o.z += dz; if (o.z > NEAR + LL) o.z -= LL; });
         // Столбики перескакивают на целое число шагов: иначе на шве
         // перескока два соседних столбика встали бы впритык.
         const LP = Math.ceil(L / PRIDE_VIEW.POST_STEP) * PRIDE_VIEW.POST_STEP;

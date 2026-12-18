@@ -251,10 +251,10 @@ Object.assign(PrideMinigame, {
         const S = this.runS || (this.runS = {});
         if (!S.common) this.runCommon();
         const body = PRIDE_RUN.carBody(levels.car);
-        const crown = PRIDE_RUN.carpetLook(levels.carpet).crown;
-        const sheet = body + (crown ? 'c' : '');
+        const post = PRIDE_RUN.carpetLook(levels.carpet).post;
+        const sheet = body + ':' + post;
         if (S.sheet !== sheet) {
-            const ok = await this.runSheet(body, sc, crown);
+            const ok = await this.runSheet(body, sc, post);
             if (run != null && run !== this._runRun) return;
             if (ok) S.sheet = sheet;
         }
@@ -284,18 +284,18 @@ Object.assign(PrideMinigame, {
     },
 
     // Лист машины и столбика: свет видеокартой один раз, вырезка по силуэту.
-    async runSheet(body, sc, crown) {
+    async runSheet(body, sc, postStyle) {
         const S = this.runS, SH = PRIDE_RUN.SHEET;
         // Текселей на местную единицу: столбик вблизи (z≈10) — самый крупный
         // спрайт листа; меньше — латунь мылится, больше — лишняя память.
         const k = Math.min(0.62, sc * 0.25);
         const W = Math.round(SH.W * k), H = Math.round(SH.H * k);
-        const mask = await LitGL.raster(PRIDE_RUN.sheetSvg('mask', body, crown), W, H);
+        const mask = await LitGL.raster(PRIDE_RUN.sheetSvg('mask', body, postStyle), W, H);
         const tmp = document.createElement('canvas');
-        const R = await LitGL.create(tmp, PRIDE_RUN.sheetOptions(body, k, crown));
+        const R = await LitGL.create(tmp, PRIDE_RUN.sheetOptions(body, k, postStyle));
         let src = null;
         if (R) { R.draw({ x: 0, y: 0 }); src = R.canvas; }
-        else src = await LitGL.raster(PRIDE_RUN.sheetSvg('baked', body, crown), W, H);
+        else src = await LitGL.raster(PRIDE_RUN.sheetSvg('baked', body, postStyle), W, H);
         const B = PRIDE_RUN.sprites(body);
         const cut = (b) => {
             const cv = document.createElement('canvas');
@@ -338,6 +338,12 @@ Object.assign(PrideMinigame, {
                 .then(r => { cv.getContext('2d').drawImage(r, 0, 0); r.width = 1; r.height = 1; }).catch(() => {});
             return cv;
         });
+        S.wear = [0, 1, 2, 3].map(i => {
+            const cv = document.createElement('canvas'); cv.width = 120; cv.height = 72;
+            LitGL.raster(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -24 80 48">${PRIDE_RUN.wear(i)}</svg>`, 120, 72)
+                .then(r => { cv.getContext('2d').drawImage(r, 0, 0); r.width = 1; r.height = 1; }).catch(() => {});
+            return cv;
+        });
         S.common = true;
     },
 
@@ -358,7 +364,7 @@ Object.assign(PrideMinigame, {
         this.drawRoad(g, zEnd);
 
         const P0 = this.params || {}, look = PRIDE_RUN.carpetLook(P0.levels && P0.levels.carpet);
-        this.drawGalloon(g, zEnd, look);
+        this.drawCarpetDress(g, zEnd, look, S, K);
 
         // Торец ковра у бордюра — тёмная кромка поперёк.
         const yE = A.y(zEnd), hE = A.half(zEnd);
@@ -384,7 +390,7 @@ Object.assign(PrideMinigame, {
         });
 
         // Лепестки — лежат, сплюснуты перспективой. Сколько их — ступень ковра.
-        const nPet = PRIDE_VIEW.PETALS + look.petals * PRIDE_VIEW.PETALS_STEP;
+        const nPet = look.petals;
         (this.petals || []).forEach(p => {
             if (p.u >= nPet || p.z < -1.5 || p.z > zEnd - 0.3) return;
             const k = K(p.z) * 1.5, x = A.CX + p.lat * A.half(p.z), y = A.y(p.z);
@@ -427,25 +433,7 @@ Object.assign(PrideMinigame, {
                     // Канат провисает дугой; толщина и провис — по средней глубине.
                     const q = postTop(n), km = (t.k + q.k) / 2;
                     const mx = (t.x + q.x) / 2, my = (t.y + q.y) / 2 + R.ROPE_SAG * km * 2;
-                    // Ступени ковра: канат толще, со второй — золотая нить
-                    // (пунктир по блику читается витым шнуром), с шестой —
-                    // золотой целиком.
-                    const lw = Math.max(0.7, R.ROPE_W * km * look.rope);
-                    const Vt = PALETTE.dressing.velvet, Gd = PALETTE.redCarpet.gold;
-                    g.lineCap = 'round';
-                    g.strokeStyle = look.goldRope ? Gd[700] : Vt[700];
-                    g.lineWidth = lw;
-                    g.beginPath(); g.moveTo(t.x, t.y); g.quadraticCurveTo(mx, my, q.x, q.y); g.stroke();
-                    g.strokeStyle = look.goldRope ? Gd[300] : Vt[300];
-                    g.lineWidth = lw * 0.4;
-                    g.beginPath(); g.moveTo(t.x, t.y - lw * 0.22); g.quadraticCurveTo(mx, my - lw * 0.22, q.x, q.y - lw * 0.22); g.stroke();
-                    if (look.thread && lw > 1.5) {
-                        g.strokeStyle = look.goldRope ? PALETTE.dressing.ivory[300] : Gd[300];
-                        g.lineWidth = lw * 0.22;
-                        g.setLineDash([lw * 0.5, lw * 0.7]);
-                        g.beginPath(); g.moveTo(t.x, t.y + lw * 0.12); g.quadraticCurveTo(mx, my + lw * 0.12, q.x, q.y + lw * 0.12); g.stroke();
-                        g.setLineDash([]);
-                    }
+                    this.drawRope(g, t, q, mx, my, km, look);
                 }
                 if (x + P.w * k < -4 || x - P.w * k > A.W + 4) continue;
                 g.drawImage(P.cv, x + P.x * k, y + P.y * k, P.w * k, P.h * k);
@@ -459,34 +447,123 @@ Object.assign(PrideMinigame, {
         this.drawAmbient(g, K);
     },
 
-    // ---------- ГАЛУН ВДОЛЬ КРОМКИ (ступени ковра) ----------
-    // Золотая лента рядом с запечённой каймой задника (TRIM): с первой
-    // ступени — широкая снаружи каймы, с четвёртой — ещё узкая внутри.
-    // Ковёр лежит на земле, его продольные линии в перспективе прямые, так
-    // что лента — четырёхугольник от камеры до бордюра: две заливки на
-    // сторону, кадр этого не заметит. Свет нарисован цветом — блик по
-    // середине ленты; задник под ней тот же, что без покупки.
-    drawGalloon(g, zEnd, look) {
-        if (!look.galloon) return;
-        const A = PRIDE_ART, T = PRIDE_RUN.TRIM, Gd = PALETTE.redCarpet.gold, zN = this.Z_NEAR;
+    // ---------- КОВЁР ПО СТУПЕНЯМ (PRIDE_RUN.carpetLook) ----------
+    // Всё — кадром поверх задника: задник один на все ступени (он собирается
+    // светом один раз за вход, пересобирать его от покупки — тяжело), а
+    // ковёр лежит на земле, его продольные линии в перспективе прямые, и
+    // любая лента — четырёхугольник от камеры до бордюра. Свет нарисован
+    // цветом.
+    //   дешёвый: кайма задника закрыта тоном ковра, сверху пыльная вуаль,
+    //            по ковру — пятна, проплешины, скотч, заплаты (едут, как
+    //            лепестки);
+    //   галуны:  золотая лента снаружи каймы, вторая — внутри;
+    //   огни:    лампочки вдоль кромки, едут, как столбики.
+    drawCarpetDress(g, zEnd, look, S, K) {
+        const A = PRIDE_ART, T = PRIDE_RUN.TRIM, C = PALETTE.redCarpet, Gd = C.gold, zN = this.Z_NEAR;
         const yN = A.y(zN), yE = A.y(zEnd), hN = A.half(zN), hE = A.half(zEnd);
-        const strip = (a, b, fill) => {
+        const strip = (a, b, fill, both = true) => {
             g.fillStyle = fill;
             g.beginPath();
-            [-1, 1].forEach(sd => {
+            (both ? [-1, 1] : [1]).forEach(sd => {
                 g.moveTo(A.CX + sd * a * hN, yN); g.lineTo(A.CX + sd * b * hN, yN);
                 g.lineTo(A.CX + sd * b * hE, yE); g.lineTo(A.CX + sd * a * hE, yE); g.closePath();
             });
             g.fill();
         };
+        if (look.plainEdge) {
+            // Кайма задника — под тон ковра: тот же градиент по высоте, что
+            // у заливки ковра в заднике (PRIDE_RUN.defs, prn-carpet).
+            if (!this._carpetG || this._carpetGCtx !== g) {
+                const gr = g.createLinearGradient(0, A.y(A.Z_FAR), 0, A.H);
+                gr.addColorStop(0, C.carpetDeep); gr.addColorStop(0.3, C.carpet[700]); gr.addColorStop(1, C.carpet[500]);
+                this._carpetG = gr; this._carpetGCtx = g;
+            }
+            strip(T - 0.016, T + 0.016, this._carpetG);
+        }
+        if (look.dust) {
+            const n = parseInt(C.shabby.dust.slice(1), 16);
+            strip(-1, 1, `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${look.dust})`, false);
+        }
+        if (look.wear && S.wear) {
+            const nW = look.wear;
+            (this.wear || []).forEach(p => {
+                if (p.u >= nW || p.z < -1.5 || p.z > zEnd - 0.4) return;
+                const k = K(p.z) * 2.6, x = A.CX + p.lat * A.half(p.z), y = A.y(p.z);
+                if (y > A.H + 30 || k * 80 < 1) return;
+                g.save(); g.translate(x, y); g.scale(1, 0.42); g.rotate(p.rot);
+                g.drawImage(S.wear[p.kind], -40 * k, -24 * k, 80 * k, 48 * k);
+                g.restore();
+            });
+        }
         const band = (a, b) => {
             const m = (a + b) / 2, w = (b - a);
             strip(a, b, Gd[700]);
             strip(a + w * 0.18, b - w * 0.18, Gd[500]);
             strip(m - w * 0.1, m + w * 0.1, Gd[300]);
         };
-        band(T + 0.016, T + 0.042);
+        if (look.galloon) band(T + 0.016, T + 0.042);
         if (look.galloon > 1) band(T - 0.075, T - 0.052);
+        if (look.lights && S.glowW) {
+            // Огни — по наружному галуну, мерцают вразнобой (только вид:
+            // таймеров состояния тут нет, фаза — от часов кадра).
+            const now = performance.now() / 1000, lat = T + 0.029;
+            (this.lights || []).forEach(o => {
+                if (o.z < -1.2 || o.z > zEnd - 0.3) return;
+                const k = K(o.z), x = A.CX + o.side * lat * A.half(o.z), y = A.y(o.z);
+                if (y > A.H + 10) return;
+                const tw = 0.75 + 0.25 * Math.sin(now * 3.1 + o.i * 1.7 + o.side);
+                const r = Math.max(1.6, 140 * k) * tw;
+                // Тёплый белый, а не красный фонарный: красное на красном
+                // ковре читалось светодиодной лентой, а не лампами премьеры.
+                g.drawImage(S.glowW, x - r, y - r * 0.6, r * 2, r * 1.2);
+                g.fillStyle = PALETTE.dressing.ivory[300];
+                g.beginPath(); g.arc(x, y, Math.max(0.6, 13 * k), 0, Math.PI * 2); g.fill();
+            });
+        }
+    },
+
+    // Канат между столбиками по ступени ковра. t, q — точки крепления,
+    // (mx, my) — середина провиса, km — масштаб глубины.
+    //   chain  — пластиковая цепь: белая основа, красные звенья пунктиром;
+    //   cord   — простой шнур, один тон;
+    //   velvet — бархат с бликом, с третьей ступени — золотая нить
+    //            (пунктир по блику читается витым шнуром);
+    //   gold   — золотой целиком, на верхней ступени с кистями у столбиков.
+    drawRope(g, t, q, mx, my, km, look) {
+        const R = this.RUN, Vt = PALETTE.dressing.velvet, C = PALETTE.redCarpet, Gd = C.gold;
+        const lw = Math.max(0.7, R.ROPE_W * km * look.ropeW);
+        const arc = (dy) => { g.beginPath(); g.moveTo(t.x, t.y + dy); g.quadraticCurveTo(mx, my + dy, q.x, q.y + dy); g.stroke(); };
+        g.lineCap = 'round';
+        if (look.rope === 'chain') {
+            // Цепь провисает сильнее каната: лёгкая.
+            my += R.ROPE_SAG * km * 1.4;
+            g.strokeStyle = C.shabby.chainWhite; g.lineWidth = lw; arc(0);
+            g.lineCap = 'butt';
+            g.strokeStyle = C.shabby.chainRed; g.setLineDash([lw * 1.4, lw * 1.4]); arc(0);
+            g.setLineDash([]); g.lineCap = 'round';
+            return;
+        }
+        if (look.rope === 'cord') {
+            g.strokeStyle = C.shabby.cord; g.lineWidth = lw; arc(0);
+            return;
+        }
+        const gold = look.rope === 'gold';
+        g.strokeStyle = gold ? Gd[700] : Vt[700]; g.lineWidth = lw; arc(0);
+        g.strokeStyle = gold ? Gd[300] : Vt[300]; g.lineWidth = lw * 0.4; arc(-lw * 0.22);
+        if (look.thread && lw > 1.5) {
+            g.strokeStyle = gold ? PALETTE.dressing.ivory[300] : Gd[300];
+            g.lineWidth = lw * 0.22;
+            g.setLineDash([lw * 0.5, lw * 0.7]); arc(lw * 0.12); g.setLineDash([]);
+        }
+        if (look.tassels && lw > 1.2) {
+            // Кисти — у ближнего столбика пролёта: капля с бахромой.
+            const x = t.x + (q.x - t.x) * 0.08, y = t.y + lw * 0.5, h = lw * 2.4;
+            g.fillStyle = Gd[500];
+            g.beginPath(); g.moveTo(x - lw * 0.5, y); g.lineTo(x + lw * 0.5, y);
+            g.lineTo(x + lw * 0.8, y + h); g.lineTo(x - lw * 0.8, y + h); g.closePath(); g.fill();
+            g.fillStyle = Gd[300];
+            g.beginPath(); g.arc(x, y, lw * 0.6, 0, Math.PI * 2); g.fill();
+        }
     },
 
     // ---------- ПОПЕРЕЧНАЯ ДОРОГА ----------
