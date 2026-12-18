@@ -115,6 +115,8 @@ const { chromium } = require('playwright');
     awarded: PrideMinigame.awardedKisses,
     sin: Math.round(GameState.sinValue('pride')),
     kiss: GameState.currency('pride_kiss'),
+    token: GameState.currency('pride_token'),
+    purse: !!document.querySelector('#pr-hud .pr-purse-host .token-art-g'),
     gold: GameState.currency('gold')
   }));
 
@@ -181,39 +183,63 @@ const { chromium } = require('playwright');
   // Начисление при сытом черве: шкала закрывается, кошелёк не трогается.
   const fed = await page.evaluate(async () => {
     GameState.setSinValue('pride', 100);
-    const before = GameState.currency('pride_kiss');
+    // Кошелёк — в поцелуях целиком: жетоны ×10 плюс остаток.
+    const total = () => GameState.currency('pride_token') * 10 + GameState.currency('pride_kiss');
+    const before = total();
     await Backend.minigameResult({ sin: 'pride', mode: 'parade', outcome: 'win',
                                    meta: { kisses: 14, hits: 20, misses: 0 } });
-    return { before, after: GameState.currency('pride_kiss'),
+    return { before, after: total(),
              шкала: Math.round(GameState.sinValue('pride')) };
   });
   console.log(`сытый выход: собрал 14, кошелёк ${fed.before} → ${fed.after}, шкала ${fed.шкала}   ` +
               (fed.before === fed.after && fed.шкала === 100
                 ? 'не заплатили, но шкалу закрыли' : '✗ НЕ ТО'));
 
+  // ---------- РАЗМЕН 10 ПОЦЕЛУЕВ = ЖЕТОН ----------
+  // Поцелуи не копятся россыпью: начисленное складывается в жетоны сразу,
+  // остаток 0..9 — заполненность жетона-кошелька. И старый сейв, где
+  // поцелуи лежали сотнями, переводится миграцией, а не обнуляется.
+  const exch = await page.evaluate(() => {
+    const t0 = GameState.currency('pride_token'), k0 = GameState.currency('pride_kiss');
+    Backend.grantCurrency('pride_kiss', 23);
+    const t1 = GameState.currency('pride_token'), k1 = GameState.currency('pride_kiss');
+    const okGrant = (t1 * 10 + k1) === (t0 * 10 + k0 + 23) && k1 < 10;
+    const save = JSON.parse(JSON.stringify(GameState.data));
+    GameState.data.schema_version = 2;
+    GameState.data.currencies.pride_kiss = 345;
+    GameState.data.currencies.pride_token = 1;
+    GameState.migrate();
+    const okMig = GameState.currency('pride_token') === 35 && GameState.currency('pride_kiss') === 5;
+    GameState.data = save;
+    GameState.save();
+    return { okGrant, okMig, k1 };
+  });
+  console.log(`размен: +23 поцелуя → остаток ${exch.k1}  ${exch.okGrant ? 'сложились в жетоны' : '✗ НЕ СЛОЖИЛИСЬ'}   ` +
+              `миграция 345💋+1👑 → ${exch.okMig ? '35👑 5💋' : '✗ НЕ ТО'}`);
+
   // ---------- ПОКУПКА ----------
   // Проверяем не «списались ли деньги», а то, ради чего покупка существует:
   // числа следующего выхода обязаны стать другими.
   const buy = await page.evaluate(() => {
-    Backend.grantCurrency('pride_kiss', 300);
+    Backend.grantCurrency('pride_token', 30);
     const before = Backend.prideRun();
     const a = Backend.buyUpgrade('crowd', 'pride');
     const b = Backend.buyUpgrade('car', 'pride');
     const c = Backend.buyUpgrade('carpet', 'pride');
     PrideMinigame.resetRun();
     const after = Backend.prideRun();
-    return { ok: a.ok && b.ok && c.ok, before, after, wallet: GameState.currency('pride_kiss') };
+    return { ok: a.ok && b.ok && c.ok, before, after, wallet: GameState.currency('pride_token') };
   });
   console.log(`покупка: интервал ${buy.before.spawnMs} → ${buy.after.spawnMs} мс   ` +
               `потолок ×${buy.before.multCap} → ×${buy.after.multCap}   ` +
-              `радиус ${buy.before.radius} → ${buy.after.radius}   осталось 💋 ${buy.wallet}`);
+              `радиус ${buy.before.radius} → ${buy.after.radius}   осталось 👑 ${buy.wallet}`);
 
   // ---------- НАРЯД ----------
-  // Проверяется не «списались ли поцелуи», а то, ради чего наряд есть:
+  // Проверяется не «списались ли жетоны», а то, ради чего наряд есть:
   // купленное надевается и оказывается НА ТЕЛЕ — в самой мини-игре и в
   // комнате, то есть везде.
   const dress = await page.evaluate(() => {
-    Backend.grantCurrency('pride_kiss', 3000);
+    Backend.grantCurrency('pride_token', 300);
     const buy = Backend.buyWardrobe('top-hat');
     PrideMinigame.refreshWorm();
     return { ok: buy.ok, надето: GameState.data.cosmetics.hat };
@@ -324,6 +350,9 @@ const { chromium } = require('playwright');
   if (buy.after.multCap <= buy.before.multCap) bad.push('машина не подняла потолок');
   if (buy.after.radius <= buy.before.radius) bad.push('дорожка не расширила зоны');
   if (accuracy > 0.9 && res.awarded < 8) bad.push('безошибочная игра принесла подозрительно мало');
+  if (!exch.okGrant) bad.push('поцелуи не сложились в жетоны 10 к 1');
+  if (!exch.okMig) bad.push('миграция не перевела старые поцелуи в жетоны');
+  if (!res.purse) bad.push('нет жетона-шкалы в кошельке');
   if (!invOk) bad.push('список гнезда: не те строки или «ничего» не последняя');
 
   console.log(bad.length ? 'ПРОВАЛ:\n  ' + bad.join('\n  ') : 'ВСЁ СОШЛОСЬ');

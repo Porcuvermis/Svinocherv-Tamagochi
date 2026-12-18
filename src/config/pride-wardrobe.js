@@ -113,8 +113,8 @@ const PRIDE_WARDROBE = {
     // отовсюду, гетру на хвосте — почти нет. Это тот же принцип, по которому
     // расставлены цены прокачки, только мерой служит не сила, а вид.
     items: [
-        { id: 'top-hat',   slot: 'hat',   kind: 'wear', price: { pride_kiss: 600 }, sits: 0.29 },
-        { id: 'shades',    slot: 'eyes',  kind: 'glam', price: { pride_kiss: 350 }, sits: 0.93 },
+        { id: 'top-hat',   slot: 'hat',   kind: 'wear', price: { pride_token: 60 }, sits: 0.29 },
+        { id: 'shades',    slot: 'eyes',  kind: 'glam', price: { pride_token: 35 }, sits: 0.93 },
         // ---------- ПОЧЕМУ У ЭТИХ ДВУХ sits = 0 ----------
         // `sits` меряется по силуэтам ЧАСТЕЙ ТЕЛА, а морда и уши в них не
         // входят: это черты, а не части. Вещь, сидящая на них, честно даёт
@@ -123,20 +123,20 @@ const PRIDE_WARDROBE = {
         // «едет вместе со своей чертой» (tools/test-wardrobe.js).
         // Второй ряд: у кого в гнезде был один предмет — к блеску одежда и
         // наоборот. Цены по тому же принципу «чем заметнее, тем дороже».
-        { id: 'crown',     slot: 'hat',   kind: 'glam', price: { pride_kiss: 900 }, sits: 0.24 },
-        { id: 'monocle',   slot: 'eyes',  kind: 'wear', price: { pride_kiss: 320 }, sits: 0 },
-        { id: 'mustache',  slot: 'mouth', kind: 'wear', price: { pride_kiss: 260 }, sits: 0 },
-        { id: 'ear-bow',   slot: 'ears',  kind: 'wear', price: { pride_kiss: 220 }, sits: 0 },
-        { id: 'cigar',     slot: 'mouth', kind: 'glam', price: { pride_kiss: 300 }, sits: 0 },
-        { id: 'earrings',  slot: 'ears',  kind: 'glam', price: { pride_kiss: 280 }, sits: 0 },
-        { id: 'bow-tie',   slot: 'neck',  kind: 'wear', price: { pride_kiss: 400 }, sits: 0.96 },
-        { id: 'chain',     slot: 'neck',  kind: 'glam', price: { pride_kiss: 300 }, sits: 0.96 },
-        { id: 'tux',       slot: 'coat',  kind: 'wear', price: { pride_kiss: 800 }, sits: 0.93 },
-        { id: 'sash',      slot: 'coat',  kind: 'glam', price: { pride_kiss: 450 }, sits: 0.93 },
-        { id: 'tail-sock', slot: 'tailTip', kind: 'wear', price: { pride_kiss: 250 }, sits: 0.95 },
+        { id: 'crown',     slot: 'hat',   kind: 'glam', price: { pride_token: 90 }, sits: 0.24 },
+        { id: 'monocle',   slot: 'eyes',  kind: 'wear', price: { pride_token: 32 }, sits: 0 },
+        { id: 'mustache',  slot: 'mouth', kind: 'wear', price: { pride_token: 26 }, sits: 0 },
+        { id: 'ear-bow',   slot: 'ears',  kind: 'wear', price: { pride_token: 22 }, sits: 0 },
+        { id: 'cigar',     slot: 'mouth', kind: 'glam', price: { pride_token: 30 }, sits: 0 },
+        { id: 'earrings',  slot: 'ears',  kind: 'glam', price: { pride_token: 28 }, sits: 0 },
+        { id: 'bow-tie',   slot: 'neck',  kind: 'wear', price: { pride_token: 40 }, sits: 0.96 },
+        { id: 'chain',     slot: 'neck',  kind: 'glam', price: { pride_token: 30 }, sits: 0.96 },
+        { id: 'tux',       slot: 'coat',  kind: 'wear', price: { pride_token: 80 }, sits: 0.93 },
+        { id: 'sash',      slot: 'coat',  kind: 'glam', price: { pride_token: 45 }, sits: 0.93 },
+        { id: 'tail-sock', slot: 'tailTip', kind: 'wear', price: { pride_token: 25 }, sits: 0.95 },
         // У банта петли законно выходят за хвост — на то он и бант, — но
         // именно выходят, а не парят: было 0.67, когда он висел НАД хвостом.
-        { id: 'tail-bow',  slot: 'tailTip', kind: 'glam', price: { pride_kiss: 200 }, sits: 0.88 }
+        { id: 'tail-bow',  slot: 'tailTip', kind: 'glam', price: { pride_token: 20 }, sits: 0.88 }
     ]
 };
 

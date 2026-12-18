@@ -56,14 +56,61 @@ const PRIDE_UI = {
             <path d="M-5 -3.4 Q-2.5 -4.6 -1 -2.6" fill="none" stroke="${D.ivory[300]}" stroke-width="1.1" opacity="0.7"/></g>`;
     },
 
-    // Кошелёк: латунная плашка, поцелуй и число.
-    purse(x, y, value, w) {
-        const D = PALETTE.dressing, W = w || 112, H = 34;
-        return `<g class="pr-purse" transform="translate(${x},${y})">
+    // ---------- КОШЕЛЁК: ЧИСЛО ЖЕТОНОВ И ЖЕТОН-ШКАЛА ----------
+    // Основная валюта тщеславия — жетон; поцелуи сами складываются в него
+    // десять к одному. Копить их отдельным числом незачем, поэтому остаток
+    // показан не цифрой, а заполненностью жетона: десять долек, по поцелую
+    // на дольку (TokenArt.ring). Слева — сколько целых жетонов уже лежит.
+    //
+    //   v.tokens — целых жетонов
+    //   v.fill   — долек закрашено, 0…10
+    //   v.pop    — 0…1, только что сложился жетон: шкала вспыхивает целой
+    //   v.bump   — 0…1, число только что выросло: подскакивает
+    //   v.fly    — 0…1, целый жетон перелетает из шкалы в число
+    // Ширина считается по числу цифр, если не задана; ширина плашки
+    // возвращается в .w, чтобы соседняя бирка встала вплотную.
+    // Жетон крупнее плашки — медальон, выступающий за её край: на 34
+    // точках (вровень с плашкой) десять долек сливались в сплошное кольцо,
+    // и шкала не читалась шкалой.
+    TOKEN_SIZE: 46,
+    purseWidth(tokens) { return 26 + String(tokens).length * 12 + this.TOKEN_SIZE; },
+    // На сколько медальон выступает за правый край плашки — соседям
+    // (бирка прибавки, край окна покупок) отступать от него, а не от плашки.
+    get PURSE_OVER() { return (this.TOKEN_SIZE - 34) / 2; },
+    purse(x, y, v, w) {
+        const D = PALETTE.dressing, H = 34, TS = this.TOKEN_SIZE, f = this.f;
+        const W = w || this.purseWidth(v.tokens);
+        const tx = W - H / 2, ty = H / 2;                    // центр жетона — в правом скруглении
+        const nx = W - H / 2 - TS / 2 - 5;                   // правый край числа
+        const bump = v.bump ? 1 + 0.28 * Math.sin(Math.PI * v.bump) : 1;
+        const pop = v.pop ? 1 + 0.16 * Math.sin(Math.PI * v.pop) : 1;
+        let out = `<g class="pr-purse" transform="translate(${x},${y})">
             <rect x="0" y="0" width="${W}" height="${H}" rx="${H / 2}" fill="url(#pru-pad)" stroke="url(#pru-brass)" stroke-width="2"/>
-            ${this.lips(22, H / 2, 0.95)}
-            <text x="${W - 14}" y="${H / 2 + 6.5}" text-anchor="end" font-size="18" font-weight="700"
-                  fill="${D.ivory[300]}" style="font-variant-numeric:tabular-nums">${value}</text></g>`;
+            <text x="${nx}" y="${H / 2 + 7}" text-anchor="end" font-size="20" font-weight="800"
+                  fill="${v.bump ? D.bulb.body : D.ivory[300]}" style="font-variant-numeric:tabular-nums"
+                  transform="translate(${nx},${H / 2}) scale(${bump.toFixed(3)}) translate(${-nx},${-H / 2})">${v.tokens}</text>`;
+        // Сложившийся жетон горит ореолом лампочек гримёрки — тот же свет,
+        // что у лампочек зеркала, а не новый цвет.
+        if (v.pop) out += `<circle cx="${tx}" cy="${ty}" r="${f(TS * 0.62)}" fill="url(#pru-halo)" opacity="${(1 - v.pop).toFixed(2)}"/>`;
+        // Подложка под медальоном: тёмная, чтобы бледный пунктир пустых
+        // долек не терялся на латуни рамки плашки.
+        out += `<g transform="translate(${tx},${ty}) scale(${pop.toFixed(3)}) translate(${-tx},${-ty})">
+            <circle cx="${tx}" cy="${ty}" r="${f(TS * 0.49)}" fill="${D.walnut[900]}" stroke="url(#pru-brass)" stroke-width="2"/>
+            ${TokenArt.svg('pride_token', v.fill, { at: { x: tx, y: ty, size: TS }, whole: !!v.pop, ghost: D.ivory[300] })}</g>`;
+        // Перелёт: целый жетон уезжает влево к числу и тает — «упал в
+        // кошелёк». Шкала под ним уже пустая и копит следующий.
+        if (v.fly) {
+            const e = 1 - Math.pow(1 - v.fly, 2), fx = tx + (nx - 10 - tx) * e;
+            out += `<g opacity="${(1 - v.fly).toFixed(2)}">${TokenArt.svg('pride_token', 0,
+                { whole: true, at: { x: fx, y: ty, size: TS * (1 - 0.45 * e) } })}</g>`;
+        }
+        return out + '</g>';
+    },
+
+    // Значок цены: целый жетон тщеславия той же разметки, что в кошельке, —
+    // ценник «стоит столько таких» читается с той же картинки.
+    priceMark(x, y, size) {
+        return TokenArt.svg('pride_token', 0, { whole: true, at: { x, y, size } });
     },
 
     // ---------- ЯЧЕЙКА НАРЯДА ----------
@@ -224,8 +271,8 @@ const PRIDE_UI = {
         return this.icon(this.ICONS.hanger, cx, cy, 46, { color: PALETTE.dressing.brass[300] });
     },
 
-    // Билет: кнопка покупки. Цена — цифрами, корешок — с поцелуем. Не хватает
-    // поцелуев — билет тусклый; линия выкуплена — на билете латунная галочка.
+    // Билет: кнопка покупки. Цена — цифрами, корешок — с жетоном. Не хватает
+    // жетонов — билет тусклый; линия выкуплена — на билете латунная галочка.
     ticket(x, y, w, h, price, state, cls) {
         const D = PALETTE.dressing, f = this.f, n = h * 0.22;
         const d = `M${x} ${y} H${x + w} V${f(y + h / 2 - n)} a${f(n)} ${f(n)} 0 0 0 0 ${f(n * 2)} V${y + h} H${x}
@@ -234,7 +281,7 @@ const PRIDE_UI = {
         const rich = state === 'rich', done = state === 'done';
         const face = done
             ? this.check(x + w / 2, y + h / 2, h * 0.3)
-            : this.lips(x + stub / 2, y + h / 2, h / 54) +
+            : this.priceMark(x + stub / 2, y + h / 2, h * 0.6) +
               `<text class="pr-ink" x="${f(x + stub + (w - stub) / 2)}" y="${f(y + h / 2 + h * 0.15)}" text-anchor="middle" font-size="${f(h * 0.42)}" font-weight="800"
                      fill="${rich ? D.walnut[900] : D.walnut[500]}" style="font-variant-numeric:tabular-nums">${price}</text>`;
         return `<g class="${cls || 'pr-ticket'}${rich ? ' rich' : ''}" opacity="${rich || done ? 1 : 0.62}">
@@ -364,7 +411,7 @@ const PRIDE_UI = {
             <path d="M${f(tx)} ${f(ty + th / 2)} L${f(tx + 9)} ${f(ty)} H${f(tx + tw)} V${f(ty + th)} H${f(tx + 9)} Z" fill="url(#pru-ticket)"
                   stroke="${D.brass[700]}" stroke-width="${STROKE.hairline}"/>
             <circle cx="${f(tx + 8)}" cy="${f(ty + th / 2)}" r="2" fill="${D.walnut[700]}"/>
-            <g opacity="${rich ? 1 : 0.5}">${this.lips(tx + 19 * k, ty + th / 2, 0.5 * k)}</g>
+            <g opacity="${rich ? 1 : 0.5}">${this.priceMark(tx + 19 * k, ty + th / 2, 17 * k)}</g>
             <text class="pr-ink" x="${f(tx + tw - 5 * k)}" y="${f(ty + th / 2 + 4.6 * k)}" text-anchor="end" font-size="${f(13 * k)}" font-weight="800"
                   fill="${rich ? D.walnut[900] : D.walnut[500]}" style="font-variant-numeric:tabular-nums">${price}</text>`;
     }

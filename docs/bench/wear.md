@@ -264,7 +264,7 @@ v   вдоль охвата:  0 — верхняя кромка вещи,  1 —
 И строка в каталоге `src/config/pride-wardrobe.js`:
 
 ```js
-{ id: 'моя-вещь', slot: 'body', kind: 'wear', price: { pride_kiss: 500 }, sits: 0.93 },
+{ id: 'моя-вещь', slot: 'body', kind: 'wear', price: { pride_token: 50 }, sits: 0.93 },
 ```
 
 `sits` — какая доля вещи обязана лежать на теле. Это свойство КРОЯ, а не

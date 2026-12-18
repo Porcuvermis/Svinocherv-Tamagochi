@@ -104,12 +104,12 @@ ECONOMY.minigames.pride = {
             hint: 'зона попадания шире',
             base: 44,          // радиус зоны без прокачки
             levels: [
-                { price: { pride_kiss: 60 },   bonus: 47 },
-                { price: { pride_kiss: 140 },  bonus: 50 },
-                { price: { pride_kiss: 230 },  bonus: 53 },
-                { price: { pride_kiss: 450 },  bonus: 56 },
-                { price: { pride_kiss: 820 },  bonus: 59 },
-                { price: { pride_kiss: 1450 }, bonus: 62 }
+                { price: { pride_token: 6 },   bonus: 47 },
+                { price: { pride_token: 14 },  bonus: 50 },
+                { price: { pride_token: 23 },  bonus: 53 },
+                { price: { pride_token: 45 },  bonus: 56 },
+                { price: { pride_token: 82 },  bonus: 59 },
+                { price: { pride_token: 145 }, bonus: 62 }
             ]
         },
 
@@ -128,19 +128,22 @@ ECONOMY.minigames.pride = {
         //
         // Первая ступень при этом нарочно дешёвая: до неё ажиотаж не
         // умножает ничего, а механику, которой игрок ни разу не
-        // видел, невозможно захотеть. Шестьдесят поцелуев — это
-        // несколько выходов, то есть первый же день.
+        // видел, невозможно захотеть. Три жетона (тридцать поцелуев) —
+        // это несколько выходов, то есть первый же день.
+        //
+        // Цены всех трёх линий — в жетонах тщеславия: поцелуи сами
+        // складываются в жетон десять к одному (ECONOMY.exchange).
         car: {
             name: 'Машина', emoji: '🚘',
             hint: 'выше потолок множителя',
             base: 1,           // потолок множителя без прокачки
             levels: [
-                { price: { pride_kiss: 30 },   bonus: 2 },
-                { price: { pride_kiss: 92 },   bonus: 3 },
-                { price: { pride_kiss: 250 },  bonus: 4 },
-                { price: { pride_kiss: 570 },  bonus: 5 },
-                { price: { pride_kiss: 1200 }, bonus: 6 },
-                { price: { pride_kiss: 2450 }, bonus: 7 }
+                { price: { pride_token: 3 },   bonus: 2 },
+                { price: { pride_token: 9 },   bonus: 3 },
+                { price: { pride_token: 25 },  bonus: 4 },
+                { price: { pride_token: 57 },  bonus: 5 },
+                { price: { pride_token: 120 }, bonus: 6 },
+                { price: { pride_token: 245 }, bonus: 7 }
             ]
         },
 
@@ -159,12 +162,12 @@ ECONOMY.minigames.pride = {
             hint: 'зона висит дольше',
             base: 1500,        // мс жизни зоны без прокачки
             levels: [
-                { price: { pride_kiss: 60 },   bonus: 1650 },
-                { price: { pride_kiss: 140 },  bonus: 1800 },
-                { price: { pride_kiss: 230 },  bonus: 1950 },
-                { price: { pride_kiss: 450 },  bonus: 2100 },
-                { price: { pride_kiss: 820 },  bonus: 2250 },
-                { price: { pride_kiss: 1450 }, bonus: 2400 }
+                { price: { pride_token: 6 },   bonus: 1650 },
+                { price: { pride_token: 14 },  bonus: 1800 },
+                { price: { pride_token: 23 },  bonus: 1950 },
+                { price: { pride_token: 45 },  bonus: 2100 },
+                { price: { pride_token: 82 },  bonus: 2250 },
+                { price: { pride_token: 145 }, bonus: 2400 }
             ]
         }
     }

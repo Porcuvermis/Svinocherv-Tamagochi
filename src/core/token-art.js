@@ -103,6 +103,28 @@ const TokenArt = {
         return this.parts(shards, toward);
     },
 
+    // ---------- РАСКЛАДКА КОЛЬЦА ПО ВАЛЮТЕ ----------
+    // Девять долек «три по три» — правда для жетонов, которые копятся
+    // ОСКОЛКАМИ. У тщеславия осколков нет: жетон складывается прямо из
+    // поцелуев, десять к одному (ECONOMY.exchange.pride_kiss). Значит и
+    // кольцо у него — десять равных долек без третей и без перемычек: каждая
+    // долька — один поцелуй, и рисунок опять совпадает с настоящим курсом.
+    //
+    // Читается из конфига, а не пишется сюда руками: поменяют курс — жетон
+    // перерисуется сам.
+    ring(currencyKey) {
+        const exch = (typeof ECONOMY !== 'undefined' && ECONOMY.exchange) || {};
+        const token = this.sinOf(currencyKey) + '_token';
+        const from = Object.keys(exch).filter(k => exch[k] && exch[k].into === token && !/_shard$/.test(k))[0];
+        if (from && exch[from].per > 1) return { groups: 1, per: exch[from].per };
+        return { groups: this.THIRDS, per: this.PER_THIRD };
+    },
+
+    // Просвет между дольками ровного кольца (без третей). Шире, чем внутри
+    // трети у девятки: долек больше и они уже, и при 3.5° на кошельке в
+    // 30 точек соседние сливались в сплошную дугу.
+    EVEN_GAP: 6,
+
     // ---------- ОДИН КЛИН ----------
     // Кольцевой сектор: дуга по внешнему радиусу, дуга обратно по внутреннему.
     // Углы отсчитываются от ВЕРХА и по часовой стрелке — так первая долька
@@ -124,14 +146,20 @@ const TokenArt = {
 
     // Углы всех девяти долек, по порядку. Внутри трети просветы узкие, между
     // третями широкие — из этого и читается «три по три».
-    slices() {
-        const per = 360 / this.THIRDS;
+    // ring — раскладка из ring(); без неё — «три по три».
+    slices(ring) {
+        const R = ring || { groups: this.THIRDS, per: this.PER_THIRD };
+        if (R.groups === 1) {
+            const step = 360 / R.per, g = this.EVEN_GAP;
+            return Array.from({ length: R.per }, (_, i) => [i * step + g / 2, (i + 1) * step - g / 2]);
+        }
+        const per = 360 / R.groups;
         const meat = per - this.GROUP_GAP;                       // на дольки трети
-        const piece = (meat - this.PIECE_GAP * (this.PER_THIRD - 1)) / this.PER_THIRD;
+        const piece = (meat - this.PIECE_GAP * (R.per - 1)) / R.per;
         const out = [];
-        for (let t = 0; t < this.THIRDS; t++) {
+        for (let t = 0; t < R.groups; t++) {
             const base = t * per + this.GROUP_GAP / 2;
-            for (let p = 0; p < this.PER_THIRD; p++) {
+            for (let p = 0; p < R.per; p++) {
                 const from = base + p * (piece + this.PIECE_GAP);
                 out.push([from, from + piece]);
             }
@@ -141,18 +169,26 @@ const TokenArt = {
 
     // ---------- РАЗМЕТКА ----------
     //   key     — ключ валюты ('wrath_token'); от него берётся цвет греха
-    //   filled  — сколько долек закрашено, 0…9
+    //   filled  — сколько долек закрашено, 0…9 (у тщеславия 0…10)
     //   opts.size  — сторона в точках (по умолчанию наследует размер строки)
     //   opts.whole — рисовать целым независимо от filled: так показывается
     //                ЗАРАБОТАННЫЙ жетон, тот, что уже лежит в кошельке
+    //   opts.ghost — цвет пунктира недостающих долек (по умолчанию цвет
+    //                греха). Нужен на тёмной подложке: фиолетовый пунктир
+    //                тщеславия на ореховой плашке не читался вовсе.
+    //   opts.at    — {x, y, size}: отдать группу <g> с центром в точке, а не
+    //                отдельный <svg>. Для вставки ВНУТРЬ svg-сцены: вложенный
+    //                <svg class="token-art"> там ловит общее css-правило
+    //                «ширина 100%» (wrath.css) и раздувается на весь холст.
     svg(key, filled, opts) {
         const o = opts || {};
         const color = this.color(key);
-        const n = o.whole ? this.PIECES : Math.max(0, Math.min(this.PIECES, filled || 0));
+        const ring = this.ring(key), total = ring.groups * ring.per;
+        const n = o.whole ? total : Math.max(0, Math.min(total, filled || 0));
         const id = 'tok' + Math.random().toString(36).slice(2, 8);
         const c = this.BOX / 2;
 
-        const body = this.slices().map(([from, to], i) => {
+        const body = this.slices(ring).map(([from, to], i) => {
             const d = this.wedge(from, to);
             return i < n
                 // Закрашенная долька: заливка греха и чернильный контур, как у
@@ -161,14 +197,11 @@ const TokenArt = {
                          stroke-width="${STROKE.detail}" stroke-linejoin="round"/>`
                 // Недостающая: только пунктир, и бледный. Он обязан быть
                 // ВИДЕН (иначе не понять, сколько осталось), но не спорить с
-                // закрашенным — отсюда и прозрачность, и тонкая линия.
-                // Недостающая: только пунктир, и бледный. Он обязан быть
-                // ВИДЕН (иначе не понять, сколько осталось), но не спорить с
                 // закрашенным. Толщина взята НЕ hairline: жетон в кошельке
                 // высотой 18 точек, а холст у него 100 — то есть всё, что
                 // здесь тоньше полутора единиц, на телефоне исчезает вовсе.
-                : `<path d="${d}" fill="${color}" fill-opacity="0.07" stroke="${color}"
-                         stroke-opacity="0.45" stroke-width="1.8" stroke-dasharray="5 3.5"
+                : `<path d="${d}" fill="${o.ghost || color}" fill-opacity="0.07" stroke="${o.ghost || color}"
+                         stroke-opacity="${o.ghost ? 0.6 : 0.45}" stroke-width="1.8" stroke-dasharray="5 3.5"
                          stroke-linejoin="round"/>`;
         }).join('');
 
@@ -185,8 +218,9 @@ const TokenArt = {
         // нём пропадает — на пробном рисунке перемычек не было видно вовсе.
         // Линия ПЕРЕСЕКАЕТ ободок и уходит чуть наружу: так она читается как
         // разлом жетона, а не как спица внутри кольца.
-        const spokes = Array.from({ length: this.THIRDS }, (_, t) => {
-            const a = (t * 360 / this.THIRDS - 90) * Math.PI / 180;
+        // У ровного кольца (тщеславие) третей нет — нет и перемычек.
+        const spokes = ring.groups < 2 ? '' : Array.from({ length: ring.groups }, (_, t) => {
+            const a = (t * 360 / ring.groups - 90) * Math.PI / 180;
             const at = (r) => [(c + r * Math.cos(a)).toFixed(2), (c + r * Math.sin(a)).toFixed(2)];
             const [x1, y1] = at(this.R_IN - 1);
             const [x2, y2] = at(this.R_OUT + 7);
@@ -200,10 +234,7 @@ const TokenArt = {
         // Ободок и дырка рисуются ВСЕГДА и сплошными: это тот самый «скелет»,
         // по которому видно размер цели. Если бы ободок тоже собирался по
         // частям, пустой жетон превратился бы в пустоту.
-        return `<svg class="token-art${o.whole ? ' whole' : ''}" viewBox="0 0 ${this.BOX} ${this.BOX}"
-                     ${o.size ? `width="${o.size}" height="${o.size}"` : ''}
-                     aria-hidden="true" focusable="false">
-            <defs>
+        const inner = `<defs>
                 <linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0" stop-color="${color}" stop-opacity="1"/>
                     <stop offset="1" stop-color="${color}" stop-opacity="0.62"/>
@@ -216,8 +247,14 @@ const TokenArt = {
             ${body}
             ${spokes}
             <circle cx="${c}" cy="${c}" r="${this.R_IN - 3}" fill="none"
-                    stroke="${PALETTE.ink}" stroke-width="${STROKE.structure}"/>
-        </svg>`;
+                    stroke="${PALETTE.ink}" stroke-width="${STROKE.structure}"/>`;
+        if (o.at) {
+            const k = o.at.size / this.BOX;
+            return `<g class="token-art-g" transform="translate(${(o.at.x - o.at.size / 2).toFixed(2)},${(o.at.y - o.at.size / 2).toFixed(2)}) scale(${k.toFixed(4)})">${inner}</g>`;
+        }
+        return `<svg class="token-art${o.whole ? ' whole' : ''}" viewBox="0 0 ${this.BOX} ${this.BOX}"
+                     ${o.size ? `width="${o.size}" height="${o.size}"` : ''}
+                     aria-hidden="true" focusable="false">${inner}</svg>`;
     }
 };
 

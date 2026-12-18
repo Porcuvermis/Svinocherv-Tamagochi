@@ -291,7 +291,7 @@ const { chromium } = require('playwright');
   // стойка у машины с ценниками и сам выход со счётом.
   await page.evaluate(() => {
     if (typeof LustMinigame !== 'undefined' && LustMinigame.close) LustMinigame.close();
-    Backend.grantCurrency('pride_kiss', 60);
+    Backend.grantCurrency('pride_kiss', 67);   // 6 жетонов и 7 долек шкалы
     GameManager.handleSinAction('pride');
   });
   await page.waitForTimeout(1200);

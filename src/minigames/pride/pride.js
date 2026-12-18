@@ -218,6 +218,9 @@ const PrideMinigame = {
             GameEvents.on('minigame:awarded', (awarded) => {
                 if (!awarded || awarded.sin !== 'pride') return;
                 this.awardedKisses = (awarded.currencies || {}).pride_kiss || 0;
+                // Поцелуи уже сложились в жетоны (Backend.settleExchange), но
+                // показ ссыпает их в шкалу по дольке (pride-purse.js).
+                this.purseAwarded();
                 this.renderHud();
             });
         }
@@ -254,6 +257,7 @@ const PrideMinigame = {
         // выйти по крестику в следующий раз.
         this.phase = 'idle';
         if (this.wormHandle && this.wormHandle.setTreadmill) this.wormHandle.setTreadmill(0);
+        this.purseStop();
         this.closeStore();
         this.roomLitStop();
         this.runLitStop();

@@ -22,7 +22,7 @@
 //      а не затереть его.
 const GameState = {
     STORAGE_KEY: 'svinocherv_state_v1',
-    SCHEMA_VERSION: 2,
+    SCHEMA_VERSION: 3,
 
     data: null,
     _listeners: [],
@@ -150,6 +150,24 @@ const GameState = {
                 if (item) next[item.slot] = id;
             });
             data.cosmetics = next;
+        },
+
+        // ---------- 2 → 3: ПОЦЕЛУИ СКЛАДЫВАЮТСЯ В ЖЕТОНЫ ----------
+        // Цены тщеславия переехали из поцелуев в жетоны (десять к одному).
+        // Размен идёт сам только при начислении, а накопленные до этого
+        // поцелуи так и лежали бы россыпью: кошелёк показал бы ноль жетонов
+        // у игрока, который неделю копил. Переводим здесь по тому же курсу,
+        // остаток (0..9) остаётся поцелуями — это заполненность жетона.
+        2(data) {
+            const cur = data.currencies;
+            if (!cur || typeof cur !== 'object') return;
+            const rule = (typeof ECONOMY !== 'undefined' && ECONOMY.exchange) ? ECONOMY.exchange.pride_kiss : null;
+            const per = (rule && rule.per) || 10;
+            const kisses = Math.max(0, Math.floor(Number(cur.pride_kiss) || 0));
+            const whole = Math.floor(kisses / per);
+            if (!whole) return;
+            cur.pride_kiss = kisses - whole * per;
+            cur.pride_token = (Number(cur.pride_token) || 0) + whole;
         }
     },
 

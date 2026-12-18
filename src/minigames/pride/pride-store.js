@@ -255,7 +255,11 @@ Object.assign(PrideMinigame, {
         // из игры) висит прямо над правым углом, и два крестика рядом —
         // это промах, который выбрасывает из тщеславия целиком.
         out += PRIDE_UI.back(P.x + 24, P.y + 26, 22);
-        out += PRIDE_UI.purse(P.x1 - 128, P.y + 9, GameState.currency('pride_kiss'), 128);
+        // В окне покупок — настоящий кошелёк без ссыпания: покупка обязана
+        // списаться на глазах сразу (pride-purse.js).
+        const pv = { tokens: GameState.currency('pride_token'),
+                     fill: GameState.currency('pride_kiss') % this.purseRate() };
+        out += PRIDE_UI.purse(P.x1 - PRIDE_UI.purseWidth(pv.tokens) - PRIDE_UI.PURSE_OVER, P.y + 9, pv);
         const ty = P.y + 60, th = 66, tw = (W - 12) / 2;
         out += PRIDE_UI.tab('boost', P.x, ty, tw, th, PRIDE_UI.icoStar(P.x + tw / 2, ty + th / 2 + 2), boost);
         out += PRIDE_UI.tab('wear', P.x + tw + 12, ty, tw, th, PRIDE_UI.icoHanger(P.x + tw * 1.5 + 12, ty + th / 2 + 1), !boost);
@@ -272,7 +276,7 @@ Object.assign(PrideMinigame, {
     // лампочек ступеней, значок того, что меняется, «было → станет» и билет.
     storeBoost(P, top) {
         const conf = ECONOMY.minigames.pride.upgrades;
-        const wallet = GameState.currency('pride_kiss');
+        const wallet = GameState.currency('pride_token');
         const D = PALETTE.dressing;
         const gap = 12, ch = (P.y1 - top - gap * 2) / 3;
         const x = P.x, w = P.x1 - P.x;
@@ -280,7 +284,7 @@ Object.assign(PrideMinigame, {
         const cards = conf.order.map((key, i) => {
             const br = conf[key], lvl = GameState.upgradeLevel('pride_' + key), max = br.levels.length;
             const next = br.levels[lvl];
-            const price = next ? next.price.pride_kiss : 0;
+            const price = next ? next.price.pride_token : 0;
             const state = !next ? 'done' : (wallet >= price ? 'rich' : 'poor');
             const y = top + i * (ch + gap);
             const sw = Math.round(w * 0.39), sh = ch - 20, sx = x + 10, sy = y + 10;
@@ -349,10 +353,10 @@ Object.assign(PrideMinigame, {
         if (this.trySel && !items.some(i => i.id === this.trySel)) this.trySel = null;
         if (!this.trySel && items.length) this.trySel = items[0].id;
         const sel = this.trySel && PRIDE_WARDROBE.items.find(i => i.id === this.trySel);
-        const wallet = GameState.currency('pride_kiss');
+        const wallet = GameState.currency('pride_token');
         const by = mcy + mry + 13 + 16, tkW = Math.min(zw, 200);
         if (sel) {
-            const price = sel.price.pride_kiss;
+            const price = sel.price.pride_token;
             out += PRIDE_UI.ticket(mcx - tkW / 2, by, tkW, tkH, price, wallet >= price ? 'rich' : 'poor', 'pr-buy-wear');
         }
         // ---------- ПОЛКА: ТОЛЬКО НЕКУПЛЕННОЕ ----------
@@ -372,7 +376,7 @@ Object.assign(PrideMinigame, {
             const r = Math.floor(i / cols), c = i % cols;
             const x = x0 + c * (s + gx), y = gy + r * (s + 16);
             const on = it.id === this.trySel;
-            const price = it.price.pride_kiss;
+            const price = it.price.pride_token;
             const ip = s * 0.2;
             out += `<g class="pr-item${on ? ' on' : ''}" data-item="${it.id}">` +
                 PRIDE_UI.itemCell(x, y, s, on, wallet >= price, price) +
