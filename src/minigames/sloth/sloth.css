@@ -16,15 +16,43 @@
     -webkit-tap-highlight-color: transparent;
 }
 
+/* ---------- ФОН: ПЕЧЁНЫЕ ХОЛСТЫ ---------- */
+/* Под svg участка. Пока холсты пекутся (под покровом перехода), виден этот
+   запасной фон: небо сверху, газон снизу — не чёрная дыра. Касания
+   проходят насквозь в svg. */
+#sloth-game .gd-back {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background: linear-gradient(180deg, #a6c3d3 0%, #e7d8b4 36%, #97ba5c 37%, #507632 100%);
+}
+#sloth-game .gd-back-stage {
+    position: absolute;
+    left: 0; top: 0;
+    width: 390px; height: 844px;
+    transform-origin: 0 0;
+}
+/* Каждый холст — свой слой видеокарты: камера двигает их трансформацией,
+   страница при этом ничего не перекрашивает. Фон и z-index общего правила
+   canvas (style.css) сняты: тёмная заливка закрывала все слои под холстом,
+   и небо пропадало за прозрачными местами ближнего плана. */
+#sloth-game .gd-back-layer {
+    position: absolute;
+    left: 0; top: 0;
+    background: none;
+    z-index: auto;
+    transform-origin: 0 0;
+    will-change: transform;
+}
+
 /* ---------- КАМЕРА ---------- */
 /* Слои двигает покадрово JS (SlothMinigame.setCam), поэтому css-перехода на
    них быть НЕ должно: он тянулся бы следом за каждым кадром и превращал
    переезд в ватную кашу. Правило записано здесь явно, чтобы его не вернули
    «чтобы было плавнее» — плавность уже есть, и она в glideCam. */
-#sloth-game #gd-sky,
-#sloth-game #gd-mid,
-#sloth-game #gd-near,
-#sloth-game #gd-cam { transition: none; }
+#sloth-game #gd-cam,
+#sloth-game .gd-back-layer { transition: none; }
 
 /* ---------- ГРЯДКА ---------- */
 #sloth-game .gd-bed { cursor: pointer; }

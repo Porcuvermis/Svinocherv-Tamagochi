@@ -84,6 +84,9 @@ const SlothMinigame = {
         // проверить его нельзя вообще никак.
         if (typeof GardenDebug !== 'undefined') GardenDebug.init(this.screenElement);
 
+        // Поворот телефона и смена масштаба сцены — холсты фона встают заново.
+        window.addEventListener('resize', () => { if (typeof GardenBackdrop !== 'undefined') GardenBackdrop.fit(); });
+
         this.svgEl.addEventListener('pointerdown', (e) => this.onDown(e));
         window.addEventListener('pointermove', (e) => this.onMove(e));
         window.addEventListener('pointerup', (e) => this.onUp(e));
@@ -107,6 +110,7 @@ const SlothMinigame = {
         // поехала», хотя игрок ещё ничего не нажимал.
         this.goToBed(0, true);
         this.render();
+        this.bakeBack();
         if (typeof GardenDebug !== 'undefined') GardenDebug.render();
         // Один кадровый цикл на весь сад: он двигает только КАРТИНКУ —
         // подросшее растение и струю из лейки. Состояние он не трогает.
@@ -124,7 +128,24 @@ const SlothMinigame = {
         }
     },
 
+    // Фон печётся при каждом открытии и отпускается при закрытии: два десятка
+    // мегабайт холстов незачем держать, пока игрок в другой комнате (алчность
+    // падала от памяти, docs/plan/31-greed-premium.md). Печь — под покровом
+    // перехода: покров ждёт veilReady.
+    bakeBack() {
+        const host = document.getElementById('gd-back');
+        if (!host || typeof GardenBackdrop === 'undefined') { this._readyP = Promise.resolve(); return; }
+        this._readyP = GardenBackdrop.bake(this.beds).then((ok) => {
+            if (!ok || !this.screenElement.classList.contains('active')) return;
+            GardenBackdrop.mount(host);
+            GardenBackdrop.place(this.camX);
+        });
+    },
+
+    veilReady() { return this._readyP || Promise.resolve(); },
+
     close() {
+        if (typeof GardenBackdrop !== 'undefined') GardenBackdrop.release();
         // Закрытая мини-игра ничего не оставляет открытым внутри себя:
         // магазин, забытый поднятым, встретит игрока в следующий заход.
         if (typeof SlothShop !== 'undefined') SlothShop.close();
@@ -191,19 +212,14 @@ const SlothMinigame = {
     },
 
     // ---------- СБОРКА СЛОЁВ ----------
-    // Каждый слой глубины живёт в своей группе и получает свой transform.
-    // Узлы слоёв лежат в разметке (index.html), а не создаются здесь: их
-    // порядок — это глубина, и задавать её сборкой строк значило бы прятать
-    // её в коде.
+    // В svg — только передний слой (#gd-cam). Дальние слои — холсты фона
+    // (GardenBackdrop), их ставит bakeBack(). Общие градиенты — один раз в
+    // #gd-defs: на них ссылаются грядки, инструменты и копия предмета в руке.
     buildScene() {
         const html = GARDEN_ART.sceneLayers(this.beds);
-        this.layerEls = {};
-        GARDEN_ART.LAYERS.forEach(L => {
-            const el = document.getElementById(L.key === 'front' ? 'gd-cam' : 'gd-' + L.key);
-            if (!el) return;
-            el.innerHTML = html[L.key];
-            this.layerEls[L.key] = el;
-        });
+        this.camEl.innerHTML = html.front;
+        const defs = document.getElementById('gd-defs');
+        if (defs && GARDEN_ART.defs) defs.innerHTML = GARDEN_ART.defs();
     },
 
     // Низкоуровневый сдвиг камеры. Переднему слою достаётся весь ход, дальним
@@ -215,11 +231,8 @@ const SlothMinigame = {
     setCam(x) {
         const maxX = GARDEN_ART.camXMax(this.beds);
         this.camX = Math.max(0, Math.min(maxX, x));
-        GARDEN_ART.LAYERS.forEach(L => {
-            const el = (this.layerEls || {})[L.key];
-            if (el) el.setAttribute('transform',
-                GARDEN_ART.layerTransform(this.camX, L.factor));
-        });
+        this.camEl.setAttribute('transform', GARDEN_ART.layerTransform(this.camX, 1));
+        if (typeof GardenBackdrop !== 'undefined') GardenBackdrop.place(this.camX);
     },
 
     // ---------- ПЕРЕЕЗД ----------

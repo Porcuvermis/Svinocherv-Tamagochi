@@ -198,17 +198,22 @@ const harness = require('./harness');
   // ---------- 6. ГЛУБИНА ----------
   say('');
   say('======== ЧЕТЫРЕ СЛОЯ ЕДУТ С РАЗНОЙ СКОРОСТЬЮ ========');
+  // Дальние слои — печёные холсты под svg (garden-backdrop.js, план 33):
+  // ждём, пока испекутся, и читаем их css transform; передний — атрибут svg.
+  await page.evaluate(() => SlothMinigame.veilReady());
   const depth = await page.evaluate(() => {
     SlothMinigame.goToBed(0, true);
     const read = () => {
       const out = {};
       GARDEN_ART.LAYERS.forEach(L => {
-        const el = document.getElementById(L.key === 'front' ? 'gd-cam' : 'gd-' + L.key);
-        const m = /translate\(([-\d.]+)/.exec(el.getAttribute('transform') || 'translate(0');
+        const el = L.key === 'front' ? document.getElementById('gd-cam')
+          : document.querySelector(`.gd-back-layer[data-layer="${L.key}"]`);
+        const tf = !el ? '' : L.key === 'front' ? (el.getAttribute('transform') || '') : el.style.transform;
+        const m = /translate\(([-\d.]+)/.exec(tf);
         out[L.key] = m ? Math.abs(parseFloat(m[1])) : 0;
         // Зум обязан быть ОДИН на все слои: разный масштаб у соседних слоёв
         // — это не глубина, а разъехавшаяся сцена.
-        const z = /scale\(([-\d.]+)/.exec(el.getAttribute('transform') || '');
+        const z = /scale\(([-\d.]+)/.exec(tf);
         out[L.key + '@'] = z ? parseFloat(z[1]) : 1;
       });
       return out;
