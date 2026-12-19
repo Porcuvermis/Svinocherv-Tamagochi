@@ -113,8 +113,10 @@ const PRIDE_WARDROBE = {
     // отовсюду, гетру на хвосте — почти нет. Это тот же принцип, по которому
     // расставлены цены прокачки, только мерой служит не сила, а вид.
     items: [
-        { id: 'top-hat',   slot: 'hat',   kind: 'wear', price: { pride_token: 60 }, sits: 0.29 },
-        { id: 'shades',    slot: 'eyes',  kind: 'glam', price: { pride_token: 35 }, sits: 0.93 },
+        // Ревизия 19.12: у цилиндра появился видимый верх тульи и атласный
+        // блик — фигуры НАД головой, отсюда доля меньше прежней (0.25).
+        { id: 'top-hat',   slot: 'hat',   kind: 'wear', price: { pride_token: 60 }, sits: 0.24 },
+        { id: 'shades',    slot: 'eyes',  kind: 'glam', price: { pride_token: 35 }, sits: 0.92 },
         // ---------- ПОЧЕМУ У ЭТИХ ДВУХ sits = 0 ----------
         // `sits` меряется по силуэтам ЧАСТЕЙ ТЕЛА, а морда и уши в них не
         // входят: это черты, а не части. Вещь, сидящая на них, честно даёт
@@ -133,7 +135,9 @@ const PRIDE_WARDROBE = {
         { id: 'chain',     slot: 'neck',  kind: 'glam', price: { pride_token: 30 }, sits: 0.96 },
         { id: 'tux',       slot: 'coat',  kind: 'wear', price: { pride_token: 80 }, sits: 0.93 },
         { id: 'sash',      slot: 'coat',  kind: 'glam', price: { pride_token: 45 }, sits: 0.93 },
-        { id: 'tail-sock', slot: 'tailTip', kind: 'wear', price: { pride_token: 25 }, sits: 0.95 },
+        // Мысок доходит до самого кончика (0.94): кромка там идёт по контуру
+        // хвоста, и крайние замеры ложатся на линию силуэта.
+        { id: 'tail-sock', slot: 'tailTip', kind: 'wear', price: { pride_token: 25 }, sits: 0.93 },
         // У банта петли законно выходят за хвост — на то он и бант, — но
         // именно выходят, а не парят: было 0.67, когда он висел НАД хвостом.
         { id: 'tail-bow',  slot: 'tailTip', kind: 'glam', price: { pride_token: 20 }, sits: 0.88 }
