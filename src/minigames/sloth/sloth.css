@@ -566,23 +566,3 @@
     transition: opacity 0.16s ease;
 }
 #sloth-game .gd-arrow:active { opacity: 0.6; }
-
-/* ================= ШКУРКА: ЖИВЫЕ ОБЛАКА РАМКИ ================= */
-/* garden-clouds.js, mountLive. Каждое облако — свой холст, медленно «дышит»:
-   чуть растёт и сдвигается вверх (размах задаёт скрипт через --sc/--dx/--dy).
-   Двигает видеокарта, страница ничего не перерисовывает. Общее правило
-   canvas в style.css растягивает холст на 100% и красит фон — здесь оно
-   снято (traps, п. 174). */
-#sloth-game .gd-clouds-live { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
-#sloth-game .gd-cloud-live {
-    position: absolute;
-    background: none;
-    z-index: auto;
-    will-change: transform;
-    animation: gd-cloud-breathe 4.6s ease-in-out infinite alternate;
-}
-@keyframes gd-cloud-breathe {
-    from { transform: translate(0, 0) scale(1); }
-    to   { transform: translate(var(--dx), var(--dy)) scale(var(--sc)); }
-}
-

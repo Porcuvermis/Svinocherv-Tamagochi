@@ -27,57 +27,98 @@
 Object.assign(GardenClouds, {
     VEIL_MS: { cover: 950, reveal: 1000, close: 950, clear: 1000, burst: 650, pop: 750, finish: 850 },
     SHAPES: 8,
+    SPRITE_PX: 1.5,    // точек атласа на единицу сцены
     CW: 200, CH: 120,  // облако покрова: ширина и высота при масштабе 1
-    ROW: 62, COL: 150, // шаг рядов и облаков в ряду
+    ROW: 60, COL: 150, // шаг рядов и облаков в ряду
     DRIFT_IN: 440,     // далёкое облако наплывает, мс
     DRIFT_OUT: 480,    // и уплывает
-    POP_IN: 150,       // ближнее проявляется на месте
-    POP_OUT: 190,      // и тает
-    DRIFT_SHARE: 0.25,
+    POP_IN: 120,       // ближнее проявляется на месте
+    POP_OUT: 150,      // и тает
+    DRIFT_SHARE: 0.12,
+    VEIL_S: 1.25,      // масштаб облака покрова (наименьший)
 
     // ---------- АТЛАС ----------
-    // Восемь форм кучевого облака, два ряда по четыре: холст во всю ширину
-    // восьми облаков вышел бы за предел размера холста старых iPhone.
-    *bakeSprites(scale) {
-        if (this._sprites && this._spriteScale >= scale) return;
-        const lw = this.lw(), PAD = lw * 2 + 2, S = [];
-        const shapes = [];
+    // Форма кучевого облака — гладкое объединение бугров (башня, брюхо,
+    // плечи), а не круги: бугры задают только огибающую, край и клубы лепит
+    // шум (garden-clouds.js, bake). (x, y) — от середины дна, y вверх минус.
+    cloudBlobs(seed) {
+        const r = gdRng(seed), H = this.CH, B = [];
+        const tx = (r() - 0.5) * 22, tr = H * (0.36 + r() * 0.08);
+        B.push({ x: tx, y: -tr * (1.22 + r() * 0.12), r: tr });
+        B.push({ x: tx + (r() - 0.5) * 24, y: -tr * 0.55, r: tr * 0.84 });
+        [-1, 1].forEach(sd => {
+            const r1 = tr * (0.62 + r() * 0.16), x1 = tx + sd * (tr * 0.8 + r1 * 0.4);
+            B.push({ x: x1, y: -r1 * (0.92 + r() * 0.2), r: r1 });
+            const r2 = r1 * (0.55 + r() * 0.15), x2 = x1 + sd * (r1 * 0.75 + r2 * 0.4);
+            B.push({ x: x2, y: -r2 * (0.82 + r() * 0.2), r: r2 });
+        });
+        return B;
+    },
+    spriteOpts(B, n) {
+        let x0 = 1e9, x1 = -1e9, y0 = 1e9;
+        for (const b of B) { x0 = Math.min(x0, b.x - b.r); x1 = Math.max(x1, b.x + b.r); y0 = Math.min(y0, b.y - b.r); }
+        // Шум пучит клубы на треть радиуса за огибающую: запас, и у края
+        // коробки плотность гасится — иначе облако обрезалось бы прямой.
+        const P = 20, box = { x: Math.floor(x0 - P), y: Math.floor(y0 - P), w: 0, h: 0 };
+        box.w = Math.ceil(x1 + P) - box.x; box.h = 18 - box.y;
+        return {
+            box,
+            o: {
+                env: (x, y) => {
+                    let s = 0;
+                    for (const b of B) s += Math.exp((1 - Math.hypot(x - b.x, y - b.y) / b.r) * 6);
+                    let e = Math.log(s) / 6;
+                    // Мягко плоское дно: кучевое сидит на своём уровне конденсации.
+                    if (y > -8) e -= (y + 8) * 0.04;
+                    return e;
+                },
+                cap: (x, y, v) => Math.min(v, (Math.min(x - box.x, box.x + box.w - x, y - box.y, box.y + box.h - y) - 1) / 5),
+                low: (x, y) => Math.max(0, Math.min(1, (y + 40) / 40)),
+                f1: 0.024, relief: 18, ox: n * 37.3, oy: n * 19.7
+            }
+        };
+    },
+    // Формы облаков в атлас, два ряда: холст во всю ширину всех облаков вышел
+    // бы за предел размера холста старых iPhone. px — точек на единицу:
+    // облако мягкое, растяжку при дорисовке глаз не видит.
+    *bakeSprites(px) {
+        if (this._sprites && this._spriteScale >= px) return;
+        const S = [], cvs = [];
         for (let i = 0; i < this.SHAPES; i++) {
-            const B = this.cumulus(this.SEED + 300 + i * 17, this.CW, this.CH);
-            let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-            for (const b of B) { x0 = Math.min(x0, b.x - b.r); x1 = Math.max(x1, b.x + b.r); y0 = Math.min(y0, b.y - b.r); y1 = Math.max(y1, b.y + b.r); }
-            shapes.push({ B, bx0: x0 - PAD, by0: y0 - PAD, bw: x1 - x0 + PAD * 2, bh: y1 - y0 + PAD * 2 });
+            const { box, o } = this.spriteOpts(this.cloudBlobs(this.SEED + 300 + i * 17), i), out = {};
+            yield* this.bake(box, px, o, out);
+            cvs.push({ box, cv: out.cv, ext: out.ext });
         }
-        const PER = 4, GAP = 2;
-        const cw = Math.ceil(Math.max.apply(null, shapes.map(s => s.bw)) * scale) + GAP;
-        const ch = Math.ceil(Math.max.apply(null, shapes.map(s => s.bh)) * scale) + GAP;
+        const PER = Math.ceil(this.SHAPES / 2), GAP = 2;
+        const cw = Math.max.apply(null, cvs.map(c => c.cv.width)) + GAP, ch = Math.max.apply(null, cvs.map(c => c.cv.height)) + GAP;
         const atlas = document.createElement('canvas');
-        atlas.width = cw * PER; atlas.height = ch * Math.ceil(this.SHAPES / PER);
+        atlas.width = cw * PER; atlas.height = ch * 2;
         const A = atlas.getContext('2d');
-        for (let i = 0; i < shapes.length; i++) {
-            const sh = shapes[i], sx = (i % PER) * cw, sy = Math.floor(i / PER) * ch;
-            A.setTransform(scale, 0, 0, scale, sx - sh.bx0 * scale, sy - sh.by0 * scale);
-            // Без плоского среза: в покрове облака стоят рядами, и прямые днища
-            // складывались в полосы-полки через весь экран (первая проба).
-            this.paintMass(A, sh.B, { tone: 'near', lw });
-            S.push({ src: atlas, sx, sy, sw: sh.bw * scale, sh: sh.bh * scale, bx0: sh.bx0, by0: sh.by0, bw: sh.bw, bh: sh.bh });
-            yield;
-        }
-        A.setTransform(1, 0, 0, 1, 0, 0);
+        cvs.forEach((c, i) => {
+            const sx = (i % PER) * cw, sy = Math.floor(i / PER) * ch;
+            A.drawImage(c.cv, sx, sy);
+            S.push({ src: atlas, sx, sy, sw: c.cv.width, sh: c.cv.height, bx0: c.box.x, by0: c.box.y, bw: c.cv.width / px, bh: c.cv.height / px, ext: c.ext });
+            c.cv.width = c.cv.height = 0;
+        });
         if (this._atlas) this._atlas.width = this._atlas.height = 0;
         this._atlas = atlas;
-        this._sprites = S; this._spriteScale = scale;
+        this._sprites = S; this._spriteScale = px;
+        yield;
     },
     // Поставить облако: середина дна в (x, y), масштаб s, форма shape.
     put(g, it) {
         const e = this._sprites[it.shape], s = it.s;
         g.drawImage(e.src, e.sx, e.sy, e.sw, e.sh, it.x + e.bx0 * s, it.y + e.by0 * s, e.bw * s, e.bh * s);
     },
-    sprites() { if (!this._sprites) for (const _ of this.bakeSprites(2)) { /* до конца */ } },
+    sprites() { if (!this._sprites) for (const _ of this.bakeSprites(this.SPRITE_PX)) { /* до конца */ } },
 
     // ---------- РАСКЛАДКА ПОКРОВА ----------
     veilClouds() {
-        if (this._vc) return this._vc;
+        if (!this._vc) for (const _ of this.veilGen()) { /* до конца */ }
+        return this._vc;
+    },
+    *veilGen() {
+        if (this._vc) return;
         this.sprites();
         const r = gdRng(this.SEED + 101), out = [], W = STAGE_W, H = STAGE_H;
         const cloud = (x, y, s) => ({
@@ -91,7 +132,7 @@ Object.assign(GardenClouds, {
         for (let y = 30; y < H + this.CH * 0.6; y += this.ROW, row++) {
             const off = (row % 2) * this.COL / 2 + (r() - 0.5) * 24;
             for (let x = -this.COL / 2 + off; x < W + this.COL / 2; x += this.COL) {
-                out.push(cloud(x + (r() - 0.5) * 26, y + (r() - 0.5) * 10, 0.92 + r() * 0.3));
+                out.push(cloud(x + (r() - 0.5) * 26, y + (r() - 0.5) * 10, this.VEIL_S * (1 + r() * 0.3)));
             }
         }
         // Добор: три прохода, в каждом — облачко на каждую клетку 12×12 со щелью.
@@ -114,6 +155,7 @@ Object.assign(GardenClouds, {
             if (!holes.length) break;
             // Дыра закрывается телом облачка, а не дном: дно ставится ниже.
             holes.forEach(c => out.push(cloud(c.sx / c.n, c.sy / c.n + 30, 0.66 + r() * 0.2)));
+            yield;
         }
         cv.width = cv.height = 0;
         // Группы нажатий — вперемешку по экрану.
@@ -122,11 +164,11 @@ Object.assign(GardenClouds, {
         out.sort((a, b) => a.y - b.y);
         const byOrder = out.slice().sort((a, b) => a.order - b.order);
         byOrder.forEach((it, n) => { it.rank = n / byOrder.length; });
-        return (this._vc = out);
+        this._vc = out;
     },
     // Атлас и раскладка считаются в простое, следом за рамкой (окно зовёт
     // prepareGen после drawGen): на входе в игру их уже не ждут.
-    *prepareGen() { yield* this.bakeSprites(2); yield; this.veilClouds(); yield; },
+    *prepareGen() { yield* this.bakeSprites(this.SPRITE_PX); yield; yield* this.veilGen(); yield; },
 
     // ---------- ХОДЫ ----------
     durOf(it) {
