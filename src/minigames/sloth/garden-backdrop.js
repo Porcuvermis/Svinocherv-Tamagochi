@@ -82,6 +82,9 @@ const GardenBackdrop = {
         const run = this._run = (this._run || 0) + 1;
         const out = {};
         this._bakeP = (async () => {
+            // Снимок персонажа для гамака — до ближнего слоя (рисунок слоя
+            // синхронный, а снимок ждёт кадра рендерера).
+            this._snapNow = await this.wormSnap();
             for (const sp of this.specs(bedCount)) {
                 if (run !== this._run) return null;
                 const px = this.pxFor(sp.key);
@@ -171,6 +174,10 @@ const GardenBackdrop = {
         this.canvases = null;
         this._bakeP = null;
         this._bakedFor = null;
+        // Следующий вход снимет персонажа заново: он мог вырасти или
+        // поменять облик, пока сад был закрыт.
+        this._wormSnap = null;
+        this._snapNow = null;
     },
 
     // ---------- НЕБО ----------

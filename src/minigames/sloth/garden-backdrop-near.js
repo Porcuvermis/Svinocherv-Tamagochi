@@ -244,20 +244,14 @@ Object.assign(GardenBackdrop, {
         out.push(`<g clip-path="url(#${cid}i)">${S}<rect x="${L}" y="-80" width="${Rx - L}" height="80" fill="${gdA(k.shadow, 0.45)}"/></g>`);
         // Подушка под головой.
         out.push(`<ellipse cx="-41" cy="-59" rx="12" ry="6" transform="rotate(16 -41 -59)" fill="${k.cloth.pale}" stroke="${this.inkOf(k.cloth.pale, 0.45)}" stroke-width="${(lw * 0.8).toFixed(2)}"/>`);
-        out.push(this.wormBack(lw));
+        // Сам персонаж — снимок модели (garden-backdrop-worm.js). Низ тела
+        // уходит под ближний борт: лежит В гамаке, а не на нём.
+        out.push(this.wormInHammock(this._snapNow));
         // Ближний борт.
         out.push(`<g clip-path="url(#${cid})">${S}<rect x="${L}" y="-80" width="${Rx - L}" height="80" fill="url(#${cid}g)"/></g>`);
         // Тень тела на кромке: ткань под весом уходит внутрь.
         out.push(`<path d="M-30 -52 Q4 -42.5 40 -52" stroke="${k.shadow}" stroke-width="${(lw * 3).toFixed(2)}" fill="none" opacity="0.22" clip-path="url(#${cid})"/>`);
         out.push(`<path d="${top} L${Rx} ${yE} Q0 -10 ${L} ${yE} Z" fill="none" stroke="${this.inkOf(k.cloth.red, 0.35)}" stroke-width="${lw.toFixed(2)}"/>`);
-        out.push(this.wormTail(lw));
-        out.push(this.wormRingOver(cid + 'a', lw));
-        // Шляпа на животе — прикрылся от солнца и бросил.
-        out.push(`<g transform="translate(7 -61) rotate(-10) scale(0.82)">
-            <ellipse rx="13" ry="3.6" fill="${k.field.wheat}" stroke="${this.inkOf(k.field.straw, 0.4)}" stroke-width="${(lw * 0.9).toFixed(2)}"/>
-            <path d="M-6 -1 Q-6 -8 0 -8 Q6 -8 6 -1 Z" fill="${gdMix(k.field.wheat, k.cloud.lit, 0.25)}" stroke="${this.inkOf(k.field.straw, 0.4)}" stroke-width="${(lw * 0.9).toFixed(2)}"/>
-            <path d="M-6 -2.4 Q0 -0.6 6 -2.4" stroke="${k.cloth.red}" stroke-width="1.4" fill="none"/>
-        </g>`);
         return out.join('');
     },
 

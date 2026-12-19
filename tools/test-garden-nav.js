@@ -44,7 +44,15 @@ const harness = require('./harness');
   // дожидается, либо честно падает, а не как повезёт.
   const tapArrow = async (dir) => {
     const was = await page.evaluate(() => SlothMinigame.bed);
-    const b = await page.locator(`.gd-arrow[data-dir="${dir}"]`).boundingBox().catch(() => null);
+    // Замер — с повтором: стрелки пересобираются раз в секунду, и попавший
+    // ровно в пересборку замер получал null у стрелки, которая на экране
+    // есть (прогон падал изредка, чаще — когда открытие сада сдвинулось
+    // по времени из-за снимка червя для гамака).
+    let b = null;
+    for (let i = 0; i < 6 && !b; i++) {
+      if (i) await page.waitForTimeout(60);
+      b = await page.locator(`.gd-arrow[data-dir="${dir}"]`).boundingBox().catch(() => null);
+    }
     if (!b) { check(false, `стрелки ${dir > 0 ? '→' : '←'} нет, а она ожидалась`); return false; }
     await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
     for (let i = 0; i < 40; i++) {
