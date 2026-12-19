@@ -18,13 +18,20 @@
 // гамаком, контейнер разбирается. Живым он в саду не остаётся: семьсот
 // узлов в фоне, который и так картинка, — только трата кадров.
 Object.assign(GardenBackdrop, {
-    // Тело повторяет провис гамака (∪): голова поднята на подушке, тело
-    // уходит вниз к середине (наклон снимка rot), хвост поднят к правому
-    // краю (tailBendAngle). Хвост, опущенный вниз, давал горб ∩ поперёк
-    // провиса — игрок: «выгнут в другую сторону».
-    HAMMOCK_POSE: { eyelidLevel: 0.6, headTilt: -14, tailBendAngle: 45 },
-    // Ширина снимка в единицах гамака, левый нижний угол и наклон.
-    HAMMOCK_WORM: { w: 76, x: -52, y: -52, rot: 13 },
+    // ---------- ПОЗА: ТЕЛО ПРОВИСАЕТ ВМЕСТЕ С ГАМАКОМ ----------
+    // Гамак провисает ∪ — тело обязано провисать так же. Поза «лёжа»
+    // (прямая палка за головой) этого не умеет: брюхо толще хвоста, и палка,
+    // как ни наклоняй и ни гни хвост, читалась горбом ∩ поперёк провиса —
+    // игрок дважды: «выгнут в другую сторону», «выглядит странно и тупо».
+    // Поза «стоя» — это уже половина ∪: голова над столбиком шеи, внизу
+    // брюхо, от него тело в сторону к хвосту. Откинутая назад (rot), она
+    // даёт провис целиком: голова на подушке, брюхо в самой нижней точке
+    // ткани, хвост поднят к другому краю.
+    HAMMOCK_POSE: { eyelidLevel: 0.6, headTilt: 26, tailBendAngle: 0 },
+    // Опора — низ брюха: он встаёт в (x, y) гамака, вокруг него поворот rot.
+    // Масштаб — по голове (head — её ширина в единицах гамака): от роста
+    // персонажа меняется длина тела, а голова у подушки остаётся той же.
+    HAMMOCK_WORM: { pose: 'standing', head: 33, x: -12, y: -47, rot: -36 },
 
     _wormSnap: null,
 
@@ -49,7 +56,7 @@ Object.assign(GardenBackdrop, {
                 m.cosmetics = {}; m.scars = [];
                 h = WormRenderer.mount(host, m, {
                     context: 'hammock', room: false, wander: false, blink: false,
-                    idleWave: false, pose: 'lying', flip: true, anchorX: 0.5, anchorY: 0.5
+                    idleWave: false, pose: this.HAMMOCK_WORM.pose, flip: true, anchorX: 0.5, anchorY: 0.5
                 });
                 h.setLivePose(this.HAMMOCK_POSE);
             } catch (e) { finish(null); return; }
@@ -65,9 +72,13 @@ Object.assign(GardenBackdrop, {
                     const sr = svg.getBoundingClientRect(), br = ch.getBoundingClientRect();
                     if (!br.width) return finish(null);
                     const box = [br.x - sr.x - 2, br.y - sr.y - 2, br.width + 4, br.height + 4];
+                    // Опора и масштаб снимка: низ брюха и ширина головы.
+                    const part = (n) => { const e = svg.querySelector(`[data-part="${n}"]`); return e && e.getBoundingClientRect(); };
+                    const hd = part('head'), bl = part('belly');
+                    if (!hd || !bl || !hd.width) return finish(null);
                     const inner = new XMLSerializer().serializeToString(svg)
                         .replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
-                    finish({ box, inner });
+                    finish({ box, inner, headW: hd.width, belly: [bl.x + bl.width / 2 - sr.x, bl.bottom - sr.y] });
                 } catch (e) { finish(null); }
             };
             const tick = () => { if (--left <= 0) grab(); else requestAnimationFrame(tick); };
@@ -77,11 +88,14 @@ Object.assign(GardenBackdrop, {
         return this._wormSnap;
     },
 
-    // Разметка червя для гамака из готового снимка (или пусто).
+    // Разметка червя для гамака из готового снимка (или пусто): низ брюха —
+    // в опору, поворот вокруг него, масштаб по голове.
     wormInHammock(snap) {
         if (!snap) return '';
-        const P = this.HAMMOCK_WORM, [bx, by, bw, bh] = snap.box, h = P.w * bh / bw;
-        return `<g transform="rotate(${P.rot} ${P.x} ${P.y})"><svg x="${P.x}" y="${(P.y - h).toFixed(2)}" width="${P.w}" height="${h.toFixed(2)}"
+        const P = this.HAMMOCK_WORM, [bx, by, bw, bh] = snap.box, k = P.head / snap.headW;
+        const [ax, ay] = snap.belly;
+        return `<g transform="translate(${P.x} ${P.y}) rotate(${P.rot}) scale(${k.toFixed(4)}) translate(${(-ax).toFixed(2)} ${(-ay).toFixed(2)})">
+            <svg x="${bx.toFixed(2)}" y="${by.toFixed(2)}" width="${bw.toFixed(2)}" height="${bh.toFixed(2)}"
             viewBox="${bx.toFixed(2)} ${by.toFixed(2)} ${bw.toFixed(2)} ${bh.toFixed(2)}" overflow="visible">${snap.inner}</svg></g>`;
     }
 });
