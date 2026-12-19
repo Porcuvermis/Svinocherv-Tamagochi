@@ -135,9 +135,10 @@ const PRIDE_WARDROBE = {
         { id: 'chain',     slot: 'neck',  kind: 'glam', price: { pride_token: 30 }, sits: 0.96 },
         { id: 'tux',       slot: 'coat',  kind: 'wear', price: { pride_token: 80 }, sits: 0.93 },
         { id: 'sash',      slot: 'coat',  kind: 'glam', price: { pride_token: 45 }, sits: 0.93 },
-        // Мысок доходит до самого кончика (0.94): кромка там идёт по контуру
-        // хвоста, и крайние замеры ложатся на линию силуэта.
-        { id: 'tail-sock', slot: 'tailTip', kind: 'wear', price: { pride_token: 25 }, sits: 0.93 },
+        // У носка есть стопа (ревизия 19.12): она отходит от пятки поперёк
+        // хвоста и законно выходит за него — как петли у банта. Голенище
+        // лежит на хвосте целиком; съедь оно — доля упала бы к 0.2, а не к 0.7.
+        { id: 'tail-sock', slot: 'tailTip', kind: 'wear', price: { pride_token: 25 }, sits: 0.7 },
         // У банта петли законно выходят за хвост — на то он и бант, — но
         // именно выходят, а не парят: было 0.67, когда он висел НАД хвостом.
         { id: 'tail-bow',  slot: 'tailTip', kind: 'glam', price: { pride_token: 20 }, sits: 0.88 }
