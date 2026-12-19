@@ -836,10 +836,42 @@ const WormCosmetics = {
                 // Резинка и полосы — поперёк голенища, от края до края.
                 const across = (x0, x1) => `M ${P(x0, -w(x0))} L ${P(x1, -w(x1))} L ${P(x1, w(x1))} L ${P(x0, w(x0))} Z`;
                 const cuffH = wc * 0.6, xr = xc - cuffH;
+                // ---------- ТКАНЬ, А НЕ ЛАТЕКС ----------
+                // Белые штрихи-блики делали носок силиконовым (игрок:
+                // «как будто латексный»). Ткань узнают не по блеску, а по
+                // ВЯЗКЕ: резинка — частые рубчики, полотно — столбики
+                // «косичек» лицевой глади. Блеска нет вовсе, объём — только
+                // матовой тенью.
+                const cw = wa * 0.36, rh = cw * 0.8;     // ширина петли, высота ряда
                 let ribs = '';
-                for (let i = 1; i <= 5; i++) {
-                    const k = -1 + i / 3;
-                    ribs += `M ${P(xc - cuffH * 0.12, k * w(xc) * 0.9)} L ${P(xr + cuffH * 0.12, k * w(xr) * 0.9)} `;
+                for (let y = -Math.floor(wc / (cw * 0.5)) * cw * 0.5; y < wc; y += cw * 0.5) {
+                    if (Math.abs(y) > w(xr) - cw * 0.3) continue;
+                    ribs += `M ${P(xc - cuffH * 0.1, y)} L ${P(xr + cuffH * 0.1, y)} `;
+                }
+                // Петля — галочка остриём вниз по полотну: на голенище к
+                // пятке, на стопе к мыску (так идут столбики у носка).
+                let knit = '';
+                const legV = (x, y) => `M ${P(x + rh * 0.42, y - cw * 0.4)} L ${P(x - rh * 0.42, y)} L ${P(x + rh * 0.42, y + cw * 0.4)} `;
+                const footV = (x, y) => `M ${P(x - cw * 0.4, y - rh * 0.42)} L ${P(x, y + rh * 0.42)} L ${P(x + cw * 0.4, y - rh * 0.42)} `;
+                for (let x = xr - rh * 0.7; x > xa + rh * 0.3; x -= rh) {
+                    for (let k = -6; k <= 6; k++) {
+                        const y = k * cw;
+                        if (Math.abs(y) + cw * 0.5 < w(x)) knit += legV(x, y);
+                    }
+                }
+                const footTop = (y) => {
+                    // Верх стопы: подъём прямой до мыска, на мыске — дуга.
+                    const yA = wa + r1, xA = xs + fh;
+                    if (y <= toeTop.y) return xA + (toeTop.x - xA) * (y - yA) / (toeTop.y - yA);
+                    const k = (y - toeTop.y) / (bt - toeTop.y);
+                    return xs + (toeTop.x - xs) * Math.sqrt(Math.max(0, 1 - k * k));
+                };
+                for (let y = -wh * 0.55; y < bt - rh * 0.6; y += rh) {
+                    for (let j = 0; j < 8; j++) {
+                        const x = xs + cw * 0.75 + j * cw;
+                        const top = y < wa ? xa - rh * 0.4 : footTop(y);
+                        if (x + cw * 0.5 < top) knit += footV(x, y);
+                    }
                 }
                 const sw = wc * 0.2, gap = wc * 0.16;
                 const st1 = xr - gap, st2 = st1 - sw - gap;
@@ -847,14 +879,23 @@ const WormCosmetics = {
                 // вырезанная из бумаги фигурка, а не трубка. Сторона +Y на
                 // экране всегда НИЖНЯЯ (стопа разворачивается к полу, на
                 // витрине — вправо), значит свет сверху ложится на −Y.
-                let shade = `M ${P(xa, w(xa))}` + edge(xa, xc, 1);
-                for (let i = 10; i >= 0; i--) {
-                    const x = xa + (xc - xa) * i / 10;
-                    shade += ' L ' + P(x, w(x) * 0.5);
-                }
-                shade += ' Z';
+                // Две ступени тени вместо одной — край мягче, ткань не
+                // выглядит раскрашенной полосой.
+                const shadeBand = (k) => {
+                    let d = `M ${P(xa, w(xa))}` + edge(xa, xc, 1);
+                    for (let i = 10; i >= 0; i--) {
+                        const x = xa + (xc - xa) * i / 10;
+                        d += ' L ' + P(x, w(x) * k);
+                    }
+                    return d + ' Z';
+                };
+                // Вязка не должна вылезать за контур на мыске и пятке —
+                // режется по силуэту носка. Номер — чтобы у двух червей на
+                // экране (комната и зеркало) не было одинаковых id.
+                const clipId = 'sock-knit-' + (WormCosmetics._sockSeq = (WormCosmetics._sockSeq || 0) + 1);
                 return `<path d="${sock}" fill="${C.linen[500]}"/>
-                    <path d="${shade}" fill="${C.linen[700]}" opacity="0.7"/>
+                    <path d="${shadeBand(0.45)}" fill="${C.linen[700]}" opacity="0.4"/>
+                    <path d="${shadeBand(0.75)}" fill="${C.linen[700]}" opacity="0.45"/>
                     <path d="${heelCap}" fill="${C.silk[500]}"/>
                     <path d="${toeCap}" fill="${C.silk[500]}"/>
                     <path d="${heelSeam} M ${toeSeamPath}" stroke="${C.silk[700]}" stroke-width="${STROKE.detail}" fill="none" stroke-linecap="round"/>
@@ -863,9 +904,9 @@ const WormCosmetics = {
                     <path d="${across(xr, xc)}" fill="${C.linen[300]}"/>
                     <path d="${ribs}" stroke="${C.linen[700]}" stroke-width="${STROKE.hairline}" fill="none"/>
                     <path d="M ${P(xr, -w(xr))} L ${P(xr, w(xr))}" stroke="${C.linen[700]}" stroke-width="${STROKE.detail}" fill="none"/>
-                    <path d="M ${P(xr - gap * 0.6, -w(xr) * 0.58)} L ${P(xh2 + r1 * 0.4, -w(xh2) * 0.58)}
-                             M ${P(xs + fh * 0.72, wa + r1 * 1.4)} L ${P(xs + fh * 0.66, bT0 - toeR * 0.3)}"
-                          stroke="${C.pearl[300]}" stroke-width="${n(STROKE.detail * 1.4)}" stroke-linecap="round" opacity="0.7" fill="none"/>
+                    <clipPath id="${clipId}"><path d="${sock}"/></clipPath>
+                    <path d="${knit}" clip-path="url(#${clipId})" stroke="${g.ink}" stroke-width="${STROKE.hairline}"
+                          stroke-linecap="round" stroke-linejoin="round" opacity="0.16" fill="none"/>
                     <path d="${sock}" fill="none" stroke="${g.ink}" stroke-width="${STROKE.contour}" stroke-linejoin="round"/>`;
             }
         },
