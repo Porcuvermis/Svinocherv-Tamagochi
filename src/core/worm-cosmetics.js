@@ -88,6 +88,9 @@ const WormCosmetics = {
             const svg = WormGarment.build(p, { rx: r, ry: r, shape: this.cardTail(r) }, skin);
             return svg && `<g transform="rotate(${p.cardRot || 0})">${svg}</g>`;
         }
+        // Шёрстка на коже (лисья голова) на теле обрезается черепом; на
+        // витрине черепа нет — вещь рисует себе голову-кружок сама (card).
+        if (p && p.skin) return WormGarment.build(p, { rx: r, ry: r, card: true }, skin);
         const svg = this.art(itemId, r, skin);
         if (!svg) return null;
         const lay = this.CARD[slot];

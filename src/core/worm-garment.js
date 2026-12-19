@@ -129,6 +129,11 @@ const WormGarment = {
             eye: { y: (fit && fit.eyeY) || -ry * 0.35,
                    x: (fit && fit.eyeX) || rx * 0.55,
                    r: (fit && fit.eyeR) || rx * 0.2 },
+            // Пятачок в координатах головы (центр по оси лица, высота
+            // snoutY) — для рисунка на морде вокруг него.
+            snout: { y: (fit && fit.snoutY) || ry * 0.36, rx: rx * 0.36, ry: ry * 0.26 },
+            // Рисуется для витрины (тела под вещью нет).
+            card: !!(fit && fit.card),
             C: PALETTE.redCarpet,
             ink: PALETTE.ink,
             // Силуэт части, если она его даёт (хвост — см. wormTailShape).

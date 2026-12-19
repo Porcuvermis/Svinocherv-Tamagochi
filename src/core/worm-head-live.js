@@ -222,8 +222,11 @@ function applyHeadWear(headRef, yaw) {
             continue;
         }
         const p = WormSilhouette.wearPlace(w.fit, yaw, w);
-        setAttr(w.node, 'transform',
-            `translate(${(w.x + p.x * rx).toFixed(2)},0) scale(${p.squash.toFixed(3)},1)`);
+        const tf = `translate(${(w.x + p.x * rx).toFixed(2)},0) scale(${p.squash.toFixed(3)},1)`;
+        setAttr(w.node, 'transform', tf);
+        // Граница узора шёрстки живёт в clipPath, вне узла вещи, и
+        // посадку получает отдельно (worm-build, «ГАБАРИТ ГОЛОВЫ НЕ РАСТЁТ»).
+        if (w.follow) for (let j = 0; j < w.follow.length; j++) setAttr(w.follow[j], 'transform', tf);
     }
 }
 
@@ -268,6 +271,8 @@ function applyHeadYaw(headRef, yaw) {
         const d = skullPathData(rx, ry, headRef.skullCfg, yaw);
         setAttr(headRef.skull, 'd', d);
         if (headRef.skullClipShape) setAttr(headRef.skullClipShape, 'd', d);
+        if (headRef.skinMaskShape) setAttr(headRef.skinMaskShape, 'd', d);
+        if (headRef.skinSkull) headRef.skinSkull.forEach(el => setAttr(el, 'd', d));
     }
 
     // Глаза: посадка по поверхности + ракурсное сжатие через scale группы.
