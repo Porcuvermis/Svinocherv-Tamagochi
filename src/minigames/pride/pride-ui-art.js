@@ -272,12 +272,16 @@ const PRIDE_UI = {
         const D = PALETTE.dressing, f = this.f, n = h * 0.22;
         const d = `M${x} ${y} H${x + w} V${f(y + h / 2 - n)} a${f(n)} ${f(n)} 0 0 0 0 ${f(n * 2)} V${y + h} H${x}
                    V${f(y + h / 2 + n)} a${f(n)} ${f(n)} 0 0 0 0 ${f(-n * 2)} Z`;
-        const stub = h * 0.95;
+        // Жетон и цифры ставятся по середине ЦЕЛОЙ части бумаги: вырезы по
+        // бокам съедают n с каждого края. Было: жетон в середине корешка
+        // шириной 0.95h без учёта выреза — он упирался в левый вырез и
+        // читался съехавшим на край (игрок, 19.12).
+        const stub = h * 1.25;
         const rich = state === 'rich', done = state === 'done';
         const face = done
             ? this.check(x + w / 2, y + h / 2, h * 0.3)
-            : this.priceMark(x + stub / 2, y + h / 2, h * 0.6) +
-              `<text class="pr-ink" x="${f(x + stub + (w - stub) / 2)}" y="${f(y + h / 2 + h * 0.15)}" text-anchor="middle" font-size="${f(h * 0.42)}" font-weight="800"
+            : this.priceMark(x + (n + stub) / 2, y + h / 2, h * 0.56) +
+              `<text class="pr-ink" x="${f(x + stub + (w - stub - n) / 2)}" y="${f(y + h / 2 + h * 0.15)}" text-anchor="middle" font-size="${f(h * 0.42)}" font-weight="800"
                      fill="${rich ? D.walnut[900] : D.walnut[500]}" style="font-variant-numeric:tabular-nums">${price}</text>`;
         return `<g class="${cls || 'pr-ticket'}${rich ? ' rich' : ''}" opacity="${rich || done ? 1 : 0.62}">
             <path d="${d}" fill="${done ? 'none' : 'url(#pru-ticket)'}" stroke="${done ? D.brass[500] : D.brass[700]}"
