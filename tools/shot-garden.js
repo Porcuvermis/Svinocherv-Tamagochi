@@ -9,7 +9,7 @@ const harness = require('./harness');
 //   node tools/shot-garden.js /tmp/g-          все грядки
 //   BEDS=0,3 node tools/shot-garden.js /tmp/g- только эти
 //   SHOP=1 / SACK=1                           ещё кадр магазина / мешка
-//   VEIL=1                                    ещё кадры перехода (листопад)
+//   VEIL=1                                    ещё кадры перехода (облака)
 (async () => {
   const out = process.argv[2] || '/tmp/garden-';
   const browser = await chromium.launch();
@@ -60,7 +60,7 @@ const harness = require('./harness');
     await page.screenshot({ path: `${out}shop.png` });
   }
   if (process.env.VEIL) {
-    // Листопад: кадры хода по часам. Покров в автотестах выключен — здесь
+    // Облака: кадры хода по часам. Покров в автотестах выключен — здесь
     // его ходы зовутся руками на холсте во весь экран.
     for (const [mode, ts] of [['cover', [150, 400, 650, 950]], ['reveal', [200, 450, 700, 1000]]]) {
       for (const t of ts) {
@@ -74,9 +74,9 @@ const harness = require('./harness');
           }
           const g = cv.getContext('2d');
           const now = performance.now();
-          if (!window._veilT0 || window._veilMode !== mode) { window._veilT0 = now; window._veilMode = mode; GardenLeaves.veilStart(g, mode); }
+          if (!window._veilT0 || window._veilMode !== mode) { window._veilT0 = now; window._veilMode = mode; GardenClouds.veilStart(g, mode); }
           const fake = window._veilT0 + t;
-          GardenLeaves.render(g, fake);
+          GardenClouds.render(g, fake);
         }, { mode, t });
         await page.screenshot({ path: `${out}veil-${mode}-${t}.png` });
       }

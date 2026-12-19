@@ -206,18 +206,21 @@ Object.assign(GardenBackdrop, {
     },
 
     // ---------- ГАМАК ----------
-    // Лень во плоти: гамак между двумя деревьями, в нём подушка и брошенная
-    // соломенная шляпа. Хозяина нет — он, видимо, где-то ещё ленится.
+    // Лень во плоти: гамак между двумя деревьями, в нём лежит сам свиночервь
+    // (garden-backdrop-worm.js) — голова на подушке, шляпа на животе, хвост
+    // через край. Порядок — это глубина: изнанка дальнего борта → подушка и
+    // червь → ближний борт ткани (прячет низ колец) → хвост и шляпа поверх.
     hammock(rng) {
         const k = PALETTE.garden, lw = this.lw();
         const out = [this.groundShadow(70, 40)];
         out.push(`<g transform="translate(-62 0)">${this.tree('oak', gdRng(901))}</g>`);
         out.push(`<g transform="translate(62 0)">${this.tree('apple', gdRng(902))}</g>`);
-        // Тень гамака на траве.
-        out.push(`<ellipse cx="10" cy="3" rx="46" ry="5" fill="${gdA(k.shadow, 0.18)}"/>`);
+        // Тень гамака на траве — под весом он провис, тень гуще.
+        out.push(`<ellipse cx="10" cy="3" rx="48" ry="5.5" fill="${gdA(k.shadow, 0.22)}"/>`);
         const L = -55, Rx = 55, yE = -64;
-        const top = `M${L} ${yE} Q0 -32 ${Rx} ${yE}`;
-        const bot = `M${Rx} ${yE} Q0 -14 ${L} ${yE}`;
+        // Ближний борт провис сильнее дальнего: так видно, что внутри тяжело.
+        const top = `M${L} ${yE} Q0 -30 ${Rx} ${yE}`;
+        const far = `M${L} ${yE} Q0 -48 ${Rx} ${yE}`;
         const cid = this.uid('h');
         const stripes = [];
         const sc = [k.cloth.warm, k.cloth.pale, k.cloth.red, k.cloth.pale];
@@ -225,22 +228,34 @@ Object.assign(GardenBackdrop, {
             const x = L + i * (Rx - L) / 12;
             stripes.push(`<rect x="${x.toFixed(1)}" y="-80" width="${((Rx - L) / 12 + 0.4).toFixed(1)}" height="80" fill="${sc[i % 4]}"/>`);
         }
-        out.push(`<defs><clipPath id="${cid}"><path d="${top} L${Rx} ${yE} Q0 -14 ${L} ${yE} Z"/></clipPath>
-            <linearGradient id="${cid}g" x1="0" y1="-60" x2="0" y2="-22" gradientUnits="userSpaceOnUse">
-                <stop offset="0" stop-color="${k.cloud.lit}" stop-opacity="0.25"/><stop offset="1" stop-color="${k.shadow}" stop-opacity="0.35"/>
+        const S = stripes.join('');
+        out.push(`<defs><clipPath id="${cid}"><path d="${top} L${Rx} ${yE} Q0 -10 ${L} ${yE} Z"/></clipPath>
+            <clipPath id="${cid}i"><path d="${far} L${Rx} ${yE} Q0 -30 ${L} ${yE} Z"/></clipPath>
+            <clipPath id="${cid}a"><path d="${top} L${Rx} -100 L${L} -100 Z"/></clipPath>
+            <linearGradient id="${cid}g" x1="0" y1="-58" x2="0" y2="-20" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="${k.cloud.lit}" stop-opacity="0.25"/><stop offset="1" stop-color="${k.shadow}" stop-opacity="0.38"/>
             </linearGradient></defs>`);
         // Верёвки веером от ткани к стволам.
         const rope = this.inkOf(k.burlap[700], 0.5);
         out.push(`<path d="M${L} ${yE} L-58 -76 M${L} ${yE} L-57 -70 M${L} ${yE + 2} L-58 -66
                          M${Rx} ${yE} L58 -76 M${Rx} ${yE} L57 -70 M${Rx} ${yE + 2} L58 -66"
                         stroke="${rope}" stroke-width="${(lw * 0.9).toFixed(2)}" fill="none"/>`);
-        out.push(`<g clip-path="url(#${cid})">${stripes.join('')}<rect x="${L}" y="-80" width="${Rx - L}" height="80" fill="url(#${cid}g)"/></g>`);
-        out.push(`<path d="${top} L${Rx} ${yE} Q0 -14 ${L} ${yE} Z" fill="none" stroke="${this.inkOf(k.cloth.red, 0.35)}" stroke-width="${lw.toFixed(2)}"/>`);
-        // Подушка и шляпа.
-        out.push(`<ellipse cx="-38" cy="-50" rx="11" ry="5.5" transform="rotate(14 -38 -50)" fill="${k.cloth.pale}" stroke="${this.inkOf(k.cloth.pale, 0.45)}" stroke-width="${(lw * 0.8).toFixed(2)}"/>`);
-        out.push(`<g transform="translate(8 -37) rotate(-8)">
-            <ellipse rx="13" ry="3.6" fill="${k.field.wheat}" stroke="${this.inkOf(k.field.straw, 0.4)}" stroke-width="${(lw * 0.8).toFixed(2)}"/>
-            <path d="M-6 -1 Q-6 -8 0 -8 Q6 -8 6 -1 Z" fill="${gdMix(k.field.wheat, k.cloud.lit, 0.25)}" stroke="${this.inkOf(k.field.straw, 0.4)}" stroke-width="${(lw * 0.8).toFixed(2)}"/>
+        // Изнанка дальнего борта — те же полосы в тени.
+        out.push(`<g clip-path="url(#${cid}i)">${S}<rect x="${L}" y="-80" width="${Rx - L}" height="80" fill="${gdA(k.shadow, 0.45)}"/></g>`);
+        // Подушка под головой.
+        out.push(`<ellipse cx="-41" cy="-59" rx="12" ry="6" transform="rotate(16 -41 -59)" fill="${k.cloth.pale}" stroke="${this.inkOf(k.cloth.pale, 0.45)}" stroke-width="${(lw * 0.8).toFixed(2)}"/>`);
+        out.push(this.wormBack(lw));
+        // Ближний борт.
+        out.push(`<g clip-path="url(#${cid})">${S}<rect x="${L}" y="-80" width="${Rx - L}" height="80" fill="url(#${cid}g)"/></g>`);
+        // Тень тела на кромке: ткань под весом уходит внутрь.
+        out.push(`<path d="M-30 -52 Q4 -42.5 40 -52" stroke="${k.shadow}" stroke-width="${(lw * 3).toFixed(2)}" fill="none" opacity="0.22" clip-path="url(#${cid})"/>`);
+        out.push(`<path d="${top} L${Rx} ${yE} Q0 -10 ${L} ${yE} Z" fill="none" stroke="${this.inkOf(k.cloth.red, 0.35)}" stroke-width="${lw.toFixed(2)}"/>`);
+        out.push(this.wormTail(lw));
+        out.push(this.wormRingOver(cid + 'a', lw));
+        // Шляпа на животе — прикрылся от солнца и бросил.
+        out.push(`<g transform="translate(7 -61) rotate(-10) scale(0.82)">
+            <ellipse rx="13" ry="3.6" fill="${k.field.wheat}" stroke="${this.inkOf(k.field.straw, 0.4)}" stroke-width="${(lw * 0.9).toFixed(2)}"/>
+            <path d="M-6 -1 Q-6 -8 0 -8 Q6 -8 6 -1 Z" fill="${gdMix(k.field.wheat, k.cloud.lit, 0.25)}" stroke="${this.inkOf(k.field.straw, 0.4)}" stroke-width="${(lw * 0.9).toFixed(2)}"/>
             <path d="M-6 -2.4 Q0 -0.6 6 -2.4" stroke="${k.cloth.red}" stroke-width="1.4" fill="none"/>
         </g>`);
         return out.join('');

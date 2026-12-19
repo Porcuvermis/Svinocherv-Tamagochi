@@ -150,7 +150,8 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
   lust/ — lust-wash, lust-tail, lust-finale; gluttony/ — gluttony-cook,
   gluttony-input, gluttony-feed, kitchen-counter, kitchen-table;
   pride/ — pride-show, pride-store; sloth/ — sloth-work, garden-art-bed, garden-art-plant,
-  garden-art-ui; kitchen-art-food; bath-art-wash; envy/ — envy-play;
+  garden-art-ui, garden-backdrop-near, garden-backdrop-worm (червь в гамаке),
+  garden-clouds-veil; kitchen-art-food; bath-art-wash; envy/ — envy-play;
   wrath/ — wrath-rogue-screens; core — worm-studio-panel;
   greed/ аппарат: GreedJunk (greed-junk) — +lever, +parts, +top, +top-lamps,
   +top-door, +light, +logo, +reel, +wc (монетоприёмник лёжа, стикер,
@@ -178,7 +179,9 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
                         (небо, дальние поля, ближний фон, сами грядки), камера
                         ездит только по грядкам — стрелками, без панорамы;
                         растение выводится из вида и сида (plant-model.js);
-                        магазин — sloth-shop.js, отдельный экран за корзиной
+                        магазин — sloth-shop.js, отдельный экран за корзиной;
+                        окно в облаках — garden-clouds.js (рамка) и
+                        garden-clouds-veil.js (переход, docs/plan/33)
   lust/                 ванная: окно в пене — lust-foam.js (рамка) и
                         lust-foam-veil.js (переход гроздьями), готовность к
                         показу — lust-loading.js (docs/plan/25);

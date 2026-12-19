@@ -93,7 +93,7 @@
 | Тщеславие: дорожка, костюмерная | `docs/plan/17-pride.md` |
 | Кухня: предметы, проверки, магазин | `docs/kitchen-objects.md`, `docs/kitchen-checks.md`, `gluttony/kitchen-shop.js` |
 | Лень: грядки, камера, зум, магазин | `docs/plan/19-sloth-garden.md`, `sloth/sloth-shop.js` |
-| Лень: вид сада, фон-холсты, шкурка из листвы, листопад | `docs/plan/33-sloth-redraw.md` |
+| Лень: вид сада, фон-холсты, червь в гамаке, шкурка из облаков | `docs/plan/33-sloth-redraw.md` |
 | Меню грехов, ворота награды | `docs/sins-menu.md` |
 | Рамка окна, вход/выход через материал греха, выход нажатиями | `docs/minigame-window.md`, `docs/plan/25-lust-foam-transition.md` (разд. 0) |
 | Жетон и осколок | `docs/token-art.md` |

@@ -67,9 +67,9 @@ const SlothMinigame = {
                 // в состоянии, а грядки зреют без игрока. Спрашивать «точно
                 // выйти?» тут не о чем.
                 canLeave: () => true,
-                // Шкурка — рамка из листвы, переход — порыв ветра с листьями
-                // (garden-leaves.js, план 33, задача 6).
-                skin: typeof GardenLeaves !== 'undefined' ? GardenLeaves : null
+                // Шкурка — рамка из облаков, переход — облака накатывают и
+                // расходятся (garden-clouds.js, план 33, задача 6).
+                skin: typeof GardenClouds !== 'undefined' ? GardenClouds : null
             });
         }
 
