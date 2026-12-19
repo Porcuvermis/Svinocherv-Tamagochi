@@ -78,15 +78,15 @@ const WormCosmetics = {
     // Картинка для витрины: вещь целиком, без тела под ней.
     cardArt(itemId, r, skin, slot) {
         const p = this.ITEMS[itemId];
-        // Носок на витрине ставится СТОЙМЯ, как его рисуют: резинка вверх,
-        // стопа вбок. Мерка — хвост в пропорциях настоящего, центр — по
-        // габариту самого носка (иначе он уезжал к краю карточки).
-        if (p && p.stand) {
-            const shape = this.cardTail(r);
-            const svg = WormGarment.build(p, { rx: r, ry: r, shape }, skin);
-            const q = p.geo(shape);
-            const cx = (q.xs + q.xc) / 2, cy = (q.bt - q.top) / 2;
-            return svg && `<g transform="rotate(-90) translate(${(-cx).toFixed(2)},${(-cy).toFixed(2)})">${svg}</g>`;
+        // Вещь, надетая на хвост целиком (носок, лисий хвост), обходит его
+        // силуэт — на витрине тела нет, и мерку даёт хвост в пропорциях
+        // настоящего. `cardRot` — как её поставить: носок стоймя (резинка
+        // вверх, стопа вбок), хвост — лёжа, кончиком влево: наискосок он
+        // выходил мелким и тощим. Центр и масштаб карточка
+        // берёт по габариту сама (PrideStore.fitArt).
+        if (p && p.tailShape) {
+            const svg = WormGarment.build(p, { rx: r, ry: r, shape: this.cardTail(r) }, skin);
+            return svg && `<g transform="rotate(${p.cardRot || 0})">${svg}</g>`;
         }
         const svg = this.art(itemId, r, skin);
         if (!svg) return null;
@@ -773,9 +773,8 @@ const WormCosmetics = {
         // Оси: X — вдоль хвоста (+X к основанию, к резинке), Y — поперёк;
         // стопа уходит в +Y. Начало — середина гнезда (cx).
         'tail-sock': {
-            kind: 'rigid', halfW: 1, stand: true, footDown: true,
-            // Мерка носка по силуэту хвоста. Отдельно от рисунка — по ней
-            // же витрина ставит носок по центру карточки.
+            kind: 'rigid', halfW: 1, tailShape: true, cardRot: -90, downY: true,
+            // Мерка носка по силуэту хвоста.
             geo(s) {
                 const T = s.tip, len = s.len;
                 // Запас на обводку: контур хвоста не должен выглядывать

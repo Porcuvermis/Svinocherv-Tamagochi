@@ -143,7 +143,24 @@ const PRIDE_WARDROBE = {
         { id: 'tail-sock', slot: 'tailTip', kind: 'wear', price: { pride_token: 25 }, sits: 0.55 },
         // У банта петли законно выходят за хвост — на то он и бант, — но
         // именно выходят, а не парят: было 0.67, когда он висел НАД хвостом.
-        { id: 'tail-bow',  slot: 'tailTip', kind: 'glam', price: { pride_token: 20 }, sits: 0.88 }
+        { id: 'tail-bow',  slot: 'tailTip', kind: 'glam', price: { pride_token: 20 }, sits: 0.88 },
+
+        // ---------- ЛИСИЙ СЕТ (worm-cosmetics-fox.js) ----------
+        // По вещи в каждое гнездо — вместе они делают из червя лису. Цены по
+        // тому же правилу «чем заметнее, тем дороже»: шубка и хвост видны
+        // отовсюду, мордочка — только в лицо. sits — замер прогона 19.12
+        // с запасом: шапка 0.30 (купол над головой, на теле только отворот),
+        // маска 0.73 (острые уголки уходят за щёки), уши 0.08 (накладки на
+        // уши — черты, см. выше), хвост 0.12 — пушистый хвост втрое длиннее
+        // хвоста червя и вдвое толще, на теле только чехол у основания;
+        // съедь он с хвоста — доля упала бы к нулю.
+        { id: 'fox-hat',    slot: 'hat',     kind: 'wear', price: { pride_token: 55 }, sits: 0.27 },
+        { id: 'fox-mask',   slot: 'eyes',    kind: 'glam', price: { pride_token: 38 }, sits: 0.65 },
+        { id: 'fox-nose',   slot: 'mouth',   kind: 'glam', price: { pride_token: 28 }, sits: 0.93 },
+        { id: 'fox-ears',   slot: 'ears',    kind: 'glam', price: { pride_token: 34 }, sits: 0 },
+        { id: 'fox-collar', slot: 'neck',    kind: 'wear', price: { pride_token: 42 }, sits: 0.93 },
+        { id: 'fox-suit',   slot: 'coat',    kind: 'wear', price: { pride_token: 85 }, sits: 0.93 },
+        { id: 'fox-tail',   slot: 'tailTip', kind: 'wear', price: { pride_token: 48 }, sits: 0.1 }
     ]
 };
 

@@ -432,9 +432,10 @@ function buildWormSVGGroup(model, instanceId, headFlip) {
                     collectSwings(g, place.part);
                     wearOnBody.push({
                         node: g, hostNode, mirror, mirrored: null, part: place.part,
-                        // Вещь со стопой (носок): стопа разворачивается к
-                        // полу — см. «СТОПА СМОТРИТ К ПОЛУ» в worm-wear-live.
-                        footNode: (WormCosmetics.ITEMS[itemId] || {}).footDown
+                        // Вещь, у которой +Y — всегда низ экрана (стопа
+                        // носка, загиб лисьего хвоста): см. «+Y ВЕЩИ —
+                        // ВСЕГДА ВНИЗ» в worm-wear-live.
+                        footNode: (WormCosmetics.ITEMS[itemId] || {}).downY
                             ? g.querySelector('.worm-cos') : null,
                         footFlip: false,
                         clipWrap, clipPath, clipRef: `url(#${clipId})`, clipShown: null, clipOn: false,
@@ -520,6 +521,25 @@ function buildWormSVGGroup(model, instanceId, headFlip) {
                             const e = headBuilt.ears && headBuilt.ears[sd];
                             return e ? { node: e.group, side: e.mirror || 1, ref: e } : null;
                         });
+                    // ---------- НА ПЯТАЧОК — СВОЯ ПОСАДКА ----------
+                    // Пятачок выступает вперёд и при повороте уезжает в
+                    // сторону дальше рта (замер: на 9.5 единиц при
+                    // обычной позе). Нос, посаженный на рот, сползал с
+                    // пятачка вбок. Куски с data-snout повторяют transform
+                    // самого пятачка и рисуются в ЕГО координатах (диск
+                    // ±face.snoutRx × ±face.snoutRy); остальное (усы-вибриссы)
+                    // остаётся на рте.
+                    if (seat === 'mouth' && headBuilt.snoutGroup) {
+                        const pieces = g.querySelectorAll('[data-snout]');
+                        if (pieces.length) {
+                            const sn = svgEl('g', { 'data-cosmetic': slotKey, 'data-snout-seat': '1' });
+                            pieces.forEach(el => sn.appendChild(el));
+                            const swrap = svgEl('g');
+                            swrap.appendChild(sn);
+                            host.appendChild(swrap);
+                            headBuilt.wear.push({ node: swrap, mirror: headBuilt.snoutGroup, mirrored: null });
+                        }
+                    }
                     hosts.filter(Boolean).forEach((h, k) => {
                         const art = k === 0 ? g : g.cloneNode(true);
                         // Сторона зеркалится ЗДЕСЬ, а не в предмете: вещь
@@ -538,6 +558,18 @@ function buildWormSVGGroup(model, instanceId, headFlip) {
                         // по экрану, а не вниз по уху.
                         collectSwings(node, 'head',
                                       { flip: h.side < 0 ? -1 : 1, ear: h.ref || null });
+                        // ---------- НАКЛАДКА — ВНУТРИ САМОГО УХА ----------
+                        // Серьга висит поверх всего, и это верно: она мала и
+                        // сидит на краю. Накладка (лисье ухо) закрывает ухо
+                        // ЦЕЛИКОМ, вместе с корнем, а корень у дальнего уха
+                        // спрятан за черепом. Поверх головы корень вылезал на
+                        // лоб — ухо читалось наклейкой. Внутри узла уха
+                        // накладка уходит за голову и выходит вперёд ровно
+                        // тогда же, когда само ухо (applyHeadEarDepth).
+                        if ((WormCosmetics.ITEMS[itemId] || {}).inEar && h.ref && h.ref.group) {
+                            h.ref.group.appendChild(node);
+                            return;
+                        }
                         const wrap = svgEl('g');
                         wrap.appendChild(node);
                         host.appendChild(wrap);
