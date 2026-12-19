@@ -66,7 +66,10 @@ const SlothMinigame = {
                 // В саду нечего терять при выходе: всё, что сделано, уже лежит
                 // в состоянии, а грядки зреют без игрока. Спрашивать «точно
                 // выйти?» тут не о чем.
-                canLeave: () => true
+                canLeave: () => true,
+                // Шкурка — рамка из листвы, переход — порыв ветра с листьями
+                // (garden-leaves.js, план 33, задача 6).
+                skin: typeof GardenLeaves !== 'undefined' ? GardenLeaves : null
             });
         }
 
@@ -503,6 +506,7 @@ const SlothMinigame = {
             `<g id="gd-fg-wet"></g>
              <g id="gd-fg-stream" filter="url(#gd-goo)" fill="${PALETTE.garden.water[500]}"></g>
              <g id="gd-fg-nav"></g>
+             <g id="gd-fg-shelf">${GARDEN_ART.shelf ? GARDEN_ART.shelf() : ''}</g>
              <g id="gd-fg-tools"></g>
              <g id="gd-fg-sack"></g>`;
         this.wetEl = document.getElementById('gd-fg-wet');
@@ -537,13 +541,20 @@ const SlothMinigame = {
         const list = this.tools();
         const step = Math.min(64, 340 / Math.max(1, list.length));
         const x0 = 195 - step * (list.length - 1) / 2;
-        document.getElementById('gd-fg-tools').innerHTML = list.map((t, i) => {
+        const shadows = [];
+        const html = list.map((t, i) => {
             const art = t.kind === 'sack' ? GARDEN_ART.sackClosed() : GARDEN_ART.tool(t.kind);
             const badge = t.kind === 'dung'
                 ? `<text class="gd-count" x="0" y="34">${GameState.currency('dung')}</text>` : '';
+            // Тень предмета на доске — отдельно от рисунка: рисунок копирует
+            // предмет в руке, и тень летала бы вместе с ним по воздуху.
+            const x = x0 + i * step;
+            const foot = this.SHELF_Y + ((GARDEN_ART.TOOL_FOOT || {})[t.kind] || 26);
+            shadows.push(`<ellipse cx="${(x + 4).toFixed(1)}" cy="${(foot - 0.5).toFixed(1)}" rx="19" ry="3.4" fill="${PALETTE.garden.shadow}" opacity="0.3"/>`);
             return `<g class="gd-tool" data-kind="${t.kind}"
-                        transform="translate(${(x0 + i * step).toFixed(1)} ${this.SHELF_Y})">${art}${badge}</g>`;
+                        transform="translate(${x.toFixed(1)} ${this.SHELF_Y})">${art}${badge}</g>`;
         }).join('');
+        document.getElementById('gd-fg-tools').innerHTML = `<g pointer-events="none">${shadows.join('')}</g>` + html;
     },
 
     // ---------- МЕШОК С СЕМЕНАМИ ----------

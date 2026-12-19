@@ -104,10 +104,11 @@
 #sloth-game .gd-count {
     font: 800 15px/1 -apple-system, system-ui, sans-serif;
     text-anchor: middle;
-    fill: var(--mg-accent, #d8d8d8);
+    fill: #fcf6e6;
     paint-order: stroke;
-    stroke: rgba(0, 0, 0, 0.55);
-    stroke-width: 3px;
+    stroke: #4a2e1a;
+    stroke-width: 3.5px;
+    stroke-linejoin: round;
     pointer-events: none;
 }
 
@@ -138,10 +139,9 @@
     font: 800 15px/1 -apple-system, system-ui, sans-serif;
     text-anchor: middle;
     dominant-baseline: central;
-    fill: #f2f7fa;
-    paint-order: stroke;
-    stroke: rgba(0, 0, 0, 0.6);
-    stroke-width: 3px;
+    /* Тёмная цифра на кремовой эмали значка (план 33): обводка больше не
+       нужна — фон под цифрой теперь всегда один и тот же. */
+    fill: #4a2e1a;
     pointer-events: none;
 }
 
@@ -157,16 +157,15 @@
     100% { transform: translateY(0);     opacity: 1; }
 }
 
-/* Цена заваленной грядки. Цифра не слово (инвариант 9). */
+/* Цена заваленной грядки. Цифра не слово (инвариант 9). Тёмная на эмали;
+   не хватает — красная, видно до того, как начнёшь разгребать. */
 #sloth-game .gd-price {
     font: 800 15px/1 -apple-system, system-ui, sans-serif;
     text-anchor: middle;
-    fill: #f2f7fa;
-    paint-order: stroke;
-    stroke: rgba(0, 0, 0, 0.6);
-    stroke-width: 3px;
+    fill: #4a2e1a;
     pointer-events: none;
 }
+#sloth-game .gd-poor .gd-price { fill: #c4473d; }
 
 /* ---------- МЕШОК С СЕМЕНАМИ ---------- */
 /* Сетка ячеек не нарисована: она нужна раскладке, а не глазу. Видно только
@@ -187,10 +186,11 @@
 #sloth-game .gd-seed-count {
     font: 800 15px/1 -apple-system, system-ui, sans-serif;
     text-anchor: middle;
-    fill: #f2f7fa;
+    fill: #fcf6e6;
     paint-order: stroke;
-    stroke: rgba(0, 0, 0, 0.65);
-    stroke-width: 3px;
+    stroke: #2d1f15;
+    stroke-width: 3.5px;
+    stroke-linejoin: round;
     pointer-events: none;
 }
 
@@ -221,10 +221,11 @@
     font: 800 17px/1 -apple-system, system-ui, sans-serif;
     text-anchor: end;
     dominant-baseline: alphabetic;
-    fill: #f6f9e8;
+    fill: #fcf6e6;
     paint-order: stroke;
-    stroke: rgba(0, 0, 0, 0.7);
-    stroke-width: 3.5px;
+    stroke: #4a2e1a;
+    stroke-width: 4px;
+    stroke-linejoin: round;
     pointer-events: none;
 }
 
@@ -234,12 +235,18 @@
 #sloth-game .gd-gauge-wrap {
     position: absolute;
     left: 8%; right: 8%; top: 12px;
-    height: 18px;
-    background: #150a10;
-    border: 2px solid #3a2c1f;
-    border-radius: 12px;
+    height: 16px;
+    /* Материал интерфейса лени (план 33): кремовая эмаль в деревянном ободе
+       и тень на сцену. Чёрный жёлоб был из другой игры — в предвечернем саду
+       он читался дырой в небе. Обод — двумя тенями-кольцами: border даёт
+       тёмную линию, первое кольцо — дерево, второе — внешний контур. */
+    background: linear-gradient(180deg, #dac596 0%, #f0e3c2 45%, #fcf6e6 100%);
+    border: 1.5px solid #4a2e1a;
+    border-radius: 10px;
     overflow: hidden;
-    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 0 0 3px #9a6b3d, 0 0 0 4.5px #4a2e1a,
+                2px 5px 6px rgba(44, 35, 21, 0.4),
+                inset 0 2px 3px rgba(74, 46, 26, 0.35);
     z-index: 6;
     pointer-events: none;
 }
@@ -259,7 +266,10 @@
     transform: scaleX(0);
     transform-origin: left center;
     border-radius: 10px;
-    background: linear-gradient(90deg, #6d9445, #93b866);
+    /* Полоса — та же зелень, что газон и жетон: сверху светлый блик, снизу
+       тень, как у выпуклой эмали. */
+    background: linear-gradient(180deg, #c1d77f 0%, #97ba5c 30%, #6d9541 68%, #507632 100%);
+    box-shadow: inset 0 -1px 0 rgba(44, 35, 21, 0.35);
 }
 
 /* Каждое действие даёт шкале заметно дёрнуться: без этого игрок не связывает
@@ -321,17 +331,21 @@
     top: 46px;
     right: 12px;
     display: flex;
-    gap: 7px;
+    gap: 12px;
     pointer-events: none;
 }
 #sloth-game .gd-coin {
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    padding: 3px 9px 3px 5px;
+    padding: 3px 10px 3px 5px;
     border-radius: 999px;
-    background: rgba(24, 38, 20, 0.55);
-    color: #f2f6ec;
+    /* Та же эмаль в деревянном ободе, что у шкалы и значков (план 33). */
+    background: linear-gradient(180deg, #fcf6e6 0%, #f0e3c2 70%, #dac596 100%);
+    border: 1.5px solid #4a2e1a;
+    box-shadow: 0 0 0 2px #9a6b3d, 0 0 0 3.2px #4a2e1a,
+                2px 4px 5px rgba(44, 35, 21, 0.35);
+    color: #4a2e1a;
     font-weight: 800;
     font-size: 15px;
     line-height: 1;
@@ -349,7 +363,8 @@
 #sloth-game .gd-coin.gd-no,
 #sloth-game .gd-wallet.gd-no {
     animation: gd-lack 0.45s ease;
-    background: rgba(150, 38, 34, 0.75);
+    background: linear-gradient(180deg, #e39cb1 0%, #c4473d 100%);
+    color: #fcf6e6;
 }
 
 
@@ -366,7 +381,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(16, 28, 14, 0.58);
+    background: rgba(44, 35, 21, 0.55);
     opacity: 0;
     visibility: hidden;
     transition: opacity 0.24s ease, visibility 0s linear 0.24s;
@@ -385,9 +400,13 @@
     display: flex;
     flex-direction: column;
     border-radius: 22px;
-    background: #f3ecdc;
-    border: 3px solid #2b2016;
-    box-shadow: 0 16px 38px rgba(0, 0, 0, 0.45);
+    /* Прилавок того же материала, что весь интерфейс сада (план 33):
+       эмаль в деревянном ободе — обод двумя кольцами тени поверх рамки. */
+    background: linear-gradient(180deg, #fcf6e6 0%, #f0e3c2 100%);
+    border: 2px solid #4a2e1a;
+    box-shadow: 0 0 0 5px #9a6b3d, 0 0 0 7px #4a2e1a,
+                0 0 0 8px rgba(228, 194, 144, 0.5),
+                6px 18px 36px rgba(44, 35, 21, 0.5);
     overflow: hidden;
     transform: translateY(24px) scale(0.94);
     transition: transform 0.26s cubic-bezier(0.22, 0.9, 0.3, 1);
@@ -401,21 +420,22 @@
     justify-content: space-between;
     gap: 8px;
     padding: 10px 12px;
-    background: #e2d7c0;
-    border-bottom: 2px solid #c3b596;
+    background: linear-gradient(180deg, #c49563 0%, #9a6b3d 100%);
+    border-bottom: 2px solid #4a2e1a;
 }
 #sloth-game .gs-tabs { display: flex; gap: 6px; }
 #sloth-game .gs-tab {
     border: 0;
     border-radius: 999px;
-    background: #cfc0a2;
+    background: #f0e3c2;
+    box-shadow: inset 0 -2px 0 #dac596, 0 0 0 1.5px #4a2e1a;
     padding: 6px 14px;
     font-size: 19px;
     line-height: 1;
     cursor: pointer;
     transition: background 0.16s ease, transform 0.12s ease;
 }
-#sloth-game .gs-tab.on { background: #8bab5a; }
+#sloth-game .gs-tab.on { background: linear-gradient(180deg, #c1d77f, #6d9541); box-shadow: inset 0 -2px 0 #507632, 0 0 0 1.5px #4a2e1a; }
 #sloth-game .gs-tab:active { transform: scale(0.95); }
 
 #sloth-game .gs-wallet { display: flex; gap: 6px; }
@@ -425,8 +445,9 @@
     gap: 3px;
     padding: 3px 8px 3px 4px;
     border-radius: 999px;
-    background: #fbf6ea;
-    color: #2b2016;
+    background: #fcf6e6;
+    box-shadow: 0 0 0 1.5px #4a2e1a;
+    color: #4a2e1a;
     font-weight: 800;
     font-size: 14px;
     line-height: 1;
@@ -460,9 +481,10 @@
     align-items: center;
     gap: 10px;
     width: 100%;
-    border: 2px solid #d6c9ac;
+    border: 2px solid #dac596;
     border-radius: 14px;
-    background: #fbf6ea;
+    background: linear-gradient(180deg, #fffaf0 0%, #fcf6e6 100%);
+    box-shadow: 0 2px 0 #dac596;
     padding: 7px 9px;
     cursor: pointer;
     transition: transform 0.12s ease, border-color 0.16s ease;
@@ -499,7 +521,7 @@
     width: 9px; height: 9px; border-radius: 50%;
     background: #d6c9ac;
 }
-#sloth-game .gs-pips i.on { background: #8bab5a; }
+#sloth-game .gs-pips i.on { background: #6d9541; }
 
 #sloth-game .gs-buy {
     display: inline-flex;
@@ -509,8 +531,9 @@
     justify-content: center;
     padding: 6px 11px;
     border-radius: 999px;
-    background: #8bab5a;
-    color: #1d2a12;
+    background: linear-gradient(180deg, #c1d77f 0%, #6d9541 100%);
+    box-shadow: inset 0 -2px 0 #507632, 0 0 0 1.5px #4a2e1a;
+    color: #22331a;
     font-weight: 800;
     font-size: 15px;
     line-height: 1;
@@ -544,3 +567,20 @@
 }
 #sloth-game .gd-arrow:active { opacity: 0.6; }
 
+/* ================= ШКУРКА: ЖИВЫЕ ЛИСТЬЯ РАМКИ ================= */
+/* garden-leaves.js, mountLive. Каждый лист — свой холст, качается вокруг
+   черешка (transform-origin ставит скрипт); качает видеокарта, страница
+   ничего не перерисовывает. Общее правило canvas в style.css растягивает
+   холст на 100% и красит фон — здесь оно снято. */
+#sloth-game .gd-leaves-live { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+#sloth-game .gd-leaf-live {
+    position: absolute;
+    background: none;
+    z-index: auto;
+    will-change: transform;
+    animation: gd-leaf-sway 3.6s ease-in-out infinite alternate;
+}
+@keyframes gd-leaf-sway {
+    from { transform: rotate(calc(var(--rot) * -1)); }
+    to   { transform: rotate(var(--rot)); }
+}

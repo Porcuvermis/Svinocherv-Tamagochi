@@ -533,3 +533,13 @@ Object.assign(SlothMinigame, {
     // кухню» показывается движением, а не объяснением.
     flyToPantry(i) { this.bump(i, 'gd-harvest'); },
 });
+
+// Запуск — здесь, а не в sloth.js: этот файл подключается последним, и к
+// этому моменту все методы уже на объекте. Сразу при загрузке, а не при
+// первом входе: колесо грехов входит в игру через покров (MgVeil.enter), а
+// он берёт шкурку у окна — окна до init() нет, и первый вход шёл бы без
+// листопада, а рамка не успевала бы нарисоваться в простое.
+if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { if (!SlothMinigame.screenElement) SlothMinigame.init(); });
+    else if (!SlothMinigame.screenElement) SlothMinigame.init();
+}

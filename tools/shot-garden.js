@@ -9,6 +9,7 @@ const harness = require('./harness');
 //   node tools/shot-garden.js /tmp/g-          все грядки
 //   BEDS=0,3 node tools/shot-garden.js /tmp/g- только эти
 //   SHOP=1 / SACK=1                           ещё кадр магазина / мешка
+//   VEIL=1                                    ещё кадры перехода (листопад)
 (async () => {
   const out = process.argv[2] || '/tmp/garden-';
   const browser = await chromium.launch();
@@ -37,6 +38,9 @@ const harness = require('./harness');
   await page.evaluate(() => GameManager.handleSinAction('sloth'));
   await page.waitForTimeout(600);
   await page.evaluate(() => SlothMinigame.veilReady());
+  // Рамка из листвы рисуется в простое через пару секунд после сборки окна
+  // (MinigameWindow.SKIN_DELAY) — дорисовать сразу, чтобы попала в кадр.
+  await page.evaluate(() => SlothMinigame.win && SlothMinigame.win.ensureSkin && SlothMinigame.win.ensureSkin());
   await page.waitForTimeout(300);
   const want = (process.env.BEDS || '0,1,2,3,4,5,6,7,8,9').split(',').map(Number);
   for (const i of want) {
@@ -54,6 +58,29 @@ const harness = require('./harness');
     await page.evaluate(() => SlothShop.show && SlothShop.show());
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${out}shop.png` });
+  }
+  if (process.env.VEIL) {
+    // Листопад: кадры хода по часам. Покров в автотестах выключен — здесь
+    // его ходы зовутся руками на холсте во весь экран.
+    for (const [mode, ts] of [['cover', [150, 400, 650, 950]], ['reveal', [200, 450, 700, 1000]]]) {
+      for (const t of ts) {
+        await page.evaluate(({ mode, t }) => {
+          let cv = document.getElementById('probe-veil');
+          if (!cv) {
+            cv = document.createElement('canvas'); cv.id = 'probe-veil';
+            cv.width = 390; cv.height = 844;
+            Object.assign(cv.style, { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', zIndex: 9999999, background: 'none', pointerEvents: 'none', visibility: 'visible' });
+            document.getElementById('game-container').appendChild(cv);
+          }
+          const g = cv.getContext('2d');
+          const now = performance.now();
+          if (!window._veilT0 || window._veilMode !== mode) { window._veilT0 = now; window._veilMode = mode; GardenLeaves.veilStart(g, mode); }
+          const fake = window._veilT0 + t;
+          GardenLeaves.render(g, fake);
+        }, { mode, t });
+        await page.screenshot({ path: `${out}veil-${mode}-${t}.png` });
+      }
+    }
   }
   if (errors.length) console.log(errors.join('\n'));
   console.log('снято', want.length);

@@ -23,10 +23,20 @@
 const gdPal = () => PALETTE.garden;
 const gdInk = () => PALETTE.ink;
 
-// Толщины: сцена сада нарисована в масштабе стейджа (1:1), поэтому лестница
-// линий берётся как есть, без удвоения, — в отличие от кухни, нарисованной
-// в двойном размере.
+// Толщины. Две лестницы, и это одна и та же лестница STROKE:
+//   gdS()  — для того, что живёт в координатах ЭКРАНА (полка, предмет в
+//            руке, интерфейс): толщины как есть;
+//   gdSZ() — для того, что живёт на УЧАСТКЕ под зумом камеры (грядка,
+//            растение, значок над ней): толщины делятся на зум, и на экране
+//            контур грядки равен контуру лопаты на полке. Пока участок брал
+//            лестницу 1:1, контур грядки выходил в 4,3 точки — толще всего в
+//            игре (docs/plan/33-sloth-redraw.md, разд. 1).
 const gdS = () => STROKE;
+const gdSZ = () => {
+    const z = (typeof GARDEN_ART !== 'undefined' && GARDEN_ART.ZOOM) || 1;
+    return { contour: STROKE.contour / z, structure: STROKE.structure / z,
+             detail: STROKE.detail / z, hairline: STROKE.hairline / z };
+};
 
 function gdRng(seed) {
     let h = (seed >>> 0) ^ 0x85ebca6b;
@@ -175,6 +185,51 @@ const GARDEN_ART = {
         // полного хода камеры. Считать от 390 было бы ошибкой на весь зум —
         // дальние полотна вышли бы длиннее нужного в полтора раза.
         return this.viewW() + this.camXMax(bedCount) * factor;
+    },
+
+    // ---------- ОБЩИЕ ГРАДИЕНТЫ ----------
+    // Один раз на документ (#gd-defs в index.html). Грядки перерисовываются
+    // раз в секунду, предмет в руке — копия разметки полки (innerHTML): свои
+    // градиенты у каждого плодили бы одинаковые id, и при удалении первого
+    // копия теряла бы заливку. Свет у всех один — слева сверху, поэтому и
+    // градиенты одни. userSpaceOnUse считается в координатах ГРЯДКИ (её
+    // группа сдвинута на место), так что заливка одна на все десять.
+    defs() {
+        const k = gdPal(), y = this.SOIL_Y;
+        const lin = (id, x1, y1, x2, y2, stops, user) => `<linearGradient id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${user ? ' gradientUnits="userSpaceOnUse"' : ''}>${
+            stops.map(s => `<stop offset="${s[0]}" stop-color="${s[1]}"${s[2] != null ? ` stop-opacity="${s[2]}"` : ''}/>`).join('')}</linearGradient>`;
+        const rad = (id, cx, cy, r, stops) => `<radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}">${
+            stops.map(s => `<stop offset="${s[0]}" stop-color="${s[1]}"${s[2] != null ? ` stop-opacity="${s[2]}"` : ''}/>`).join('')}</radialGradient>`;
+        return [
+            // Доски грядки: лицевая — свет слева, к правому краю темнее;
+            // торец сверху — самый светлый, он смотрит на солнце.
+            lin('gdg-plank', 0, 0, 1, 0, [[0, k.plank[300]], [0.45, k.plank[500]], [1, k.plank[700]]]),
+            lin('gdg-plank-top', 0, 0, 0, 1, [[0, k.plank[100]], [1, k.plank[300]]]),
+            lin('gdg-plank-in', 0, 0, 0, 1, [[0, k.plank[700]], [1, k.plank[900]]]),
+            lin('gdg-post', 0, 0, 1, 0, [[0, k.plank[300]], [0.5, k.plank[500]], [1, k.plank[900]]]),
+            // Земля: у задней доски темнее (тень борта), к лицевой светлее.
+            lin('gdg-soil', 0, y - 34, 0, y + 4, [[0, k.soil[700]], [0.35, k.soil[500]], [1, gdMix(k.soil[500], k.soilDry, 0.25)]], true),
+            lin('gdg-soil-wet', 0, y - 34, 0, y + 4, [[0, k.soilDeep], [1, k.soil[700]]], true),
+            rad('gdg-stone', 0.34, 0.28, 0.85, [[0, k.stone[300]], [0.4, k.stone[500]], [1, k.stone[700]]]),
+            rad('gdg-clod', 0.38, 0.3, 0.75, [[0, k.soilDry], [1, k.soil[700]]]),
+            rad('gdg-wet', 0.5, 0.5, 0.5, [[0, k.soilDeep, 0.75], [0.7, k.soilDeep, 0.45], [1, k.soilDeep, 0]]),
+            // Металл инструментов: блик полосой слева, к краю темнеет.
+            lin('gdg-iron', 0, 0, 1, 0, [[0, k.iron[300]], [0.25, k.stone[100]], [0.55, k.iron[300]], [1, k.iron[700]]]),
+            lin('gdg-iron-v', 0, 0, 0, 1, [[0, k.stone[100]], [0.35, k.iron[300]], [1, k.iron[700]]]),
+            // Черенок — цилиндр: свет слева, тень справа.
+            lin('gdg-wood', 0, 0, 1, 0, [[0, k.wood[300]], [0.4, gdMix(k.wood[300], k.plank[100], 0.4)], [0.7, k.wood[500]], [1, k.wood[700]]]),
+            lin('gdg-burlap', 0, 0, 1, 1, [[0, k.burlap[300]], [0.55, k.burlap[500]], [1, k.burlap[700]]]),
+            lin('gdg-wicker', 0, 0, 0, 1, [[0, k.plank[100]], [1, k.plank[500]]]),
+            rad('gdg-dung', 0.36, 0.3, 0.8, [[0, k.dung[300]], [0.55, k.dung[500]], [1, k.dung[700]]]),
+            rad('gdg-enamel', 0.4, 0.32, 0.75, [[0, k.enamel[100]], [0.7, k.enamel[300]], [1, k.enamel[500]]]),
+            rad('gdg-coin', 0.36, 0.3, 0.8, [[0, k.coin[300]], [0.6, k.coin[500]], [1, k.coin[700]]]),
+            rad('gdg-token', 0.36, 0.3, 0.8, [[0, k.lawn[100]], [0.6, k.lawn[300]], [1, k.lawn[700]]]),
+            rad('gdg-token-off', 0.36, 0.3, 0.8, [[0, k.stone[100]], [0.6, k.stone[300]], [1, k.stone[700]]]),
+            // Обрез мешка: в общих, а не в самом мешке — его разметку
+            // копирует предмет в руке, и два одинаковых id в документе.
+            '<clipPath id="gd-sack-c"><path d="M-10 -9 Q-26 0 -25 15 Q-24 27 0 27 Q24 27 25 15 Q26 0 10 -9 Z"/></clipPath>',
+            rad('gdg-skin', 0.36, 0.3, 0.8, [[0, PALETTE.flesh[100] || PALETTE.flesh[300]], [0.6, PALETTE.flesh[300]], [1, PALETTE.flesh[500]]])
+        ].join('');
     },
 
     // ---------- УЧАСТОК ----------
