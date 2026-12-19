@@ -247,8 +247,12 @@ function buildWormSVGGroup(model, instanceId, headFlip) {
         tail: (() => {
             const L = tailBuilt.length, R = tailBuilt.baseRadius;
             const tipR = R * 0.72;         // полутолщина хвоста у гнезда
+            const cx = -L * 0.60;
             return { rx: tipR, ry: tipR,   // для твёрдых вещей — бант, подвеска
-                     long: L * 0.36, longRy: tipR * 0.95, cx: -L * 0.60 };
+                     long: L * 0.36, longRy: tipR * 0.95, cx,
+                     // Настоящий силуэт хвоста — для носка, который
+                     // надевается на него целиком (см. wormTailShape).
+                     shape: wormTailShape(L, R, tailBuilt.tipRadius, cx) };
         })()
     };
     const skinByPart = { head: model.head.fill, tail: model.tail.fill };
@@ -428,6 +432,11 @@ function buildWormSVGGroup(model, instanceId, headFlip) {
                     collectSwings(g, place.part);
                     wearOnBody.push({
                         node: g, hostNode, mirror, mirrored: null, part: place.part,
+                        // Вещь со стопой (носок): стопа разворачивается к
+                        // полу — см. «СТОПА СМОТРИТ К ПОЛУ» в worm-wear-live.
+                        footNode: (WormCosmetics.ITEMS[itemId] || {}).footDown
+                            ? g.querySelector('.worm-cos') : null,
+                        footFlip: false,
                         clipWrap, clipPath, clipRef: `url(#${clipId})`, clipShown: null, clipOn: false,
                         idx: place.part === 'tail' ? tailIdx : (seg ? seg.idx : null),
                         baseX: place.x * hostR + along,

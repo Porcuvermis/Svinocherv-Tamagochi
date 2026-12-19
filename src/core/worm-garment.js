@@ -131,6 +131,10 @@ const WormGarment = {
                    r: (fit && fit.eyeR) || rx * 0.2 },
             C: PALETTE.redCarpet,
             ink: PALETTE.ink,
+            // Силуэт части, если она его даёт (хвост — см. wormTailShape).
+            // Нужен вещи, которая надевается на часть целиком и обходит её
+            // по настоящему контуру, а не по эллипсу.
+            shape: (fit && fit.shape) || null,
 
             y: yAt,
             hw: hwAt,
@@ -308,14 +312,8 @@ const WormGarment = {
         // Подол идёт ПЕРВЫМ: он выходит из-под ткани, а не лежит на ней.
         const face = (pattern.face ? pattern.face(g) : '')
                    + (pattern.over ? pattern.over(g) : '');
-        // `under` — твёрдая часть ПОД тканью, которая не качается и выходит
-        // за тело: стопа носка. Висящее (`hang`) для неё не годится — оно
-        // ищет низ экрана, и стопа на хвосте, смотрящем вниз-вбок, висела
-        // крючком вдоль него, а не под углом. `under` едет с частью, как
-        // сама ткань, и угол «голенище — стопа» держит всегда.
         return '<g class="worm-cos">'
              + (pattern.hang ? g.swing(pattern.swing || 1, pattern.hang(g), pattern.pivot && pattern.pivot(g)) : '')
-             + (pattern.under ? pattern.under(g) : '')
              + '<path d="' + path.fill + '" fill="' + base + '"/>'
              + (pattern.paint ? pattern.paint(g) : '')
              + ink

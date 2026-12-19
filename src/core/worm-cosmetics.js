@@ -78,18 +78,28 @@ const WormCosmetics = {
     // Картинка для витрины: вещь целиком, без тела под ней.
     cardArt(itemId, r, skin, slot) {
         const p = this.ITEMS[itemId];
-        // Вещь, скроенная ВДОЛЬ части (носок на хвосте), на круглой
-        // заготовке витрины выходила кружком — не носок, а значок. Даём ей
-        // вытянутую мерку кончика хвоста и ставим стоймя: резинка вверх,
-        // пятка внизу, стопа уходит вбок — обычный рисунок носка.
-        if (p && p.along) {
-            const long = WormGarment.build(p, { rx: r, ry: r, long: r * 1.5, longRy: r * 0.7 }, skin);
-            return long && `<g transform="rotate(-90)">${long}</g>`;
+        // Носок на витрине ставится СТОЙМЯ, как его рисуют: резинка вверх,
+        // стопа вбок. Мерка — хвост в пропорциях настоящего, центр — по
+        // габариту самого носка (иначе он уезжал к краю карточки).
+        if (p && p.stand) {
+            const shape = this.cardTail(r);
+            const svg = WormGarment.build(p, { rx: r, ry: r, shape }, skin);
+            const q = p.geo(shape);
+            const cx = (q.xs + q.xc) / 2, cy = (q.bt - q.top) / 2;
+            return svg && `<g transform="rotate(-90) translate(${(-cx).toFixed(2)},${(-cy).toFixed(2)})">${svg}</g>`;
         }
         const svg = this.art(itemId, r, skin);
         if (!svg) return null;
         const lay = this.CARD[slot];
         return lay ? lay(svg, r) : svg;
+    },
+
+    // Хвост для витрины: тела нет, а носку нужен силуэт, который он
+    // обходит. Пропорции — как у хвоста червя по умолчанию (длина ≈ 3.2
+    // толщины у основания), масштаб — от размера карточки.
+    cardTail(r) {
+        const L = r * 3.2, R = r;
+        return wormTailShape(L, R, R * WORM_TAIL_TIP_RATIO, -L * 0.6);
     },
 
     // Многочастная ли вещь и какие у неё части.
@@ -740,78 +750,123 @@ const WormCosmetics = {
         },
 
         // ---------- ХВОСТ ----------
-        // Носок на кончике хвоста. Голенище кроится ВДОЛЬ (`along`): по
-        // толщине это было колечко в палец шириной. У длинной части u бежит
-        // вдоль, и u = +1 — сторона основания (резинка), u = −1 — кончик.
+        // Носок на кончике хвоста.
         //
-        // Цвет СВЕТЛЫЙ нарочно: кончик хвоста у червя тёмный, и тёмный носок
-        // на нём не читался вовсе — было видно только золотую полоску.
+        // ---------- РЕВИЗИЯ 19.12: НОСОК — ОДИН КОНТУР ----------
+        // Было два захода, и оба мимо:
+        //  1) ткань, скроенная по кончику хвоста (`along`), — капля. Залей
+        //     одним цветом — останется овал, не носок (игрок);
+        //  2) к той же капле приставили стопу отдельной фигурой — «обрубок
+        //     с пилюлей» (игрок). Две фигуры со своими обводками глаз читает
+        //     как две вещи, а голенище по-прежнему было каплей и лежало
+        //     на хвосте заплаткой: по краям торчала тёмная кожа.
         //
-        // ---------- РЕВИЗИЯ 19.12: У НОСКА ЕСТЬ СТОПА ----------
-        // Игрок: «как этот овал ни назови носком, он им не станет — у носка
-        // форма носка». Выкройка по кончику хвоста давала ровно форму
-        // кончика — каплю, и никакая раскраска не делала из капли носок:
-        // залей её одним цветом, и останется овал. Носок узнают по силуэту
-        // «Г»: голенище, пятка в углу, стопа под углом, мысок на конце.
+        // Носок узнают по ОДНОЙ замкнутой линии: резинка — голенище,
+        // сужающееся к щиколотке — пятка, выпирающая назад, — подошва —
+        // круглый мысок — подъём — вогнутый угол у щиколотки. Поэтому носок
+        // твёрдый и рисуется одним путём, а хвост сидит в нём целиком:
+        // голенище обходит НАСТОЯЩИЙ силуэт хвоста (`g.shape`, та же кривая,
+        // что у самого хвоста) с запасом на обводку, кончик хвоста уходит в
+        // пятку. Сужение хвоста и есть сужение голенища к щиколотке — угол
+        // «Г» ему брать неоткуда, кроме стопы.
         //
-        // Хвост прямой, угла ему взять неоткуда — значит угол даёт сам
-        // носок: голенище надето на хвост, а пустая СТОПА, до которой хвост
-        // не достаёт, отходит от пятки под прямым углом (`under` — твёрдая
-        // часть под тканью). Висящей (`hang`) её сделать пробовали: висящее
-        // ищет низ экрана, и на хвосте, смотрящем вниз-вбок, стопа шла почти
-        // вдоль него — крючок, а не «Г».
-        //
-        // Пятка — на КОНЦЕ голенища, с внешней стороны угла (у настоящего
-        // носка она там же: в конце голенища, напротив носка стопы). Стопа
-        // уходит в сторону +y части — к полу, на котором хвост лежит.
+        // Оси: X — вдоль хвоста (+X к основанию, к резинке), Y — поперёк;
+        // стопа уходит в +Y. Начало — середина гнезда (cx).
         'tail-sock': {
-            kind: 'cloth', along: true, cover: [-0.92, 0.92],
-            base: g => g.C.linen[500],
-            paint(g) {
+            kind: 'rigid', halfW: 1, stand: true, footDown: true,
+            // Мерка носка по силуэту хвоста. Отдельно от рисунка — по ней
+            // же витрина ставит носок по центру карточки.
+            geo(s) {
+                const T = s.tip, len = s.len;
+                // Запас на обводку: контур хвоста не должен выглядывать
+                // из-под края голенища.
+                const m = STROKE.contour * 0.55 + len * 0.012;
+                const w = (x) => s.half(x) + m;
+                const xs = T - m * 1.3;                  // подошва — сразу за кончиком
+                const xa = T + len * 0.33;               // щиколотка
+                const xc = T + len * 0.74;               // край резинки
+                const wa = w(xa), r1 = wa * 0.45;        // r1 — скругление подъёма
+                const fh = xa - xs - r1;                 // высота стопы
+                const xh = xs + fh * 0.95;               // тут спина переходит в пятку
+                const wh = w(xh), bulge = wa * 0.2;      // пятка выпирает назад
+                // Стопа вдвое длиннее щиколотки в ширину, как у настоящего
+                // носка: при 1.7 она выходила обрубком.
+                const bt = wa * 3.0;                     // кончик мыска
+                const toeR = fh * 0.5;
+                return { T, len, w, xs, xa, xc, wa, wc: w(xc), r1, fh, xh, wh, bulge, bt, toeR,
+                         top: Math.max(w(xc), wh + bulge) };
+            },
+            draw(g) {
                 const C = g.C, n = (v) => v.toFixed(2);
-                const band = (u0, u1, c) => `<path d="${g.d([[u0, 0], [u1, 0], [u1, 1], [u0, 1]])}"
-                          fill="${c}"/>`;
-                // ---------- ПОЛОСЫ НЕ ДОВОДЯТСЯ ДО u = ±1 ----------
-                // На краю станок ведёт кромку ДУГОЙ по контуру части, и
-                // полоса «от 0.8 до 1» захватывает весь конец выкройки
-                // серпом — носок выходил тёмным кольцом со светлой серединой.
-                // Исключение — пятка: она и есть шапочка на конце голенища,
-                // а тёмного кольца не выходит, потому что резинка светлая.
+                const s = g.shape || WormCosmetics.cardTail(g.rx);
+                const q = this.geo(s);
+                const { w, xs, xa, xc, wa, wc, r1, fh, xh, wh, bulge, bt, toeR } = q;
+                const P = (x, y) => n(x) + ',' + n(y);
+                // Край голенища по хвосту: ломаная из частых точек — кривая
+                // хвоста квадратичная, и прямая «резинка — щиколотка» её
+                // срезала бы, кожа вылезала бы посередине.
+                const edge = (x0, x1, side) => {
+                    let d = '';
+                    for (let i = 0; i <= 10; i++) {
+                        const x = x0 + (x1 - x0) * i / 10;
+                        d += ' L ' + P(x, side * w(x));
+                    }
+                    return d;
+                };
+                // Пятка и мысок — одни и те же кривые в контуре и в вставках.
+                const heel = ` C ${P(xs + (xh - xs) * 0.45, -wh - bulge)} ${P(xs, -wh - bulge * 0.5)} ${P(xs, -wh * 0.3)}`;
+                const toeTop = { x: xs + fh * 0.9, y: bt - toeR * 1.3 };
+                const toe = ` L ${P(xs, bt - toeR)}`
+                          + ` C ${P(xs, bt - toeR * 0.3)} ${P(xs + toeR * 0.25, bt)} ${P(xs + toeR * 0.8, bt)}`
+                          + ` C ${P(xs + toeR * 1.5, bt)} ${P(toeTop.x, bt - toeR * 0.5)} ${P(toeTop.x, toeTop.y)}`;
+                const sock = `M ${P(xc, -wc)}` + edge(xc, xh, -1) + heel + toe
+                           + ` L ${P(xs + fh, wa + r1)} Q ${P(xs + fh, wa)} ${P(xa, wa)}`
+                           + edge(xa, xc, 1) + ' Z';
+                // Вставка пятки: кусок спины, сама пятка и шов дугой к подошве.
+                const xh2 = xs + fh * 1.25, bH = wa * 0.15;
+                const heelCap = `M ${P(xh2, -w(xh2))}` + edge(xh2, xh, -1) + heel
+                              + ` L ${P(xs, bH)} C ${P(xs + fh * 0.8, bH)} ${P(xh2, -w(xh2) * 0.15)} ${P(xh2, -w(xh2))} Z`;
+                const heelSeam = `M ${P(xs, bH)} C ${P(xs + fh * 0.8, bH)} ${P(xh2, -w(xh2) * 0.15)} ${P(xh2, -w(xh2))}`;
+                // Вставка мыска: от подошвы через мысок до подъёма и дугой назад.
+                const bT0 = bt - toeR * 1.6;
+                const lerp = (a, b, k) => a + (b - a) * k;
+                const F = { x: lerp(toeTop.x, xs + fh, 0.2), y: lerp(toeTop.y, wa + r1, 0.2) };
+                const toeSeamPath = `${P(F.x, F.y)} Q ${P(xs + fh * 0.45, bT0 + toeR * 0.1)} ${P(xs, bT0)}`;
+                const toeCap = `M ${P(xs, bT0)}` + toe + ` L ${toeSeamPath} Z`;
+                // Резинка и полосы — поперёк голенища, от края до края.
+                const across = (x0, x1) => `M ${P(x0, -w(x0))} L ${P(x1, -w(x1))} L ${P(x1, w(x1))} L ${P(x0, w(x0))} Z`;
+                const cuffH = wc * 0.6, xr = xc - cuffH;
                 let ribs = '';
                 for (let i = 1; i <= 5; i++) {
-                    const v = i / 6;
-                    ribs += `M ${g.p(0.66, v)} L ${g.p(0.97, v)} `;
+                    const k = -1 + i / 3;
+                    ribs += `M ${P(xc - cuffH * 0.12, k * w(xc) * 0.9)} L ${P(xr + cuffH * 0.12, k * w(xr) * 0.9)} `;
                 }
-                return band(0.64, 1, C.linen[300])                                   // резинка
-                     + `<path d="${ribs}" stroke="${C.cloth[500]}" stroke-width="${STROKE.hairline}" opacity="0.45" fill="none"/>`
-                     + band(0.4, 0.54, C.silk[500])                                  // полоса
-                     + band(0.18, 0.3, C.silk[500])                                  // вторая полоса
-                     + band(-1, -0.62, C.silk[500])                                  // пятка
-                     + `<path d="M ${g.p(-0.62, 0)} L ${g.p(-0.62, 1)}" stroke="${C.silk[700]}" stroke-width="${STROKE.detail}" fill="none"/>`
-                     + `<path d="M ${g.p(-0.2, 0.18)} L ${g.p(0.12, 0.18)}" stroke="${C.pearl[300]}" stroke-width="${n(STROKE.detail * 1.6)}"
-                              stroke-linecap="round" opacity="0.7" fill="none"/>`;
-            },
-            // Стопа: от пятки поперёк хвоста, мысок на конце. Верх стопы
-            // лежит ПОД голенищем, поэтому шва нет — стопа выходит из-под
-            // пятки. Внешний край стопы продолжает торец голенища: угол «Г»
-            // и есть пятка.
-            under(g) {
-                const C = g.C, n = (v) => v.toFixed(2);
-                const L = g.rx, R = g.ry, wf = R * 0.92;
-                const x0 = -L * 0.97, x1 = x0 + wf * 2, top = 0;
-                const bot = R * 2.9, yb = bot - wf, toe = bot - wf * 1.5;
-                // Внешний верхний угол скруглён: он выглядывает из-за торца
-                // голенища, острый угол читался там заусенцем.
-                const foot = `M ${n(x0)} ${n(top + wf * 0.5)} Q ${n(x0)} ${n(top)} ${n(x0 + wf * 0.5)} ${n(top)} L ${n(x1)} ${n(top)}
-                    L ${n(x1)} ${n(yb)} A ${n(wf)} ${n(wf)} 0 0 1 ${n(x0)} ${n(yb)} Z`;
-                const cap = `M ${n(x1)} ${n(toe)} L ${n(x1)} ${n(yb)} A ${n(wf)} ${n(wf)} 0 0 1 ${n(x0)} ${n(yb)} L ${n(x0)} ${n(toe)}
-                    Q ${n(x0 + wf)} ${n(toe + wf * 0.4)} ${n(x1)} ${n(toe)} Z`;
-                return `<path d="${foot}" fill="${C.linen[500]}" stroke="${g.ink}" stroke-width="${STROKE.contour}" stroke-linejoin="round"/>
-                    <path d="${cap}" fill="${C.silk[500]}" stroke="${g.ink}" stroke-width="${STROKE.detail}" stroke-linejoin="round"/>
-                    <path d="M ${n(x0 + wf * 0.4)} ${n(R * 1.0)} L ${n(x0 + wf * 0.4)} ${n(toe - R * 0.25)}"
-                          stroke="${C.pearl[300]}" stroke-width="${n(STROKE.detail * 1.6)}" stroke-linecap="round" opacity="0.7" fill="none"/>
-                    <path d="M ${n(x0 + wf * 0.32)} ${n(toe + wf * 0.5)} L ${n(x0 + wf * 0.64)} ${n(toe + wf * 0.62)}"
-                          stroke="${C.silk[300]}" stroke-width="${n(STROKE.detail * 1.4)}" stroke-linecap="round" fill="none"/>`;
+                const sw = wc * 0.2, gap = wc * 0.16;
+                const st1 = xr - gap, st2 = st1 - sw - gap;
+                // Тень вдоль голенища со стороны стопы: без неё носок —
+                // вырезанная из бумаги фигурка, а не трубка. Сторона +Y на
+                // экране всегда НИЖНЯЯ (стопа разворачивается к полу, на
+                // витрине — вправо), значит свет сверху ложится на −Y.
+                let shade = `M ${P(xa, w(xa))}` + edge(xa, xc, 1);
+                for (let i = 10; i >= 0; i--) {
+                    const x = xa + (xc - xa) * i / 10;
+                    shade += ' L ' + P(x, w(x) * 0.5);
+                }
+                shade += ' Z';
+                return `<path d="${sock}" fill="${C.linen[500]}"/>
+                    <path d="${shade}" fill="${C.linen[700]}" opacity="0.7"/>
+                    <path d="${heelCap}" fill="${C.silk[500]}"/>
+                    <path d="${toeCap}" fill="${C.silk[500]}"/>
+                    <path d="${heelSeam} M ${toeSeamPath}" stroke="${C.silk[700]}" stroke-width="${STROKE.detail}" fill="none" stroke-linecap="round"/>
+                    <path d="${across(st1 - sw, st1)}" fill="${C.silk[500]}"/>
+                    <path d="${across(st2 - sw, st2)}" fill="${C.silk[500]}"/>
+                    <path d="${across(xr, xc)}" fill="${C.linen[300]}"/>
+                    <path d="${ribs}" stroke="${C.linen[700]}" stroke-width="${STROKE.hairline}" fill="none"/>
+                    <path d="M ${P(xr, -w(xr))} L ${P(xr, w(xr))}" stroke="${C.linen[700]}" stroke-width="${STROKE.detail}" fill="none"/>
+                    <path d="M ${P(xr - gap * 0.6, -w(xr) * 0.58)} L ${P(xh2 + r1 * 0.4, -w(xh2) * 0.58)}
+                             M ${P(xs + fh * 0.72, wa + r1 * 1.4)} L ${P(xs + fh * 0.66, bT0 - toeR * 0.3)}"
+                          stroke="${C.pearl[300]}" stroke-width="${n(STROKE.detail * 1.4)}" stroke-linecap="round" opacity="0.7" fill="none"/>
+                    <path d="${sock}" fill="none" stroke="${g.ink}" stroke-width="${STROKE.contour}" stroke-linejoin="round"/>`;
             }
         },
 
