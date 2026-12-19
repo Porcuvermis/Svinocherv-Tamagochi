@@ -12,7 +12,7 @@
 | | |
 |---|---|
 | **станок кроя** | `src/core/worm-garment.js` |
-| **сами вещи** (только картинка) | `src/core/worm-cosmetics.js`; лисий сет и приёмы меха (`FOX.fur`, `FOX.hairs`) — `src/core/worm-cosmetics-fox.js` |
+| **сами вещи** (только картинка) | `src/core/worm-cosmetics.js`; лисий сет и приёмы меха (`FOX.fur` — пушистый край, `FOX.flick` — ворс, лежащий по направлению, `FOX.hairs` — пряди) — `src/core/worm-cosmetics-fox.js` |
 | каталог: слот, цена, заявленная посадка | `src/config/pride-wardrobe.js` |
 | куда цепляется слот | `WormMarks.SLOTS` в `src/core/worm-marks.js` |
 | посадка на кадре: ракурс, вырез по животу, качание | `src/core/worm-wear-live.js` |

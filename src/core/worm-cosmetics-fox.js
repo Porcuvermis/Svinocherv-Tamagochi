@@ -50,6 +50,27 @@ const FOX = {
         }
         return d;
     },
+    // Язык меха: выпуклый подъём и остриё, нависающее над началом
+    // следующего языка (dir = +1 — остриё к концу отрезка, −1 — к
+    // началу). Пряди ложатся внахлёст, как перья. Это ворс, который ЛЕЖИТ
+    // по направлению; `fur` с вершиной над серединой отрезка — это
+    // пушистый край без направления. Частые симметричные бугры по краю
+    // читаются кудрями, пилой или гофрой пирога — направленные языки нет.
+    flick(pts, a0, side, dir, k0) {
+        const P = FOX.P;
+        let d = '';
+        for (let i = 0; i + 1 < pts.length; i++) {
+            const A = pts[i], B = pts[i + 1];
+            const dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1;
+            const nx = side * dy / l, ny = -side * dx / l;
+            const a = a0 * FOX.J[(i + (k0 || 0)) % FOX.J.length];
+            const o = (f, h) => [A[0] + dx * f + nx * a * h, A[1] + dy * f + ny * a * h];
+            const di = typeof dir === 'function' ? dir(i) : dir;
+            d += di > 0 ? ` Q ${P(o(0.55, 1.15))} ${P(o(1.08, 1))} Q ${P(o(0.98, 0.3))} ${P(B)}`
+                        : ` Q ${P(o(0.02, 0.3))} ${P(o(-0.08, 1))} Q ${P(o(0.45, 1.15))} ${P(B)}`;
+        }
+        return d;
+    },
     // Точки кубической кривой, концы включены.
     cubic(p0, p1, p2, p3, steps) {
         const out = [];
@@ -90,68 +111,86 @@ const FOX = {
 Object.assign(WormCosmetics.ITEMS, {
 
     // ---------- ШАПКА ----------
-    // Пушистый купол из лисы и светлый меховой отворот. Купол один, без
-    // отворота, читался рыжей причёской: шапку делает шапкой ГРАНИЦА —
-    // отворот другого тона, шире купола. Сидит над бровью, как цилиндр
-    // (`g.eye`).
+    // Вязаная шапка в лисьих цветах: рыжая, с белым узором-«ёлочкой»,
+    // отворот резинкой и белый пушистый помпон.
+    //
+    // ---------- ПОЧЕМУ НЕ МЕХОВАЯ ----------
+    // Три меховых захода подряд читались волосами: купол из пучков с белым
+    // отворотом — «рыжий кудрявый парик со спортивной лентой из 80-х»
+    // (слова игрока), низкий цилиндр с гофрой — формой для пирога, высокий
+    // с прядями — стрижкой «площадка». Рыжий мех на голове в этом размере
+    // неотличим от рыжих волос, что ему ни рисуй. Шапку без ошибки узнают
+    // по ВЯЗКЕ (столбики петель, резинка отворота) и помпону — у причёски
+    // их не бывает. Лисье в ней — цвета; ушей нет: уши — своё гнездо, и
+    // шапка с ушами при лисьих ушах дала бы четыре.
     'fox-hat': {
-        kind: 'rigid', halfW: 0.92,
+        kind: 'rigid', halfW: 0.86,
         draw(g) {
-            const C = g.C, r = g.rx, ry = g.ry, P = FOX.P;
-            const by = g.eye.y - g.eye.r * 2.0 - ry * 0.05;     // низ шапки
-            const cuff = ry * 0.22;                              // высота отворота
-            const bd = by - cuff * 0.7;                          // низ купола (под отворотом)
-            const wb = r * 0.74, wm = r * 0.86;                  // низ купола и самое широкое
-            const yc = bd - ry * 0.28, top = bd - ry * 0.92, H = yc - top;
-            // Купол: по часовой от левого низа через верх к правому низу.
-            const dome = [[-wb, bd], [-wm * 0.99, yc + (bd - yc) * 0.4]];
-            for (let i = 0; i <= 10; i++) {
-                const t = Math.PI - Math.PI * i / 10;
-                dome.push([wm * Math.cos(t), yc - H * Math.sin(t)]);
+            const C = g.C, r = g.rx, ry = g.ry, P = FOX.P, n = FOX.n;
+            const by = g.eye.y - g.eye.r * 1.75 - ry * 0.05;    // низ отворота
+            const ch = ry * 0.24, ct = by - ch;                   // высота и верх отворота
+            const wc = r * 0.8, wd = wc * 0.95, H = ry * 0.64, top = ct - H;
+            const sag = ry * 0.06;
+            const arcY = (y0, x, k) => y0 + sag * k * (1 - (x / wc) ** 2);
+            // Купол: низ уходит под отворот, поэтому замыкается по нему.
+            const dome = `M ${P([-wd, ct + sag])} C ${P([-wd * 1.03, ct - H * 0.62])} ${P([-wd * 0.58, top])} ${P([r * 0.02, top])}
+                C ${P([wd * 0.62, top])} ${P([wd * 1.03, ct - H * 0.62])} ${P([wd, ct + sag])} Q 0 ${n(ct + sag * 3)} ${P([-wd, ct + sag])} Z`;
+            const hwAt = (y) => wd * Math.sqrt(Math.max(0, 1 - ((ct - y) / H) ** 2));
+            // Вязка: столбики «галочек», у боков теснее и к макушке сходятся
+            // — так видно, что ткань облегает круглое.
+            const row = ry * 0.075, K = 6;
+            let knit = '';
+            for (let y = ct + sag; y > top + row * 0.8; y -= row) {
+                const hw = hwAt(y);
+                for (let k = -K; k <= K; k++) {
+                    const sn = Math.sin(k / (K + 0.5) * Math.PI / 2), x = hw * sn;
+                    const a = hw / K * 0.42 * Math.cos(sn * Math.PI / 2.4), b = row * 0.36;
+                    const yy = y + sag * (1 - sn * sn);
+                    knit += `M ${n(x - a)} ${n(yy - b)} L ${n(x)} ${n(yy + b)} L ${n(x + a)} ${n(yy - b)} `;
+                }
             }
-            dome.push([wm * 0.99, yc + (bd - yc) * 0.4], [wb, bd]);
-            const outline = `M ${P(dome[0])}` + FOX.fur(dome, ry * 0.075, 1, 0.6) + ' Z';
-            // Отворот: шире купола, низ дугой (голова круглая, камера выше),
-            // мех свисает на лоб пучками.
-            const wc = wb * 1.12, sag = ry * 0.07;
-            const low = [], high = [];
-            for (let i = 0; i <= 8; i++) {
-                const k = i / 8;
-                low.push([wc - 2 * wc * k, by + sag * Math.sin(Math.PI * k)]);
-                high.push([-wc + 2 * wc * k, by - cuff + sag * 0.8 * Math.sin(Math.PI * k)]);
+            // Узор — белая полоса с зубцами («ёлочка» скандинавских шапок).
+            const z0 = ct - H * 0.32, z1 = ct - H * 0.5, zN = 9;
+            const zUp = [], zLo = [];
+            for (let i = 0; i <= zN * 2; i++) {
+                const x = -wd * 1.05 + 2.1 * wd * i / (zN * 2), up = i % 2 ? H * 0.06 : 0;
+                zLo.push([x, arcY(z0, x, 1) + (i % 2 ? 0 : H * 0.05)]);
+                zUp.push([x, arcY(z1, x, 1) - up]);
             }
-            const band = `M ${P(high[0])}` + FOX.fur(high, ry * 0.05, 1, 0.5, 1)
-                       + ` L ${P(low[0])}` + FOX.fur(low, ry * 0.085, 1, 0.55, 3) + ' Z';
-            // Тень справа-снизу (свет сверху-слева) — гладкой дугой внутри
-            // купола, пучки края остаются рыжими.
-            let shade = `M ${P([wb * 0.1, by + ry * 0.02])}`;
-            for (let i = 0; i <= 6; i++) {
-                const t = Math.PI * 0.5 - Math.PI * 0.5 * i / 6;
-                shade += ` L ${P([wm * 0.96 * Math.cos(t), yc - H * 0.96 * Math.sin(t)])}`;
+            const zig = 'M ' + zUp.map(P).join(' L ') + ' L ' + zLo.reverse().map(P).join(' L ') + ' Z';
+            const clipId = 'fox-knit-' + (FOX.seq = (FOX.seq || 0) + 1);
+            // Отворот: резинка — частые продольные рубчики, у боков теснее.
+            const cuff = `M ${P([-wc, arcY(ct, -wc, 1)])} Q 0 ${n(ct + sag * 2)} ${P([wc, arcY(ct, wc, 1)])}
+                L ${P([wc * 1.01, by])} Q 0 ${n(by + sag * 2)} ${P([-wc * 1.01, by])} Z`;
+            let ribs = '';
+            for (let k = -10; k <= 10; k++) {
+                const x = wc * Math.sin(k / 10.5 * Math.PI / 2);
+                ribs += `M ${n(x)} ${n(arcY(ct, x, 1) + ry * 0.02)} L ${n(x * 1.01)} ${n(arcY(by, x, 1) - ry * 0.02)} `;
             }
-            shade += ` L ${P([wb * 0.96, bd])} Q ${P([wm * 0.55, yc - H * 0.1])} ${P([wm * 0.05, top + H * 0.25])}
-                       Q ${P([wm * 0.45, yc])} ${P([wb * 0.1, bd + ry * 0.02])} Z`;
-            const inDome = (x, y) => {
-                const k = (x / (wm * 0.8)) ** 2 + ((y - yc) / (H * 0.82)) ** 2;
-                return y < bd - cuff * 0.5 && (y > yc ? Math.abs(x) < wb * 0.8 : k < 1);
-            };
-            // Пряди редкие: густая штриховка по всему куполу и делала его
-            // кудрями.
-            const hairs = FOX.grid(-wm, top + H * 0.15, wm, bd, r * 0.26, inDome);
-            const lit = hairs.filter(q => q[0] < -wm * 0.15 && q[1] < yc);
-            const dark = hairs.filter(q => !(q[0] < -wm * 0.15 && q[1] < yc));
-            const cuffHairs = FOX.grid(-wc * 0.85, by - cuff * 0.55, wc * 0.85, by - cuff * 0.3, r * 0.24);
-            return `<path d="${outline}" fill="${C.fox[500]}"/>
-                <path d="${shade}" fill="${C.fox[700]}" opacity="0.45"/>
-                ${FOX.hairs(dark, r * 0.15, 100, C.fox[700], STROKE.detail, 0.55)}
-                ${FOX.hairs(lit, r * 0.14, 100, C.fox[300], STROKE.detail, 0.8)}
-                <path d="${outline}" fill="none" stroke="${g.ink}" stroke-width="${STROKE.structure}" stroke-linejoin="round"/>
-                <path d="${band}" fill="${C.cream[500]}"/>
-                <path d="M ${P([-wc * 0.95, by - cuff * 0.15])} Q 0 ${FOX.n(by + sag * 0.9)} ${P([wc * 0.95, by - cuff * 0.15])}
-                         L ${P([wc * 0.9, by + sag * 0.1])} Q 0 ${FOX.n(by + sag * 1.6)} ${P([-wc * 0.9, by + sag * 0.1])} Z"
-                      fill="${C.cream[700]}" opacity="0.7"/>
-                ${FOX.hairs(cuffHairs, r * 0.12, 95, C.cream[700], STROKE.detail, 0.9)}
-                <path d="${band}" fill="none" stroke="${g.ink}" stroke-width="${STROKE.structure}" stroke-linejoin="round"/>`;
+            // Помпон — белый и пушистый, пучки во все стороны (он круглый,
+            // направления ворса у него нет).
+            const pc = [r * 0.04, top - ry * 0.1], pr = ry * 0.19, pp = [];
+            for (let i = 0; i <= 11; i++) { const t = Math.PI - 2 * Math.PI * i / 11; pp.push([pc[0] + pr * Math.cos(t), pc[1] - pr * Math.sin(t)]); }
+            const pom = `M ${P(pp[0])}` + FOX.fur(pp, pr * 0.32, 1, 0.5) + ' Z';
+            return `<g transform="rotate(-5)">
+                <defs><clipPath id="${clipId}"><path d="${dome}"/></clipPath></defs>
+                <path d="${dome}" fill="${C.fox[500]}"/>
+                <g clip-path="url(#${clipId})">
+                    <path d="${zig}" fill="${C.cream[500]}"/>
+                    <ellipse cx="${n(wd * 0.85)}" cy="${n(ct - H * 0.3)}" rx="${n(wd * 0.6)}" ry="${n(H * 1.0)}" fill="${C.fox[700]}" opacity="0.4"/>
+                    <ellipse cx="${n(-wd * 0.42)}" cy="${n(top + H * 0.32)}" rx="${n(wd * 0.3)}" ry="${n(H * 0.24)}" fill="${C.fox[300]}" opacity="0.5"/>
+                    <path d="${knit}" stroke="${C.fox[900]}" stroke-width="${STROKE.hairline}" fill="none" opacity="0.22" stroke-linejoin="round"/>
+                </g>
+                <path d="${dome}" fill="none" stroke="${g.ink}" stroke-width="${STROKE.structure}" stroke-linejoin="round"/>
+                <path d="${cuff}" fill="${C.fox[700]}"/>
+                <path d="M ${P([wc * 0.35, arcY(ct, wc * 0.35, 1)])} L ${P([wc, arcY(ct, wc, 1)])} L ${P([wc * 1.01, by])} L ${P([wc * 0.35, arcY(by, wc * 0.35, 1)])} Z" fill="${C.fox[900]}" opacity="0.18"/>
+                <path d="${ribs}" stroke="${C.fox[900]}" stroke-width="${STROKE.detail}" fill="none" opacity="0.35" stroke-linecap="round"/>
+                <path d="${cuff}" fill="none" stroke="${g.ink}" stroke-width="${STROKE.structure}" stroke-linejoin="round"/>
+                <path d="${pom}" fill="${C.cream[500]}"/>
+                <circle cx="${n(pc[0] + pr * 0.3)}" cy="${n(pc[1] + pr * 0.3)}" r="${n(pr * 0.65)}" fill="${C.cream[700]}" opacity="0.6"/>
+                ${FOX.hairs([[pc[0] - pr * 0.3, pc[1] - pr * 0.2], [pc[0] + pr * 0.35, pc[1] + pr * 0.1], [pc[0] - pr * 0.05, pc[1] + pr * 0.45]], pr * 0.4, 70, C.cream[700], STROKE.detail, 0.9)}
+                <path d="${pom}" fill="none" stroke="${g.ink}" stroke-width="${STROKE.detail}" stroke-linejoin="round"/>
+            </g>`;
         }
     },
 
@@ -488,23 +527,7 @@ Object.assign(WormCosmetics.ITEMS, {
                 const nx = ty / l, ny = -tx / l;          // нормаль вниз экрана
                 return [c[0] + nx * w(t) * k, c[1] + ny * w(t) * k];
             };
-            // Язык меха: выпуклый подъём и остриё, нависающее над началом
-            // следующего языка (dir = +1 — остриё к концу отрезка, −1 — к
-            // началу). Так пряди лежат внахлёст, как перья, а не пилой:
-            // у пилы вершина над отрезком, а спуск прямой.
-            const flick = (pts, a0, side, dir, k0) => {
-                let d = '';
-                for (let i = 0; i + 1 < pts.length; i++) {
-                    const A = pts[i], B = pts[i + 1];
-                    const dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1;
-                    const nx = side * dy / l, ny = -side * dx / l;
-                    const a = a0 * FOX.J[(i + (k0 || 0)) % FOX.J.length];
-                    const o = (f, h) => [A[0] + dx * f + nx * a * h, A[1] + dy * f + ny * a * h];
-                    d += dir > 0 ? ` Q ${P(o(0.55, 1.15))} ${P(o(1.08, 1))} Q ${P(o(0.98, 0.3))} ${P(B)}`
-                                 : ` Q ${P(o(0.02, 0.3))} ${P(o(-0.08, 1))} Q ${P(o(0.45, 1.15))} ${P(B)}`;
-                }
-                return d;
-            };
+            const flick = FOX.flick;
             const ts = [0, 0.27, 0.5, 0.72, 0.87, 1];
             const iw = 3;                                   // с какого узла кончик белый
             const amp = len * 0.15;
