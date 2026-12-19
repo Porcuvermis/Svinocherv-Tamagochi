@@ -2,23 +2,27 @@
 // Шкурка окна (MinigameWindow.attach, опция skin; CLAUDE.md, инвариант 8;
 // docs/plan/33-sloth-redraw.md, задача 6). Материал лени — облака: мягкие,
 // пушистые, нежные, на них и валяются. Сначала рамка была из листвы, игрок
-// попросил облака: листва — это работа в саду, а лень — облако.
+// попросил облака.
 //
-// Рамка — клубы в три слоя по краю экрана: дальний (в тени, сиреневый),
-// средний и передний (светлые, с тёплым боком от низкого солнца), кромка
-// окна — волной из выступающих клубов. Клуб нарисован как облака в небе
-// сада (garden-backdrop.js, cloud): без контура, три круга — тень, середина
-// и свет со сдвигом к солнцу (слева сверху), только края у всех трёх мягкие.
-// Крестик — просвет голубого неба в облаках и в нём косой крест из маленьких
-// клубов. Переход — облака накатывают от краёв к середине и расходятся от
-// середины к краям (garden-clouds-veil.js).
+// ---------- ПОЧЕМУ ОБЛАКО ТАКОЕ ----------
+// Первая проба — размытые круги с пятном света — игрок забраковал: «просто
+// разблюренные круги, это не облака». Облако читается не мягкостью, а
+// СТРОЕНИЕМ: высокая башня в середине, по бокам лопасти ниже и меньше к
+// краям, по верхней кромке мелкие «кочаны», плоское дно в тени. Поэтому:
+//   * край чёткий, с тонким сиреневым контуром ПОД заливкой (как у крон в
+//     ближнем фоне — виден только внешний край силуэта);
+//   * свет один на облако (радиальная заливка из левого верха), а каждый
+//     бугор добавляет своё: золотой серп по кромке к солнцу, сиреневый серп
+//     снизу-справа, мягкую тень на то, что за ним, и тонкую дугу контура там,
+//     где лёг поверх соседа — это и есть рисунок «цветной капусты»;
+//   * кочан рисуется ПОЗАДИ своего бугра: видна только его шапка над
+//     кромкой. Кочаны поверх бугров выглядели прилепленными шариками.
+// Свет считается в координатах экрана, поэтому облако рамки, обращённое
+// буграми внутрь окна (вниз, вбок), освещено так же, как облака в небе.
 //
-// ДЁШЕВО (CLAUDE.md, «Дорого выглядит — дёшево стоит»): клуб рисуется один
-// раз на окраску в атлас, дальше рамка и покров только ставят готовую
-// картинку со своим размером. Поворот клубу не нужен — он круглый, и это
-// дешевле листьев. Мягкий край — размытие тени (shadowBlur), а не
-// ctx.filter: фильтра холста в старых Safari нет. Живых клубов десяток, у
-// каждого свой холст, «дышит» видеокарта.
+// Рамка рисуется один раз векторами (drawGen, по кускам в простое); переход
+// ставит готовые облака-картинки (garden-clouds-veil.js). Живых облаков в
+// рамке полдесятка — у каждого свой холст, «дышит» видеокарта.
 //
 // Всё из зерна: раскладка не меняется от запуска к запуску.
 const GardenClouds = {
@@ -29,111 +33,129 @@ const GardenClouds = {
     cross: { x: 352, y: 37, size: 44 },
     CORNER: 18,
     SEED: 5101,
-    // Насколько клуб МОЖЕТ заходить за кромку окна на сцену. Сверху под
+    // Насколько облако МОЖЕТ заходить за кромку окна на сцену. Сверху под
     // кромкой шкала лени, снизу — полка: больше восьми закрывает их.
     PROT: 8,
-    REF: 50,           // радиус клуба в спрайте, единицы
-    LIVE: 10,          // живых («дышащих») клубов в рамке
-    TONES: ['deep', 'soft', 'warm', 'pale'],
+    LIVE: 6,
 
-    get bg() { return this.tones().deep.shade; },
+    get bg() { return this.tones().far.shade; },
     inner() { return MinigameWindow.skinGeometry(this).inner; },
-    // Полосы окна берут столько, сколько клуб заходит на сцену, плюс тень и
+    // Полосы окна берут столько, сколько облако заходит на сцену, плюс
     // размах «дыхания».
-    reach() { return this.PROT + 10; },
+    reach() { return this.PROT + 8; },
+    lw() { return STROKE.detail; },
 
     // ---------- ОКРАСКИ ----------
-    // Три ступени на окраску: тень (низ клуба), середина, свет (скат к
-    // солнцу). Дальние — в сирень неба, ближние — в тёплое золото заката.
+    // near — ближние облака: тёплый свет заката, сиреневая тень. far — гряда
+    // за ними: та же, но ушедшая в сирень неба, свет слабее.
     tones() {
         if (this._tones) return this._tones;
-        const k = PALETTE.garden, c = k.cloud;
-        const t = (shade, mid, lit) => ({ shade, mid, lit });
+        const k = PALETTE.garden, c = k.cloud, deep = gdMix(c.shade, k.dusk.zenith, 0.35);
+        const line = gdMix(PALETTE.ink, gdMix(c.shade, k.dusk.zenith, 0.5), 0.55);
         return (this._tones = {
-            deep: t(gdMix(c.shade, k.dusk.zenith, 0.22), gdMix(c.shade, c.mid, 0.45), gdMix(c.mid, c.lit, 0.3)),
-            soft: t(c.shade, c.mid, gdMix(c.lit, k.sun.glow, 0.12)),
-            warm: t(gdMix(c.shade, k.dusk.low, 0.35), gdMix(c.mid, k.sun.glow, 0.1), gdMix(c.lit, k.sun.glow, 0.2)),
-            pale: t(gdMix(c.shade, c.mid, 0.5), gdMix(c.mid, c.lit, 0.55), c.lit)
+            near: { lit: gdMix(c.lit, k.sun.glow, 0.14), mid: gdMix(c.mid, c.lit, 0.3), shade: c.shade, deep,
+                    rim: gdMix(c.lit, k.sun.glow, 0.6), line },
+            // Крестик: светлее ближних — на тёмном небе просвета он главный.
+            pale: { lit: c.lit, mid: c.lit, shade: gdMix(c.mid, c.lit, 0.4), deep: c.shade,
+                    rim: gdMix(c.lit, k.sun.glow, 0.5), line },
+            far:  { lit: gdMix(c.mid, c.shade, 0.25), mid: gdMix(c.mid, c.shade, 0.6), shade: gdMix(c.shade, deep, 0.6),
+                    deep: gdMix(deep, k.dusk.zenith, 0.35), rim: gdMix(c.mid, k.sun.glow, 0.25), line: gdMix(line, deep, 0.3) }
         });
     },
-    shadowColor() { return gdMix(PALETTE.garden.cloud.shade, PALETTE.garden.dusk.zenith, 0.55); },
 
-    // ---------- СПРАЙТЫ: ОДИН АТЛАС ----------
-    // Ячейка — квадрат со стороной 2·HALF·REF: запас под размытый край.
-    HALF: 1.14,
-    *bakeSprites(scale) {
-        if (this._sprites && this._spriteScale >= scale) return;
-        const R = this.REF, cell = Math.ceil(2 * this.HALF * R * scale), GAP = 2;
-        const atlas = document.createElement('canvas');
-        atlas.width = (cell + GAP) * (this.TONES.length + 1);
-        atlas.height = cell;
-        const A = atlas.getContext('2d');
-        const T = this.tones(), S = {};
-        // Диск с мягким краем: фигура уходит за край холста, на холсте
-        // остаётся только её размытая тень — ровно та же фигура, но пушистая.
-        const disc = (g, x, y, r, col, blur) => {
-            const off = cell * 3;
-            g.shadowColor = col; g.shadowBlur = blur; g.shadowOffsetX = off; g.shadowOffsetY = 0;
-            g.fillStyle = col;
-            g.beginPath(); g.arc(x - off, y, r, 0, Math.PI * 2); g.fill();
-        };
-        const tmp = document.createElement('canvas');
-        tmp.width = tmp.height = cell;
-        const g = tmp.getContext('2d');
-        const c = cell / 2, u = R * scale;
-        const cells = this.TONES.concat(['shadow']);
-        for (let i = 0; i < cells.length; i++) {
-            g.clearRect(0, 0, cell, cell);
-            if (cells[i] === 'shadow') disc(g, c, c, u * 0.98, this.shadowColor(), u * 0.3);
-            else {
-                const t = T[cells[i]];
-                // Как рисованное кучевое облако: силуэт — мягкий диск в
-                // тени, свет и середина ложатся ПОВЕРХ него (source-atop:
-                // только там, где есть силуэт, с его же мягким краем) и
-                // сдвинуты к солнцу так, что сверху-слева клуб светел до
-                // самого края, а тень остаётся серпом снизу-справа. Первая
-                // проба — свет пятном в середине и тень кольцом по краю —
-                // делала из клуба мячик, а из покрова сухой бассейн.
-                disc(g, c, c, u * 0.95, t.shade, u * 0.1);
-                g.globalCompositeOperation = 'source-atop';
-                disc(g, c - u * 0.16, c - u * 0.22, u * 0.95, t.mid, u * 0.22);
-                disc(g, c - u * 0.36, c - u * 0.46, u * 0.92, t.lit, u * 0.42);
-                g.globalCompositeOperation = 'source-over';
-                g.shadowColor = 'transparent';
+    // ---------- ОДНО ОБЛАКО ----------
+    // B — бугры { x, y, r } в порядке рисования (дальний первым); base —
+    // плоское дно (y) или null. lw — толщина контура в единицах g.
+    paintMass(g, B, o) {
+        const T = this.tones()[o.tone || 'near'], lw = o.lw, flat = o.base != null;
+        let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (const b of B) {
+            x0 = Math.min(x0, b.x - b.r); x1 = Math.max(x1, b.x + b.r);
+            y0 = Math.min(y0, b.y - b.r); y1 = Math.max(y1, b.y + b.r);
+        }
+        if (flat) y1 = Math.min(y1, o.base);
+        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, R = Math.max(x1 - x0, y1 - y0) / 2;
+        const circ = (p, x, y, r) => { p.moveTo(x + r, y); p.arc(x, y, r, 0, Math.PI * 2); };
+        const sil = new Path2D();
+        for (const b of B) circ(sil, b.x, b.y, b.r);
+        let cut = null;
+        if (flat) { cut = new Path2D(); cut.rect(x0 - 9, y0 - 9, x1 - x0 + 18, o.base - y0 + 9); }
+        g.save();
+        g.lineJoin = 'round';
+        g.strokeStyle = T.line; g.lineWidth = lw * 2.4;
+        // Контур под заливкой: обводка вдвое толще, заливка съест внутреннюю
+        // половину. У плоского дна — прямая по ширине среза.
+        if (flat) {
+            g.save(); g.clip(cut); g.stroke(sil); g.restore();
+            let a = 1e9, z = -1e9;
+            for (const b of B) {
+                const d = o.base - b.y;
+                if (Math.abs(d) < b.r) { const h = Math.sqrt(b.r * b.r - d * d); a = Math.min(a, b.x - h); z = Math.max(z, b.x + h); }
             }
-            const sx = i * (cell + GAP);
-            A.drawImage(tmp, sx, 0);
-            S[cells[i]] = { src: atlas, sx, sy: 0, sw: cell, sh: cell };
-            yield;
-        }
-        tmp.width = tmp.height = 0;
-        if (this._atlas) this._atlas.width = this._atlas.height = 0;
-        this._atlas = atlas;
-        this._sprites = S; this._spriteScale = scale;
+            if (z > a) { g.beginPath(); g.moveTo(a + lw, o.base); g.lineTo(z - lw, o.base); g.stroke(); }
+            g.clip(cut);
+        } else g.stroke(sil);
+        g.clip(sil);
+        const gr = g.createRadialGradient(cx - R * 0.45, cy - R * 0.75, R * 0.05, cx - R * 0.25, cy - R * 0.35, R * 1.6);
+        gr.addColorStop(0, T.lit); gr.addColorStop(0.42, T.mid); gr.addColorStop(0.78, T.shade); gr.addColorStop(1, T.deep);
+        const halo = gdA(T.deep, 0.22), rimA = o.tone === 'far' ? 0.5 : 1, shadeC = gdA(T.shade, 0.32), arcC = gdA(T.line, 0.32);
+        B.forEach((b, i) => {
+            const p = new Path2D(); circ(p, b.x, b.y, b.r);
+            if (i) { const s = new Path2D(); circ(s, b.x + b.r * 0.05, b.y + b.r * 0.02, b.r * 1.1); g.fillStyle = halo; g.fill(s); }
+            g.fillStyle = gr; g.fill(p);
+            g.save(); g.clip(p);
+            // Золотой серп к солнцу: бугор минус он же со сдвигом от света.
+            const L = Math.max(0, Math.min(1, 0.35 + (-(b.x - cx) * 0.6 - (b.y - cy) * 0.8) / R));
+            const k = b.r * 0.1;
+            const cr = new Path2D(); circ(cr, b.x, b.y, b.r); circ(cr, b.x + k * 0.6, b.y + k * 0.8, b.r);
+            g.fillStyle = gdA(T.rim, (0.35 + 0.6 * L) * rimA); g.fill(cr, 'evenodd');
+            // Сиреневый серп снизу-справа — свой объём бугра.
+            const sh = new Path2D(); circ(sh, b.x, b.y, b.r); circ(sh, b.x - b.r * 0.16, b.y - b.r * 0.22, b.r * 1.02);
+            g.fillStyle = shadeC; g.fill(sh, 'evenodd');
+            g.restore();
+            if (i) { g.strokeStyle = arcC; g.lineWidth = lw * 0.9; g.stroke(p); }
+        });
+        g.restore();
     },
-    // Поставить клуб: центр (x, y), радиус r, окраска tone. Тень — со
-    // сдвигом (dx, dy) в координатах экрана: свет у сада один, слева сверху.
-    put(g, it, shadowA, dx, dy) {
-        const hw = this.HALF * it.r, w = hw * 2;
-        if (shadowA > 0) {
-            const e = this._sprites.shadow;
-            g.globalAlpha = shadowA;
-            g.drawImage(e.src, e.sx, e.sy, e.sw, e.sh, it.x + (dx == null ? 3 : dx) - hw, it.y + (dy == null ? 4 : dy) - hw, w, w);
-            g.globalAlpha = 1;
-        }
-        const e = this._sprites[it.tone];
-        g.drawImage(e.src, e.sx, e.sy, e.sw, e.sh, it.x - hw, it.y - hw, w, w);
+
+    // Кучевое облако для покрова: дно на y = 0, середина на x = 0, ширина
+    // ~W, высота ~H. Порядок: брюхо, кочаны башни, башня, лопасти от
+    // середины к краям (каждая со своими кочанами позади).
+    cumulus(seed, W, H) {
+        const r = gdRng(seed), out = [];
+        const tr = H * 0.4 * (0.92 + r() * 0.16), tx = (r() - 0.5) * W * 0.12;
+        const tower = { x: tx, y: -H + tr, r: tr };
+        const caps = (p, sd) => {
+            const n = 1 + Math.floor(r() * 2), o = [];
+            for (let j = 0; j < n; j++) {
+                const a = -Math.PI / 2 + sd * (0.2 + r() * 0.8) * (j ? -0.7 : 1), rr = p.r * (0.36 + r() * 0.16);
+                o.push({ x: p.x + Math.cos(a) * p.r * 0.84, y: p.y + Math.sin(a) * p.r * 0.84, r: rr });
+            }
+            return o;
+        };
+        // Брюхо — под башней, позади всего: иначе между лопастями сквозит небо.
+        out.push({ x: tx, y: -tr * 0.5, r: tr * 0.72 });
+        out.push(...caps(tower, r() < 0.5 ? -1 : 1), tower);
+        const side = [];
+        [-1, 1].forEach(sd => {
+            const r1 = tr * (0.64 + r() * 0.14), x1 = tx + sd * (tr * 0.72 + r1 * 0.34);
+            const r2 = r1 * (0.6 + r() * 0.14), x2 = x1 + sd * (r1 * 0.66 + r2 * 0.44);
+            side.push({ b: { x: x1, y: -r1 * (0.74 + r() * 0.1), r: r1 }, sd, k: 1 });
+            side.push({ b: { x: x2, y: -r2 * (0.66 + r() * 0.1), r: r2 }, sd, k: 2 });
+            if (r() < 0.5) { const r3 = r2 * 0.66; side.push({ b: { x: x2 + sd * (r2 * 0.7 + r3 * 0.4), y: -r3 * 0.62, r: r3 }, sd, k: 3 }); }
+        });
+        side.sort((a, b) => a.k - b.k).forEach(s => { if (r() < 0.75) out.push(...caps(s.b, s.sd)); out.push(s.b); });
+        return out;
     },
 
     // ---------- РАСКЛАДКА РАМКИ ----------
-    // Обход края экрана: точка, наружная нормаль и толщина полосы в этом
-    // месте. В углах — по три клуба веером.
+    // Обход края экрана: точка, наружная нормаль, толщина полосы, вид края.
     edgePoints(step, rnd) {
         const pts = [], I = this.inner(), W = STAGE_W, H = STAGE_H;
         const side = (x0, y0, x1, y1, nx, ny, thick) => {
             const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.round(len / step));
             for (let i = 0; i < n; i++) {
-                const t = (i + 0.5 + (rnd() - 0.5) * 0.7) / n;
+                const t = (i + 0.5 + (rnd() - 0.5) * 0.6) / n;
                 pts.push({ x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t, nx, ny, thick, edge: nx ? 'side' : 'tb' });
             }
         };
@@ -142,58 +164,80 @@ const GardenClouds = {
         side(W, H, 0, H, 0, 1, H - I.y1);
         side(0, H, 0, 0, -1, 0, I.x0);
         [[0, 0, -1, -1], [W, 0, 1, -1], [W, H, 1, 1], [0, H, -1, 1]].forEach(([x, y, sx, sy]) => {
-            for (let j = 0; j < 3; j++) {
-                const a = Math.atan2(sy, sx) + (j - 1) * 0.4, nx = Math.cos(a), ny = Math.sin(a);
-                pts.push({ x, y, nx, ny, thick: Math.hypot(I.x0, I.y0) * 0.95, edge: 'corner' });
-            }
+            const a = Math.atan2(sy, sx);
+            pts.push({ x, y, nx: Math.cos(a), ny: Math.sin(a), thick: Math.hypot(I.x0, I.y0) * 0.95, edge: 'corner' });
         });
         return pts;
     },
+    // Облако рамки: то же строение, что у кучевого, но «верх» смотрит внутрь
+    // окна. Строится в своей системе (u — вдоль края, v — внутрь), потом
+    // сдвигается так, чтобы самый дальний бугор зашёл на сцену ровно на reach.
+    rimMass(rnd, p, S) {
+        const nx = -p.nx, ny = -p.ny, tx = -ny, ty = nx;
+        const rr0 = S.r[p.edge], tr = rr0[0] + rnd() * (rr0[1] - rr0[0]);
+        const loc = [];
+        const caps = (b, sd) => {
+            const n = 1 + Math.floor(rnd() * 2), o = [];
+            for (let j = 0; j < n; j++) {
+                const a = sd * (0.15 + rnd() * 0.85) * (j ? -0.7 : 1), rr = b.r * (0.36 + rnd() * 0.16);
+                o.push({ u: b.u + Math.sin(a) * b.r * 0.84, v: b.v + Math.cos(a) * b.r * 0.84, r: rr });
+            }
+            return o;
+        };
+        const tower = { u: 0, v: 0, r: tr };
+        loc.push(...caps(tower, rnd() < 0.5 ? -1 : 1), tower);
+        const side = [];
+        [-1, 1].forEach(sd => {
+            const r1 = tr * (0.6 + rnd() * 0.16), u1 = sd * (tr * 0.74 + r1 * 0.34);
+            side.push({ b: { u: u1, v: -(tr - r1) * 0.7, r: r1 }, sd, k: 1 });
+            if (rnd() < 0.6) {
+                const r2 = r1 * (0.62 + rnd() * 0.14);
+                side.push({ b: { u: u1 + sd * (r1 * 0.66 + r2 * 0.44), v: -(tr - r2) * 0.75, r: r2 }, sd, k: 2 });
+            }
+        });
+        side.sort((a, b) => a.k - b.k).forEach(s => { if (rnd() < 0.7) loc.push(...caps(s.b, s.sd)); loc.push(s.b); });
+        let ext = -1e9;
+        for (const b of loc) ext = Math.max(ext, b.v + b.r);
+        const shift = p.thick + S.reach[0] + rnd() * (S.reach[1] - S.reach[0]) - ext;
+        const jt = (rnd() - 0.5) * 10;
+        return loc.map(b => ({ x: p.x + tx * (b.u + jt) + nx * (b.v + shift), y: p.y + ty * (b.u + jt) + ny * (b.v + shift), r: b.r }));
+    },
     layout() {
         if (this._layout) return this._layout;
-        const rnd = gdRng(this.SEED), out = { fill: [], back: [], mid: [], front: [] };
-        // fill — клубы вглубь полосы (сверху и снизу она толстая, одной
-        // волной по кромке её не закрыть), остальные — волной у кромки:
-        // край клуба заходит на сцену на reach.
-        // Радиус — по месту: на узких боках клуб крупнее полосы, и с
-        // экрана видна только его дуга. Мелкие клубы целиком в полосе
-        // выстраивались бусами (первая проба).
+        const rnd = gdRng(this.SEED), out = { fill: [], back: [], front: [] };
+        // fill — облака вглубь толстой полосы (сверху и снизу её одной грядой
+        // у кромки не закрыть), back — дальняя гряда у кромки, front —
+        // ближняя. На узких боках облако крупнее полосы: видна только его
+        // внутренняя половина.
         const spec = {
-            fill:  { step: 40, r: { side: [26, 36], tb: [24, 40], corner: [34, 46] }, tones: ['deep', 'deep', 'soft'] },
-            back:  { step: 34, r: { side: [24, 34], tb: [20, 34], corner: [30, 42] }, reach: [-5, 2], tones: ['deep', 'soft'] },
-            mid:   { step: 40, r: { side: [21, 30], tb: [16, 28], corner: [26, 36] }, reach: [1, this.PROT - 2], tones: ['soft', 'warm', 'soft'] },
-            front: { step: 56, r: { side: [18, 26], tb: [14, 24], corner: [22, 30] }, reach: [3, this.PROT], tones: ['pale', 'warm', 'pale'] }
+            fill:  { step: 70, r: { side: [24, 32], tb: [26, 36], corner: [40, 48] }, reach: [-40, -14], tone: 'far' },
+            back:  { step: 62, r: { side: [22, 30], tb: [24, 32], corner: [36, 44] }, reach: [-4, 2], tone: 'far' },
+            front: { step: 84, r: { side: [20, 28], tb: [22, 30], corner: [32, 40] }, reach: [3, this.PROT], tone: 'near' }
         };
         Object.keys(spec).forEach(layer => {
             const S = spec[layer];
             this.edgePoints(S.step, rnd).forEach(p => {
-                const rr = S.r[p.edge], r = rr[0] + rnd() * (rr[1] - rr[0]);
-                const depth = S.reach
-                    ? p.thick + S.reach[0] + rnd() * (S.reach[1] - S.reach[0]) - r
-                    : rnd() * p.thick * 0.75;
-                const jt = (rnd() - 0.5) * 8;
-                out[layer].push({
-                    x: p.x - p.nx * depth - p.ny * jt, y: p.y - p.ny * depth + p.nx * jt,
-                    r, tone: S.tones[Math.floor(rnd() * S.tones.length)], layer
-                });
+                const B = this.rimMass(rnd, p, S);
+                let y = 0; for (const b of B) y += b.y;
+                out[layer].push({ B, tone: S.tone, y: y / B.length });
             });
+            // Нижнее облако ложится поверх верхнего — как бугры внутри облака.
+            out[layer].sort((a, b) => a.y - b.y);
         });
-        // Нижний клуб ложится поверх верхнего: его светлая макушка на тени
-        // соседа и даёт облаку рисунок «цветной капусты».
-        Object.keys(out).forEach(l => out[l].sort((a, b) => a.y - b.y));
-        // Живые: из переднего слоя, равномерно по обходу, не у крестика.
-        const C = this.cross, cand = out.front.filter(it => Math.hypot(it.x - C.x, it.y - C.y) > 60);
+        // Живые: из ближней гряды, равномерно по обходу, не у крестика.
+        const C = this.cross;
+        const cand = out.front.filter(m => m.B.every(b => Math.hypot(b.x - C.x, b.y - C.y) > 70));
         const n = Math.min(this.LIVE, cand.length);
         for (let i = 0; i < n; i++) cand[Math.floor((i + 0.5) * cand.length / n)].live = true;
         return (this._layout = out);
     },
 
-    // ---------- КРЕСТИК: ПРОСВЕТ НЕБА И КРЕСТ ИЗ КЛУБОВ ----------
+    // ---------- КРЕСТИК: ПРОСВЕТ НЕБА И КРЕСТ ИЗ ОБЛАКА ----------
     // Белый крест на белых облаках не найти глазом, поэтому под ним — круглый
-    // просвет голубого неба, по краю обложенный клубами: дыра в облаках, а
-    // не кнопка. Крест — два ряда маленьких светлых клубов с тенью на небо.
+    // просвет голубого неба: дыра в облаках, а не кнопка. Крест — две
+    // перекладины-облака из бугров тем же рисунком, что и рамка.
     putCross(g) {
-        const C = this.cross, k = PALETTE.garden, h = C.size / 2, R = h * 0.94;
+        const C = this.cross, k = PALETTE.garden, h = C.size / 2, R = h * 0.94, T = this.tones().near;
         const sky = g.createRadialGradient(C.x - R * 0.3, C.y - R * 0.35, R * 0.1, C.x, C.y, R);
         sky.addColorStop(0, k.sky[500]);
         sky.addColorStop(1, k.sky[700]);
@@ -205,21 +249,17 @@ const GardenClouds = {
         sh.addColorStop(1, gdA(k.sky[700], 0.55));
         g.fillStyle = sh;
         g.beginPath(); g.arc(C.x, C.y, R, 0, Math.PI * 2); g.fill();
-        // Край просвета — облачная кромка: мягкая светлая обводка. Бусы из
-        // клубов по краю съедали небо, и крест в нём мельчал.
-        g.save();
-        g.strokeStyle = k.cloud.lit; g.lineWidth = 3.2;
-        g.shadowColor = k.cloud.lit; g.shadowBlur = 4;
-        g.beginPath(); g.arc(C.x, C.y, R + 0.6, 0, Math.PI * 2); g.stroke();
-        g.restore();
-        // Крест: по пять клубов на перекладину, к середине крупнее, ярко на
-        // тёмном небе.
+        g.strokeStyle = T.line; g.lineWidth = this.lw() * 1.2;
+        g.beginPath(); g.arc(C.x, C.y, R, 0, Math.PI * 2); g.stroke();
+        // Перекладины: по пять бугров, к середине крупнее. Вторая ложится
+        // поверх первой — середина креста объёмная, а не плоская склейка.
         [Math.PI / 4, -Math.PI / 4].forEach(ang => {
-            const ca = Math.cos(ang), sa = Math.sin(ang);
-            for (let i = -2; i <= 2; i++) {
-                const d = i * R * 0.29, r = R * (0.25 - Math.abs(i) * 0.03);
-                this.put(g, { x: C.x + ca * d, y: C.y + sa * d, r, tone: 'pale' }, 0.6, 1.4, 2);
-            }
+            const ca = Math.cos(ang), sa = Math.sin(ang), B = [];
+            [-2, 2, -1, 1, 0].forEach(i => {
+                const d = i * R * 0.29, r = R * (0.25 - Math.abs(i) * 0.035);
+                B.push({ x: C.x + ca * d, y: C.y + sa * d, r });
+            });
+            this.paintMass(g, B, { tone: 'pale', lw: this.lw() });
         });
     },
 
@@ -232,10 +272,10 @@ const GardenClouds = {
         if (g.roundRect) g.roundRect(I.x0, I.y0, I.x1 - I.x0, I.y1 - I.y0, R); else g.rect(I.x0, I.y0, I.x1 - I.x0, I.y1 - I.y0);
         g.fill('evenodd');
         // Облака отбрасывают на сад лёгкую голубоватую тень по кромке.
-        const sh = this.shadowColor(), d = 11;
+        const sh = this.tones().far.deep, d = 11;
         const band = (x0, y0, x1, y1, gx0, gy0, gx1, gy1) => {
             const gr = g.createLinearGradient(gx0, gy0, gx1, gy1);
-            gr.addColorStop(0, gdA(sh, 0.4)); gr.addColorStop(1, gdA(sh, 0));
+            gr.addColorStop(0, gdA(sh, 0.38)); gr.addColorStop(1, gdA(sh, 0));
             g.fillStyle = gr; g.fillRect(x0, y0, x1 - x0, y1 - y0);
         };
         band(I.x0, I.y0, I.x1, I.y0 + d, 0, I.y0, 0, I.y0 + d);
@@ -243,58 +283,50 @@ const GardenClouds = {
         band(I.x0, I.y0, I.x0 + d, I.y1, I.x0, 0, I.x0 + d, 0);
         band(I.x1 - d, I.y0, I.x1, I.y1, I.x1, 0, I.x1 - d, 0);
     },
-    rimScale(scale) { return Math.min(2, scale); },
     *drawGen(g, scale) {
-        yield* this.bakeSprites(this.rimScale(scale));
         g.clearRect(0, 0, STAGE_W, STAGE_H);
         this.paintBg(g);
-        const L = this.layout();
+        const L = this.layout(), lw = this.lw();
         let n = 0;
-        // Дальнее притемняется в сирень (source-atop: только там, где уже
-        // есть краска) — так слои расходятся по глубине без контуров.
-        const dim = (a) => {
-            g.save();
-            g.setTransform(1, 0, 0, 1, 0, 0);
-            g.globalCompositeOperation = 'source-atop';
-            g.fillStyle = gdA(this.shadowColor(), a);
-            g.fillRect(0, 0, g.canvas.width, g.canvas.height);
-            g.restore();
-        };
-        for (const it of L.fill) { this.put(g, it, 0.25); if (++n % 24 === 0) yield; }
-        for (const it of L.back) { this.put(g, it, 0.35); if (++n % 24 === 0) yield; }
-        dim(0.22);
-        yield;
-        for (const it of L.mid) { this.put(g, it, 0.4); if (++n % 24 === 0) yield; }
-        for (const it of L.front) { if (!it.live) this.put(g, it, 0.4); }
+        for (const layer of ['fill', 'back', 'front']) {
+            for (const m of L[layer]) {
+                if (!m.live) this.paintMass(g, m.B, { tone: m.tone, lw });
+                if (++n % 2 === 0) yield;   // облако с буграми — несколько мс; кусок не дольше кадра
+            }
+        }
         this.putCross(g);
         yield;
     },
 
-    // ---------- ЖИВЫЕ КЛУБЫ ----------
-    // Десяток клубов переднего слоя медленно дышит — чуть растёт и сдвигается:
-    // облака живые, но ленивые. Каждый — свой маленький холст с запечённой
-    // тенью; движение — css-анимация на видеокарте, страница ничего не
-    // перерисовывает. Состояния игры это не касается (инвариант 1).
+    // ---------- ЖИВЫЕ ОБЛАКА ----------
+    // Полдесятка облаков ближней гряды медленно дышат — чуть растут и
+    // сдвигаются: облака живые, но ленивые. Каждое — свой холст; движение —
+    // css-анимация на видеокарте, страница ничего не перерисовывает.
+    // Состояния игры это не касается (инвариант 1).
     mountLive(rimEl, scale) {
-        if (!this._sprites) return;
-        const sc = this.rimScale(scale), L = this.layout();
+        const sc = Math.min(2, scale), L = this.layout(), lw = this.lw();
         const box = document.createElement('div');
         box.className = 'gd-clouds-live';
         const R = gdRng(this.SEED + 31);
         const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-        L.front.filter(it => it.live).forEach(it => {
-            const m = it.r * this.HALF + 7, cv = document.createElement('canvas');
-            cv.width = cv.height = Math.ceil(2 * m * sc);
+        L.front.filter(m => m.live).forEach(m => {
+            let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+            for (const b of m.B) {
+                x0 = Math.min(x0, b.x - b.r); x1 = Math.max(x1, b.x + b.r);
+                y0 = Math.min(y0, b.y - b.r); y1 = Math.max(y1, b.y + b.r);
+            }
+            x0 -= 4; y0 -= 4; x1 += 4; y1 += 4;
+            const cv = document.createElement('canvas');
+            cv.width = Math.ceil((x1 - x0) * sc); cv.height = Math.ceil((y1 - y0) * sc);
             const g = cv.getContext('2d');
-            g.setTransform(sc, 0, 0, sc, 0, 0);
-            this.put(g, Object.assign({}, it, { x: m, y: m }), 0.4);
+            g.setTransform(sc, 0, 0, sc, -x0 * sc, -y0 * sc);
+            this.paintMass(g, m.B, { tone: m.tone, lw });
             cv.className = 'gd-cloud-live';
-            Object.assign(cv.style, { left: (it.x - m) + 'px', top: (it.y - m) + 'px',
-                                      width: 2 * m + 'px', height: 2 * m + 'px' });
-            const dur = 3.6 + R() * 2.8;
-            cv.style.setProperty('--sc', (1.04 + R() * 0.04).toFixed(3));
+            Object.assign(cv.style, { left: x0 + 'px', top: y0 + 'px', width: (x1 - x0) + 'px', height: (y1 - y0) + 'px' });
+            const dur = 4.2 + R() * 3;
+            cv.style.setProperty('--sc', (1.015 + R() * 0.02).toFixed(3));
             cv.style.setProperty('--dx', ((R() - 0.5) * 3).toFixed(1) + 'px');
-            cv.style.setProperty('--dy', (-0.6 - R() * 1.2).toFixed(1) + 'px');
+            cv.style.setProperty('--dy', (-0.5 - R() * 1).toFixed(1) + 'px');
             if (!calm) { cv.style.animationDuration = dur.toFixed(2) + 's'; cv.style.animationDelay = (-R() * dur).toFixed(2) + 's'; }
             else cv.style.animation = 'none';
             box.appendChild(cv);
