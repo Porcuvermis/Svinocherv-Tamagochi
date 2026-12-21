@@ -177,7 +177,7 @@ const GardenBackdrop = {
         // Следующий вход снимет персонажа заново: он мог вырасти или
         // поменять облик, пока сад был закрыт.
         this._wormSnap = null;
-        this._snapNow = null;
+        this._snapNow = null; this._layNow = null;
     },
 
     // ---------- НЕБО ----------

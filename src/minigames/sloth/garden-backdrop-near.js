@@ -205,55 +205,7 @@ Object.assign(GardenBackdrop, {
         return out.join('');
     },
 
-    // ---------- ГАМАК ----------
-    // Лень во плоти: гамак между двумя деревьями, в нём лежит сам свиночервь
-    // (garden-backdrop-worm.js) — голова на подушке, шляпа на животе, хвост
-    // через край. Порядок — это глубина: изнанка дальнего борта → подушка и
-    // червь → ближний борт ткани (прячет низ колец) → хвост и шляпа поверх.
-    hammock(rng) {
-        const k = PALETTE.garden, lw = this.lw();
-        const out = [this.groundShadow(70, 40)];
-        out.push(`<g transform="translate(-62 0)">${this.tree('oak', gdRng(901))}</g>`);
-        out.push(`<g transform="translate(62 0)">${this.tree('apple', gdRng(902))}</g>`);
-        // Тень гамака на траве — под весом он провис, тень гуще.
-        out.push(`<ellipse cx="10" cy="3" rx="48" ry="5.5" fill="${gdA(k.shadow, 0.22)}"/>`);
-        const L = -55, Rx = 55, yE = -64;
-        // Ближний борт провис сильнее дальнего: так видно, что внутри тяжело.
-        const top = `M${L} ${yE} Q0 -30 ${Rx} ${yE}`;
-        const far = `M${L} ${yE} Q0 -48 ${Rx} ${yE}`;
-        const cid = this.uid('h');
-        const stripes = [];
-        const sc = [k.cloth.warm, k.cloth.pale, k.cloth.red, k.cloth.pale];
-        for (let i = 0; i < 12; i++) {
-            const x = L + i * (Rx - L) / 12;
-            stripes.push(`<rect x="${x.toFixed(1)}" y="-80" width="${((Rx - L) / 12 + 0.4).toFixed(1)}" height="80" fill="${sc[i % 4]}"/>`);
-        }
-        const S = stripes.join('');
-        out.push(`<defs><clipPath id="${cid}"><path d="${top} L${Rx} ${yE} Q0 -10 ${L} ${yE} Z"/></clipPath>
-            <clipPath id="${cid}i"><path d="${far} L${Rx} ${yE} Q0 -30 ${L} ${yE} Z"/></clipPath>
-            <clipPath id="${cid}a"><path d="${top} L${Rx} -100 L${L} -100 Z"/></clipPath>
-            <linearGradient id="${cid}g" x1="0" y1="-58" x2="0" y2="-20" gradientUnits="userSpaceOnUse">
-                <stop offset="0" stop-color="${k.cloud.lit}" stop-opacity="0.25"/><stop offset="1" stop-color="${k.shadow}" stop-opacity="0.38"/>
-            </linearGradient></defs>`);
-        // Верёвки веером от ткани к стволам.
-        const rope = this.inkOf(k.burlap[700], 0.5);
-        out.push(`<path d="M${L} ${yE} L-58 -76 M${L} ${yE} L-57 -70 M${L} ${yE + 2} L-58 -66
-                         M${Rx} ${yE} L58 -76 M${Rx} ${yE} L57 -70 M${Rx} ${yE + 2} L58 -66"
-                        stroke="${rope}" stroke-width="${(lw * 0.9).toFixed(2)}" fill="none"/>`);
-        // Изнанка дальнего борта — те же полосы в тени.
-        out.push(`<g clip-path="url(#${cid}i)">${S}<rect x="${L}" y="-80" width="${Rx - L}" height="80" fill="${gdA(k.shadow, 0.45)}"/></g>`);
-        // Подушка под головой.
-        out.push(`<ellipse cx="-41" cy="-59" rx="12" ry="6" transform="rotate(16 -41 -59)" fill="${k.cloth.pale}" stroke="${this.inkOf(k.cloth.pale, 0.45)}" stroke-width="${(lw * 0.8).toFixed(2)}"/>`);
-        // Сам персонаж — снимок модели (garden-backdrop-worm.js). Низ тела
-        // уходит под ближний борт: лежит В гамаке, а не на нём.
-        out.push(this.wormInHammock(this._snapNow));
-        // Ближний борт.
-        out.push(`<g clip-path="url(#${cid})">${S}<rect x="${L}" y="-80" width="${Rx - L}" height="80" fill="url(#${cid}g)"/></g>`);
-        // Тень тела на кромке: ткань под весом уходит внутрь.
-        out.push(`<path d="M-30 -52 Q4 -42.5 40 -52" stroke="${k.shadow}" stroke-width="${(lw * 3).toFixed(2)}" fill="none" opacity="0.22" clip-path="url(#${cid})"/>`);
-        out.push(`<path d="${top} L${Rx} ${yE} Q0 -10 ${L} ${yE} Z" fill="none" stroke="${this.inkOf(k.cloth.red, 0.35)}" stroke-width="${lw.toFixed(2)}"/>`);
-        return out.join('');
-    },
+    // Гамак с червём — garden-backdrop-worm.js (ткань строится по телу).
 
     // ---------- САРАЙ ----------
     // Косая проекция: фасад прямо, бок уходит вправо вверх. Фасад на свету,
