@@ -196,9 +196,18 @@ const GardenClouds = {
                 }
             }
         }
-        // Бока: столбик облаков, вылезающих из-за края экрана.
+        // Бока: облака, вылезающие из-за края экрана. Крупный клуб и за ним
+        // один-два мелких: ровный столбик одинаковых (первая версия, шаг
+        // 40–54, масштаб 0,5) читался стопкой булок, а не облаками.
         for (const side of ['left', 'right']) {
-            for (let y = I.y0 + 14 + r() * 10; y < I.y1 + 20; y += 40 + r() * 14) place(side, 0, y, 0.5 * (0.88 + r() * 0.24));
+            let y = I.y0 + 10 + r() * 14, small = 0;
+            while (y < I.y1 + 20) {
+                const big = small >= 1 + (r() < 0.5 ? 1 : 0);
+                const sc = big ? 0.62 + r() * 0.14 : 0.36 + r() * 0.12;
+                place(side, 0, y, sc);
+                small = big ? 0 : small + 1;
+                y += (big ? 62 : 32) * (0.85 + r() * 0.3);
+            }
         }
         // Широкие щели у кромки окна закрываются облачком: в них виднелся
         // длинный прямой кусок границы окна. Узкие оставлены — сквозь них
@@ -272,18 +281,32 @@ const GardenClouds = {
             f1: 0.09, f2: 0.22, amp: 0.35, relief: 9
         };
     },
+    // Просвет неба под крестом. Ровный круг с тенью по краю (первая
+    // версия) читался наклейкой поверх облаков. Теперь край круга закрывают
+    // мелкие облака кольцом — их клубы заходят в просвет, и он становится
+    // щелью между облаками неправильной формы. Тень — под ними.
+    HOLE: { r: 0.62, puffs: 9, s0: 0.14, s1: 0.19, in: 0.16 },
     paintSkyHole(g) {
-        const C = this.cross, k = PALETTE.garden, R = C.size * 0.5;
+        const C = this.cross, k = PALETTE.garden, H = this.HOLE, R = C.size * H.r;
         const sky = g.createRadialGradient(C.x - R * 0.3, C.y - R * 0.35, R * 0.1, C.x, C.y, R);
         sky.addColorStop(0, k.sky[500]);
         sky.addColorStop(1, k.sky[700]);
         g.fillStyle = sky;
         g.beginPath(); g.arc(C.x, C.y, R, 0, Math.PI * 2); g.fill();
-        // Тень облаков по краю просвета: окошко в небо, а не наклеенный кружок.
-        const sh = gdMix(k.cloud.shade, k.dusk.zenith, 0.5), ring = g.createRadialGradient(C.x, C.y, R * 0.72, C.x, C.y, R);
+        const sh = gdMix(k.cloud.shade, k.dusk.zenith, 0.5), ring = g.createRadialGradient(C.x, C.y, R * 0.45, C.x, C.y, R);
         ring.addColorStop(0, gdA(sh, 0));
-        ring.addColorStop(1, gdA(sh, 0.55));
+        ring.addColorStop(1, gdA(sh, 0.5));
         g.fillStyle = ring; g.fill();
+        // Кольцо облачков: каждое — серединой на окружности чуть внутри
+        // края, так что внутрь заходит его край, а не вся картинка.
+        const r = gdRng(this.SEED + 77), S = this._sprites, its = [];
+        for (let i = 0; i < H.puffs; i++) {
+            const a = (i + 0.3 * (r() - 0.5)) / H.puffs * Math.PI * 2, n = Math.floor(r() * S.length), e = S[n].ext;
+            const s = H.s0 + r() * (H.s1 - H.s0);
+            const cx = C.x + Math.cos(a) * R * (1 + H.in), cy = C.y + Math.sin(a) * R * (1 + H.in);
+            its.push({ x: cx - (e.l + e.r) / 2 * s, y: cy - (e.t + e.b) / 2 * s, s, shape: n });
+        }
+        its.sort((a, b) => a.y - b.y).forEach(it => this.put(g, it));
     },
     paintBg(g) {
         const I = this.inner(), R = this.CORNER, k = PALETTE.garden;

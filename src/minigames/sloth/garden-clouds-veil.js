@@ -1,41 +1,41 @@
-// ================= ЛЕНЬ: ПЕРЕХОД — ОБЛАКА СМЫКАЮТСЯ И РАСХОДЯТСЯ =================
+// ================= ЛЕНЬ: ПЕРЕХОД — ОБЛАЧНЫЙ ЗАНАВЕС =================
 // Покров окна (src/core/mg-veil.js) для шкурки лени (garden-clouds.js).
-// Вход: кучевые облака наплывают с боков к середине и смыкаются — экран
-// становится облачным небом (cover), под ним сад собирается, потом облака
-// расходятся от середины в стороны и тают, остаётся рамка (reveal). Выход —
-// то же (close / clear). В забеге крестик набрасывает треть облаков за
-// нажатие (burst), не нажал дальше — они уплывают (pop), третье нажатие
-// досыпает остальное (finish).
+// Два облачных берега, слева и справа. Вход: берега наплывают из-за краёв
+// экрана, смыкаются от середины к верху и низу (cover), под ними сад
+// собирается, потом берега расходятся по сторонам — остаётся рамка
+// (reveal). Выход — то же (close / clear). В забеге крестик сдвигает
+// занавес на треть за нажатие (burst), не нажал дальше — он расходится
+// (pop), третье нажатие закрывает до конца (finish).
 //
-// Облака покрова — ряды со сдвигом через один, нижний ряд поверх верхнего:
-// его бугристый верх ложится на затенённый низ ряда выше, и экран читается
-// как облачное небо, а не куча шаров. Каждое облако в своём
-// состоянии: нет / наплывает / стоит / уплывает. Кадр считается по ЧАСАМ
-// (performance.now), а не по доле хода: нажатия в забеге и переход могут
-// перебить друг друга посреди движения, и облако продолжает с того места,
-// где было. Подложки нет: облаков (с добором в щели) столько, что стоящие
-// закрывают экран сплошь (docs/traps.md, п. 166; проверка —
-// GardenClouds.veilHoles()).
+// ---------- ПОЧЕМУ ЗАНАВЕС (вторая версия покрова) ----------
+// Первая: сотня облаков по всему экрану, каждое в своём состоянии, ближние
+// проявлялись на месте прозрачностью, уходящие вырезались из общей кучи
+// (destination-out). На записи: полупрозрачное облако поверх облака —
+// грязная муть, комната сквозь неё серая; вырезы — дыры-трафареты в форме
+// облаков, сквозь которые видна сцена; направления нет — облака возникали
+// вразнобой. Закрытый экран — ровная «вата» одинаковых облачков.
+// Теперь у движения одна мысль: облака ПЛЫВУТ, непрозрачные, из-за края и
+// за край, и ничего не проявляется и не вырезается. Глубина — два слоя:
+// дальний (ряды облаков, чуть сиреневее) и ближний (крупные светлые облака с
+// тенью на дальних), ближний ходит дальше и позже — параллакс. Ряды идут
+// волной (середина раньше), а не жёстким листом; соседние ряды на стыке
+// заходят друг на друга «молнией».
 //
-// ДЁШЕВО (traps, п. 175): облако рисуется один раз в атлас (восемь форм),
-// дальше покров только ставит картинки. Стоящие копятся в холсте-«куче»,
-// севшее рисуется в неё ОДИН раз, уплывающее — вырезается (destination-out).
-// Кадр — копия кучи и только движущиеся облака. Издалека плывёт лишь
-// четверть (DRIFT_SHARE), остальные проявляются на месте с коротким
-// подплывом за POP_IN мс, когда к ним подходит фронт.
+// Всё движение — одна величина: насколько занавес закрыт (у каждой полосы
+// своя, с задержкой волны). Ход меняет только цель, начиная с того места,
+// где полоса сейчас: нажатия в забеге и переход перебивают друг друга
+// посреди движения без скачка.
+//
+// ДЁШЕВО (traps, п. 175 — платит закрашенная площадь): полосы облаков
+// пекутся ОДИН раз в простое в свои маленькие холсты и кладутся внутрь
+// покрова; на ходу кадр только сдвигает их transform — это работа
+// видеокарты, перекраски нет вовсе. Холст покрова пустой.
 
 Object.assign(GardenClouds, {
-    VEIL_MS: { cover: 950, reveal: 1000, close: 950, clear: 1000, burst: 650, pop: 750, finish: 850 },
+    VEIL_MS: { cover: 850, reveal: 1000, close: 850, clear: 950, burst: 600, pop: 800, finish: 750 },
     SHAPES: 8,
     SPRITE_PX: 1.5,    // точек атласа на единицу сцены
-    CW: 200, CH: 120,  // облако покрова: ширина и высота при масштабе 1
-    ROW: 60, COL: 150, // шаг рядов и облаков в ряду
-    DRIFT_IN: 440,     // далёкое облако наплывает, мс
-    DRIFT_OUT: 480,    // и уплывает
-    POP_IN: 120,       // ближнее проявляется на месте
-    POP_OUT: 150,      // и тает
-    DRIFT_SHARE: 0.12,
-    VEIL_S: 1.25,      // масштаб облака покрова (наименьший)
+    CW: 200, CH: 120,  // облако при масштабе 1: ширина и высота огибающей
 
     // ---------- АТЛАС ----------
     // Форма кучевого облака — гладкое объединение бугров (башня, брюхо,
@@ -83,13 +83,31 @@ Object.assign(GardenClouds, {
     // облако мягкое, растяжку при дорисовке глаз не видит.
     *bakeSprites(px) {
         if (this._sprites && this._spriteScale >= px) return;
+        const set = {};
+        yield* this.bakeAtlas(px, this.SHAPES, 300, 0, set);
+        if (this._atlas) this._atlas.width = this._atlas.height = 0;
+        this._atlas = set.atlas;
+        this._sprites = set.S; this._spriteScale = px;
+    },
+    // Крупные облака занавеса — свой атлас в высоком разрешении: растянутые
+    // картинки общего атласа (первая проба, масштаб 2,15) на телефоне
+    // мылились и шли штриховкой. Три формы, у каждой свой шум.
+    BIG_SHAPES: 3,
+    BIG_PX: 2,         // ≈ fs × VEIL_PX: столько точек нужно на экране
+    *bakeBig() {
+        if (this._big) return;
+        const set = {};
+        yield* this.bakeAtlas(this.BIG_PX, this.BIG_SHAPES, 900, 20, set);
+        this._bigAtlas = set.atlas; this._big = set.S;
+    },
+    *bakeAtlas(px, n, seedOff, noiseOff, set) {
         const S = [], cvs = [];
-        for (let i = 0; i < this.SHAPES; i++) {
-            const { box, o } = this.spriteOpts(this.cloudBlobs(this.SEED + 300 + i * 17), i), out = {};
+        for (let i = 0; i < n; i++) {
+            const { box, o } = this.spriteOpts(this.cloudBlobs(this.SEED + seedOff + i * 17), noiseOff + i), out = {};
             yield* this.bake(box, px, o, out);
             cvs.push({ box, cv: out.cv, ext: out.ext });
         }
-        const PER = Math.ceil(this.SHAPES / 2), GAP = 2;
+        const PER = Math.ceil(n / 2), GAP = 2;
         const cw = Math.max.apply(null, cvs.map(c => c.cv.width)) + GAP, ch = Math.max.apply(null, cvs.map(c => c.cv.height)) + GAP;
         const atlas = document.createElement('canvas');
         atlas.width = cw * PER; atlas.height = ch * 2;
@@ -100,167 +118,274 @@ Object.assign(GardenClouds, {
             S.push({ src: atlas, sx, sy, sw: c.cv.width, sh: c.cv.height, bx0: c.box.x, by0: c.box.y, bw: c.cv.width / px, bh: c.cv.height / px, ext: c.ext });
             c.cv.width = c.cv.height = 0;
         });
-        if (this._atlas) this._atlas.width = this._atlas.height = 0;
-        this._atlas = atlas;
-        this._sprites = S; this._spriteScale = px;
+        set.atlas = atlas; set.S = S;
         yield;
     },
-    // Поставить облако: середина дна в (x, y), масштаб s, форма shape.
+    // Поставить облако: середина дна в (x, y), масштаб s, форма shape
+    // (big — из атласа крупных).
+    spriteOf(it) { return (it.big ? this._big : this._sprites)[it.shape]; },
     put(g, it) {
-        const e = this._sprites[it.shape], s = it.s;
+        const e = this.spriteOf(it), s = it.s;
         g.drawImage(e.src, e.sx, e.sy, e.sw, e.sh, it.x + e.bx0 * s, it.y + e.by0 * s, e.bw * s, e.bh * s);
     },
     sprites() { if (!this._sprites) for (const _ of this.bakeSprites(this.SPRITE_PX)) { /* до конца */ } },
 
-    // ---------- РАСКЛАДКА ПОКРОВА ----------
-    veilClouds() {
-        if (!this._vc) for (const _ of this.veilGen()) { /* до конца */ }
-        return this._vc;
-    },
+    // ---------- ЗАНАВЕС: РАСКЛАДКА ----------
+    // Ряды дальнего слоя: шаг row, нахлёст берегов за серединой seam, масштаб s0..s1 —
+    // не крупнее 1,35: дальше картинка атласа уже растянута. Полоса — два
+    // ряда одной стороны (у полосы на ряд холсты перекрывались вдвое с
+    // лишним, память зря). Ближний слой — front облаков на берег, fs.
+    BANK: { row: 64, seam: 44, s0: 1.05, s1: 1.35, band: 2, front: 3, fs: 1.6 },
+    LAG: 0.36,         // доля хода на волну задержек (у полосы ход короче)
+    VEIL_PX: 1.35,     // точек на единицу у полос (не больше экрана)
     *veilGen() {
-        if (this._vc) return;
+        if (this._vs) return;
         this.sprites();
-        const r = gdRng(this.SEED + 101), out = [], W = STAGE_W, H = STAGE_H;
-        const cloud = (x, y, s) => ({
-            x, y, s, shape: Math.floor(r() * this.SHAPES),
-            // Уходит к ближнему боку, оттуда и приходит.
-            nx: x < W / 2 ? -1 : 1,
-            order: Math.max(0, Math.min(x, W - x)) + r() * 50,
-            group: 0, st: 'off', t0: 0, pile: false, drifts: false
-        });
-        let row = 0;
-        for (let y = 30; y < H + this.CH * 0.6; y += this.ROW, row++) {
-            const off = (row % 2) * this.COL / 2 + (r() - 0.5) * 24;
-            for (let x = -this.COL / 2 + off; x < W + this.COL / 2; x += this.COL) {
-                out.push(cloud(x + (r() - 0.5) * 26, y + (r() - 0.5) * 10, this.VEIL_S * (1 + r() * 0.3)));
+        if (!this._big) for (const _ of this.bakeBig()) { /* до конца */ }
+        const r = gdRng(this.SEED + 101), B = this.BANK, W = STAGE_W, H = STAGE_H, S = this._sprites, half = W / 2;
+        const strip = (side, front) => ({ side, front, clouds: [], e: 0, from: 0, to: 0, t0: 0, dur: 1,
+                                          dy: (r() - 0.5) * (front ? 34 : 22), wave: r() });
+        const back = [];
+        let row = 0, L = null, R = null;
+        for (let y = 26; y < H + 60; y += B.row * (0.92 + r() * 0.16), row++) {
+            if (row % B.band === 0) {
+                L = strip(-1, false); R = strip(1, false);
+                L.row = R.row = row / B.band; L.ry = R.ry = y;
+                back.push(L, R);
             }
+            // Каждый берег — от стыка наружу: крайнее облако заходит за
+            // середину на seam ± разброс. Раскладка общим рядом с делением по
+            // середине облака (первая проба) давала нахлёст в полэкрана — на
+            // раскрытии сад показывался только через треть секунды.
+            [L, R].forEach(st => {
+                const sd = st.side;
+                let edge = half - sd * (B.seam + (r() - 0.5) * 30), first = true;
+                while (sd < 0 ? edge > -40 : edge < W + 40) {
+                    const it = { x: 0, y: y + (r() - 0.5) * 30, s: B.s0 + r() * (B.s1 - B.s0), shape: Math.floor(r() * S.length) };
+                    const e = S[it.shape].ext;
+                    // Край формы (ext) — в edge, дальше шаг наружу.
+                    it.x = sd < 0 ? edge - e.r * it.s : edge - e.l * it.s;
+                    st.clouds.push(it);
+                    const w = (e.r - e.l) * it.s;
+                    edge += sd * w * (first ? 0.55 : 0.62 + r() * 0.12);
+                    first = false;
+                }
+            });
         }
-        // Добор: три прохода, в каждом — облачко на каждую клетку 12×12 со щелью.
-        const K = 0.5, cv = document.createElement('canvas');
-        cv.width = W * K; cv.height = H * K;
+        back.forEach(st => { st.ry = st.clouds.reduce((a, it) => a + it.y, 0) / Math.max(1, st.clouds.length); });
+        yield;
+        // Добор: на закрытом занавесе не должно быть ни одной щели
+        // (traps, п. 166). Облачко — в полосу ближайшего ряда своей стороны.
+        // Проверка в полном разрешении: в половинном щель в точку-две
+        // пропадала, а на экране светилась.
+        const cv = document.createElement('canvas');
+        cv.width = W; cv.height = H;
         const g = cv.getContext('2d', { willReadFrequently: true });
-        for (let pass = 0; pass < 3; pass++) {
-            g.setTransform(1, 0, 0, 1, 0, 0);
-            g.clearRect(0, 0, cv.width, cv.height);
-            g.setTransform(K, 0, 0, K, 0, 0);
-            out.forEach(it => this.put(g, it));
-            const d = g.getImageData(0, 0, cv.width, cv.height).data, cell = {};
-            for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) {
-                if (d[(y * cv.width + x) * 4 + 3] >= 250) continue;
-                const key = Math.floor(x / K / 12) + ',' + Math.floor(y / K / 12);
+        for (let pass = 0; pass < 4; pass++) {
+            g.clearRect(0, 0, W, H);
+            back.forEach(st => st.clouds.forEach(it => this.put(g, it)));
+            yield;
+            const d = g.getImageData(0, 0, W, H).data, cell = {};
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+                if (d[(y * W + x) * 4 + 3] >= 250) continue;
+                const key = Math.floor(x / 14) + ',' + Math.floor(y / 14);
                 const c = cell[key] || (cell[key] = { n: 0, sx: 0, sy: 0 });
-                c.n++; c.sx += x / K; c.sy += y / K;
+                c.n++; c.sx += x; c.sy += y;
             }
-            const holes = Object.values(cell).filter(c => c.n >= 2);
+            const holes = Object.values(cell);
             if (!holes.length) break;
-            // Дыра закрывается телом облачка, а не дном: дно ставится ниже.
-            holes.forEach(c => out.push(cloud(c.sx / c.n, c.sy / c.n + 30, 0.66 + r() * 0.2)));
+            holes.forEach(c => {
+                const x = c.sx / c.n, y = c.sy / c.n + 34;
+                let best = null;
+                back.forEach(st => { if ((x < half) === (st.side < 0) && (!best || Math.abs(st.ry - y) < Math.abs(best.ry - y))) best = st; });
+                best.clouds.push({ x, y, s: 0.8 + r() * 0.25, shape: Math.floor(r() * S.length) });
+            });
             yield;
         }
         cv.width = cv.height = 0;
-        // Группы нажатий — вперемешку по экрану.
-        out.forEach(it => { it.group = Math.floor(r() * 3); it.drifts = r() < this.DRIFT_SHARE; });
-        // В покое (veilStill) облака кладутся сверху вниз: нижний ряд поверх.
-        out.sort((a, b) => a.y - b.y);
-        const byOrder = out.slice().sort((a, b) => a.order - b.order);
-        byOrder.forEach((it, n) => { it.rank = n / byOrder.length; });
-        this._vc = out;
+        // Ближний слой: крупные облака по высоте экрана, ближе к стыку.
+        const front = [];
+        [-1, 1].forEach(side => {
+            for (let i = 0; i < B.front; i++) {
+                // Правые — на полшага ниже левых: плоские донья крупных облаков
+                // на одной высоте слева и справа тянулись линией через весь экран.
+                const st = strip(side, true), y = 110 + (i + (side > 0 ? 0.5 : 0)) * (H - 110) / B.front + (r() - 0.5) * 50;
+                const x = side < 0 ? 60 + r() * 90 : W - 60 - r() * 90;
+                st.clouds.push({ x, y, s: B.fs * (0.9 + r() * 0.2), shape: (i + (side > 0 ? 1 : 0)) % this.BIG_SHAPES, big: true });
+                st.ry = y;
+                front.push(st);
+            }
+        });
+        // Глубина: дальние ряды сверху вниз (нижний поверх), на стыке
+        // через ряд то левая, то правая полоса поверх — «молния»; ближние
+        // поверх всех.
+        back.sort((a, b) => a.row - b.row || ((a.side < 0) === (a.row % 2 === 0) ? -1 : 1));
+        front.sort((a, b) => a.ry - b.ry);
+        const all = back.concat(front);
+        all.forEach(st => {
+            let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+            st.clouds.forEach(it => {
+                const e = this.spriteOf(it).ext;
+                x0 = Math.min(x0, it.x + e.l * it.s); x1 = Math.max(x1, it.x + e.r * it.s);
+                y0 = Math.min(y0, it.y + e.t * it.s); y1 = Math.max(y1, it.y + e.b * it.s);
+            });
+            // Запас за краем формы: ext считан по заметной плотности, а
+            // слабая дымка за ним, обрезанная прямой, проступала линией.
+            const pad = st.front ? 22 : 7;
+            // За краем экрана облако не видно никогда: туда полоса только уходит.
+            if (st.side < 0) x0 = Math.max(x0 - pad, -6); else x0 -= pad;
+            if (st.side > 0) x1 = Math.min(x1 + pad, W + 6); else x1 += pad;
+            st.x0 = x0; st.x1 = x1; st.y0 = y0 - pad; st.y1 = y1 + pad * 1.4;
+            // Ход до полной скрытости за своим краем.
+            st.travel = st.side < 0 ? -(st.x1 + 6) : (W - st.x0) + 6;
+            // Середина экрана по высоте смыкается первой и расходится первой.
+            st.mid = Math.min(1, Math.abs((st.y0 + st.y1) / 2 - H / 2) / (H / 2));
+        });
+        this._vs = all;
     },
-    // Атлас и раскладка считаются в простое, следом за рамкой (окно зовёт
+
+    // Полоса в свой холст: облака, у дальних — сиреневая дымка поверх, у
+    // ближних — мягкая тень на дальние (печётся один раз, тут фильтр можно).
+    bakeStrip(st, px) {
+        if (st.cv && st.px === px) return;
+        const k = PALETTE.garden, w = st.x1 - st.x0, h = st.y1 - st.y0;
+        const cv = st.cv || document.createElement('canvas');
+        cv.width = Math.ceil(w * px); cv.height = Math.ceil(h * px);
+        const g = cv.getContext('2d');
+        g.setTransform(px, 0, 0, px, -st.x0 * px, -st.y0 * px);
+        if (st.front) {
+            // Тень не подчиняется матрице — её размер в точках холста.
+            // Мягкая и почти без сдвига: со сдвигом вниз плоские донья крупных
+            // облаков ложились на дальние тёмными полосами поперёк экрана.
+            g.shadowColor = gdA(gdMix(k.cloud.shade, k.dusk.zenith, 0.6), 0.3);
+            g.shadowBlur = 22 * px; g.shadowOffsetX = 3 * px; g.shadowOffsetY = 5 * px;
+        }
+        st.clouds.forEach(it => this.put(g, it));
+        g.shadowColor = 'transparent';
+        if (!st.front) {
+            g.globalCompositeOperation = 'source-atop';
+            g.fillStyle = gdA(gdMix(k.cloud.shade, k.dusk.zenith, 0.35), 0.13);
+            g.fillRect(st.x0, st.y0, w, h);
+            g.globalCompositeOperation = 'source-over';
+        }
+        st.cv = cv; st.px = px;
+        Object.assign(cv.style, { position: 'absolute', left: '0', top: '0', width: w + 'px', height: h + 'px',
+            background: 'none', zIndex: 'auto', pointerEvents: 'none', willChange: 'transform', display: 'none' });
+    },
+
+    // Атлас, раскладка и полосы — в простое, следом за рамкой (окно зовёт
     // prepareGen после drawGen): на входе в игру их уже не ждут.
-    *prepareGen() { yield* this.bakeSprites(this.SPRITE_PX); yield; yield* this.veilGen(); yield; },
+    *prepareGen(scale) {
+        yield* this.bakeSprites(this.SPRITE_PX);
+        yield;
+        yield* this.bakeBig();
+        yield* this.veilGen();
+        yield;
+        const px = Math.min(this.VEIL_PX, scale || 1);
+        for (const st of this._vs) {
+            this.bakeStrip(st, px);
+            yield;
+        }
+    },
+    veilStrips() {
+        if (!this._vs || this._vs.some(st => !st.cv)) for (const _ of this.prepareGen(this._scaleGuess())) { /* до конца */ }
+        return this._vs;
+    },
+    _scaleGuess() {
+        const st = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stage-scale')) || 1;
+        return Math.min(2, (window.devicePixelRatio || 1) * st);
+    },
+
+    // Слой полос внутри покрова: под его холстами (они пустые).
+    veilMount() {
+        const all = this.veilStrips();
+        if (!this._vbox) {
+            const box = document.createElement('div');
+            Object.assign(box.style, { position: 'absolute', left: '0', top: '0', width: STAGE_W + 'px', height: STAGE_H + 'px',
+                overflow: 'hidden', pointerEvents: 'none' });
+            all.forEach(st => box.appendChild(st.cv));
+            this._vbox = box;
+        }
+        const host = typeof MgVeil !== 'undefined' ? MgVeil.el : null;
+        if (host && this._vbox.parentNode !== host) host.insertBefore(this._vbox, host.firstChild);
+        this._vbox.style.display = '';
+    },
 
     // ---------- ХОДЫ ----------
-    durOf(it) {
-        return it.st === 'in' ? (it.drifts ? this.DRIFT_IN : this.POP_IN) : (it.drifts ? this.DRIFT_OUT : this.POP_OUT);
+    targetOf(mode) {
+        if (mode === 'burst') return Math.min(2, Math.max(1, typeof MgVeil !== 'undefined' ? MgVeil.knocks : 1)) / 3;
+        return mode === 'cover' || mode === 'close' || mode === 'finish' ? 1 : 0;
     },
-    land(it, now, delay) {
-        const p = this.cloudAt(it, now);
-        const far = it.drifts ? 260 : 28;
-        it.from = p ? { x: p.x, y: p.y, o: p.o } : { x: it.x + it.nx * far, y: it.y, o: 0 };
-        it.st = 'in';
-        it.t0 = now + delay + (it.drifts ? 0 : this.DRIFT_IN - this.POP_IN);
+    // Задержка волны, доля хода: середина раньше краёв, ближний слой
+    // смыкается последним (накатывает на дальний) и расходится первым.
+    delayOf(st, closing) {
+        if (st.front) return closing ? 0.18 + 0.1 * st.wave : 0.04 * st.wave;
+        return closing ? 0.03 + 0.18 * st.mid + 0.07 * st.wave : 0.05 + 0.18 * st.mid + 0.08 * st.wave;
     },
-    blow(it, now, delay) {
-        const p = this.cloudAt(it, now) || { x: it.x, y: it.y, o: 1 };
-        const far = it.drifts ? 280 : 30;
-        it.from = { x: p.x, y: p.y, o: p.o };
-        it.to = { x: p.x + it.nx * far, y: p.y - (it.drifts ? 12 : 3), o: 0 };
-        it.st = 'out'; it.t0 = now + delay;
+    // Сходятся — быстро из-за края и мягко садятся. Расходятся — плавно
+    // трогаются и разгоняются: берега заходят друг на друга, и при вялом
+    // начале (первая проба, «медленный синус») просвет появлялся только
+    // через полхода — секунда занавеса без движения.
+    eAt(st, now) {
+        const q = (now - st.t0) / st.dur;
+        if (q <= 0) return st.from;
+        if (q >= 1) return st.to;
+        const k = st.to > st.from ? 1 - Math.pow(1 - q, 3) : 0.5 - 0.5 * Math.cos(q * Math.PI);
+        return st.from + (st.to - st.from) * k;
     },
-    // Где облако сейчас (null — его нет на экране): дно, прозрачность.
-    // Состояние переводится здесь же, по часам.
-    cloudAt(it, now) {
-        if (it.st === 'off') return null;
-        if (it.st === 'on') return { x: it.x, y: it.y, o: 1 };
-        const e = (now - it.t0) / this.durOf(it), F = it.from;
-        if (it.st === 'in') {
-            if (e < 0) return null;
-            if (e >= 1) { it.st = 'on'; return { x: it.x, y: it.y, o: 1 }; }
-            const q = 1 - Math.pow(1 - e, 3);
-            return { x: F.x + (it.x - F.x) * q, y: F.y + (it.y - F.y) * q, o: F.o + (1 - F.o) * Math.min(1, e * (it.drifts ? 3 : 1.6)) };
-        }
-        if (e < 0) return { x: F.x, y: F.y, o: F.o };
-        if (e >= 1) { it.st = 'off'; return null; }
-        const q = e * e, T = it.to;
-        return { x: F.x + (T.x - F.x) * q, y: F.y + (T.y - F.y) * q, o: F.o * (1 - Math.pow(e, it.drifts ? 2 : 1)) };
-    },
-    // Наплывают с боков (rank растёт к середине), уплывают от середины.
-    sweep(now, ms, fn, pick) {
-        const span = Math.max(0, ms - (fn === 'land' ? this.DRIFT_IN : this.DRIFT_OUT));
-        this.veilClouds().forEach(it => {
-            if (pick(it)) this[fn](it, now, (fn === 'land' ? it.rank : 1 - it.rank) * span);
-        });
-    },
-
     veilStart(ctx, mode) {
-        const now = performance.now(), ms = this.VEIL_MS[mode] || 800;
-        const here = (it) => it.st === 'in' || it.st === 'on';
-        if (mode === 'cover' || mode === 'close' || mode === 'finish') this.sweep(now, ms, 'land', it => !here(it));
-        else if (mode === 'burst') {
-            const g = (typeof MgVeil !== 'undefined' ? MgVeil.knocks : 1) - 1;
-            this.sweep(now, ms, 'land', it => !here(it) && it.group === g % 3);
-        } else this.sweep(now, ms, 'blow', here);
-        this.render(ctx, now);
+        const now = performance.now(), ms = this.VEIL_MS[mode] || 800, to = this.targetOf(mode);
+        this.veilStrips().forEach(st => {
+            const cur = this.eAt(st, now);
+            st.from = cur; st.to = to;
+            st.t0 = now + this.delayOf(st, to > cur) * ms;
+            st.dur = ms * (1 - this.LAG);
+        });
+        this.veilMount();
+        this.place(now);
     },
-    veil(ctx) { this.render(ctx, performance.now()); },
+    // Где полоса: сдвиг от закрытого места на (1 − e) хода, с лёгким
+    // косым подплывом (dy) — облака идут не по линейке.
+    posOf(st, e) { return { x: st.x0 + (1 - e) * st.travel, y: st.y0 + (1 - e) * st.dy }; },
+    place(now) {
+        for (const st of this._vs) {
+            const e = this.eAt(st, now), cv = st.cv;
+            if (e <= 0.0005) { if (cv.style.display !== 'none') cv.style.display = 'none'; continue; }
+            if (cv.style.display === 'none') cv.style.display = '';
+            const p = this.posOf(st, e), tr = `translate3d(${p.x.toFixed(2)}px,${p.y.toFixed(2)}px,0)`;
+            if (st._tr !== tr) { cv.style.transform = tr; st._tr = tr; }
+        }
+    },
+    veil() { this.place(performance.now()); },
     veilPending() {
-        return this.veilClouds().some(it => it.st === 'in' || it.st === 'out');
+        const now = performance.now();
+        return (this._vs || []).some(st => now < st.t0 + st.dur);
     },
-    veilStill(ctx) {
-        // Покров стоит, пока сад собирается: все облака на местах, куча
-        // собрана заново (без выкусов от уплывших), и холст покрова — в
-        // полном разрешении, прямо облаками, рядами сверху вниз.
-        this.veilClouds().forEach(it => { if (it.st !== 'off') it.st = 'on'; });
-        this.rebuildPile();
-        this.clearCtx(ctx);
-        this.veilClouds().forEach(it => { if (it.st === 'on') this.put(ctx, it); });
+    // Покров стоит, пока сад собирается: полосы на местах. Полное
+    // разрешение не нужно — полосы и так испечены в своём.
+    veilStill() {
+        (this._vs || []).forEach(st => { st.from = st.to; st.t0 = 0; });
+        this.place(performance.now());
     },
     veilWarm(ctx) {
-        // Атлас и куча один раз через видеокарту — за кадром.
-        this.sprites();
-        ctx.drawImage(this._atlas, -500, -500, 4, 4);
-        ctx.drawImage(this.pileCtx().canvas, -500, -500, 4, 4);
+        // Полосы один раз через видеокарту — за кадром.
+        this.veilStrips().forEach(st => ctx.drawImage(st.cv, -500, -500, 4, 4));
     },
     veilHide() {
-        (this._vc || []).forEach(it => { it.st = 'off'; it.pile = false; });
-        if (this._pile) this._pile.clearRect(0, 0, STAGE_W, STAGE_H);
+        (this._vs || []).forEach(st => { st.e = st.from = st.to = 0; st.t0 = 0; st._tr = null; if (st.cv) st.cv.style.display = 'none'; });
+        if (this._vbox) this._vbox.style.display = 'none';
     },
 
-    // ---------- КУЧА ----------
-    // Холст 390×844 в единичном разрешении — как покров на ходу.
-    pileCtx() {
-        if (!this._pile) {
-            const cv = document.createElement('canvas');
-            cv.width = STAGE_W; cv.height = STAGE_H;
-            this._pile = cv.getContext('2d');
-        }
-        return this._pile;
-    },
-    rebuildPile() {
-        const g = this.pileCtx();
-        g.clearRect(0, 0, STAGE_W, STAGE_H);
-        this.veilClouds().forEach(it => { it.pile = it.st === 'on'; if (it.pile) this.put(g, it); });
+    // ---------- ДЛЯ ПРОБ ----------
+    // Кадр занавеса на обычный холст (съёмка, tools/shot-garden.js).
+    render(g, now) {
+        this.clearCtx(g);
+        this.veilStrips().forEach(st => {
+            const e = this.eAt(st, now);
+            if (e <= 0.0005) return;
+            const p = this.posOf(st, e);
+            g.drawImage(st.cv, p.x, p.y, st.x1 - st.x0, st.y1 - st.y0);
+        });
     },
     clearCtx(ctx) {
         ctx.save();
@@ -268,47 +393,18 @@ Object.assign(GardenClouds, {
         ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
         ctx.restore();
     },
-
-    // ---------- КАДР ----------
-    render(ctx, now) {
-        this.sprites();
-        const g = this.pileCtx(), moving = [];
-        for (const it of this.veilClouds()) {
-            const p = this.cloudAt(it, now);
-            if (it.st === 'on') {
-                if (!it.pile) { this.put(g, it); it.pile = true; }
-                continue;
-            }
-            // Начало уплывать — вырезать из кучи. Вместе с ним уходят и края
-            // соседей: просвет растёт от середины — так и задумано.
-            if (it.pile && (it.st !== 'out' || now >= it.t0)) {
-                g.globalCompositeOperation = 'destination-out';
-                this.put(g, it);
-                g.globalCompositeOperation = 'source-over';
-                it.pile = false;
-            }
-            if (p && !it.pile) moving.push([it, p]);
-        }
-        this.clearCtx(ctx);
-        ctx.drawImage(g.canvas, 0, 0, STAGE_W, STAGE_H);
-        for (const [it, p] of moving) {
-            ctx.globalAlpha = Math.max(0, Math.min(1, p.o));
-            this.put(ctx, { x: p.x, y: p.y, s: it.s, shape: it.shape });
-        }
-        ctx.globalAlpha = 1;
-    },
-
-    // Для проб: сколько точек экрана не закрыто, когда встали все облака.
+    // Сколько точек экрана не закрыто дальним слоем на закрытом занавесе
+    // и сколько памяти держат полосы.
     veilHoles() {
-        this.sprites();
-        const cv = document.createElement('canvas');
+        const all = this.veilStrips(), cv = document.createElement('canvas');
         cv.width = STAGE_W; cv.height = STAGE_H;
         const g = cv.getContext('2d');
-        this.veilClouds().forEach(it => this.put(g, it));
+        all.forEach(st => { if (!st.front) g.drawImage(st.cv, st.x0, st.y0, st.x1 - st.x0, st.y1 - st.y0); });
         const d = g.getImageData(0, 0, STAGE_W, STAGE_H).data;
         let n = 0;
         for (let i = 3; i < d.length; i += 4) if (d[i] < 250) n++;
-        return { holes: n, clouds: this.veilClouds().length };
+        const mb = all.reduce((a, st) => a + st.cv.width * st.cv.height * 4, 0) / 1048576;
+        return { holes: n, strips: all.length, clouds: all.reduce((a, st) => a + st.clouds.length, 0), mb: +mb.toFixed(2) };
     }
 });
 

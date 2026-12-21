@@ -40,7 +40,14 @@ const harness = require('./harness');
   const say = console.log;
   const check = (ok, text) => { say((ok ? '  ✓ ' : '  ✗ ') + text); if (!ok) bad++; };
   const tapMid = async (sel) => {
-    const b = await page.locator(sel).boundingBox();
+    // Полка перерисовывается раз в секунду (render → renderTools, innerHTML):
+    // узел, найденный за миг до замены, отдаёт пустую рамку, и тест падал
+    // «нет узла» через раз под нагрузкой. Повтор — по новому узлу.
+    let b = null;
+    for (let k = 0; k < 4 && !b; k++) {
+      b = await page.locator(sel).boundingBox({ timeout: 3000 }).catch(() => null);
+      if (!b) await page.waitForTimeout(120);
+    }
     if (!b) { check(false, 'нет узла ' + sel); return false; }
     await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
     await page.waitForTimeout(350);

@@ -142,6 +142,11 @@ const SlothMinigame = {
             if (!ok || !this.screenElement.classList.contains('active')) return;
             GardenBackdrop.mount(host);
             GardenBackdrop.place(this.camX);
+            // Первая отрисовка вставленных холстов фона (загрузка в
+            // видеокарту) — ещё под закрытым покровом: иначе она падала на
+            // первый кадр раскрытия, и облака дёргались в самом начале
+            // (замер: кадр 250 мс, под 4× замедлением — секунда).
+            return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
         });
     },
 

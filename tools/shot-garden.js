@@ -62,14 +62,15 @@ const harness = require('./harness');
   if (process.env.VEIL) {
     // Облака: кадры хода по часам. Покров в автотестах выключен — здесь
     // его ходы зовутся руками на холсте во весь экран.
-    for (const [mode, ts] of [['cover', [150, 400, 650, 950]], ['reveal', [200, 450, 700, 1000]]]) {
+    // Занавес смыкается к ~500 мс, раскрывается к ~600 (garden-clouds-veil.js).
+    for (const [mode, ts] of [['cover', [150, 300, 450, 850]], ['reveal', [150, 300, 480, 1000]]]) {
       for (const t of ts) {
         await page.evaluate(({ mode, t }) => {
           let cv = document.getElementById('probe-veil');
           if (!cv) {
             cv = document.createElement('canvas'); cv.id = 'probe-veil';
             cv.width = 390; cv.height = 844;
-            Object.assign(cv.style, { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', zIndex: 9999999, background: 'none', pointerEvents: 'none', visibility: 'visible' });
+            Object.assign(cv.style, { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', zIndex: 9999999, background: 'none', pointerEvents: 'none', visibility: 'visible', display: 'block' });
             document.getElementById('game-container').appendChild(cv);
           }
           const g = cv.getContext('2d');
