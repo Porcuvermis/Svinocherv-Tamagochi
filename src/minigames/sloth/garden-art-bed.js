@@ -116,6 +116,12 @@ Object.assign(GARDEN_ART, {
             for (let j = 0; j < Math.min(6, w.ripped); j++) out.push(this.weedDivot(spots[5 - j].x, spots[5 - j].y + 0.5));
         }
 
+        // Корнеплод сидит в земле и торчит из неё (garden-harvest.js) — под
+        // ботвой, поэтому раньше растения.
+        if (o.plant && (state === 'ripening' || state === 'ripe') && o.fruitKey && this.ROOT_FRUIT && this.ROOT_FRUIT[o.fruitKey]) {
+            out.push(this.rootFruit(o.fruitKey, o.seed || 1, state, o.uid == null ? 0 : o.uid));
+        }
+
         if (o.plant && (state === 'growing' || state === 'weedy' || state === 'ripening' || state === 'ripe')) {
             // Своя группа — чтобы растение могло подпрыгнуть (удобрение,
             // garden-dung.js), не трогая разметку внутри.
@@ -405,12 +411,8 @@ Object.assign(GARDEN_ART, {
                         <g transform="scale(1.5)">${this.hand()}</g>
                     </g>`;
         }
-        if (action === 'harvest') {
-            // Рука тянет плод вверх: чем сильнее рывок, тем выше она ушла.
-            return `<g transform="translate(0 ${(y - 64 + sw * 30).toFixed(1)})">
-                        <g transform="scale(1.5)">${this.hand()}</g>
-                    </g>`;
-        }
+        // Сбор — кулак на стебле, тянет за пальцем (garden-harvest.js).
+        if (action === 'harvest') return this.harvestTool(w || {});
         // Прикапывание — перчатка переносит комья из кучи в яму
         // (garden-sow.js).
         if (action === 'sow' && w) return this.sowTool(w);

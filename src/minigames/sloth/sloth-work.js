@@ -165,6 +165,7 @@ Object.assign(SlothMinigame, {
         }
         this.stroke = null;
         if (this.work && this.work.action === 'water') this.pourHold(false);
+        if (this.work && this.work.action === 'harvest') this.harvestRelease(this.work);
     },
 
     // Какая грядка под пальцем. `tall` — зона на всю высоту НАД грядкой: в
@@ -348,8 +349,15 @@ Object.assign(SlothMinigame, {
         // Рывок (сбор) — единственное движение без возврата: плод срывают в
         // одну сторону, и ждать, пока рука вернётся, незачем.
         if (w.cfg.dir) {
-            if (dir !== w.cfg.dir) { st.run = 0; st.dir = dir; this.showSwing(0); return; }
+            if (dir !== w.cfg.dir) {
+                st.run = 0; st.dir = dir;
+                if (w.action === 'harvest') this.harvestMove(w, 0);
+                this.showSwing(0); return;
+            }
             st.run += Math.abs(d);
+            // Сбор: растение тянется за кулаком на долю пройденного
+            // (sloth-harvest.js).
+            if (w.action === 'harvest') this.harvestMove(w, Math.min(1, st.run / w.cfg.min));
             this.showSwing(Math.min(1, st.run / w.cfg.min) * dir);
             if (st.run >= w.cfg.min) { st.run = 0; this.countStroke(); }
             return;
@@ -592,6 +600,8 @@ Object.assign(SlothMinigame, {
         const w = this.work;
         this.work = null;
         this.stroke = null;
+        // Сбор: рывок — растение с корнями в кулаке (sloth-harvest.js).
+        if (w.action === 'harvest') this.harvestSnap(w);
         // Лопата не пропадает, а выдёргивается из земли и тает; из ямы —
         // последний клуб земли. Обрыв на полудвижении читался «отняли».
         if (w.action === 'dig') {
@@ -697,7 +707,6 @@ Object.assign(SlothMinigame, {
             this.locked = false;
             GameState.save();
             this.render();
-            if (res.grown) this.flyToPantry(i);
             // Что нашлось в земле — показывается ПРЕДМЕТОМ над грядкой.
             // Число в кошельке игрок не связывает с ямкой, которую только что
             // выкопал, а связь «копнул — нашёл» и есть весь смысл находок.
@@ -786,9 +795,6 @@ Object.assign(SlothMinigame, {
         setTimeout(() => node.remove(), 1100);
     },
 
-    // Собранный плод улетает вниз — туда, где кладовая. Связь «сад кормит
-    // кухню» показывается движением, а не объяснением.
-    flyToPantry(i) { this.bump(i, 'gd-harvest'); },
 });
 
 // Запуск — здесь, а не в sloth.js: этот файл подключается последним, и к

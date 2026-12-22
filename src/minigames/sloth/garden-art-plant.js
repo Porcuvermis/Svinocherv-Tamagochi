@@ -270,7 +270,10 @@ Object.assign(GARDEN_ART, {
         // fruitKey === null — плода у вида нет (трава). Проверка обязательна:
         // по неизвестному ключу кухня отдаёт запасной рисунок, и на грядке
         // вырастал пищеблок.
-        if ((state === 'ripening' || state === 'ripe') && fruitKey && typeof KITCHEN_ART !== 'undefined') {
+        // Корнеплод (морковь, картошка) на стебле не висит: он в земле
+        // (garden-harvest.js, ROOT_FRUIT), на макушке ботвы он читался шуткой.
+        const root = this.ROOT_FRUIT && this.ROOT_FRUIT[fruitKey];
+        if ((state === 'ripening' || state === 'ripe') && fruitKey && !root && typeof KITCHEN_ART !== 'undefined') {
             const scale = state === 'ripe' ? 0.46 : 0.3;
             out.push(`<g transform="translate(${geo.tipX.toFixed(1)} ${(geo.tipY + 12).toFixed(1)}) scale(${scale})">
                         ${KITCHEN_ART.ingredient(fruitKey, seed)}
