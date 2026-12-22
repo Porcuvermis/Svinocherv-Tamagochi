@@ -234,7 +234,8 @@ function buildWormSVGGroup(model, instanceId, headFlip) {
                 eyeY: (model.eyes && model.eyes.left && model.eyes.left.offsetY) || 0,
                 eyeX: (model.eyes && model.eyes.left && model.eyes.left.offsetX) || 0,
                 eyeR: 8 * ((model.eyes && model.eyes.left && model.eyes.left.stretchX) || 1)
-                        * ((model.eyes && model.eyes.left && model.eyes.left.scale) || 1) },
+                        * ((model.eyes && model.eyes.left && model.eyes.left.scale) || 1),
+                snoutY: headBuilt.snoutY },
         // ---------- ХВОСТ ОДЕВАЕТСЯ ЗА КОНЧИК ----------
         // Гнездо на хвосте — это именно КОНЧИК: туда надевается носок,
         // чулок, бантик — то, во что кончик суют целиком. Раньше вещь сидела
@@ -247,8 +248,12 @@ function buildWormSVGGroup(model, instanceId, headFlip) {
         tail: (() => {
             const L = tailBuilt.length, R = tailBuilt.baseRadius;
             const tipR = R * 0.72;         // полутолщина хвоста у гнезда
+            const cx = -L * 0.60;
             return { rx: tipR, ry: tipR,   // для твёрдых вещей — бант, подвеска
-                     long: L * 0.36, longRy: tipR * 0.95, cx: -L * 0.60 };
+                     long: L * 0.36, longRy: tipR * 0.95, cx,
+                     // Настоящий силуэт хвоста — для носка, который
+                     // надевается на него целиком (см. wormTailShape).
+                     shape: wormTailShape(L, R, tailBuilt.tipRadius, cx) };
         })()
     };
     const skinByPart = { head: model.head.fill, tail: model.tail.fill };
@@ -428,6 +433,12 @@ function buildWormSVGGroup(model, instanceId, headFlip) {
                     collectSwings(g, place.part);
                     wearOnBody.push({
                         node: g, hostNode, mirror, mirrored: null, part: place.part,
+                        // Вещь, у которой +Y — всегда низ экрана (стопа
+                        // носка, загиб лисьего хвоста): см. «+Y ВЕЩИ —
+                        // ВСЕГДА ВНИЗ» в worm-wear-live.
+                        footNode: (WormCosmetics.ITEMS[itemId] || {}).downY
+                            ? g.querySelector('.worm-cos') : null,
+                        footFlip: false,
                         clipWrap, clipPath, clipRef: `url(#${clipId})`, clipShown: null, clipOn: false,
                         idx: place.part === 'tail' ? tailIdx : (seg ? seg.idx : null),
                         baseX: place.x * hostR + along,
@@ -471,6 +482,60 @@ function buildWormSVGGroup(model, instanceId, headFlip) {
                 headBuilt.wear = headBuilt.wear || [];
                 const seat = place.seat || 'axis';
 
+                // ---------- ВЕЩЬ НА САМОЙ КОЖЕ (ЛИСЬЯ ШЁРСТКА) ----------
+                // Перекрашивает голову, а не надевается на неё: слой между
+                // челюстью и ртом (headBuilt.skinWear), обрезанный по ЖИВОМУ
+                // черепу. Обрезка — маской, а не клипом: клип режет по оси
+                // контура, и мех закрывал внутреннюю половину обводки — голова
+                // становилась вдвое тоньше в контуре. Маска — силуэт черепа
+                // минус полоса обводки. Едет вместе с лицом (посадка face),
+                // поэтому рисунок на морде (переносица, щёки) не отстаёт от
+                // глаз; края при этом всегда по силуэту.
+                if ((WormCosmetics.ITEMS[itemId] || {}).skin && headBuilt.skinWear && headBuilt.skull) {
+                    if (!headBuilt.skinMaskShape) {
+                        const maskId = `worm-skin-mask-${instanceId}`;
+                        const mask = svgEl('mask', { id: maskId, maskUnits: 'userSpaceOnUse',
+                                                     x: -1000, y: -1000, width: 2000, height: 2000 });
+                        const ms = svgEl('path', { d: headBuilt.skull.getAttribute('d'), fill: 'white', stroke: 'black',
+                                                   'stroke-width': headBuilt.skull.getAttribute('stroke-width') || 2,
+                                                   'stroke-linejoin': 'round' });
+                        mask.appendChild(ms);
+                        defs.appendChild(mask);
+                        headBuilt.skinMaskShape = ms;
+                        headBuilt.skinWear.setAttribute('mask', `url(#${maskId})`);
+                    }
+                    // ---------- ГАБАРИТ ГОЛОВЫ НЕ РАСТЁТ ----------
+                    // Маску (и клип) getBBox/getBoundingClientRect не видят:
+                    // рисунок шире головы раздул бы габарит червя — по нему
+                    // ходьба держит край, кухня ставит кастрюлю, похоть меряет
+                    // тело. Поэтому заливки берут форму САМОГО черепа:
+                    // [data-skull] получает живой путь черепа и стоит на
+                    // месте, [data-static] тоже не едет с лицом, а граница
+                    // узора — путь внутри clipPath с [data-face-follow],
+                    // которому посадка лица пишется тем же transform.
+                    const skullD0 = headBuilt.skull.getAttribute('d');
+                    const still = svgEl('g');
+                    headBuilt.skinSkull = headBuilt.skinSkull || [];
+                    g.querySelectorAll('[data-skull], [data-static]').forEach(el => {
+                        if (el.hasAttribute('data-skull')) { el.setAttribute('d', skullD0); headBuilt.skinSkull.push(el); }
+                        still.appendChild(el);
+                    });
+                    headBuilt.skinWear.appendChild(still);
+                    headBuilt.skinWear.appendChild(g);
+                    headBuilt.wear.push({
+                        node: g, fit: 'face', x: place.x * hostR,
+                        follow: [...g.querySelectorAll('[data-face-follow]')],
+                        eyeAzDeg: (() => {
+                            const surf = headBuilt.rx * WormSilhouette.face.eyeSurfaceK;
+                            const off = Math.max(-1, Math.min(1, (fit.eyeX || 0) / (surf || 1)));
+                            return Math.asin(off) * 180 / Math.PI;
+                        })(),
+                        eyeHalfW: (fit.eyeR || 0) / headBuilt.rx,
+                        eyeSpread: (fit.eyeX || 0) / headBuilt.rx
+                    });
+                    return;
+                }
+
                 // ---------- ПАРНАЯ ЧЕРТА: КАЖДЫЙ КУСОК НА СВОЮ ----------
                 // Очки садились ОДНИМ узлом на оба глаза: середина между
                 // ними плюс общее сужение. Середина совпадала точно, а
@@ -511,6 +576,25 @@ function buildWormSVGGroup(model, instanceId, headFlip) {
                             const e = headBuilt.ears && headBuilt.ears[sd];
                             return e ? { node: e.group, side: e.mirror || 1, ref: e } : null;
                         });
+                    // ---------- НА ПЯТАЧОК — СВОЯ ПОСАДКА ----------
+                    // Пятачок выступает вперёд и при повороте уезжает в
+                    // сторону дальше рта (замер: на 9.5 единиц при
+                    // обычной позе). Нос, посаженный на рот, сползал с
+                    // пятачка вбок. Куски с data-snout повторяют transform
+                    // самого пятачка и рисуются в ЕГО координатах (диск
+                    // ±face.snoutRx × ±face.snoutRy); остальное (усы-вибриссы)
+                    // остаётся на рте.
+                    if (seat === 'mouth' && headBuilt.snoutGroup) {
+                        const pieces = g.querySelectorAll('[data-snout]');
+                        if (pieces.length) {
+                            const sn = svgEl('g', { 'data-cosmetic': slotKey, 'data-snout-seat': '1' });
+                            pieces.forEach(el => sn.appendChild(el));
+                            const swrap = svgEl('g');
+                            swrap.appendChild(sn);
+                            host.appendChild(swrap);
+                            headBuilt.wear.push({ node: swrap, mirror: headBuilt.snoutGroup, mirrored: null });
+                        }
+                    }
                     hosts.filter(Boolean).forEach((h, k) => {
                         const art = k === 0 ? g : g.cloneNode(true);
                         // Сторона зеркалится ЗДЕСЬ, а не в предмете: вещь
@@ -529,6 +613,18 @@ function buildWormSVGGroup(model, instanceId, headFlip) {
                         // по экрану, а не вниз по уху.
                         collectSwings(node, 'head',
                                       { flip: h.side < 0 ? -1 : 1, ear: h.ref || null });
+                        // ---------- НАКЛАДКА — ВНУТРИ САМОГО УХА ----------
+                        // Серьга висит поверх всего, и это верно: она мала и
+                        // сидит на краю. Накладка (лисье ухо) закрывает ухо
+                        // ЦЕЛИКОМ, вместе с корнем, а корень у дальнего уха
+                        // спрятан за черепом. Поверх головы корень вылезал на
+                        // лоб — ухо читалось наклейкой. Внутри узла уха
+                        // накладка уходит за голову и выходит вперёд ровно
+                        // тогда же, когда само ухо (applyHeadEarDepth).
+                        if ((WormCosmetics.ITEMS[itemId] || {}).inEar && h.ref && h.ref.group) {
+                            h.ref.group.appendChild(node);
+                            return;
+                        }
                         const wrap = svgEl('g');
                         wrap.appendChild(node);
                         host.appendChild(wrap);

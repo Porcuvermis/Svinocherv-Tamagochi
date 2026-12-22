@@ -16,9 +16,17 @@ Object.assign(PrideMinigame, {
         // голода за это время вполне переходится. Решать «платят ли» надо на
         // момент старта, а не на момент входа в грех.
         this.params = Backend.prideRun();
+        // Покупки в гримёрке меняют машину и толпу: спрайты пересобираются
+        // (только то, что поменялось), пока едут декорации и идёт отсчёт.
+        if (this.runS && this._runP) this.runSprites(this.params.levels, this._runSc).then(() => this.placeMovers());
+        else this.runLitStart();
         this.phase = 'change';
         this.renderUI();
+        this.renderHud();
         this.setDecor('carpet', true);
+        // Червь выходит из-за колонки ячеек на середину дорожки и вырастает в
+        // полный рост — тем же ходом, что едут декорации.
+        this.applyWormPose(false, true);
         setTimeout(() => {
             if (this.phase !== 'change') return;
             this.startCount();
@@ -40,25 +48,34 @@ Object.assign(PrideMinigame, {
 
     showCount(n) {
         if (!this.countEl) return;
-        const C = PALETTE.redCarpet;
+        this.ensureDefs();
+        const D = PALETTE.dressing;
         // Цифра стоит ВЫШЕ середины: по центру она садится ровно на морду
-        // червя, а он тут главный даже в отсчёте.
+        // червя, а он тут главный даже в отсчёте. Цифра — латунь и слоновая
+        // кость, как таблички гримёрки; кольцо за ней расходится на каждом
+        // счёте — счёт виден краем глаза, даже когда смотрят на червя.
         const y = this.safe.y0 + (this.safe.y1 - this.safe.y0) * 0.42;
         this.countEl.innerHTML =
+            `<g transform="translate(${PRIDE_ART.CX},${(y - 54).toFixed(0)})">` +
+            `<circle class="pr-count-ring" r="78" fill="none" stroke="${D.brass[300]}" stroke-width="4"/>` +
+            `<circle class="pr-count-ring pr-count-ring2" r="78" fill="none" stroke="${D.bulb.glow}" stroke-width="2"/></g>` +
             `<text class="pr-count-digit" x="${PRIDE_ART.CX}" y="${y.toFixed(0)}"
-                   text-anchor="middle" font-size="190" font-weight="800"
-                   fill="${C.flash[300]}" stroke="${PALETTE.ink}" stroke-width="6"
-                   paint-order="stroke">${n}</text>`;
+                   text-anchor="middle" font-size="160" font-weight="900"
+                   fill="url(#pru-count)" stroke="${D.brass[900]}" stroke-width="7" stroke-linejoin="round"
+                   paint-order="stroke" style="font-variant-numeric:tabular-nums">${n}</text>`;
     },
 
     beginRun() {
         this.phase = 'run';
+        // Нагрузку меряем заново: кадры отсчёта и смены декораций — не мерка.
+        this._load = null;
         if (this.countEl) this.countEl.innerHTML = '';
         this.spawnAcc = this.params.spawnMs * 0.5;
         if (this.wormHandle && this.wormHandle.setTreadmill) this.wormHandle.setTreadmill(1);
         this.renderUI();
         this.placeMovers();
         this.renderHud();
+        if (this.fxStart) this.fxStart();
     },
 
     finishRun() {
@@ -67,6 +84,7 @@ Object.assign(PrideMinigame, {
         this.clearTargets();
         if (this.wormHandle && this.wormHandle.setTreadmill) this.wormHandle.setTreadmill(0);
         this.renderHud();
+        if (this.fxFinish) this.fxFinish();
 
         // Мини-игра не начисляет сама: сообщает, сколько поцелуев собрано, а
         // выдавать ли их — решает конфиг наград через Backend (инвариант 2).
@@ -80,8 +98,9 @@ Object.assign(PrideMinigame, {
         setTimeout(() => {
             if (this.phase !== 'done') return;
             if (!this.screenElement.classList.contains('active')) return;
-            // Обратно в костюмерную — и декорации едут обратно тем же путём.
+            // Обратно в гримёрку — и декорации едут обратно тем же путём.
             this.setDecor('room', true);
+            this.applyWormPose(true, true);
             setTimeout(() => this.enterWardrobe(), PRIDE_VIEW.CHANGE_MS);
         }, PRIDE_VIEW.END_HOLD_MS);
     },
@@ -105,11 +124,7 @@ Object.assign(PrideMinigame, {
         const g = this.svgNode('g');
         g.setAttribute('class', 'pr-zone' + (kiss ? ' pr-zone-k' : ''));
         g.setAttribute('transform', `translate(${spot.x.toFixed(1)},${spot.y.toFixed(1)})`);
-        // Пятно света = ЗОНА ПОПАДАНИЯ, один в один и на всю жизнь зоны.
-        // Кольцо внутри — ТОЛЬКО таймер: оно стягивается, зона не меняется.
-        g.innerHTML =
-            `<circle r="${r}" fill="url(#${kiss ? 'pr-zone-kiss' : 'pr-zone-flash'})"/>` +
-            `<circle class="pr-ring" r="${r}" fill="none" stroke="${kiss ? PALETTE.redCarpet.kiss[300] : PALETTE.redCarpet.flash[300]}" stroke-width="3"/>`;
+        g.innerHTML = this.zoneArt(r, kiss);
         this.zonesEl.appendChild(g);
 
         this.tokenCounter++;
@@ -120,6 +135,39 @@ Object.assign(PrideMinigame, {
             bornAt: performance.now(),
             diesAt: performance.now() + this.params.lifeMs
         });
+    },
+
+    // ---------- ВИД ЗОНЫ ----------
+    // Пятно света = ЗОНА ПОПАДАНИЯ, один в один и на всю жизнь зоны: чёткая
+    // кромка стоит ровно на радиусе попадания. Таймер — дуга по этой же
+    // кромке, она убывает; сама зона не меняется. Раньше таймером было
+    // кольцо, стягивающееся к центру, и к концу жизни зона читалась
+    // маленьким кружком — тапали в него, а не в пятно.
+    //
+    // Что это за зона — сказано значком в середине, а не только цветом:
+    // вспышка — звезда в лучах, поцелуй — губы. Тёмный ореол снаружи —
+    // чтобы белая зона читалась и на светлом (табличка, экран телефона).
+    zoneArt(r, kiss) {
+        const C = PALETTE.redCarpet, L = (2 * Math.PI * r).toFixed(1);
+        const edge = kiss ? C.kiss[300] : C.flash[300];
+        let icon;
+        if (kiss) {
+            icon = `<g class="pr-zone-icon">${PRIDE_UI.lips(0, 1, r * 0.046)}</g>`;
+        } else {
+            const star = (R, k) => {
+                const q = (R * k).toFixed(1), Rf = R.toFixed(1);
+                return `M0 ${-Rf} Q${q} ${-q} ${Rf} 0 Q${q} ${q} 0 ${Rf} Q${-q} ${q} ${-Rf} 0 Q${-q} ${-q} 0 ${-Rf} Z`;
+            };
+            icon = `<g class="pr-zone-icon">` +
+                `<path d="${star(r * 0.5, 0.14)}" fill="${C.flash[300]}" stroke="${C.gold[500]}" stroke-width="${STROKE.detail}" stroke-linejoin="round"/>` +
+                `<path d="${star(r * 0.26, 0.16)}" transform="rotate(45)" fill="${C.flash[300]}" stroke="${C.gold[500]}" stroke-width="${STROKE.hairline}"/>` +
+                `<circle r="${(r * 0.09).toFixed(1)}" fill="${C.gold[300]}"/></g>`;
+        }
+        return `<circle r="${(r + 9).toFixed(1)}" fill="url(#pr-zone-shade)"/>` +
+            `<circle r="${r}" fill="url(#${kiss ? 'pr-zone-kiss' : 'pr-zone-flash'})"/>` +
+            `<circle r="${r}" fill="none" stroke="${edge}" stroke-width="${STROKE.structure}" opacity="0.5"/>` +
+            `<circle class="pr-ring" r="${r}" fill="none" stroke="${edge}" stroke-width="4.5" stroke-linecap="round"` +
+            ` stroke-dasharray="${L} ${L}" stroke-dashoffset="0" transform="rotate(-90)"/>` + icon;
     },
 
     // ---------- КОМУ ДОСТАЁТСЯ ЗОНА ----------
@@ -174,12 +222,13 @@ Object.assign(PrideMinigame, {
         return this.clampSpot(b.x + b.w / 2, b.y + b.h * 0.4);
     },
 
-    // Вспышка — за ограждением. Глубина случайна, поэтому вспышки идут и
-    // вблизи, и у горизонта: толпа стоит вдоль всей дорожки.
+    // Вспышка — за ограждением. Глубина случайна, но не дальше бордюра:
+    // за ним дорога с машиной, людей там нет.
     pickFlashSpot() {
         const A = PRIDE_ART;
+        const zMax = Math.max(A.Z_CROWD_MIN + 4, Math.min(PRIDE_VIEW.FLASH_MAX_Z, this.carpetEnd() - 1.5));
         for (let i = 0; i < PRIDE_VIEW.SPAWN_TRIES; i++) {
-            const z = A.Z_CROWD_MIN + Math.random() * (PRIDE_VIEW.FLASH_MAX_Z - A.Z_CROWD_MIN);
+            const z = A.Z_CROWD_MIN + Math.random() * (zMax - A.Z_CROWD_MIN);
             const side = Math.random() < 0.5 ? -1 : 1;
             const x = A.CX + side * A.half(z) * A.LANE;
             const y = A.y(z) - A.CROWD_H * A.s(z) * (0.5 + Math.random() * 0.35);
@@ -189,14 +238,17 @@ Object.assign(PrideMinigame, {
         return null;
     },
 
-    // Зона целиком в кадре: половина зоны за краем экрана — это половина
-    // зоны, по которой нельзя попасть.
+    // Зона в кадре: половина зоны за краем экрана — это половина зоны, по
+    // которой нельзя попасть. Край — НУТРО рамки, а не холста: фотоаппараты
+    // заходят на сцену, и зона у края толпы вставала серединой под них —
+    // пропущенная зона рвёт серию не по вине игрока (ревизия 11.12). Под
+    // рамку может уйти только кромка зоны, кольцо-таймер всегда видно.
     clampSpot(x, y) {
-        const r = this.params.radius, S = this.safe;
+        const r = this.params.radius, V = this.vis(), m = r * 0.6;
         return {
-            x: Math.max(S.x0 + r, Math.min(S.x1 - r, x)),
-            y: Math.max(Math.max(S.y0 + r, PRIDE_ART.HORIZON - r * 0.2),
-                        Math.min(S.y1 - r, y))
+            x: Math.max(V.x0 + m, Math.min(V.x1 - m, x)),
+            y: Math.max(Math.max(V.y0 + m, PRIDE_ART.HORIZON - r * 0.2),
+                        Math.min(V.y1 - m, y))
         };
     },
 
@@ -217,13 +269,16 @@ Object.assign(PrideMinigame, {
             const left = (t.diesAt - now) / this.params.lifeMs;
             if (left <= 0) {
                 this.removeTarget(t);
+                if (this.fxFizzle) this.fxFizzle(t.x, t.y, t.kiss);
                 this.registerMiss();
                 continue;
             }
-            // Кольцо-таймер ведётся кадром, а не css-переходом: переход
+            // Дуга-таймер ведётся кадром, а не css-переходом: переход
             // пришлось бы каждый раз перезапускать через принудительный
             // рефлоу, а тут и так есть кадровый цикл.
-            t.ring.setAttribute('r', (PRIDE_VIEW.ZONE_CORE + (r - PRIDE_VIEW.ZONE_CORE) * left).toFixed(1));
+            t.ring.setAttribute('stroke-dashoffset', (2 * Math.PI * r * (1 - left)).toFixed(1));
+            // Последняя треть — дуга краснеет: «сейчас погаснет».
+            if (left < 0.33 && !t.late) { t.late = true; t.ring.setAttribute('stroke', PALETTE.redCarpet.miss[300]); }
         }
     },
 
@@ -246,41 +301,43 @@ Object.assign(PrideMinigame, {
         e.preventDefault();
         const hit = (sel) => (e.target.closest ? e.target.closest(sel) : null);
 
-        // Инвентарь слота стоит ПЕРЕД витриной: он открывается тапом по
-        // слоту, витрина при этом закрыта, и оба состояния одновременно
+        // Список гнезда стоит ПЕРЕД окном покупок: он открывается тапом по
+        // ячейке, окно при этом закрыто, и оба состояния одновременно
         // невозможны.
         if (this.openSlot) {
             const pick = hit('.pr-slot-item');
-            if (pick) { this.pickSlotItem(pick.dataset.slotItem); return; }
-            // Тап по тому же слоту (он остался кликабельным под затемнением)
-            // или мимо панели — закрываем.
+            if (pick) { this.buzz(); this.pickSlotItem(pick.dataset.slotItem); return; }
+            // Тап по другой ячейке — её список; по той же или мимо — закрыть.
             const slot = hit('.pr-slot');
-            if (slot && slot.dataset.slot !== this.openSlot) { this.tapSlot(slot.dataset.slot); return; }
+            if (slot && slot.dataset.slot !== this.openSlot) { this.buzz(); this.tapSlot(slot.dataset.slot); return; }
             this.openSlot = null;
+            this.renderUI();
             this.renderStore();
             return;
         }
 
+        // Окно покупок съедает ввод целиком: под ним гримёрка, и тап мимо
+        // кнопки не должен улетать в неё.
         if (this.storeOpen) {
+            if (hit('.pr-store-close')) { this.buzz(); this.closeStore(); return; }
             const tab = hit('.pr-tab');
-            if (tab) { this.storeTab = tab.dataset.tab; this.renderStore(); return; }
+            if (tab) { this.buzz(); this.storeTab = tab.dataset.tab === 'boost' ? 'boost' : 'wear'; this.trySel = null; this.renderStore(); return; }
+            const cat = hit('.pr-hanger');
+            if (cat) { this.buzz(); this.storeTab = cat.dataset.cat; this.wearCat = cat.dataset.cat; this.trySel = null; this.renderStore(); return; }
             const item = hit('.pr-item');
-            if (item) { this.tapItem(item.dataset.item); return; }
+            if (item) { this.buzz(); this.tryOn(item.dataset.item); return; }
+            if (hit('.pr-buy-wear')) { this.buySelected(); return; }
             const boost = hit('.pr-boost');
             if (boost) { this.buyBoost(boost.dataset.boost); return; }
-            // Крестик витрины или тап мимо панели — закрываем.
-            if (hit('.pr-store-close') || hit('.pr-store-back')) {
-                this.storeOpen = false;
-                this.renderStore();
-            }
             return;
         }
 
         if (this.phase === 'wardrobe') {
             const slot = hit('.pr-slot');
-            if (slot) { this.tapSlot(slot.dataset.slot); return; }
-            if (hit('#pr-shop-btn')) { this.storeOpen = true; this.renderStore(); return; }
-            if (hit('#pr-start-btn')) { this.startShow(); return; }
+            if (slot) { this.buzz(); this.tapSlot(slot.dataset.slot); return; }
+            if (hit('#pr-start-btn')) { this.buzz('medium'); this.startShow(); return; }
+            // Червь, зеркало, шкаф — одна зона: окно покупок.
+            if (hit('.pr-open-store')) { this.buzz(); this.openStore(); return; }
             return;
         }
         if (this.phase !== 'run') return;
@@ -295,7 +352,7 @@ Object.assign(PrideMinigame, {
             if (!pick || t.diesAt < pick.diesAt) pick = t;
         }
         if (pick) this.resolveTarget(pick, p);
-        else this.registerMissclick();   // барабанить пальцем по полю невыгодно
+        else this.registerMissclick(p);  // барабанить пальцем по полю невыгодно
     },
 
     resolveTarget(target, p) {
@@ -332,8 +389,9 @@ Object.assign(PrideMinigame, {
     // Тап в пустоту — тоже разрыв. Дробь по экрану обязана стоить дорого:
     // иначе выгодно молотить пальцем вслепую, а зоны большие и слепая дробь
     // закрывала бы их сама.
-    registerMissclick() {
+    registerMissclick(p) {
         this.misses++;
+        if (p && this.fxMiss) this.fxMiss(p.x, p.y);
         if (this.params.streak.breakOnMissclick) this.breakStreak();
         this.renderHud();
     },
@@ -354,6 +412,7 @@ Object.assign(PrideMinigame, {
     breakStreak() {
         if (this.streak > 0) this.flashReset();
         this.streak = 0;
+        if (this.fxFizzle) this.targets.forEach(t => this.fxFizzle(t.x, t.y, t.kiss));
         this.clearTargets();
     },
 
@@ -383,46 +442,15 @@ Object.assign(PrideMinigame, {
         this.ambientAcc += dt * 1000 * (1 + this.streak * 0.35);
         if (this.ambientAcc < PRIDE_VIEW.AMBIENT_MS) return;
         this.ambientAcc = 0;
-        const spot = this.pickFlashSpot();
-        if (!spot) return;
-        const c = this.svgNode('circle');
-        c.setAttribute('class', 'pr-ambient');
-        c.setAttribute('cx', spot.x.toFixed(1));
-        c.setAttribute('cy', spot.y.toFixed(1));
-        c.setAttribute('r', (6 + Math.random() * 5).toFixed(1));
-        c.setAttribute('fill', PALETTE.redCarpet.flash[300]);
-        this.fxEl.appendChild(c);
-        setTimeout(() => c.remove(), 420);
+        // Щёлкает конкретный фотограф в конкретной грозди и едет вместе с ней
+        // (pride-run-lit.js): вспышка из пустого места читалась бликом экрана.
+        this.ambientFlash(this.streak >= 3 && Math.random() < 0.3);
     },
 
-    // Групп ДВЕ, и это не лишний узел: положение эффекта записано атрибутом
-    // transform, а css-анимация, правящая transform, стёрла бы его целиком —
-    // губы вылетали бы из левого верхнего угла кадра. Внешняя группа держит
-    // место, внутренняя анимируется.
-    kissFx(x, y, mult) {
-        const outer = this.svgNode('g');
-        outer.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)})`);
-        // Цифра рядом с губами — это и есть весь рассказ о множителе: сколько
-        // именно дал этот поцелуй. Цифра не слово (инвариант 9).
-        outer.innerHTML =
-            `<g class="pr-fx-kiss">` +
-            `<text x="0" y="8" text-anchor="middle" font-size="34">💋</text>` +
-            `<text x="26" y="-14" text-anchor="middle" font-size="22"` +
-            ` fill="${PALETTE.redCarpet.kiss[300]}" font-weight="700">${mult}</text></g>`;
-        this.fxEl.appendChild(outer);
-        setTimeout(() => outer.remove(), PRIDE_VIEW.KISS_FX_MS);
-    },
-
-    flashFx(x, y) {
-        const c = this.svgNode('circle');
-        c.setAttribute('class', 'pr-fx-flash');
-        c.setAttribute('cx', x.toFixed(1));
-        c.setAttribute('cy', y.toFixed(1));
-        c.setAttribute('r', '14');
-        c.setAttribute('fill', PALETTE.redCarpet.flash[300]);
-        this.fxEl.appendChild(c);
-        setTimeout(() => c.remove(), PRIDE_VIEW.FLASH_FX_MS);
-    },
+    // Отдача на попадание — холст эффектов (pride-fx.js). Цифра рядом с
+    // губами — весь рассказ о множителе: сколько дал ЭТОТ поцелуй.
+    kissFx(x, y, mult) { if (this.fxKissHit) this.fxKissHit(x, y, mult); },
+    flashFx(x, y) { if (this.fxFlashHit) this.fxFlashHit(x, y); },
 
     // ---------- СЧЁТ ----------
     // Две величины и ни одного слова: сколько поцелуев собрано и во сколько
@@ -430,42 +458,56 @@ Object.assign(PrideMinigame, {
     // тот же «накал света», только цифрой.
     renderHud() {
         if (!this.hudEl) return;
-        const C = PALETTE.redCarpet;
         // ---------- КОШЕЛЁК И ПРИБАВКА — ДВА РАЗНЫХ ЧИСЛА ----------
         // Пока показывали одно, выход читался как ОБНУЛЕНИЕ кошелька: игрок
         // заканчивал выход с «💋 34», начинал следующий — и видел «💋 0».
         // Копилось при этом всё честно, врал именно показ.
         //
-        // Теперь слева всегда КОШЕЛЁК (он не уменьшается никогда), а рядом со
-        // знаком «плюс» — сколько добавит этот выход. В конце прибавка
-        // складывается в кошелёк на глазах: число слева подскакивает ровно на
-        // то, что стоит справа от плюса.
-        const wallet = GameState.currency('pride_kiss');
-        // Строка счёта — от ВИДИМОГО верха, а не от верха холста: иначе на
-        // телефоне, где холст обрезан, цифры уезжают под край окна.
-        const x = this.safe.x0 + 16, y = this.safe.y0 + 34;
-        const purse = `<text x="${x}" y="${y}" font-size="26">💋</text>` +
-                      `<text x="${x + 30}" y="${y}" font-size="26" fill="${C.kiss[300]}" font-weight="700">${wallet}</text>`;
-        if (this.phase !== 'run' && this.phase !== 'done') {
-            this.hudEl.innerHTML = purse;
-            return;
+        // Теперь слева всегда КОШЕЛЁК (жетоны и жетон-шкала, он не
+        // уменьшается никогда, кроме трат), а рядом с плюсом — сколько
+        // поцелуев добавит этот выход. После финиша прибавка ссыпается в
+        // шкалу на глазах (pride-purse.js).
+        //
+        // Строка счёта — от ВИДИМОГО НУТРА рамки, а не от края холста:
+        // фотоаппараты рамки заходят на сцену, и множитель справа уезжал под
+        // них целиком (ревизия 11.12); на телефоне, где холст обрезан, цифры
+        // уезжали под край окна.
+        //
+        // В гримёрке кошелёк — латунная плашка той же комнаты, что ячейки и
+        // табличка выхода; на дорожке — она же, с биркой прибавки. На
+        // переезде и отсчёте кошелька нет вовсе: плашка гримёрки висела над
+        // уезжающими декорациями, а счёт дорожки ещё не к месту.
+        this.ensureDefs();
+        let out = `<g class="pr-purse-host">${this.purseMarkup()}</g>`;
+        if (this.phase === 'run' || this.phase === 'done') {
+            const V = this.vis();
+            out += this.multBadge(V.x1 - 2, V.y0 + 8);
+            // На финише показываем НАЧИСЛЕННОЕ, пока оно не пришло — собранное.
+            // При неоплаченном выходе итога нет: вместо него говорит полоска
+            // голода (поцелуйных зон в таком выходе не появлялось).
+            if (this.phase === 'done' && this.params.pays) {
+                out += this.resultPlate(this.awardedKisses != null ? this.awardedKisses : this.kisses);
+            }
         }
-        // На финише показываем НАЧИСЛЕННОЕ, пока оно не пришло — собранное.
-        const done = this.phase === 'done' && this.awardedKisses != null;
-        const gain = done ? this.awardedKisses : this.kisses;
-        const gx = x + 30 + String(wallet).length * 16 + 14;
-        // Урезания больше нет: начисленное либо равно собранному, либо выхода
-        // просто не оплатили (сытый червь), и тогда собирать было нечего —
-        // поцелуйных зон в таком выходе не появлялось. Поэтому и показывать
-        // здесь двух чисел больше не надо, а при неоплаченном выходе прибавку
-        // не показываем вовсе: вместо неё говорит полоска голода.
-        const px = gx;
-        this.hudEl.innerHTML = purse +
-            (this.params.pays
-                ? `<text x="${px}" y="${y}" font-size="22" fill="${C.flash[500]}"
-                         font-weight="700" opacity="${this.phase === 'done' ? 1 : 0.85}">+${gain}</text>`
-                : '') +
-            this.multBadge(this.safe.x1 - 18, y - 4);
+        this.hudEl.innerHTML = out;
+        this.purseKick();
+    },
+
+    // Итог выхода — посреди экрана, пока кадр стоит на финише: сколько
+    // поцелуев принёс этот выход. Цифра и губы, ни одного слова.
+    resultPlate(gain) {
+        const D = PALETTE.dressing, V = this.vis();
+        const cx = PRIDE_ART.CX, cy = V.y0 + (V.y1 - V.y0) * 0.3;
+        const w = 120 + String(gain).length * 22, h = 72;
+        return `<g class="pr-result" transform="translate(${cx},${cy.toFixed(0)})"><g class="pr-result-in">
+            <rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="url(#pru-pad)"
+                  stroke="url(#pru-brass)" stroke-width="3"/>
+            <rect x="${-w / 2 + 6}" y="${-h / 2 + 6}" width="${w - 12}" height="${h - 12}" rx="${h / 2 - 6}" fill="none"
+                  stroke="${D.brass[500]}" stroke-width="${STROKE.hairline}" opacity="0.7"/>
+            ${PRIDE_UI.lips(-w / 2 + 40, 0, 1.9)}
+            <text x="${-w / 2 + 70}" y="14" font-size="40" font-weight="900" fill="url(#pru-count)"
+                  stroke="${D.brass[900]}" stroke-width="3" paint-order="stroke"
+                  style="font-variant-numeric:tabular-nums">+${gain}</text></g></g>`;
     },
 
     // ---------- МНОЖИТЕЛЬ НА ЭКРАНЕ ----------
@@ -473,33 +515,38 @@ Object.assign(PrideMinigame, {
     // быть виден всё время и крупно, а не тускнеть в углу. Три вещи в одном
     // месте:
     //   • сама цифра — во сколько раз дороже следующий поцелуй;
-    //   • полоска под ней — насколько стрик подобрался к потолку машины;
+    //   • лампочки под плашкой — насколько стрик подобрался к потолку машины;
     //   • размер — то же самое ростом, чтобы разрыв было видно боковым зрением.
     //
     // ПОГАШЕННЫЙ ВИД ПРИ НУЛЕВОМ СТРИКЕ — не украшение, а показ правила: пока
     // цифра серая, червя не целуют, и единственный способ это изменить —
     // закрыть белую зону. Ни одного слова на это не потрачено (инвариант 9).
     //
-    // Упёрлись в потолок машины — полоска полная и золотая: видно, что упёрся
-    // не в игру, а в непокупленное.
-    multBadge(x, y) {
-        const C = PALETTE.redCarpet;
+    // Упёрлись в потолок машины — горят все лампочки и плашка в ореоле:
+    // видно, что упёрся не в игру, а в непокупленное.
+    multBadge(x1, top) {
+        const C = PALETTE.redCarpet, D = PALETTE.dressing;
         const live = this.kissesOpen();
         const mult = this.multiplier();
         const cap = this.params.multCap;
         const capped = live && mult >= cap;
-        const toNext = cap > 1 ? Math.min(1, this.streak / cap) : (live ? 1 : 0);
-        const size = 26 + (live ? Math.min(1, this.streak / cap) * 12 : 0);
-        const bar = 36;
-        const face = !live ? C.glow[500] : (capped ? C.gold[300] : C.flash[500]);
-        return `<g class="pr-mult" transform="translate(${x.toFixed(0)},${y.toFixed(0)})"
-                   opacity="${live ? 1 : 0.4}">
-            <text x="0" y="0" text-anchor="end" font-size="${size.toFixed(0)}"
-                  font-weight="800" fill="${face}">×${mult}</text>
-            <rect x="${-bar}" y="9" width="${bar}" height="5" rx="2.5"
-                  fill="${C.night[500]}" opacity="0.75"/>
-            <rect x="${-bar}" y="9" width="${(bar * toNext).toFixed(1)}" height="5" rx="2.5"
-                  fill="${capped ? C.gold[300] : C.kiss[300]}"/>
+        const lit = live ? Math.min(cap, this.streak) : 0;
+        const size = 20 + (live ? Math.min(1, this.streak / cap) * 8 : 0);
+        const face = !live ? D.ivory[700] : (capped ? C.gold[300] : D.ivory[300]);
+        const w = Math.max(72, cap * 12 + 20), h = 34, x = x1 - w;
+        // Лампочки под плашкой — по одной на ступень потолка: сколько горит,
+        // столько серии набрано; все горят — упёрся в потолок машины.
+        let bulbs = '';
+        const step = Math.min(12, (w - 16) / Math.max(1, cap - 1));
+        const bx0 = w / 2 - step * (cap - 1) / 2;
+        for (let i = 0; i < cap; i++) bulbs += PRIDE_UI.bulb(bx0 + i * step, h + 9, 3.6, i < lit);
+        return `<g class="pr-mult" transform="translate(${x.toFixed(0)},${top.toFixed(0)})" opacity="${live ? 1 : 0.62}">
+            ${capped ? `<rect x="-5" y="-5" width="${w + 10}" height="${h + 10}" rx="${h / 2 + 5}" fill="url(#pru-halo)"/>` : ''}
+            <rect x="0" y="0" width="${w}" height="${h}" rx="${h / 2}" fill="url(#pru-pad)"
+                  stroke="${capped ? D.bulb.glow : 'url(#pru-brass)'}" stroke-width="${capped ? 2.6 : 2}"/>
+            <text x="${w / 2}" y="${h / 2 + size * 0.36}" text-anchor="middle" font-size="${size.toFixed(0)}"
+                  font-weight="900" fill="${face}" style="font-variant-numeric:tabular-nums">×${mult}</text>
+            ${bulbs}
         </g>`;
     },
 });

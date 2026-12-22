@@ -102,14 +102,17 @@ ECONOMY.minigames.pride = {
         crowd: {
             name: 'Массовка', emoji: '👥',
             hint: 'зона попадания шире',
+            // Шаг +5 (было +3): на +3 соседние ступени глазом не
+            // отличались вовсе — 44 и 47 это шесть процентов, а доход
+            // ступени тонул в шуме (ревизия ступеней, 18.12).
             base: 44,          // радиус зоны без прокачки
             levels: [
-                { price: { pride_kiss: 60 },   bonus: 47 },
-                { price: { pride_kiss: 140 },  bonus: 50 },
-                { price: { pride_kiss: 230 },  bonus: 53 },
-                { price: { pride_kiss: 450 },  bonus: 56 },
-                { price: { pride_kiss: 820 },  bonus: 59 },
-                { price: { pride_kiss: 1450 }, bonus: 62 }
+                { price: { pride_token: 6 },   bonus: 49 },
+                { price: { pride_token: 14 },  bonus: 54 },
+                { price: { pride_token: 23 },  bonus: 59 },
+                { price: { pride_token: 45 },  bonus: 64 },
+                { price: { pride_token: 82 },  bonus: 69 },
+                { price: { pride_token: 145 }, bonus: 74 }
             ]
         },
 
@@ -128,19 +131,22 @@ ECONOMY.minigames.pride = {
         //
         // Первая ступень при этом нарочно дешёвая: до неё ажиотаж не
         // умножает ничего, а механику, которой игрок ни разу не
-        // видел, невозможно захотеть. Шестьдесят поцелуев — это
-        // несколько выходов, то есть первый же день.
+        // видел, невозможно захотеть. Три жетона (тридцать поцелуев) —
+        // это несколько выходов, то есть первый же день.
+        //
+        // Цены всех трёх линий — в жетонах тщеславия: поцелуи сами
+        // складываются в жетон десять к одному (ECONOMY.exchange).
         car: {
             name: 'Машина', emoji: '🚘',
             hint: 'выше потолок множителя',
             base: 1,           // потолок множителя без прокачки
             levels: [
-                { price: { pride_kiss: 30 },   bonus: 2 },
-                { price: { pride_kiss: 92 },   bonus: 3 },
-                { price: { pride_kiss: 250 },  bonus: 4 },
-                { price: { pride_kiss: 570 },  bonus: 5 },
-                { price: { pride_kiss: 1200 }, bonus: 6 },
-                { price: { pride_kiss: 2450 }, bonus: 7 }
+                { price: { pride_token: 3 },   bonus: 2 },
+                { price: { pride_token: 9 },   bonus: 3 },
+                { price: { pride_token: 25 },  bonus: 4 },
+                { price: { pride_token: 57 },  bonus: 5 },
+                { price: { pride_token: 120 }, bonus: 6 },
+                { price: { pride_token: 245 }, bonus: 7 }
             ]
         },
 
@@ -157,14 +163,16 @@ ECONOMY.minigames.pride = {
         carpet: {
             name: 'Дорожка', emoji: '🟥',
             hint: 'зона висит дольше',
+            // Шаг +0.25 с (было +0.15): вторая ступень на старом шаге
+            // давала +0.1 поцелуя за выход — покупка ни о чём.
             base: 1500,        // мс жизни зоны без прокачки
             levels: [
-                { price: { pride_kiss: 60 },   bonus: 1650 },
-                { price: { pride_kiss: 140 },  bonus: 1800 },
-                { price: { pride_kiss: 230 },  bonus: 1950 },
-                { price: { pride_kiss: 450 },  bonus: 2100 },
-                { price: { pride_kiss: 820 },  bonus: 2250 },
-                { price: { pride_kiss: 1450 }, bonus: 2400 }
+                { price: { pride_token: 6 },   bonus: 1750 },
+                { price: { pride_token: 14 },  bonus: 2000 },
+                { price: { pride_token: 23 },  bonus: 2250 },
+                { price: { pride_token: 45 },  bonus: 2500 },
+                { price: { pride_token: 82 },  bonus: 2750 },
+                { price: { pride_token: 145 }, bonus: 3000 }
             ]
         }
     }

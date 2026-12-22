@@ -504,7 +504,7 @@ function buildHeadNode(model, ctx) {
     // ним расчистить место широкому рту. Иначе рот подлезает прямо под него и
     // уголки теряются на фоне ноздрей — ровно то, ради чего рот и расширяли.
     const snoutY = ry * SNOUT_Y;
-    const snoutRx = 14.5, snoutRy = 10.5;
+    const snoutRx = WORM_SNOUT_RX, snoutRy = WORM_SNOUT_RY;
     // Пятачок сидит на оси лица (азимут 0), но заметно ВЫСТУПАЕТ вперёд,
     // поэтому при повороте уезжает в сторону сильнее любой другой черты.
     // Именно ушедший с центра нос и сообщает глазу «это ракурс».
@@ -640,6 +640,13 @@ function buildHeadNode(model, ctx) {
     tiltGroup.appendChild(earsFront);
     tiltGroup.appendChild(muzzleGroup);
     tiltGroup.appendChild(jawGroup);
+    // ---------- МЕХ НА КОЖЕ ----------
+    // Вещь, которая перекрашивает саму голову (лисья шёрстка): лежит НА
+    // коже, но ПОД ртом, пятачком и глазами — иначе закрыла бы лицо. Выше
+    // морды и челюсти: их розовые пятна иначе проступали бы сквозь белый
+    // подбородок. Маска по черепу вешается при надевании (worm-build).
+    const skinWear = svgEl('g', { 'data-anchor': 'head-skin-wear' });
+    tiltGroup.appendChild(skinWear);
     tiltGroup.appendChild(mouthAnchor);
     tiltGroup.appendChild(snoutGroup);
     tiltGroup.appendChild(eyesGroup);
@@ -665,7 +672,7 @@ function buildHeadNode(model, ctx) {
         earsGroup, earsFront,
         muzzleGroup, muzzleShift, jawGroup, jawShift,
         mouth: mouthBuilt, mouthAnchor, skullClipShape, eyes: { left: eyeLeft, right: eyeRight },
-        scarLayer, rx, ry, snoutY, anat: headAnat,
+        scarLayer, skinWear, rx, ry, snoutY, anat: headAnat,
         fillColor: ctx.neckColor || head.fill,
         // ---------- ДАННЫЕ ДЛЯ ЖИВОГО ПОВОРОТА ----------
         // Всё, что нужно, чтобы пересчитать ракурс без пересборки головы.

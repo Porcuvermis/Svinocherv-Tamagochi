@@ -80,6 +80,38 @@ function buildSegmentNode(partName, seg, ctx, opts) {
     return { group, ellipse, shine, scarLayer, baseRx, baseRy, anat, fillColor };
 }
 
+// ---------- ПОЛУТОЛЩИНА ХВОСТА ПО ДЛИНЕ ----------
+// Кривая боков хвоста — та же, что в контуре ниже (опорные точки общие:
+// WORM_TAIL_BULGE). Нужна вещи, которая надевается на хвост ЦЕЛИКОМ, —
+// носку: его голенище обходит настоящий силуэт хвоста. Пока носок кроился
+// по эллипсу «на глаз», он лежал на хвосте заплаткой, а по краям торчала
+// тёмная кожа. x — от основания (0) к кончику (−L).
+const WORM_TAIL_BULGE = { along: 0.55, across: 0.9 };
+function wormTailHalf(L, Rbase, Rtip) {
+    const tipCx = -(L - Rtip), c = tipCx * WORM_TAIL_BULGE.along;
+    return (x) => {
+        if (x >= 0) return Rbase;
+        if (x <= tipCx) {
+            const dx = x - tipCx;
+            return Math.sqrt(Math.max(0, Rtip * Rtip - dx * dx));
+        }
+        // x(t) по кривой монотонна — ищем t делением пополам.
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 24; i++) {
+            const t = (lo + hi) / 2;
+            if (2 * t * (1 - t) * c + t * t * tipCx > x) lo = t; else hi = t;
+        }
+        const t = (lo + hi) / 2;
+        return (1 - t) * (1 - t) * Rbase + 2 * t * (1 - t) * Rbase * WORM_TAIL_BULGE.across + t * t * Rtip;
+    };
+}
+// Мерка хвоста для вещи в координатах ЕЁ гнезда (начало — в cx): длина,
+// где кончик и какой толщины хвост в каждой точке.
+function wormTailShape(L, Rbase, Rtip, cx) {
+    const half = wormTailHalf(L, Rbase, Rtip);
+    return { len: L, tip: -L - cx, half: (x) => half(x + cx) };
+}
+
 // ---------- ПОСТРОЕНИЕ ХВОСТА (отдельная сущность, каплевидная форма) ----------
 // attachRadius — реальный отрисованный радиус ПОСЛЕДНЕГО growing-сегмента
 // (предхвостового): основание хвоста считается ДОЛЕЙ от него, а не
@@ -95,9 +127,9 @@ function buildTailNode(tail, ctx, attachRadius) {
     const tipCx = -(L - Rtip);
     const d = `M 0,${(-Rbase).toFixed(1)} ` +
               `A ${Rbase.toFixed(1)},${Rbase.toFixed(1)} 0 0 1 0,${Rbase.toFixed(1)} ` +
-              `Q ${(tipCx * 0.55).toFixed(1)},${(Rbase * 0.9).toFixed(1)} ${tipCx.toFixed(1)},${Rtip.toFixed(1)} ` +
+              `Q ${(tipCx * WORM_TAIL_BULGE.along).toFixed(1)},${(Rbase * WORM_TAIL_BULGE.across).toFixed(1)} ${tipCx.toFixed(1)},${Rtip.toFixed(1)} ` +
               `A ${Rtip.toFixed(1)},${Rtip.toFixed(1)} 0 0 1 ${tipCx.toFixed(1)},${(-Rtip).toFixed(1)} ` +
-              `Q ${(tipCx * 0.55).toFixed(1)},${(-Rbase * 0.9).toFixed(1)} 0,${(-Rbase).toFixed(1)} Z`;
+              `Q ${(tipCx * WORM_TAIL_BULGE.along).toFixed(1)},${(-Rbase * WORM_TAIL_BULGE.across).toFixed(1)} 0,${(-Rbase).toFixed(1)} Z`;
 
     const gradId = `worm-tail-grad-${ctx.instanceId}`;
     const fillUrl = ensureVolumeGradient(ctx.defs, gradId, tail.fill, {
@@ -134,5 +166,5 @@ function buildTailNode(tail, ctx, attachRadius) {
     // висеть горизонтально — приколоченными к экрану, а не к телу.
     const scarLayer = svgEl('g', { 'data-anchor': 'tail-scars', class: 'worm-scar-layer' });
     bendGroup.appendChild(scarLayer);
-    return { group, path, bendGroup, scarLayer, baseRadius: Rbase, length: L, anat };
+    return { group, path, bendGroup, scarLayer, baseRadius: Rbase, tipRadius: Rtip, length: L, anat };
 }

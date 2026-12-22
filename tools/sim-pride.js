@@ -53,8 +53,12 @@ const steps = (branch) => [branch.base].concat(branch.levels.map(l => l.bonus));
 const RADIUS = steps(UP.crowd);     // толпа — ширина зоны
 const CARS = steps(UP.car);         // машина — потолок множителя
 const LIFE = steps(UP.carpet);      // дорожка — сколько зона висит
-const PRICES = UP.crowd.levels.map(l => l.price.pride_kiss);
-const CAR_PRICES = UP.car.levels.map(l => l.price.pride_kiss);
+// Цены — в жетонах, доход выхода — в поцелуях; считаем всё в поцелуях по
+// курсу размена (десять к одному, ECONOMY.exchange.pride_kiss).
+const RATE = ECONOMY.exchange.pride_kiss.per;
+const kissPrice = (l) => l.price.pride_token * RATE;
+const PRICES = UP.crowd.levels.map(kissPrice);
+const CAR_PRICES = UP.car.levels.map(kissPrice);
 
 // ---------- ЧАСТОТА ЗОН ----------
 // Скрытая ручка: её двигает любая купленная ступень любой линии. Считается
@@ -243,7 +247,7 @@ console.log(trap ? '  ✗ ЕСТЬ СТУПЕНЬ, КОТОРАЯ ПЛАТИТ �
 // покупает то, на что первым хватило, и это машина за тридцать. Пока здесь
 // стояла одна линия, проверка ругалась на цену, до которой очередь дойдёт
 // только третьей.
-const cheapest = Math.min(PRICES[0], CAR_PRICES[0], steps(UP.carpet).length ? UP.carpet.levels[0].price.pride_kiss : Infinity);
+const cheapest = Math.min(PRICES[0], CAR_PRICES[0], steps(UP.carpet).length ? kissPrice(UP.carpet.levels[0]) : Infinity);
 const first = cheapest / base;
 console.log(`первая покупка — ${cheapest} 💋, это ${first.toFixed(1)} выхода на стартовых числах` +
             (first > 8 ? '   ⚠ дороговато для первой' : ''));
@@ -262,11 +266,11 @@ function daysToBuyAll(perDay, accuracy) {
     const levels = { crowd: 0, car: 0, carpet: 0 };
     const price = (key) => {
         const l = UP[key].levels[levels[key]];
-        return l ? l.price.pride_kiss : Infinity;
+        return l ? kissPrice(l) : Infinity;
     };
     const income = () => avg(levels, accuracy);
     const total = ['crowd', 'car', 'carpet']
-        .reduce((sum, k) => sum + UP[k].levels.reduce((a, l) => a + l.price.pride_kiss, 0), 0);
+        .reduce((sum, k) => sum + UP[k].levels.reduce((a, l) => a + kissPrice(l), 0), 0);
 
     let wallet = 0, day = 0, bought = 0;
     const log = [];

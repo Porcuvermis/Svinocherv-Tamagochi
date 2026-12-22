@@ -90,8 +90,10 @@ const { viewport, prepare } = require('./harness');
       lensOffEye() {
         const g = this.q('[data-cosmetic="eyes"]');
         if (!g) return null;
-        // Перемычка между линзами — тоже rect, но линзой не является.
-        const lens = [...g.querySelectorAll('rect:not([data-span])')]
+        // Стекло помечено data-lens: искать его ФОРМОЙ (rect) нельзя —
+        // очки перерисовали каплей-авиатором, и проверка тихо осталась без
+        // единого замера (ревизия гардероба 19.12). Перемычка не линза.
+        const lens = [...g.querySelectorAll('[data-lens]')]
           .map(r => r.getBoundingClientRect())
           .filter(r => r.width > 3 && r.height > 3)
           .sort((a, b) => a.x - b.x);

@@ -61,7 +61,10 @@ const PrideDebug = {
     run(act) {
         if (!GameState.data) return;
 
-        if (act === 'kiss') Backend.grantCurrency('pride_kiss', 500);
+        // Поцелуи, а не жетоны: так заодно проверяется размен 10 → 1 и
+        // ссыпание в жетон-шкалу (+7 — шкала заполняется не до конца).
+        if (act === 'kiss7') Backend.grantCurrency('pride_kiss', 7);
+        else if (act === 'kiss') Backend.grantCurrency('pride_kiss', 500);
         else if (act === 'kiss5k') Backend.grantCurrency('pride_kiss', 5000);
         else if (act.startsWith('up:')) this.step(act.slice(3), 1);
         else if (act.startsWith('dn:')) this.step(act.slice(3), -1);
@@ -76,7 +79,7 @@ const PrideDebug = {
             GameState.save();
         } else if (act === 'wear') {
             // Весь гардероб разом: иначе проверка вида в других грехах
-            // начинается с восьми покупок по четыреста поцелуев.
+            // начинается с восьми покупок по сорок жетонов.
             PRIDE_WARDROBE.items.forEach(i => { GameState.data.wardrobe[i.id] = true; });
             GameState.save();
         } else if (act === 'nude') {
@@ -123,7 +126,8 @@ const PrideDebug = {
 
         this.panel.innerHTML = `
             <div class="pr-debug-row">
-                <span class="pr-debug-tag">💋${GameState.currency('pride_kiss')}</span>
+                <span class="pr-debug-tag">👑${GameState.currency('pride_token')} 💋${GameState.currency('pride_kiss')}</span>
+                <button data-act="kiss7">+7💋</button>
                 <button data-act="kiss">+500</button>
                 <button data-act="kiss5k">+5000</button>
                 <span class="pr-debug-tag">выходов сегодня ${day}</span>

@@ -38,10 +38,26 @@
 // Числа ВИДА, а не баланса. Всё, что меняет сложность и доход, живёт в
 // конфиге экономики и приезжает сюда через Backend.prideRun().
 const PRIDE_VIEW = {
-    STRIPES: 11,          // поперечин на ковре одновременно
-    STRIPE_STEP: 9,       // через сколько единиц глубины лежит следующая
-    STRIPE_THICK: 1.6,    // толщина поперечины в единицах глубины
-    CLUSTERS: 5,          // гроздей толпы на каждой стороне
+    CLUSTERS: 10,         // гроздей толпы на каждой стороне (от края кадра до горизонта)
+    POST_STEP: 5.5,       // через сколько единиц глубины стоит столбик ограждения
+    POST_LAT: 1.2,        // где он стоит поперёк: за бордюром (1.12), перед толпой (1.34)
+    PETALS_MAX: 74,       // лепестков на всю длину на верхней ступени ковра;
+                          // сколько из них лежит — PRIDE_RUN.carpetLook
+    WEAR: 44,             // пятен и заплат на дешёвом ковре (две первые ступени)
+    LIGHT_STEP: 1.4,      // огни вдоль ковра на верхней ступени — шаг по глубине
+    // ---------- ПОПЕРЕЧНАЯ ДОРОГА (у начала ковра) ----------
+    // В единицах глубины (1 ≈ 0.36 м). Едет вместе с машиной: бордюр — это
+    // конец ковра (carpetEnd), за ним дорога, на ней машина боком.
+    CURB_D: 0.6,          // верх ближнего бордюра
+    CAR_GAP: 2.0,         // от бордюра до борта машины (≈ 0.7 м): полоса
+                          // асфальта с краевой линией перед машиной — по ней
+                          // и читается дорога, остальное машина закрывает
+    ROAD_D: 17,           // ширина дороги — две полосы
+    CROWD_CURB: 11,       // первая гроздь толпы — в четырёх метрах от бордюра:
+                          // машина шире ковра вдвое, и толпа у самого бордюра
+                          // закрывала ей нос и корму — дешёвую машину надо
+                          // разглядеть целиком (ревизия 18.12)
+    POST_CURB: 0.45,      // первый столбик — у самого бордюра
     CROWD_ROWS: 4,        // силуэтов в грозди без покупки массовки
     WORM_SCALE: 1.16,     // во сколько раз червь крупнее своего натурального
                           // размера. Он тут главный в кадре, а с хвостом,
@@ -49,7 +65,6 @@ const PRIDE_VIEW = {
                           // и в полный кадр уже не читалась
     SPAWN_TRIES: 14,      // бросков при поиске места для зоны. Больше, чем
                           // было: поток гуще, и место искать труднее
-    ZONE_CORE: 8,         // до какого радиуса стягивается кольцо-таймер
     ZONE_GAP: 1.0,        // насколько зоны держатся друг от друга (в радиусах).
                           // Ровно радиус: центры не ближе, чем на радиус, —
                           // зоны касаются, но не наезжают. Больше — и на
@@ -59,8 +74,6 @@ const PRIDE_VIEW = {
                           // не своя, а общая с толпой (PRIDE_ART.Z_CROWD_MIN):
                           // вспышка обязана приходить оттуда, где стоят люди
     AMBIENT_MS: 620,      // как часто щёлкает фоновая вспышка при нулевом ажиотаже
-    KISS_FX_MS: 620,
-    FLASH_FX_MS: 260,
     CHANGE_MS: 750,       // сколько едут декорации при смене
     COUNT_STEP_MS: 500,   // одна цифра отсчёта: три цифры = полторы секунды
     END_HOLD_MS: 2400     // сколько кадр стоит на финише, прежде чем вернуться к старту.
@@ -104,21 +117,19 @@ const PrideMinigame = {
     wormHandle: null,
 
     // ---------- СОСТОЯНИЕ ВЫХОДА ----------
-    // 'wardrobe' — костюмерная: червь у зеркала, слоты наряда, магазин;
-    // 'change'   — смена декораций: костюмерная разъезжается, дорожка приезжает;
+    // 'wardrobe' — гримёрка: червь у зеркала, ячейки наряда, окно покупок;
+    // 'change'   — смена декораций: гримёрка разъезжается, дорожка приезжает;
     // 'count'    — отсчёт 3-2-1 перед выходом;
     // 'run'      — идёт выход;
-    // 'done'     — дошёл, награда показана, дальше обратно в костюмерную.
+    // 'done'     — дошёл, награда показана, дальше обратно в гримёрку.
     phase: 'wardrobe',
-    // Какая полка витрины открыта: ключ слота ('head', 'neck', 'body',
-    // 'tail') или 'boost'. Полка «весь наряд одной кучей» была, и на восьми
-    // предметах ещё читалась; на трёх десятках она превращается в свалку, где
-    // шляпы перемешаны с хвостами. Полка на слот — это тот же порядок, что у
-    // самих слотов на червe, только развёрнутый.
-    storeTab: 'head',
-    // Слот, чей инвентарь сейчас раскрыт в костюмерной. Не витрина: здесь
-    // только КУПЛЕННОЕ, и выбирается, что надеть (как карточка слота в лобби
-    // гнева, wrath-lobby.js).
+    // Вкладка окна покупок: 'boost' — прокачка, ключ гнезда — полка магазина
+    // одежды (pride-store.js). Полка на гнездо, а не «весь наряд одной
+    // кучей»: на трёх десятках вещей куча — свалка, где шляпы вперемешку с
+    // хвостами.
+    storeTab: 'boost',
+    // Гнездо, чей список раскрыт в гримёрке. Не магазин: здесь только
+    // КУПЛЕННОЕ, и выбирается, что надеть (как карточка слота в лобби гнева).
     openSlot: null,
     storeOpen: false,
     countLeft: 0,
@@ -133,8 +144,11 @@ const PrideMinigame = {
     awardedKisses: null, // сколько НАЧИСЛИЛИ (публика могла устать) — приходит
                          // с той стороны, мини-игра этого не решает
 
-    stripes: [],
     clusters: [],
+    posts: [],
+    petals: [],
+    wear: [],
+    lights: [],
     car: null,       // она же шкала выхода: см. шапку
     targets: [],
     bag: [],             // мешок типов зон, см. nextIsKiss()
@@ -200,6 +214,7 @@ const PrideMinigame = {
                 if (!this.screenElement.classList.contains('active')) return;
                 // Изменился размер — изменилась и видимая область, а по ней
                 // расставлен весь интерфейс.
+                this.fitRoomLit();
                 this.layoutWorm();
                 this.renderAll();
             });
@@ -208,6 +223,9 @@ const PrideMinigame = {
             GameEvents.on('minigame:awarded', (awarded) => {
                 if (!awarded || awarded.sin !== 'pride') return;
                 this.awardedKisses = (awarded.currencies || {}).pride_kiss || 0;
+                // Поцелуи уже сложились в жетоны (Backend.settleExchange), но
+                // показ ссыпает их в шкалу по дольке (pride-purse.js).
+                this.purseAwarded();
                 this.renderHud();
             });
         }
@@ -217,6 +235,13 @@ const PrideMinigame = {
         if (!this.screenElement) this.init();
         this.screenElement.classList.add('active');
         if (typeof MinigameWindow !== 'undefined') MinigameWindow.pauseRoom();
+        this.roomPose = true;
+        // Свет гримёрки собирается сразу: покров перехода ждёт его (veilReady,
+        // pride-room-lit.js), а без покрова гримёрка проявится сама.
+        this.roomLitStart();
+        // Дорожка собирается следом, пока игрок в гримёрке: к старту выхода
+        // она готова, и смена декораций не ждёт видеокарту.
+        this.runLitStart();
         this.enterWardrobe();
         if (typeof PrideDebug !== 'undefined') PrideDebug.render();
         this.mountWorm();
@@ -237,6 +262,10 @@ const PrideMinigame = {
         // выйти по крестику в следующий раз.
         this.phase = 'idle';
         if (this.wormHandle && this.wormHandle.setTreadmill) this.wormHandle.setTreadmill(0);
+        this.purseStop();
+        this.closeStore();
+        this.roomLitStop();
+        this.runLitStop();
         this.screenElement.classList.remove('active');
         if (typeof MinigameWindow !== 'undefined') {
             MinigameWindow.resumeRoom();
@@ -252,8 +281,7 @@ const PrideMinigame = {
     enterWardrobe() {
         this.resetRun();
         this.phase = 'wardrobe';
-        this.storeOpen = false;
-        this.openSlot = null;
+        this.closeStore();
         this.setDecor('room');
         // Червя пересобираем: наряд мог смениться, а он живёт в модели.
         this.mountWorm();
@@ -304,7 +332,7 @@ const PrideMinigame = {
     // ---------- СМЕНА ДЕКОРАЦИЙ ----------
     // Один вызов на обе стороны: 'room' — костюмерная на месте, дорожка
     // разъехалась; 'carpet' — наоборот. Двигаются КУСКИ, и каждый в свою
-    // сторону: занавес вверх, помост вниз, зеркало и вешалка по бокам, а
+    // сторону: задник гримёрки вверх, пол вниз, а
     // дорожка приезжает им на смену теми же путями. Читается это работой
     // сцены — увезли одно, привезли другое.
     //
@@ -313,6 +341,17 @@ const PrideMinigame = {
     setDecor(which, animated) {
         const room = which === 'room';
         const hide = [], moved = [];
+        // Свет гримёрки едет КУСКАМИ: картинка шейдера одна, и на время
+        // переезда она режется по линии пола на задник и пол (pride-room-lit.js).
+        const litHost = document.getElementById('pr-room-lit');
+        const gl = this.roomMode === 'gl' && this.lit && this.lit.alive;
+        const pieces = gl && animated && this.splitRoom();
+        if (litHost) {
+            litHost.classList.remove('away');
+            // Куски только что показаны: без чтения стиля браузер не знает их
+            // начального положения, и первый переезд прыгнул бы без перехода.
+            if (pieces) void litHost.offsetWidth;
+        }
         const put = (id, x, y, on) => {
             const el = document.getElementById(id);
             if (!el) return;
@@ -328,16 +367,33 @@ const PrideMinigame = {
             if (!on) hide.push(el);
             moved.push(el);
         };
-        const W = PRIDE_ART.W, H = PRIDE_ART.H;
+        const H = PRIDE_ART.H;
+        // Гримёрка — двумя кусками, как задник и сценический пол: всё, что
+        // стоит у стены (зеркало с лампами, шкаф), взлетает вместе со стеной.
         put('pr-room-back', 0, -H, room);
         put('pr-room-floor', 0, H, room);
-        put('pr-room-l', -W, 0, room);
-        put('pr-room-r', W, 0, room);
-        put('pr-far', 0, -H, !room);
-        put('pr-ground', 0, H, !room);
-        put('pr-side-l', -W, 0, !room);
-        put('pr-side-r', W, 0, !room);
-        put('pr-props', 0, H, !room);
+        put('pr-room-l', 0, -H, room);
+        put('pr-room-r', 0, -H, room);
+        // Дорожка — тоже двумя кусками и по той же линии: небо с городом и
+        // лучами уходит вверх, улица с ковром, толпой и машиной — вниз
+        // (слой #pr-run-lit, pride-run-lit.js).
+        const runHost = document.getElementById('pr-run-lit');
+        if (runHost) runHost.classList.remove('away');
+        put('pr-run-skyset', 0, -H, !room);
+        put('pr-run-groundset', 0, H, !room);
+        if (pieces) {
+            put('pr-lit-back', 0, -H, room);
+            put('pr-lit-floor', 0, H, room);
+        } else if (litHost && room) {
+            // Гримёрка на месте без переезда (закрыли посреди выхода, вошли
+            // заново): куски обязаны стоять дома, иначе следующий старт
+            // повёл бы их «из-за края за край» — и их не видно вовсе.
+            litHost.querySelectorAll('.pr-lit-piece').forEach(c => {
+                c.style.transition = 'none';
+                c.style.transform = 'translate(0px, 0px)';
+                c.style.visibility = 'visible';
+            });
+        }
 
         // Уехавшую декорацию ПРЯЧЕМ. Она за краем холста и не видна, но
         // браузер продолжает считать её слоем и растрировать: за экраном
@@ -348,110 +404,123 @@ const PrideMinigame = {
         const apply = () => {
             hide.forEach(el => { el.style.visibility = 'hidden'; });
             moved.forEach(el => { el.style.willChange = ''; });
+            // Переезд кончился: куски не нужны, холст света — целый, а уехавшая
+            // гримёрка не рисуется вовсе.
+            if (this._pieces) this.joinRoom();
+            if (litHost) litHost.classList.toggle('away', !room);
+            if (runHost) runHost.classList.toggle('away', room);
         };
         if (animated) this._hideTimer = setTimeout(apply, PRIDE_VIEW.CHANGE_MS + 40);
         else apply();
     },
 
-    // ---------- ПОДВИЖНОЕ: ПОПЕРЕЧИНЫ, ТОЛПА, МАШИНА, ФИНИШ ----------
+    // ---------- ПОДВИЖНОЕ: ТОЛПА, СТОЛБИКИ, ЛЕПЕСТКИ, МАШИНА ----------
     // Всё это стоит на одной плоскости и едет по одному правилу: глубина
-    // уменьшается, остальное считает перспектива. Узлы создаются ОДИН РАЗ на
-    // выход, дальше меняется только transform (или points у поперечины).
+    // растёт, остальное считает перспектива. Здесь только ЧИСЛА — где что
+    // стоит; рисует их один холст за кадр (pride-run-lit.js, drawMovers).
+    //
+    // Всё подвижное едет С ОДНОЙ скоростью. Толпа раньше ехала медленнее
+    // ковра (параллакс), но теперь между ковром и толпой стоят столбики с
+    // канатом: толпа, отстающая от собственного ограждения, читается
+    // ползущей по тротуару.
+    //
+    // Ближняя граница у всего — за краем кадра (Z_NEAR < 0): перескочивший
+    // с горизонта предмет появляется снизу-сбоку из-за кадра, а не
+    // вспыхивает посреди экрана.
+    Z_NEAR: -3,
+
     buildMovers() {
-        const A = PRIDE_ART;
-        this.sceneEl.querySelector('#pr-stripes').innerHTML = '';
-        this.sceneEl.querySelector('#pr-crowd-l').innerHTML = '';
-        this.sceneEl.querySelector('#pr-crowd-r').innerHTML = '';
-        this.sceneEl.querySelector('#pr-props').innerHTML = '';
-        this.stripes = [];
+        const A = PRIDE_ART, V = PRIDE_VIEW, NEAR = this.Z_NEAR;
+        const rnd = A.rng(97);
         this.clusters = [];
-
-        const stripesLayer = this.sceneEl.querySelector('#pr-stripes');
-        for (let i = 0; i < PRIDE_VIEW.STRIPES; i++) {
-            const el = this.svgNode('polygon');
-            el.setAttribute('fill', PALETTE.redCarpet.carpet[700]);
-            el.setAttribute('opacity', '0.7');
-            stripesLayer.appendChild(el);
-            this.stripes.push({ el, z: i * PRIDE_VIEW.STRIPE_STEP });
-        }
-
-        // Толпа гуще от покупки массовки: купленное обязано быть видно. Но не
-        // по силуэту за ступень — ступеней теперь шесть, и толпа выросла бы
-        // вдвое против задуманной, а это чистая заливка каждый кадр. Ряд
-        // добавляется через ступень: видно, что стало гуще, и кадр цел.
-        const rows = PRIDE_VIEW.CROWD_ROWS + Math.ceil(this.params.levels.crowd / 2);
-        const crowdLayers = {
-            '-1': this.sceneEl.querySelector('#pr-crowd-l'),
-            '1': this.sceneEl.querySelector('#pr-crowd-r')
-        };
-        const span = (A.Z_FAR - A.Z_CROWD_MIN) / PRIDE_VIEW.CLUSTERS;
+        this.posts = [];
+        this.petals = [];
+        const L = A.Z_FAR - NEAR, span = L / V.CLUSTERS;
+        const loop = (z, len) => NEAR + (((z - NEAR) % len) + len) % len;
+        // Толпа и ограждение НАЧИНАЮТСЯ у бордюра: дальше — дорога с машиной,
+        // и людей там нет. Всё едет с одной скоростью, поэтому раскладка,
+        // заданная от бордюра на старте, держится весь выход: первая гроздь и
+        // первый столбик так и стоят у бордюра, пока он уезжает к горизонту.
         for (let side = -1; side <= 1; side += 2) {
-            for (let i = 0; i < PRIDE_VIEW.CLUSTERS; i++) {
-                const g = this.svgNode('g');
-                g.innerHTML = PRIDE_ART.crowdCluster(rows, side * 31 + i * 7 + 3);
-                crowdLayers[side].appendChild(g);
-                // Стороны сдвинуты на полшага друг относительно друга: иначе
-                // толпа идёт парами напротив и читается забором, а не людьми.
+            for (let i = 0; i < V.CLUSTERS; i++) {
+                // Стороны сдвинуты друг относительно друга: иначе толпа идёт
+                // парами напротив и читается забором, а не людьми.
                 this.clusters.push({
-                    el: g, side,
-                    z: A.Z_CROWD_MIN + i * span + (side > 0 ? span * 0.5 : 0)
+                    side, spr: (side < 0 ? 0 : 3) + i % 3,
+                    z: loop(A.Z_START - V.CROWD_CURB - i * span - (side > 0 ? span * 0.42 : 0), L)
                 });
             }
         }
-
-        // Машина стоит в начале ковра, дверь открыта — червь только что из
-        // неё вышел. Дальше она остаётся позади и уезжает к горизонту; по
-        // ней и по длине ковра за спиной и видно, сколько уже пройдено.
-        const props = this.sceneEl.querySelector('#pr-props');
-        const carG = this.svgNode('g');
-        carG.innerHTML = PRIDE_ART.car(this.params.levels.car);
-        props.appendChild(carG);
-        this.car = { el: carG, z: A.Z_START };
-
+        // Столбики — на всю длину, но видны только на расстеленном ковре
+        // (drawMovers). Первая пара — у самого бордюра.
+        const nPost = Math.ceil(L / V.POST_STEP), LP = nPost * V.POST_STEP;
+        for (let side = -1; side <= 1; side += 2) {
+            for (let i = 0; i < nPost; i++) this.posts.push({ side, z: loop(A.Z_START - V.POST_CURB - i * V.POST_STEP, LP) });
+        }
+        // Лепестки — сразу на шестую ступень ковра, а кадр рисует долю u <
+        // нужного числа: раскладка по глубине ровная на любой ступени, и
+        // покупка не перетасовывает те, что уже лежали. gold — кандидат в
+        // золотые (с третьей ступени).
+        const nPet = V.PETALS_MAX;
+        for (let i = 0; i < nPet; i++) {
+            this.petals.push({
+                z: NEAR + (i + rnd()) * (A.Z_FAR - NEAR) / nPet,
+                lat: (rnd() * 2 - 1) * 0.78, rot: rnd() * Math.PI * 2, kind: i % 3,
+                u: rnd() * nPet, gold: rnd() < 0.3
+            });
+        }
+        // Износ дешёвого ковра — тем же порядком, что лепестки.
+        this.wear = [];
+        for (let i = 0; i < V.WEAR; i++) {
+            this.wear.push({
+                z: NEAR + (i + rnd()) * (A.Z_FAR - NEAR) / V.WEAR,
+                lat: (rnd() * 2 - 1) * 0.72, rot: (rnd() - 0.5) * 0.9, kind: i % 4, u: rnd()
+            });
+        }
+        // Огни вдоль кромки — как столбики, на целое число шагов.
+        this.lights = [];
+        const nL = Math.ceil(L / V.LIGHT_STEP);
+        for (let side = -1; side <= 1; side += 2) {
+            for (let i = 0; i < nL; i++) this.lights.push({ side, i, z: loop(A.Z_START - 0.2 - i * V.LIGHT_STEP, nL * V.LIGHT_STEP) });
+        }
+        // Ковёр кончается у бордюра поперечной дороги, на дороге — машина
+        // боком, дверь открыта над ковром: червь только что из неё вышел.
+        // car.z — глубина бордюра (конец ковра); дорога, машина, толпа и
+        // столбики уезжают к горизонту вместе с ним, и по ним видно, сколько
+        // пройдено.
+        this.car = { z: A.Z_START };
+        this.flashes = [];
         this.placeMovers();
     },
 
-    // Расстановка по текущим глубинам. Одна запись в дерево на предмет:
-    // толпа едет гроздьями, поэтому предметов десяток, а людей за ними
-    // вчетверо больше.
-    placeMovers() {
-        const A = PRIDE_ART;
-        // Поперечины живут только НА ковре: дальше машины ковра ещё нет, и
-        // полоса, нарисованная там, висела бы поперёк голого асфальта.
-        const zEnd = this.carpetEnd();
-        this.stripes.forEach(s => {
-            const on = s.z < zEnd - PRIDE_VIEW.STRIPE_THICK;
-            s.el.style.display = on ? '' : 'none';
-            if (on) s.el.setAttribute('points', A.stripePoints(s.z, PRIDE_VIEW.STRIPE_THICK));
-        });
-        this.clusters.forEach(c => {
-            const k = A.CROWD_H * A.s(c.z) / 1000;
-            const x = A.CX + c.side * A.half(c.z) * A.LANE;
-            const y = A.y(c.z);
-            c.el.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${k.toFixed(4)})`);
-        });
-        if (this.car) {
-            const k = A.CROWD_H * A.s(this.car.z) / 1000;
-            // По ЦЕНТРУ дорожки: машина подвезла звезду к началу ковра и
-            // уезжает назад по той же осевой, по которой он идёт вперёд.
-            this.car.el.setAttribute('transform',
-                `translate(${A.CX},${A.y(this.car.z).toFixed(1)}) scale(${k.toFixed(4)})`);
-            // Ковёр расстелен ОТ МАШИНЫ до камеры: пройденное — это длина
-            // красной полосы за спиной, и она растёт сама собой.
-            const zEnd = this.carpetEnd();
-            const poly = this.sceneEl.querySelector('#pr-carpet-poly');
-            const el = this.sceneEl.querySelector('#pr-edge-l');
-            const er = this.sceneEl.querySelector('#pr-edge-r');
-            if (poly) poly.setAttribute('points', A.carpetPoints(zEnd));
-            if (el) el.setAttribute('points', A.edgePoints(-1, zEnd));
-            if (er) er.setAttribute('points', A.edgePoints(1, zEnd));
-        }
+    // Сдвиг всего подвижного на dz с перескоком через край.
+    moveMovers(dz) {
+        const A = PRIDE_ART, NEAR = this.Z_NEAR, L = A.Z_FAR - NEAR;
+        const wrap = (o) => { o.z += dz; if (o.z > A.Z_FAR) o.z -= L; };
+        this.clusters.forEach(wrap);
+        this.petals.forEach(wrap);
+        (this.wear || []).forEach(wrap);
+        const LL = Math.ceil(L / PRIDE_VIEW.LIGHT_STEP) * PRIDE_VIEW.LIGHT_STEP;
+        (this.lights || []).forEach(o => { o.z += dz; if (o.z > NEAR + LL) o.z -= LL; });
+        // Столбики перескакивают на целое число шагов: иначе на шве
+        // перескока два соседних столбика встали бы впритык.
+        const LP = Math.ceil(L / PRIDE_VIEW.POST_STEP) * PRIDE_VIEW.POST_STEP;
+        this.posts.forEach(p => { p.z += dz; if (p.z > NEAR + LP) p.z -= LP; });
+        if (this.car) this.car.z += dz;
     },
 
-    // Дальний край ковра: чуть за машиной, чтобы она стояла НА ковре, а не
-    // на голой земле перед ним.
+    // Кадр подвижного. Имя прежнее: зовут его и старт, и смена поз.
+    placeMovers() {
+        if (this.drawMovers) this.drawMovers();
+    },
+
+    // Дальний край ковра — бордюр поперечной дороги.
     carpetEnd() {
-        return Math.min(PRIDE_ART.Z_FAR, (this.car ? this.car.z : PRIDE_ART.Z_START) + 4);
+        return Math.min(PRIDE_ART.Z_FAR, this.car ? this.car.z : PRIDE_ART.Z_START);
+    },
+    // Где стоит борт машины: за бордюром и щелью до колёс.
+    carZ() {
+        return this.carpetEnd() + PRIDE_VIEW.CURB_D + PRIDE_VIEW.CAR_GAP;
     },
 
     // ---------- ПЕРСОНАЖ ----------
@@ -521,29 +590,76 @@ const PrideMinigame = {
         // сдвиги, которые считаются в единицах сцены, надо делить на это
         // число, прежде чем отдавать рендереру.
         const S = PRIDE_VIEW.WORM_SCALE;
-        this.wormHost.style.transform =
-            `translate(${p0.x.toFixed(1)}px, ${p0.y.toFixed(1)}px) scale(${(k * S).toFixed(4)})`;
+        this._wormBase = { x: p0.x, y: p0.y, k, S };
+        // Раскладка — без перехода: замер по середине переезда врал бы.
+        this.wormHost.style.transition = 'none';
+        this.wormHost.style.transform = this.wormTransform(this.roomPose);
 
         const body = this.wormHandle.svgRoot.querySelector('.worm-root');
         if (!body) return;
         const box = body.getBoundingClientRect();
         if (box.width < 1) return;
-        const a = this.fromScreen(box.left, box.top);
-        const b = this.fromScreen(box.right, box.bottom);
+        // ---------- ГАБАРИТ — В ПОЗЕ ДОРОЖКИ ----------
+        // Меряется червь в той позе, в какой стоит сейчас (в гримёрке он левее
+        // и мельче), а запоминается — в позе дорожки: по этому габариту на
+        // выходе кладутся поцелуи. Обратный пересчёт — та же поза наоборот.
+        const P = this.posePoint(this.roomPose);
+        const back = (q) => ({ x: PRIDE_ART.CX + (q.x - P.x) / P.r,
+                               y: PRIDE_ART.Y_FEET + (q.y - PRIDE_ART.Y_FEET) / P.r });
+        const a = back(this.fromScreen(box.left, box.top));
+        const b = back(this.fromScreen(box.right, box.bottom));
         const dx = PRIDE_ART.CX - (a.x + b.x) / 2;
         const dy = PRIDE_ART.Y_FEET - b.y;
         const pos = this.wormHandle.getPosition();
         this.wormHandle.setPosition(pos.x + dx / S, pos.y + dy / S);
         this.wormBox = { x: a.x + dx, y: a.y + dy, w: b.x - a.x, h: b.y - a.y };
 
-        // Тень: по ширине силуэта, а не по числу. Без неё червь не стоит на
-        // ковре, а висит над ним — и это первое, что видно в кадре.
-        [this.sceneEl.querySelector('#pr-shadow'),
-         this.roomEl.querySelector('#pr-room-shadow')].forEach(shadow => {
-            if (!shadow) return;
-            shadow.setAttribute('rx', (this.wormBox.w * 0.42).toFixed(1));
-            shadow.setAttribute('ry', (this.wormBox.w * 0.11).toFixed(1));
-        });
+        // Тень червя на ковре рисует холст подвижного по этому габариту.
+        this.placeMovers();
+        const rs = this.roomEl.querySelector('#pr-room-shadow');
+        if (rs) {
+            // Габарит червя — вместе с ушами, а стоит он на узком хвосте:
+            // тень по полной ширине выходила втрое шире опоры.
+            const r = PRIDE_ROOM.WORM_K;
+            rs.setAttribute('rx', (this.wormBox.w * 0.3 * r).toFixed(1));
+            rs.setAttribute('ry', (this.wormBox.w * 0.07 * r).toFixed(1));
+        }
+    },
+
+    // ---------- ДВЕ ПОЗЫ: ГРИМЁРКА И ДОРОЖКА ----------
+    // В гримёрке червь стоит левее (справа колонка ячеек) и чуть мельче, на
+    // дорожке — по центру и в полный рост. Поза — это только сдвиг и масштаб
+    // вокруг ног, поверх обычной раскладки: внутренняя позиция персонажа одна
+    // на обе, и переезд из позы в позу — один css-переход слоя червя, на
+    // композиторе, ровно за смену декораций.
+    posePoint(room) {
+        return room ? { x: PRIDE_ROOM.CX, r: PRIDE_ROOM.WORM_K } : { x: PRIDE_ART.CX, r: 1 };
+    },
+    wormTransform(room) {
+        const B = this._wormBase;
+        if (!B) return '';
+        const P = this.posePoint(room);
+        const fx = PRIDE_ART.CX / B.S, fy = PRIDE_ART.Y_FEET / B.S, tx = P.x / B.S;
+        // Одинаковый список функций в обеих позах: переход тогда идёт по
+        // каждой функции отдельно, а не через разложение матриц.
+        return `translate(${B.x.toFixed(1)}px, ${B.y.toFixed(1)}px) scale(${(B.k * B.S).toFixed(4)}) ` +
+               `translate(${tx.toFixed(2)}px, ${fy.toFixed(2)}px) scale(${P.r}) ` +
+               `translate(${(-fx).toFixed(2)}px, ${(-fy).toFixed(2)}px)`;
+    },
+    applyWormPose(room, animated) {
+        this.roomPose = room;
+        if (!this.wormHost || !this._wormBase) return;
+        this.wormHost.style.transition = animated
+            ? `transform ${PRIDE_VIEW.CHANGE_MS}ms cubic-bezier(.5,.05,.3,1)` : 'none';
+        this.wormHost.style.transform = this.wormTransform(room);
+    },
+    // Габарит червя в гримёрке — из габарита в позе дорожки.
+    roomWormBox() {
+        const b = this.wormBox;
+        if (!b) return null;
+        const P = this.posePoint(true);
+        return { x: P.x + (b.x - PRIDE_ART.CX) * P.r, y: PRIDE_ART.Y_FEET + (b.y - PRIDE_ART.Y_FEET) * P.r,
+                 w: b.w * P.r, h: b.h * P.r };
     },
 
     // ---------- ПЕРЕВОД КООРДИНАТ ----------
@@ -569,21 +685,9 @@ const PrideMinigame = {
             // ГЛУБИНА РАСТЁТ У ВСЕГО: мир уходит от камеры, а значит червь
             // идёт на зрителя. Предметы выплывают снизу кадра, проходят мимо
             // и уменьшаются к горизонту.
-            const dz = this.speed * dt;
-            // Толпа едет МЕДЛЕННЕЕ ковра — она дальше от оси движения, и
-            // параллакс отделяет её от дорожки. Без него сцена читается одной
-            // плоской картинкой, которую тянут за верёвочку.
-            const span = PRIDE_VIEW.STRIPES * PRIDE_VIEW.STRIPE_STEP;
-            this.stripes.forEach(s => {
-                s.z += dz;
-                if (s.z > span) s.z -= span;
-            });
-            this.clusters.forEach(c => {
-                c.z += dz * 0.78;
-                if (c.z > PRIDE_ART.Z_FAR) c.z -= PRIDE_ART.Z_FAR - PRIDE_ART.Z_CROWD_MIN;
-            });
-            if (this.car) this.car.z += dz;
+            this.moveMovers(this.speed * dt);
             this.placeMovers();
+            if (this.runLoad) this.runLoad(dt * 1000);
 
             this.spawnAcc += dt * 1000;
             if (this.spawnAcc >= this.params.spawnMs) {
@@ -599,6 +703,10 @@ const PrideMinigame = {
             if (this.car.z >= PRIDE_ART.Z_FAR) this.finishRun();
         }
 
+        // Вспышки в толпе гаснут и после финиша — холст дорисовывает их.
+        if (this.phase !== 'run' && this.flashes && this.flashes.length) this.placeMovers();
+        this.litStep(now);
+        if (this.fxStep) this.fxStep(now);
         this.rafId = requestAnimationFrame((t) => this.loop(t));
     },
 };

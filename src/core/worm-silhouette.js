@@ -272,6 +272,10 @@ const WORM_MOUTH_HALF = 15.5;
 const WORM_EAR_JEWEL_X = 21;
 const WORM_EAR_JEWEL_Y = 7;
 const WORM_EAR_UNIT = 27;          // масштаб уха: по нему меряются украшения
+// Пятачок в СВОИХ координатах: полуоси диска. По ним садится то, что
+// надевается на нос (лисий нос) — раньше числа жили только в рисовании.
+const WORM_SNOUT_RX = 14.5;
+const WORM_SNOUT_RY = 10.5;
 const WORM_YAW_MAX_DEG = 42;       // сколько градусов даёт yaw = 1
 // Тот же порог видимости, что у отметин тела (`worm-marks.js`): голова и
 // тело прячут свои отметины по одному правилу, а не каждый по своему.
@@ -597,7 +601,7 @@ const WormSilhouette = {
     // Разметка лица — числами, а не копиями в двух файлах: рендерер берёт их
     // отсюда же.
     face: {
-        mouthHalf: WORM_MOUTH_HALF, earJewelX: WORM_EAR_JEWEL_X, earJewelY: WORM_EAR_JEWEL_Y, earUnit: WORM_EAR_UNIT, snoutY: WORM_HEAD_SNOUT_Y, mouthY: WORM_HEAD_MOUTH_Y,
+        mouthHalf: WORM_MOUTH_HALF, earJewelX: WORM_EAR_JEWEL_X, earJewelY: WORM_EAR_JEWEL_Y, earUnit: WORM_EAR_UNIT, snoutY: WORM_HEAD_SNOUT_Y, snoutRx: WORM_SNOUT_RX, snoutRy: WORM_SNOUT_RY, mouthY: WORM_HEAD_MOUTH_Y,
             eyeSurfaceK: WORM_HEAD_EYE_SURFACE_K, headR: WORM_HEAD_R },
     skullContains: wormSkullContains,
     skullPolygon: wormSkullPolyCached,
