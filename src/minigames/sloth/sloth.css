@@ -126,6 +126,9 @@
 /* Значок, из которого вышел мешок: пока мешок открыт, его на месте нет. */
 #sloth-game .gd-need, #sloth-game .gd-repick { transition: opacity 0.12s; }
 #sloth-game .gd-out { opacity: 0; }
+/* Кнопка перевыбора не подпрыгивает: она не зовёт (работа уже идёт), и
+   неподвижное кольцо на прыгающем ободе разъезжалось бы с ним. */
+#sloth-game .gd-repick .gd-badge-need { animation: none; }
 #sloth-game .gd-badge-need {
     animation: gd-badge 1.6s ease-in-out infinite;
     transform-box: fill-box;

@@ -59,17 +59,24 @@ Object.assign(GARDEN_ART, {
         // обводки, по которой бежит светящаяся трубка. Пустое кольцо почти
         // не видно. Свечение — три штриха (ореол, трубка, середина), а не
         // фильтр размытия: фильтр пересчитывался бы на каждое движение.
+        //
+        // Радиус — ровно середина деревянного обода значка (disc(22): эмаль
+        // до 22, обод до 26). Когда под кольцом стоит кнопка (перевыбор
+        // семечки, onButton), трубка ложится в обод, а своей дорожки не
+        // рисует: дорожкой служит сам обод, белая поверх него осветляла
+        // дерево. Без кнопки кольцо того же размера — не прыгает, когда
+        // кнопка пропадает.
         if (kind === 'work') {
-            const done = Math.max(0, Math.min(1, frac));
-            const n = k.neon, r = 13, C = 2 * Math.PI * r;
+            const done = Math.max(0, Math.min(1, frac)), onButton = !!leftMs;
+            const n = k.neon, r = 24, C = 2 * Math.PI * r;
             const arc = (color, w, op) => done <= 0 ? '' : `<circle r="${r}" fill="none" stroke="${color}" stroke-width="${w}"
                     stroke-linecap="round" transform="rotate(-90)" opacity="${op}"
                     stroke-dasharray="${(C * done).toFixed(1)} ${C.toFixed(1)}"/>`;
             return `<g class="gd-progress" pointer-events="none">
-                <circle r="${r}" fill="none" stroke="${n.track}" stroke-width="5" opacity="0.22"/>
-                ${arc(n.halo, 11, 0.28)}
-                ${arc(n[500], 4.5, 1)}
-                ${arc(n.hi, 1.6, 0.9)}
+                ${onButton ? '' : `<circle r="${r}" fill="none" stroke="${n.track}" stroke-width="4" opacity="0.22"/>`}
+                ${arc(n.halo, 10, 0.3)}
+                ${arc(n[500], 4, 1)}
+                ${arc(n.hi, 1.4, 0.9)}
             </g>`;
         }
         // Цена заваленной грядки: жетон лени и сколько их надо. Цифра не
@@ -297,11 +304,6 @@ Object.assign(GARDEN_ART, {
     // часов роста. Нажатие по часам — растереть её на грядке. Полки, с
     // которой её раньше тащили, нет, а часы — то место, куда игрок и так
     // смотрит, решая «ждать или ускорить».
-    // Мешок сбоку от кольца прикопа: перевыбрать семечко.
-    sackChip() {
-        return `<g class="gd-sack-chip">${gdGrab(0, 0, 24, 24)}${this.disc(14)}<g transform="translate(0 -1) scale(0.43)">${this.sackClosed()}</g></g>`;
-    },
-
     dungChip(n) {
         return `<g class="gd-dung-chip">
             ${this.disc(12)}
