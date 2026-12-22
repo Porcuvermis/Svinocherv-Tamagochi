@@ -527,7 +527,16 @@ const DebugTiming = {
             ' · чёрный кадр ' + ms(firstFrame) +
             ' · fcp ' + ms(paint && paint.startTime) +
             ' · пелена ' + ms(this.revealedAt) +
-            ' мс · ' + source;
+            ' мс · ' + source + this.warmLine();
+    },
+
+    // Прогрев мини-игр под пеленой (src/core/boot-warm.js): весь и по играм
+    // «рамка+заход» — по нему видно на телефоне, во что обходится загрузка.
+    warmLine() {
+        const W = window.BootWarm;
+        if (!W || W.total == null) return '';
+        const per = Object.keys(W.done).map(k => k + ' ' + W.done[k].join('+')).join(', ');
+        return ' · прогрев ' + W.total + ' мс (' + per + ')';
     }
 };
 

@@ -287,6 +287,23 @@ const MinigameWindow = {
             handle._skinJob = null;
             if (job) for (const _ of job) { /* до конца */ }
         };
+        // Прогрев под экраном загрузки (src/core/boot-warm.js): то же самое,
+        // но крупными кусками и с ответом «готово». Под чёрной пеленой кадр
+        // комнаты беречь незачем, а сплошной кусок в секунды остановил бы
+        // огоньки прогресса — поэтому всё-таки кусками.
+        handle.warmSkin = (ms) => new Promise((done) => {
+            begin();
+            const step = () => {
+                const job = handle._skinJob;
+                if (!job) { done(); return; }
+                const t0 = performance.now();
+                while (performance.now() - t0 < ms) {
+                    if (job.next().done) { if (handle._skinJob === job) handle._skinJob = null; done(); return; }
+                }
+                setTimeout(step, 0);
+            };
+            step();
+        });
         const slice = () => {
             const job = handle._skinJob;
             if (!job) return;

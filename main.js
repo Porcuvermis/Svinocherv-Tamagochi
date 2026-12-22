@@ -74,6 +74,10 @@ const GameManager = {
         // пустую комнату и червь появится в ней уже на глазах.
         if (window.BootScreen) {
             requestAnimationFrame(() => requestAnimationFrame(() => {
+                // Прогрев мини-игр — под той же пеленой, своим держателем
+                // (src/core/boot-warm.js). Здесь, а не раньше: к этому
+                // кадру все игры уже собрали свои окна (init на DOMContentLoaded).
+                if (window.BootWarm) window.BootWarm.run();
                 window.BootScreen.release('game');
             }));
         }

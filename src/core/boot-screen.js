@@ -73,7 +73,7 @@
     let state = veiled ? 'veiled' : 'done';   // veiled → opening → done
     let minBlackTimer = null;
 
-    const capTimer = setTimeout(() => {
+    let capTimer = setTimeout(() => {
         // Что-то не отпустило свой hold. Показать игру важнее, чем дождаться.
         if (holds.size) console.warn('[Пелена] снята по таймауту, держали:', Array.from(holds));
         open();
@@ -123,6 +123,19 @@
         // ли перезагружаться молча.
         isVeiled() {
             return state === 'veiled';
+        },
+
+        // Отодвинуть предохранитель: прогрев мини-игр (boot-warm.js) честно
+        // длится дольше HARD_CAP_MS, и снимать пелену посреди него нельзя —
+        // игры открывались бы и закрывались на глазах. Свой срок у прогрева
+        // есть (он сам отпускает пелену), здесь — запас поверх него.
+        extend(ms) {
+            if (state !== 'veiled') return;
+            clearTimeout(capTimer);
+            capTimer = setTimeout(() => {
+                if (holds.size) console.warn('[Пелена] снята по таймауту, держали:', Array.from(holds));
+                open();
+            }, ms);
         },
 
         // Перезагрузка на ходу: сначала уводим экран в чёрное, потом
