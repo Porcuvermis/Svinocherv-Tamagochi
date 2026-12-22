@@ -580,6 +580,36 @@ const harness = require('./harness');
       (same ? '  ✓ одинаково' : '  ✗ РАБОТА НАПОЛНЯЕТ БЫСТРЕЕ'));
   await page.evaluate(() => { SlothMinigame.cancelWork(); });
 
+  // ---------- РАБОТА НА НЕСКОЛЬКИХ ГРЯДКАХ ----------
+  // Посреди работы стрелки работают: работа остаётся на своей грядке,
+  // вернулся — продолжаешь с того же движения. Пока она висит, крестик
+  // просит три нажатия (canLeave → hasPendingWork).
+  const arrowAt = (dir) => page.evaluate((dir) => {
+    const a = document.querySelector(`#gd-fg-nav .gd-arrow[data-dir="${dir}"]`);
+    if (!a) return null;
+    const r = a.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  }, dir);
+  await page.evaluate(() => {
+    const S = SlothMinigame, B = GameState.data.garden.beds;
+    for (const i of [0, 1]) Object.assign(B[i], { stage: 'empty', species: null, seed: 0, at: null, skipped: 0 });
+    GameState.save(); S.goToBed(0, true); S.render();
+    S.startWork(0, 'dig'); S.work.done = 5; S.render();
+  });
+  const pendingStart = await page.evaluate(() => SlothMinigame.hasPendingWork());
+  const right = await arrowAt(1);
+  if (right) { await page.mouse.click(right.x, right.y); await page.waitForTimeout(900); }
+  const away1 = await page.evaluate(() => ({ bed: SlothMinigame.bed, work: !!SlothMinigame.work,
+    parked: Object.keys(SlothMinigame.parked || {}).join(','), pending: SlothMinigame.hasPendingWork() }));
+  say('стрелка посреди работы: грядка ' + away1.bed + ', оставлена на ' + away1.parked + ', выход ' + (away1.pending ? 'в три нажатия' : 'в одно') +
+      (pendingStart && away1.bed === 1 && !away1.work && away1.parked === '0' && away1.pending ? '  ✓' : '  ✗ НЕ ПЕРЕКЛЮЧИЛИСЬ'));
+  const left = await arrowAt(-1);
+  if (left) { await page.mouse.click(left.x, left.y); await page.waitForTimeout(900); }
+  const back1 = await page.evaluate(() => SlothMinigame.work ? SlothMinigame.work.i + ':' + SlothMinigame.work.done : 'нет');
+  say('вернулись: работа ' + back1 + (back1 === '0:5' ? '  ✓ прогресс на месте' : '  ✗ ПРОГРЕСС ПОТЕРЯН'));
+  await page.evaluate(() => { SlothMinigame.cancelWork(); });
+  say('работы нет — выход ' + (await page.evaluate(() => SlothMinigame.hasPendingWork()) ? '✗ ВСЁ ЕЩЁ В ТРИ' : 'в одно нажатие  ✓'));
+
   // Находка всплывает над грядкой и живёт свою анимацию целиком: пока она
   // лежала внутри грядки, её сносила секундная перерисовка на полпути.
   const findAlive = await page.evaluate(async () => {

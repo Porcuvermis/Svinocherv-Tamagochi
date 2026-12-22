@@ -139,6 +139,9 @@ const GardenSack = {
         const k = gdPal(), ink = gdInk(), S = gdS(), G = this.G;
         const soft = gdMix(ink, k.burlap[700], 0.4);
         const cord = (cls, w, extra) => `<path class="${cls}" fill="none" stroke-linecap="round" stroke-width="${w}" ${extra}/>`;
+        // Зона нажатия — ВНЕ выпрыгивающей группы: внутри неё она первые
+        // полсекунды была нулевого размера, и быстрое нажатие на семечко
+        // проваливалось «мимо» и просто закрывало мешок.
         // Сетка по числу видов: четыре вида — один ряд посреди дна, а не
         // верхний ряд над пустым нижним; неполный ряд — по середине.
         const list = items || [], rows = Math.max(1, Math.ceil(list.length / G.cols));
@@ -148,8 +151,8 @@ const GardenSack = {
             const x = (col - (inRow - 1) / 2) * G.dx, y = (row - (rows - 1) / 2) * G.dy + G.floorDy;
             return `<g class="gd-sack-cell gd-${it.state}" data-key="${it.key}" data-state="${it.state}"
                        transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">
+                ${gdGrab(0, 0, G.dx / 2 - 1, G.dy / 2 - 1)}
                 <g class="gd-sack-pop">
-                    ${gdGrab(0, 0, G.dx / 2 - 1, G.dy / 2 - 1)}
                     <ellipse cx="0" cy="10" rx="20" ry="7" fill="${k.burlap[500]}" opacity="0.16"/>
                     <g transform="translate(0 -8)">${GARDEN_ART.seedItem(it.key)}</g>
                     ${it.count === null ? '' : `<text class="gd-seed-count" x="0" y="25">${it.count}</text>`}

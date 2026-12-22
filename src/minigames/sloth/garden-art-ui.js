@@ -30,21 +30,28 @@ Object.assign(GARDEN_ART, {
                   fill="none" stroke="${k.cloud.lit}" stroke-width="2" stroke-linecap="round" opacity="0.9"/>`;
     },
 
+    // Светящееся кольцо хода — общее у работы и часов роста. onButton —
+    // кольцо лежит в ободе кнопки: своей дорожки не рисует.
+    neonRing(done, onButton) {
+        const n = gdPal().neon, r = 24, C = 2 * Math.PI * r;
+        const arc = (color, w, op) => done <= 0 ? '' : `<circle r="${r}" fill="none" stroke="${color}" stroke-width="${w}"
+                stroke-linecap="round" transform="rotate(-90)" opacity="${op}"
+                stroke-dasharray="${(C * done).toFixed(1)} ${C.toFixed(1)}"/>`;
+        return `${onButton ? '' : `<circle r="${r}" fill="none" stroke="${n.track}" stroke-width="4" opacity="0.22"/>`}
+            ${arc(n.halo, 10, 0.3)}${arc(n[500], 4, 1)}${arc(n.hi, 1.4, 0.9)}`;
+    },
+
     badge(kind, frac, leftMs) {
         const k = gdPal();
         const disc = (r) => this.disc(r);
-        const ring = (r, done, w) => {
-            const C = 2 * Math.PI * r;
-            return `<circle r="${r}" fill="none" stroke="${k.enamel[500]}" stroke-width="${w}"/>
-                <circle r="${r}" fill="none" stroke="${k.lawn[500]}" stroke-width="${w}"
-                        stroke-linecap="round" transform="rotate(-90)"
-                        stroke-dasharray="${(C * done).toFixed(1)} ${C.toFixed(1)}"/>`;
-        };
+        // Часы роста — тоже не кнопка, а сообщение: тот же воздух, что у
+        // кольца работы (neonRing), цифры светлые с тёмной каймой — под
+        // ними теперь сад, а не эмаль. Были на эмалевом диске, как кнопки,
+        // и по виду обещали нажатие, которого нет.
         if (kind === 'wait') {
             const done = Math.max(0, Math.min(1, frac));
-            return `<g class="gd-badge gd-badge-wait">
-                ${disc(24)}
-                ${ring(19.5, done, 3.6)}
+            return `<g class="gd-progress gd-badge-wait" pointer-events="none">
+                ${this.neonRing(done, false)}
                 <text class="gd-clock" x="0" y="0">${this.clock(leftMs)}</text>
             </g>`;
         }
@@ -67,17 +74,8 @@ Object.assign(GARDEN_ART, {
         // дерево. Без кнопки кольцо того же размера — не прыгает, когда
         // кнопка пропадает.
         if (kind === 'work') {
-            const done = Math.max(0, Math.min(1, frac)), onButton = !!leftMs;
-            const n = k.neon, r = 24, C = 2 * Math.PI * r;
-            const arc = (color, w, op) => done <= 0 ? '' : `<circle r="${r}" fill="none" stroke="${color}" stroke-width="${w}"
-                    stroke-linecap="round" transform="rotate(-90)" opacity="${op}"
-                    stroke-dasharray="${(C * done).toFixed(1)} ${C.toFixed(1)}"/>`;
-            return `<g class="gd-progress" pointer-events="none">
-                ${onButton ? '' : `<circle r="${r}" fill="none" stroke="${n.track}" stroke-width="4" opacity="0.22"/>`}
-                ${arc(n.halo, 10, 0.3)}
-                ${arc(n[500], 4, 1)}
-                ${arc(n.hi, 1.4, 0.9)}
-            </g>`;
+            const done = Math.max(0, Math.min(1, frac));
+            return `<g class="gd-progress" pointer-events="none">${this.neonRing(done, !!leftMs)}</g>`;
         }
         // Цена заваленной грядки: жетон лени и сколько их надо. Цифра не
         // слово (инвариант 9), а «сколько стоит» показать больше нечем.

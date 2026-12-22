@@ -151,9 +151,13 @@
     font: 800 15px/1 -apple-system, system-ui, sans-serif;
     text-anchor: middle;
     dominant-baseline: central;
-    /* Тёмная цифра на кремовой эмали значка (план 33): обводка больше не
-       нужна — фон под цифрой теперь всегда один и тот же. */
-    fill: #4a2e1a;
+    /* Светлая цифра с тёмной каймой: часы больше не на эмали, а прямо над
+       садом (не кнопка — кнопки материальные), фон под цифрой любой. */
+    fill: #fcf6e6;
+    paint-order: stroke;
+    stroke: #2d1f15;
+    stroke-width: 3.5px;
+    stroke-linejoin: round;
     pointer-events: none;
 }
 

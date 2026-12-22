@@ -12,9 +12,13 @@ Object.assign(SlothMinigame, {
         // ---- стрелки перехода ----
         // Первыми: они лежат поверх всего и перекрывают края соседних
         // грядок, а дело у них своё.
+        // Работают и посреди работы: она остаётся на своей грядке
+        // (leaveWork). Раньше стрелки молчали, пока работа не доделана, и
+        // сад превращался в очередь из одной грядки.
         const arrow = t.closest ? t.closest('.gd-arrow') : null;
-        if (arrow && !this.work) {
+        if (arrow) {
             e.preventDefault();
+            if (this.sackOpen) this.closeSack();
             this.step(+arrow.dataset.dir);
             return;
         }
@@ -42,7 +46,7 @@ Object.assign(SlothMinigame, {
         }
 
         // ---- магазин ----
-        if (t.closest && t.closest('.gd-shop-btn') && !this.work) {
+        if (t.closest && t.closest('.gd-shop-btn')) {
             e.preventDefault();
             if (typeof SlothShop !== 'undefined') SlothShop.show();
             return;
@@ -51,25 +55,32 @@ Object.assign(SlothMinigame, {
         const bed = t.closest ? t.closest('.gd-bed') : null;
         const bedIdx = bed ? +bed.dataset.bed : -1;
 
-        // Мешок сбоку от кольца прикопа — передумал с семечком: прикоп
-        // отменяется (он ещё не начался всерьёз), мешок открывается снова.
+        // Мешок под кольцом прикопа — передумал с семечком. Срабатывает
+        // только ТАП без движения (onUp): кнопка висит прямо над грядкой,
+        // там же, где водят пальцем, и мазок, начатый на ней, — это прикоп.
+        // Первая версия открывала мешок по нажатию, и прикоп, начатый с
+        // кнопки, вместо работы вываливал мешок.
         if (this.work && t.closest && t.closest('.gd-repick')) {
             e.preventDefault();
-            const i = this.work.i, from = this.needPoint(i);
-            this.cancelWork();
-            this.openSack(i, from);
+            const p = this.toStage(e);
+            this.repickPress = { x: p.x, y: p.y, path: 0, at: performance.now(), done: this.work.done };
+            this.strokeStart(e);
             return;
         }
 
-        // Идёт ручная работа — палец продолжает её. Нажатие мимо этой грядки
-        // работу отменяет: иначе из неё нет выхода, кроме как доделать.
+        // Идёт ручная работа — палец продолжает её. Нажатие мимо грядки
+        // работу больше не отменяет: она держится, пока её не доделают,
+        // даже если уйти к соседней грядке. Раньше промах отменял — и
+        // вместе с ним пропадал набранный прогресс; выход из работы теперь
+        // один, через крестик в три нажатия. Полив — исключение: налитое
+        // уходит в землю (cancelWork).
         if (this.work) {
             if (bedIdx === this.work.i || this.workZone(e)) {
                 if (this.work.action === 'water') this.pourHold(true);
                 else this.strokeStart(e);
                 return;
             }
-            this.cancelWork();
+            if (this.work.action === 'water') this.cancelWork();
             return;
         }
 
@@ -125,12 +136,33 @@ Object.assign(SlothMinigame, {
     },
 
     onMove(e) {
+        // Тап — это мало ПРОЙДЕННОГО пути, а не мало смещения: палец,
+        // елозящий на месте, не уходит далеко, но это работа, а не нажатие.
+        if (this.repickPress) {
+            const p = this.toStage(e), q = this.repickPress;
+            q.path += Math.hypot(p.x - q.x, p.y - q.y);
+            q.x = p.x; q.y = p.y;
+            if (q.path > this.TAP_SLOP) this.repickPress = null;
+        }
         if (this.stroke) this.strokeMove(e);
     },
+
+    TAP_SLOP: 12,           // экранных единиц пути: больше — уже мазок, а не тап
+    TAP_MS: 400,            // дольше — удержание, а не тап
 
     // Отпустили палец: движение кончилось, лейка перестаёт лить. Работа при
     // этом остаётся — следующее нажатие продолжит её с того же места.
     onUp() {
+        const q = this.repickPress;
+        this.repickPress = null;
+        if (q && performance.now() - q.at < this.TAP_MS
+              && this.work && this.work.action === 'sow' && this.work.done === q.done) {
+            const i = this.work.i, from = this.needPoint(i);
+            this.stroke = null;
+            this.cancelWork();
+            this.openSack(i, from);
+            return;
+        }
         this.stroke = null;
         if (this.work && this.work.action === 'water') this.pourHold(false);
     },
@@ -183,6 +215,42 @@ Object.assign(SlothMinigame, {
         this.stroke = null;
         this.renderWork(true);
         this.render();
+    },
+
+    // ---------- РАБОТА НА НЕСКОЛЬКИХ ГРЯДКАХ ----------
+    // Ушёл к другой грядке посреди работы — работа остаётся на своей
+    // грядке (parked): инструмент в земле, кольцо висит, вернулся —
+    // продолжаешь с того же движения. Полив не остаётся: налитое уходит в
+    // землю, как при любом уходе от лейки.
+    leaveWork(to) {
+        const w = this.work;
+        this.parked = this.parked || {};
+        if (w && w.i !== to) {
+            if (w.action === 'water') this.cancelWork();
+            else {
+                this.parked[w.i] = w;
+                w.swing = 0;
+                this.work = null;
+                this.stroke = null;
+            }
+        }
+        const back = this.parked[to];
+        if (back) {
+            delete this.parked[to];
+            // Пока игрок был у соседей, грядка могла уйти дальше (растущая
+            // поспела) или кончиться плата: такую работу не продолжаем.
+            if (Backend.gardenCan(to, back.action, back.opts)) this.work = back;
+        }
+        this.renderParked();
+        this.renderWork(true);
+        this.render();
+    },
+
+    // Есть ли работа, которую бросают недоделанной: идущая или оставленная.
+    // Полив не в счёт — у него нет кольца и нечего «бросить».
+    hasPendingWork() {
+        if (this.work && this.work.action !== 'water') return true;
+        return !!this.parked && Object.keys(this.parked).length > 0;
     },
 
     // Не долил и ушёл — вода ушла в землю впустую: полив начнётся заново.
@@ -287,20 +355,41 @@ Object.assign(SlothMinigame, {
     // Собери это одним узлом — и либо анимация сотрёт позицию грядки
     // (docs/traps.md, п. 2), либо она будет запускаться заново на каждом
     // кадре, потому что узел пересоздаётся.
-    renderWork(rebuild) {
+    //
+    // Оставленные работы — отдельная группа (renderParked): она меняется,
+    // только когда игрок уходит или возвращается, а не на каждое движение.
+    workLayers() {
         const layer = document.getElementById('gd-work');
-        if (!layer) return;
+        if (!layer) return null;
+        if (!layer.querySelector('.gd-work-act')) {
+            layer.innerHTML = '<g class="gd-work-park"></g><g class="gd-work-act"></g>';
+        }
+        return { park: layer.querySelector('.gd-work-park'), act: layer.querySelector('.gd-work-act') };
+    },
+
+    renderWork(rebuild) {
+        const L = this.workLayers();
+        if (!L) return;
         const w = this.work;
         this.renderCan();
-        if (!w || w.action === 'water') { layer.innerHTML = ''; return; }
+        if (!w || w.action === 'water') { L.act.innerHTML = ''; return; }
         const art = GARDEN_ART.workTool(w.action, w.swing, w.done / w.need);
-        const inner = layer.querySelector('.gd-work-in');
+        const inner = L.act.querySelector('.gd-work-in');
         if (rebuild || !inner) {
-            layer.innerHTML = `<g transform="translate(${GARDEN_ART.bedX(w.i)} 0)">`
+            L.act.innerHTML = `<g transform="translate(${GARDEN_ART.bedX(w.i)} 0)">`
                 + `<g class="gd-work-in">${art}</g></g>`;
             return;
         }
         inner.innerHTML = art;
+    },
+
+    // Инструменты, оставленные в земле соседних грядок: видно, проезжая
+    // мимо, что там не доделано.
+    renderParked() {
+        const L = this.workLayers();
+        if (!L) return;
+        L.park.innerHTML = Object.values(this.parked || {}).map(w =>
+            `<g transform="translate(${GARDEN_ART.bedX(w.i)} 0)">${GARDEN_ART.workTool(w.action, 0, w.done / w.need)}</g>`).join('');
     },
 
     // ---------- ДЕЙСТВИЕ ----------

@@ -65,10 +65,15 @@ const SlothMinigame = {
             this.win = MinigameWindow.attach(this.screenElement, {
                 sin: 'sloth',
                 onLeave: () => this.close(),
-                // В саду нечего терять при выходе: всё, что сделано, уже лежит
-                // в состоянии, а грядки зреют без игрока. Спрашивать «точно
-                // выйти?» тут не о чем.
-                canLeave: () => true,
+                // Выход одним нажатием, пока терять нечего: всё сделанное
+                // уже лежит в состоянии, грядки зреют без игрока. Но если
+                // где-то висит недоделанная работа (кольцо, которое надо
+                // дотереть), крестик просит три нажатия, как забег в других
+                // играх, — облака засыпают экран по трети. Это и
+                // предохранитель, и напоминание: игрок мог уйти на другую
+                // грядку и забыть, что лопата осталась в земле. Выйдет всё
+                // же — работа сбрасывается (close).
+                canLeave: () => !this.hasPendingWork(),
                 // Шкурка — рамка из кучевых облаков, переход — облака смыкаются и
                 // расходятся (garden-clouds.js, план 33, задача 6).
                 skin: typeof GardenClouds !== 'undefined' ? GardenClouds : null
@@ -169,6 +174,7 @@ const SlothMinigame = {
         if (this.pourRaf) { cancelAnimationFrame(this.pourRaf); this.pourRaf = 0; }
         this.stopCam();
         this.work = null;
+        this.parked = {};
         this.stroke = null;
         this.sackOpen = false;
         this.renderWork();
@@ -304,6 +310,7 @@ const SlothMinigame = {
     // упор камера не утыкается.
     goToBed(i, instant) {
         const want = Math.max(0, Math.min(this.lastBed(), i | 0));
+        if (want !== this.bed) this.leaveWork(want);
         this.bed = want;
         const to = GARDEN_ART.camXForBed(want);
         if (instant) { this.stopCam(); this.setCam(to); }
@@ -353,8 +360,10 @@ const SlothMinigame = {
             // и сбора правят transform, а на внешней группе им записана
             // позиция грядки в сцене — совпав, они выкидывали грядку к нулю,
             // и она прыгала через весь экран (docs/traps.md, п. 2).
-            const work = (this.work && this.work.i === i)
-                ? { action: this.work.action, frac: this.work.done / this.work.need, done: this.work.done } : null;
+            // Работа этой грядки — идущая или оставленная на ней, пока игрок
+            // ушёл к соседней: кольцо и примятая земля остаются где были.
+            const wk = (this.work && this.work.i === i) ? this.work : (this.parked || {})[i];
+            const work = wk ? { action: wk.action, frac: wk.done / wk.need, done: wk.done } : null;
             g.innerHTML = `<g class="gd-bed-in">` + GARDEN_ART.bed(bed.stage, {
                 seed: bed.seed || (i + 1) * 17,
                 // Плод берётся из вида, а НЕ из его ключа: у травы плода
@@ -443,7 +452,7 @@ const SlothMinigame = {
             const dung = GameState.currency('dung');
             const offer = dung > 0 && Backend.gardenCan(i, 'fertilize');
             const art = GARDEN_ART.badge('wait', growth, Backend.gardenLeft(bed))
-                + (offer ? `<g transform="translate(25 22)">${GARDEN_ART.dungChip(dung)}</g>` : '');
+                + (offer ? `<g transform="translate(30 22)">${GARDEN_ART.dungChip(dung)}</g>` : '');
             return offer ? at(y, art) : `<g transform="translate(0 ${y.toFixed(0)})">${art}</g>`;
         }
         return at(y, GARDEN_ART.badge(need));
