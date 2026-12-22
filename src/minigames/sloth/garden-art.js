@@ -219,6 +219,14 @@ const GARDEN_ART = {
             // Черенок — цилиндр: свет слева, тень справа.
             lin('gdg-wood', 0, 0, 1, 0, [[0, k.wood[300]], [0.4, gdMix(k.wood[300], k.plank[100], 0.4)], [0.7, k.wood[500]], [1, k.wood[700]]]),
             lin('gdg-burlap', 0, 0, 1, 1, [[0, k.burlap[300]], [0.55, k.burlap[500]], [1, k.burlap[700]]]),
+            // Открытый мешок (garden-sack.js): валик горловины на свету,
+            // нутро — дальняя стенка светлее, к ближней темнота, дно чуть
+            // светлее нутра, плечи к краю уходят в тень.
+            lin('gdg-sack-lip', 0, 0, 1, 1, [[0, k.burlap[100]], [0.45, k.burlap[300]], [1, k.burlap[500]]]),
+            lin('gdg-sack-in', 0, 0, 0, 1, [[0, k.burlap[500]], [0.22, k.burlap[700]], [0.5, gdMix(k.burlap[700], k.soilDeep, 0.75)], [1, k.soilDeep]]),
+            rad('gdg-sack-floor', 0.5, 0.45, 0.6, [[0, gdMix(k.burlap[700], k.soilDeep, 0.35)], [0.7, gdMix(k.burlap[700], k.soilDeep, 0.6), 0.8], [1, k.soilDeep, 0]]),
+            rad('gdg-dust', 0.5, 0.5, 0.5, [[0, gdMix(k.burlap[100], k.burlap[300], 0.3), 0.95], [0.45, k.burlap[100], 0.6], [1, k.burlap[100], 0]]),
+            rad('gdg-sack-shade', 0.4, 0.34, 0.72, [[0, k.burlap[700], 0], [0.7, k.burlap[700], 0], [1, k.burlap[700], 0.55]]),
             lin('gdg-wicker', 0, 0, 0, 1, [[0, k.plank[100]], [1, k.plank[500]]]),
             rad('gdg-dung', 0.36, 0.3, 0.8, [[0, k.dung[300]], [0.55, k.dung[500]], [1, k.dung[700]]]),
             rad('gdg-enamel', 0.4, 0.32, 0.75, [[0, k.enamel[100]], [0.7, k.enamel[300]], [1, k.enamel[500]]]),

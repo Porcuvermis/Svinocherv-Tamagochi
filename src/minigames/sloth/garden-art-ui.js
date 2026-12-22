@@ -74,7 +74,9 @@ Object.assign(GARDEN_ART, {
         const inner = kind === 'hand'
             ? `<g transform="scale(1.05)">${this.hand()}</g>`
             : kind === 'seed'
-                ? `<g transform="scale(0.85)">${this.seedItem('potato')}</g>`
+                // Вскопанная грядка просит семечко — значок мешок: из него
+                // по нажатию и раскрывается мешок с семенами.
+                ? `<g transform="translate(0 -1.5) scale(0.68)">${this.sackClosed()}</g>`
                 : `<g transform="scale(0.56)">${this.tool(kind)}</g>`;
         return `<g class="gd-badge gd-badge-need">
             ${disc(22)}
@@ -280,6 +282,11 @@ Object.assign(GARDEN_ART, {
     // часов роста. Нажатие по часам — растереть её на грядке. Полки, с
     // которой её раньше тащили, нет, а часы — то место, куда игрок и так
     // смотрит, решая «ждать или ускорить».
+    // Мешок сбоку от кольца прикопа: перевыбрать семечко.
+    sackChip() {
+        return `<g class="gd-sack-chip">${gdGrab(0, 0, 24, 24)}${this.disc(14)}<g transform="translate(0 -1) scale(0.43)">${this.sackClosed()}</g></g>`;
+    },
+
     dungChip(n) {
         return `<g class="gd-dung-chip">
             ${this.disc(12)}
@@ -318,13 +325,9 @@ Object.assign(GARDEN_ART, {
     // ---------- МЕШОК С СЕМЕНАМИ ----------
     // Вместо ряда одинаковых пакетиков — один мешок: видов больше, чем
     // поместилось бы в ряд, и ряд стал бы лентой прокрутки, то есть меню.
-    // Мешок — предмет, в него заглядывают. Открывается нажатием на
-    // семечко над вскопанной грядкой.
-    // Нутро — скруглённый ПРЯМОУГОЛЬНИК, а не овал: в мешок разложена сетка,
-    // и у овала угловые ячейки вылезают за край — семечко лежит наполовину
-    // снаружи. Форма подчиняется раскладке, а не наоборот.
-    SACK: { cx: 195, cy: 688, w: 336, h: 212, cols: 4, rows: 2 },
-
+    // Мешок — предмет, в него заглядывают. Открытый мешок и его раскрытие —
+    // garden-sack.js; здесь — завязанный мешок, он же значок над
+    // вскопанной грядкой.
     // ---------- ЦЕННИК НА ПОЛКЕ ----------
     // Магазин лени не экран, а ЦЕННИКИ на тех же предметах, которыми
     // работают (план, раздел 6). Причина та же, по которой мешок открывается
@@ -370,16 +373,6 @@ Object.assign(GARDEN_ART, {
     // берётся из таблицы видов): через неделю игрок помнит, что помидор лежит
     // второй во втором ряду, и тянется туда не глядя. Сетка при этом не
     // нарисована — ячейки нужны раскладке, а не глазу.
-    sackCell(n) {
-        const S = this.SACK;
-        const cw = S.w / S.cols, ch = S.h / S.rows;
-        const col = n % S.cols, row = Math.floor(n / S.cols);
-        return {
-            x: S.cx - S.w / 2 + cw * (col + 0.5),
-            y: S.cy - S.h / 2 + ch * (row + 0.5),
-            w: cw, h: ch
-        };
-    },
 
     // ---------- СТРЕЛКИ ПЕРЕХОДА МЕЖДУ ГРЯДКАМИ ----------
     // Свободной панорамы у сада больше нет: в центре внимания ВСЕГДА одна
@@ -490,76 +483,6 @@ Object.assign(GARDEN_ART, {
             <path d="M3 -7 q4 5 1 10 M5 -7 q6 3 6 8" fill="none" stroke="${k.cloth.warm}" stroke-width="1.6" stroke-linecap="round"/>`;
     },
 
-    // Открытый мешок: вид СВЕРХУ, как будто заглядываешь внутрь. Отвёрнутая
-    // горловина кольцом, тёмное нутро, и в нём по ячейкам разложены семена.
-    // items — [{ key, count }] в порядке ячеек; count === null означает
-    // «бесконечно» (трава), и цифры у неё нет.
-    sackOpen(items) {
-        const k = gdPal(), ink = gdInk(), S = gdS();
-        const B = this.SACK;
-        const x = B.cx - B.w / 2, y = B.cy - B.h / 2;
-        // Вид сверху в раскрытый холщовый мешок: край завёрнут валиком,
-        // по валику — переплетение и бечёвка, внутри темно, и под каждым
-        // видом светлое пятнышко — там, где семена лежат горкой.
-        const hatch = [];
-        for (let i = 0; i < 30; i++) {
-            const t = i / 30;
-            const hx = x - 16 + (B.w + 32) * t;
-            hatch.push(`M${hx.toFixed(1)} ${(y - 14).toFixed(1)} l6 12 M${hx.toFixed(1)} ${(y + B.h + 14).toFixed(1)} l6 -12`);
-        }
-        const out = [`
-            <rect x="${(x - 12).toFixed(1)}" y="${(y - 8).toFixed(1)}"
-                  width="${(B.w + 32).toFixed(1)}" height="${(B.h + 28).toFixed(1)}" rx="42"
-                  fill="${k.shadow}" opacity="0.35"/>
-            <rect x="${(x - 16).toFixed(1)}" y="${(y - 14).toFixed(1)}"
-                  width="${(B.w + 32).toFixed(1)}" height="${(B.h + 28).toFixed(1)}" rx="42"
-                  fill="url(#gdg-burlap)" stroke="${ink}" stroke-width="${S.contour}"/>
-            <path d="${hatch.join(' ')}" stroke="${k.burlap[700]}" stroke-width="${S.hairline}" opacity="0.4"/>
-            <rect x="${(x - 10).toFixed(1)}" y="${(y - 9).toFixed(1)}"
-                  width="${(B.w + 20).toFixed(1)}" height="${(B.h + 18).toFixed(1)}" rx="37"
-                  fill="none" stroke="${k.burlap[100]}" stroke-width="2" opacity="0.7"/>
-            <rect x="${(x - 7).toFixed(1)}" y="${(y - 6).toFixed(1)}"
-                  width="${(B.w + 14).toFixed(1)}" height="${(B.h + 12).toFixed(1)}" rx="36"
-                  fill="none" stroke="${k.cloth.warm}" stroke-width="2.2" stroke-dasharray="7 5"/>
-            <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${B.w}" height="${B.h}" rx="30"
-                  fill="${k.soilDeep}" stroke="${ink}" stroke-width="${S.structure}"/>
-            <rect x="${(x + 4).toFixed(1)}" y="${(y + 4).toFixed(1)}" width="${B.w - 8}" height="${B.h - 8}" rx="26"
-                  fill="none" stroke="${k.burlap[700]}" stroke-width="6" opacity="0.5"/>`];
-        (items || []).forEach((it, n) => {
-            const c = this.sackCell(n);
-            out.push(`<ellipse cx="${c.x.toFixed(1)}" cy="${(c.y + 4).toFixed(1)}" rx="${(c.w * 0.36).toFixed(1)}" ry="${(c.h * 0.3).toFixed(1)}"
-                               fill="${k.burlap[500]}" opacity="0.22"/>`);
-        });
-
-        // Сено лежит тут же, в углу горловины: им будут покупаться семена, и
-        // смотреть на него игрок будет ровно в тот момент, когда открыл мешок
-        // и увидел пустые ячейки.
-        if (typeof GameState !== 'undefined') {
-            // Над горловиной, а не внутри: внутри всё место занято ячейками,
-            // и сноп налез бы на семена.
-            out.push(`<g transform="translate(${B.cx} ${(y - 34).toFixed(1)})">
-                ${this.hay()}
-                <text class="gd-seed-count" x="26" y="8">${GameState.currency('hay')}</text>
-            </g>`);
-        }
-
-        // Место каждого вида закреплено, поэтому ячейка никуда не девается,
-        // что бы с ней ни было. Пустая приглушена, но остаётся: вид знаком,
-        // семечек нет, — по ней видно, что искать. Купить её тут нельзя:
-        // покупки живут в магазине (sloth-shop.js), и одно и то же не должно
-        // продаваться в двух местах.
-        (items || []).forEach((it, n) => {
-            const c = this.sackCell(n);
-            out.push(`<g class="gd-sack-cell gd-${it.state}" data-key="${it.key}"
-                         data-state="${it.state}"
-                         transform="translate(${c.x.toFixed(1)} ${c.y.toFixed(1)})">
-                ${gdGrab(0, 0, c.w / 2 - 2, c.h / 2 - 2)}
-                <g transform="translate(0 -6)">${this.seedItem(it.key)}</g>
-                ${it.count === null ? '' : `<text class="gd-seed-count" x="0" y="32">${it.count}</text>`}
-            </g>`);
-        });
-        return out.join('');
-    },
 
     // Одна семечка в ячейке: горстка зёрен цвета своего вида и над ней —
     // маленький силуэт того, что вырастет. Без силуэта семена неразличимы:

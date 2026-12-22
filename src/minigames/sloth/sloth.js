@@ -174,8 +174,7 @@ const SlothMinigame = {
         this.renderWork();
         const wl = document.getElementById('gd-work');
         if (wl) wl.innerHTML = '';
-        const sl = document.getElementById('gd-fg-sack');
-        if (sl) sl.innerHTML = '';
+        GardenSack.clear();
         LiquidStream.clear(this.stream);
         if (this.wetEl) this.wetEl.innerHTML = '';
         this.watchMark = 0;
@@ -355,7 +354,7 @@ const SlothMinigame = {
             // позиция грядки в сцене — совпав, они выкидывали грядку к нулю,
             // и она прыгала через весь экран (docs/traps.md, п. 2).
             const work = (this.work && this.work.i === i)
-                ? { action: this.work.action, frac: this.work.done / this.work.need } : null;
+                ? { action: this.work.action, frac: this.work.done / this.work.need, done: this.work.done } : null;
             g.innerHTML = `<g class="gd-bed-in">` + GARDEN_ART.bed(bed.stage, {
                 seed: bed.seed || (i + 1) * 17,
                 // Плод берётся из вида, а НЕ из его ключа: у травы плода
@@ -386,7 +385,14 @@ const SlothMinigame = {
     // рисунка. Ловит его общий обработчик грядки (значок лежит внутри её
     // группы), отдельного маршрута у нажатия нет.
     badgeFor(bed, plant, growth, work, i) {
-        const at = (y, art) => `<g class="gd-need" transform="translate(0 ${y.toFixed(0)})">${gdGrab(0, 0, 36, 36)}${art}</g>`;
+        // Где значок, запоминается: из его центра раскрывается мешок.
+        const mark = (dx, y) => { (this.needAt || (this.needAt = {}))[i] = { dx, y }; };
+        // Перерисовка посреди открытого мешка не должна вернуть значок.
+        const out = (this.sackOpen && this.sackBed === i) ? ' gd-out' : '';
+        const at = (y, art) => {
+            mark(0, y);
+            return `<g class="gd-need${out}" transform="translate(0 ${y.toFixed(0)})">${gdGrab(0, 0, 36, 36)}${art}</g>`;
+        };
         const need = this.NEED[bed.stage];
         const waiting = bed.stage === 'growing' || bed.stage === 'ripening';
         // Пока идёт ручная работа, над грядкой висит её кольцо: сколько
@@ -399,7 +405,14 @@ const SlothMinigame = {
             // Выше обычного значка: под кольцом стоит инструмент в рабочем
             // положении, и на прежней высоте черенок лопаты упирался в него.
             const y = Math.max(110, GARDEN_ART.SOIL_Y - (plant ? GARDEN_ART.plantHeight(plant, growth) + 18 : 30) - 112);
-            return `<g transform="translate(0 ${y.toFixed(0)})">${GARDEN_ART.badge('work', work.frac)}</g>`;
+            // Перевыбор семечки: пока прикоп не начался всерьёз, сбоку от
+            // кольца висит мешок — промахнулся видом, открой и возьми
+            // другой. Одно засчитанное движение прощается, со второго
+            // семечко уже в земле (GARDEN.work.sow.repick).
+            const repick = work.action === 'sow' && work.done < (GARDEN.work.sow.repick || 0);
+            if (repick) mark(31, y + 21);
+            return `<g transform="translate(0 ${y.toFixed(0)})">${GARDEN_ART.badge('work', work.frac)}${
+                repick ? `<g class="gd-repick${out}" transform="translate(31 21)">${GARDEN_ART.sackChip()}</g>` : ''}</g>`;
         }
         // Заваленная грядка просит не руку, а ЖЕТОН: она стоит денег, и
         // узнать об этом игрок должен до того, как начнёт её разгребать.
@@ -567,17 +580,42 @@ const SlothMinigame = {
         return !Object.keys(price || {}).some(cur => GameState.currency(cur) < price[cur]);
     },
 
-    openSack(i) {
+    // from — откуда вылетает, если не из нынешнего значка (перевыбор:
+    // мешочек у кольца уже исчез вместе с отменённой работой).
+    openSack(i, from) {
         this.sackOpen = true;
         this.sackBed = i == null ? this.bed : i;
-        const layer = document.getElementById('gd-fg-sack');
-        if (layer) layer.innerHTML = GARDEN_ART.sackOpen(this.sackItems());
+        GardenSack.open(document.getElementById('gd-fg-sack'), this.sackItems(), from || this.needPoint(this.sackBed));
+        // Мешок вышел из значка — значка на месте нет, пока мешок открыт:
+        // иначе над раскрытым мешком висел бы ещё один, завязанный.
+        const src = this.needEl(this.sackBed);
+        if (src) src.classList.add('gd-out');
     },
 
+    // Закрывается в тот же значок, из которого вылетел. Состояние «закрыт»
+    // ставится сразу: следующее нажатие уже не попадает в мешок, хотя он
+    // ещё досворачивается.
+    // Семечко выбрано — мешок уходит в мешочек сбоку от кольца прикопа
+    // (его уже нарисовал startWork), и тот проявляется, когда мешок долетел.
     closeSack() {
         this.sackOpen = false;
-        const layer = document.getElementById('gd-fg-sack');
-        if (layer) layer.innerHTML = '';
+        const i = this.sackBed;
+        const now = this.needEl(i);
+        if (now) now.classList.add('gd-out');
+        GardenSack.close(this.needPoint(i), () => {
+            const src = this.needEl(i);
+            if (src) src.classList.remove('gd-out');
+        });
+    },
+
+    needEl(i) {
+        return document.querySelector(`#gd-bed-${i} .gd-need, #gd-bed-${i} .gd-repick`);
+    },
+
+    // Центр значка над грядкой в координатах экрана (там живёт мешок).
+    needPoint(i) {
+        const a = (this.needAt && this.needAt[i]) || { dx: 0, y: GARDEN_ART.SOIL_Y - 86 };
+        return this.toStagePoint(GARDEN_ART.bedX(i) + a.dx, a.y);
     },
 
     // ---------- КОШЕЛЁК ----------

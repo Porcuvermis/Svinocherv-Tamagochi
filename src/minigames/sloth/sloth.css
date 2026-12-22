@@ -122,6 +122,10 @@
    ВЛОЖЕННОЙ группе, а позиция задаётся внешней: анимация правит transform и
    стёрла бы координаты (docs/traps.md, п. 2). */
 #sloth-game .gd-need { cursor: pointer; }
+#sloth-game .gd-repick { cursor: pointer; }
+/* Значок, из которого вышел мешок: пока мешок открыт, его на месте нет. */
+#sloth-game .gd-need, #sloth-game .gd-repick { transition: opacity 0.12s; }
+#sloth-game .gd-out { opacity: 0; }
 #sloth-game .gd-badge-need {
     animation: gd-badge 1.6s ease-in-out infinite;
     transform-box: fill-box;

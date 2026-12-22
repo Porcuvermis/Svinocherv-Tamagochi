@@ -28,10 +28,11 @@ Object.assign(SlothMinigame, {
                 // палец должен это чувствовать. Купить её можно в магазине —
                 // мешок только выдаёт.
                 if (cell.dataset.state !== 'have') { this.refuseSack(cell); return; }
-                const i = this.sackBed;
-                this.closeSack();
                 // Семечко сразу в лунке — дальше игрок приминает землю.
-                this.startWork(i, 'sow', { species: cell.dataset.key });
+                // Работа встаёт ДО закрытия мешка: закрывается он в мешочек
+                // перевыбора, а тот появляется вместе с работой.
+                this.startWork(this.sackBed, 'sow', { species: cell.dataset.key });
+                this.closeSack();
                 return;
             }
             // Нажатие мимо мешка — закрыть. Крестика у него нет и не будет:
@@ -49,6 +50,16 @@ Object.assign(SlothMinigame, {
 
         const bed = t.closest ? t.closest('.gd-bed') : null;
         const bedIdx = bed ? +bed.dataset.bed : -1;
+
+        // Мешок сбоку от кольца прикопа — передумал с семечком: прикоп
+        // отменяется (он ещё не начался всерьёз), мешок открывается снова.
+        if (this.work && t.closest && t.closest('.gd-repick')) {
+            e.preventDefault();
+            const i = this.work.i, from = this.needPoint(i);
+            this.cancelWork();
+            this.openSack(i, from);
+            return;
+        }
 
         // Идёт ручная работа — палец продолжает её. Нажатие мимо этой грядки
         // работу отменяет: иначе из неё нет выхода, кроме как доделать.

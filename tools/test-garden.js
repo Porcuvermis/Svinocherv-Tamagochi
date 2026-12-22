@@ -308,10 +308,45 @@ const harness = require('./harness');
   say('взяли картошку: ' + await seedFromSack('potato') +
       ', мешок ' + (await sackOpen() ? '✗ ОСТАЛСЯ ОТКРЫТ' : 'закрылся  ✓'));
 
+  // ---------- ПЕРЕВЫБОР СЕМЕЧКИ ----------
+  // Пока прикоп не начался всерьёз, у кольца висит мешочек: промахнулся
+  // видом — открыл и взял другой. Одно засчитанное движение прощается,
+  // со второго мешочка нет.
+  const repick = () => page.evaluate(() => {
+    const g = document.querySelector('#gd-bed-0 .gd-repick');
+    if (!g || getComputedStyle(g).opacity === '0') return null;
+    const r = g.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  const speciesNow = () => page.evaluate(() => SlothMinigame.work && SlothMinigame.work.opts ? SlothMinigame.work.opts.species : null);
+  const sackChip = await repick();
+  say('мешочек перевыбора: ' + (sackChip ? 'есть  ✓' : '✗ НЕТ'));
+  if (sackChip) {
+    await page.mouse.click(sackChip.x, sackChip.y);
+    await page.waitForTimeout(300);
+    const st = await page.evaluate(() => ({ open: !!SlothMinigame.sackOpen, work: !!SlothMinigame.work }));
+    say('тап по мешочку: мешок ' + (st.open ? 'открыт' : 'закрыт') + ', работа ' + (st.work ? 'осталась' : 'снята') +
+        (st.open && !st.work ? '  ✓' : '  ✗ НЕ ПЕРЕВЫБРАТЬ'));
+    await seedFromSack('grass');
+    say('взяли траву вместо картошки: ' + await speciesNow() + ((await speciesNow()) === 'grass' ? '  ✓' : '  ✗'));
+    await strokes(0, 1, 'x', 56);
+    const one = await repick();
+    say('одно движение (' + await workOf() + '): мешочек ' + (one ? 'есть  ✓ прощается' : '✗ ПРОПАЛ'));
+    if (one) {
+      await page.mouse.click(one.x, one.y);
+      await page.waitForTimeout(300);
+      await seedFromSack('potato');
+      say('снова картошка: ' + await speciesNow() + ', работа «' + await workOf() + '»' +
+          ((await speciesNow()) === 'potato' && (await workOf()).endsWith('0/20') ? '  ✓ прикоп заново' : '  ✗'));
+    }
+  }
+
   // Мелкое дрожание работой не считается: иначе действие делается само.
   await strokes(0, 8, 'x', 6);
   say('дрожание пальцем:  работа «' + await workOf() + '»' +
       ((await workOf()).endsWith('0/20') ? '  ✓ не засчитано' : '  ✗ ЗАСЧИТАНО'));
+  await strokes(0, 2, 'x', 56);
+  say('два движения (' + await workOf() + '): мешочек ' + (await repick() ? '✗ ВСЁ ЕЩЁ ВИСИТ' : 'пропал  ✓'));
   await strokes(0, 22, 'x', 56);
   const seedsAfter = await page.evaluate(() => GameState.data.garden.seeds.potato || 0);
   say('приминаем землю:   ' + await stageOf(0) +
