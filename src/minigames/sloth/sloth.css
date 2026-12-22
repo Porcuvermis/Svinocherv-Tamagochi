@@ -528,11 +528,12 @@
 
 
 
-/* ================= МАГАЗИН ЛЕНИ ================= */
-/* Прилавок намеренно скупой: сейчас нужна работающая механика, а нарративный
-   вид магазина — отдельная работа. Цвета — те же, что у сада, чтобы экран
-   не выглядел вырезанным из другой игры (в отличие от кухни, где чужой вид
-   телефона и есть шутка). */
+/* ================= МАГАЗИН ЛЕНИ: ЛАВКА ================= */
+/* Рисунок — garden-shop-art.js, разметка — sloth-shop.js. Размеры
+   фиксированы (холст игры всегда 390×844) и повторяют GARDEN_ART.SHOP:
+   прилавок 326×566, стойки по 16, полки с 126-й точки шагом 174, верх
+   полки на 96 в шаге, прилавок 78 снизу. Меняются вместе.
+   Движение — только transform и opacity: этим занимается видеокарта. */
 #sloth-game .gd-shop {
     position: absolute;
     inset: 0;
@@ -543,7 +544,7 @@
     background: rgba(44, 35, 21, 0.55);
     opacity: 0;
     visibility: hidden;
-    transition: opacity 0.24s ease, visibility 0s linear 0.24s;
+    transition: opacity 0.24s ease, visibility 0s linear 0.3s;
     touch-action: none;
 }
 #sloth-game .gd-shop.on {
@@ -553,158 +554,424 @@
 }
 
 #sloth-game .gd-shop-panel {
-    width: 320px;
-    max-width: 86%;
-    max-height: 80%;
-    display: flex;
-    flex-direction: column;
-    border-radius: 22px;
-    /* Прилавок того же материала, что весь интерфейс сада (план 33):
-       эмаль в деревянном ободе — обод двумя кольцами тени поверх рамки. */
-    background: linear-gradient(180deg, #fcf6e6 0%, #f0e3c2 100%);
-    border: 2px solid #4a2e1a;
-    box-shadow: 0 0 0 5px #9a6b3d, 0 0 0 7px #4a2e1a,
-                0 0 0 8px rgba(228, 194, 144, 0.5),
-                6px 18px 36px rgba(44, 35, 21, 0.5);
-    overflow: hidden;
-    transform: translateY(24px) scale(0.94);
-    transition: transform 0.26s cubic-bezier(0.22, 0.9, 0.3, 1);
-}
-#sloth-game .gd-shop.on .gd-shop-panel { transform: none; }
-
-#sloth-game .gs-top {
+    position: relative;
+    width: 326px;
+    height: 566px;
     flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 10px 12px;
-    background: linear-gradient(180deg, #c49563 0%, #9a6b3d 100%);
-    border-bottom: 2px solid #4a2e1a;
+    transform: translateY(30px) scale(0.94);
+    transition: transform 0.24s ease-in;
 }
-#sloth-game .gs-tabs { display: flex; gap: 6px; }
-#sloth-game .gs-tab {
-    border: 0;
-    border-radius: 999px;
-    background: #f0e3c2;
-    box-shadow: inset 0 -2px 0 #dac596, 0 0 0 1.5px #4a2e1a;
-    padding: 6px 14px;
-    font-size: 19px;
-    line-height: 1;
-    cursor: pointer;
-    transition: background 0.16s ease, transform 0.12s ease;
+#sloth-game .gd-shop.on .gd-shop-panel {
+    transform: none;
+    transition: transform 0.32s cubic-bezier(0.22, 0.9, 0.3, 1);
 }
-#sloth-game .gs-tab-art { display: block; width: 30px; height: 30px; margin: -5px -2px; overflow: visible; pointer-events: none; }
-#sloth-game .gs-tab.on { background: linear-gradient(180deg, #c1d77f, #6d9541); box-shadow: inset 0 -2px 0 #507632, 0 0 0 1.5px #4a2e1a; }
-#sloth-game .gs-tab:active { transform: scale(0.95); }
+#sloth-game .gs-stall {
+    position: absolute;
+    left: 0; top: 0;
+    width: 326px; height: 566px;
+    overflow: visible;
+    pointer-events: none;
+}
 
-#sloth-game .gs-wallet { display: flex; gap: 6px; }
+#sloth-game .gs-motes { position: absolute; inset: 0; pointer-events: none; }
+#sloth-game .gs-motes i {
+    position: absolute;
+    width: 3px; height: 3px;
+    border-radius: 50%;
+    background: #ffd98c;
+    opacity: 0;
+    animation: gs-mote 6.5s ease-in-out infinite;
+}
+@keyframes gs-mote {
+    0%   { transform: translate(0, 0); opacity: 0; }
+    25%  { opacity: 0.7; }
+    70%  { opacity: 0.45; }
+    100% { transform: translate(26px, -48px); opacity: 0; }
+}
+
+/* Тент опускается сверху с перехлёстом и уходит вверх при закрытии. */
+#sloth-game .gs-awning {
+    position: absolute;
+    left: -8px; top: -10px;
+    width: 342px; height: 80px;
+    overflow: visible;
+    pointer-events: none;
+    transform-origin: 50% 0;
+    transform: translateY(-34px) scaleY(0.35);
+    opacity: 0;
+    transition: transform 0.2s ease-in, opacity 0.18s ease-in;
+}
+#sloth-game .gd-shop.on .gs-awning {
+    transform: none;
+    opacity: 1;
+    transition: transform 0.55s cubic-bezier(0.3, 1.55, 0.5, 1) 0.08s, opacity 0.12s 0.08s;
+}
+
+/* ---------- вывески-вкладки ---------- */
+#sloth-game .gs-tabs { position: absolute; left: 0; right: 0; top: 46px; height: 0; }
+#sloth-game .gs-tab {
+    position: absolute;
+    top: 0;
+    width: 84px; height: 70px;
+    padding: 0; border: 0; background: none;
+    cursor: pointer;
+    transform-origin: 42px 0;
+}
+#sloth-game .gs-tab[data-tab="tools"] { left: 50px; }
+#sloth-game .gs-tab[data-tab="seeds"] { left: 192px; }
+#sloth-game .gs-tab-in {
+    display: block;
+    transform-origin: 42px 0;
+    transform: scale(0.88) translateY(-3px);
+    opacity: 0.86;
+    transition: transform 0.22s cubic-bezier(0.3, 1.4, 0.5, 1), opacity 0.2s ease;
+}
+#sloth-game .gs-tab.on .gs-tab-in { transform: none; opacity: 1; }
+#sloth-game .gs-tab:active .gs-tab-in { transform: scale(0.94) translateY(2px); }
+#sloth-game .gs-tab-art { display: block; width: 84px; height: 70px; overflow: visible; pointer-events: none; }
+@keyframes gs-sign-in {
+    0%   { transform: translateY(-26px) rotate(-16deg); opacity: 0; }
+    18%  { transform: translateY(0) rotate(11deg); opacity: 1; }
+    40%  { transform: rotate(-6deg); }
+    62%  { transform: rotate(3deg); }
+    82%  { transform: rotate(-1deg); }
+    100% { transform: none; }
+}
+@keyframes gs-sign-swing {
+    0%   { transform: none; }
+    20%  { transform: rotate(8deg); }
+    45%  { transform: rotate(-5deg); }
+    70%  { transform: rotate(2deg); }
+    100% { transform: none; }
+}
+#sloth-game .gd-shop.gs-enter .gs-tab { animation: gs-sign-in 1.15s ease-out 0.22s both; }
+#sloth-game .gd-shop.gs-enter .gs-tab[data-tab="seeds"] { animation-delay: 0.3s; }
+#sloth-game .gd-shop .gs-tab.gs-swing { animation: gs-sign-swing 0.8s ease-out; }
+
+/* ---------- полки ---------- */
+/* Полки — фон списка с шагом 174 (картинка из shopShelfBg), едут вместе со
+   списком: background-attachment local. Сверху запас в 10 точек под
+   верхушки высоких вещей верхней полки (иначе список их обрезает), фон
+   сдвинут на тот же запас. */
+#sloth-game .gs-list {
+    position: absolute;
+    left: 16px; right: 16px;
+    top: 116px; bottom: 78px;
+    padding-top: 10px;
+    background-position: 0 10px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    display: grid;
+    grid-auto-rows: 174px;
+    align-content: start;
+    background-repeat: repeat-y;
+    background-size: 294px 174px;
+    background-attachment: local;
+}
+#sloth-game .gs-list.gs-tools { grid-template-columns: repeat(2, 147px); }
+#sloth-game .gs-list.gs-seeds { grid-template-columns: repeat(3, 98px); }
+
+/* Ячейка нажимается ЦЕЛИКОМ — и вещь, и бирка. Не по карману — бирка
+   серая, но тап всё равно отвечает (docs/traps.md, п. 91). */
+#sloth-game .gs-row {
+    position: relative;
+    width: 100%; height: 174px;
+    padding: 0; border: 0; background: none;
+    cursor: pointer;
+    transition: transform 0.12s ease;
+}
+#sloth-game .gs-row:active { transform: scale(0.97); }
+
+#sloth-game .gs-item { position: absolute; display: block; transform-origin: 50% 100%; }
+#sloth-game .gs-item-in { position: relative; display: block; width: 100%; height: 100%; transform-origin: 50% 100%; }
+#sloth-game .gs-item svg { display: block; width: 100%; height: 100%; overflow: visible; }
+#sloth-game .gs-tool .gs-item { left: 0; top: -4px; width: 80px; height: 106px; }
+#sloth-game .gs-seed .gs-item { left: 5px; top: 2px; width: 88px; height: 100px; }
+#sloth-game .gs-seed .gs-item-in { transform: rotate(var(--tilt, 0deg)); }
+
+/* Закрытый вид — пакетик без цвета, перевязан и на замке: видно, ЧТО
+   откроется, но что его ещё нет. */
+#sloth-game .gs-locked .gs-pack { filter: grayscale(1) brightness(0.9); opacity: 0.82; }
+#sloth-game .gs-count {
+    position: absolute;
+    left: 57px; top: 8px;
+    width: 28px; height: 28px;
+}
+#sloth-game .gs-count svg, #sloth-game .gs-lock svg { width: 100%; height: 100%; display: block; overflow: visible; }
+#sloth-game .gs-count b {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 13px; line-height: 1;
+    color: #4a2e1a;
+}
+#sloth-game .gs-lock {
+    position: absolute;
+    left: 30px; top: 30px;
+    width: 28px; height: 36px;
+}
+
+/* ---------- табличка мелом ---------- */
+#sloth-game .gs-slate {
+    position: absolute;
+    left: 78px; top: 20px;
+    width: 70px; height: 66px;
+    display: block;
+}
+#sloth-game .gs-slate-art { position: absolute; inset: 0; width: 70px; height: 66px; overflow: visible; }
+/* «Было → станет»: обмен через стрелку — один из трёх приёмов, которые
+   вообще работают без слов (docs/traps.md, п. 82). Чего именно станет
+   столько, говорит вещь рядом. */
+#sloth-game .gs-step {
+    position: absolute;
+    left: 4px; right: 2px; top: 25px;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 3px;
+    font-weight: 800;
+    line-height: 1;
+    color: rgba(255, 248, 232, 0.62);
+    font-size: 12px;
+}
+#sloth-game .gs-step b.gs-next {
+    color: #fff8e8;
+    font-size: 16px;
+    text-shadow: 0 0 2px rgba(255, 248, 232, 0.5);
+}
+#sloth-game .gs-step i {
+    position: relative;
+    width: 9px; height: 2px;
+    margin: 0 1px 4px;
+    background: rgba(255, 248, 232, 0.7);
+    border-radius: 1px;
+}
+#sloth-game .gs-step i::after {
+    content: '';
+    position: absolute;
+    right: -1px; top: -3px;
+    border: 4px solid transparent;
+    border-right: 0;
+    border-left: 5px solid rgba(255, 248, 232, 0.7);
+}
+#sloth-game .gs-pips {
+    position: absolute;
+    left: 0; right: 0; top: 44px;
+    display: flex; justify-content: center; gap: 4px;
+}
+#sloth-game .gs-pips i {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    border: 1.4px solid rgba(255, 248, 232, 0.5);
+}
+#sloth-game .gs-pips i.on { background: #c1d77f; border-color: #c1d77f; }
+
+/* ---------- бирка ---------- */
+/* Вешалка (gs-tagw) раскачивается при входе и вздрагивает при отказе;
+   сама бирка (gs-tag) покачивается всегда, чуть-чуть, каждая в своей
+   фазе. Ось — крючок в кромке полки. */
+#sloth-game .gs-tagw {
+    position: absolute;
+    top: 103px;
+    width: 64px; height: 60px;
+    display: block;
+    transform-origin: 31px 3px;
+}
+#sloth-game .gs-tool .gs-tagw { left: 41px; }
+#sloth-game .gs-seed .gs-tagw { left: 17px; }
+#sloth-game .gs-tag {
+    position: absolute; inset: 0;
+    display: block;
+    transform-origin: 31px 3px;
+    animation: gs-sway 3.6s ease-in-out infinite;
+    animation-delay: calc(var(--i, 0) * -0.7s);
+}
+#sloth-game .gs-tag-art { position: absolute; inset: 0; width: 64px; height: 60px; overflow: visible; }
+#sloth-game .gs-price {
+    position: absolute;
+    left: 0; right: 2px; top: 29px;
+    display: flex; align-items: center; justify-content: center; gap: 3px;
+    font-weight: 800; font-size: 16px; line-height: 1;
+    color: #4a2e1a;
+}
+#sloth-game .gs-price .gs-coin-art { width: 18px; height: 18px; }
+#sloth-game .gs-poor .gs-price { color: #7c3626; }
+#sloth-game .gs-twk {
+    position: absolute;
+    right: -3px; top: 14px;
+    width: 12px; height: 12px;
+    overflow: visible;
+    transform: scale(0);
+    animation: gs-twk 2.8s ease-in-out infinite;
+    animation-delay: calc(var(--i, 0) * -0.9s);
+}
+@keyframes gs-sway {
+    0%, 100% { transform: rotate(-2.2deg); }
+    50% { transform: rotate(2.2deg); }
+}
+@keyframes gs-twk {
+    0%, 8%, 40%, 100% { transform: scale(0) rotate(0); }
+    22% { transform: scale(1.1) rotate(70deg); }
+}
+@keyframes gs-tag-in {
+    0%   { transform: rotate(30deg); opacity: 0; }
+    15%  { opacity: 1; }
+    30%  { transform: rotate(-16deg); }
+    52%  { transform: rotate(9deg); }
+    72%  { transform: rotate(-4deg); }
+    100% { transform: none; opacity: 1; }
+}
+@keyframes gs-tag-no {
+    0%, 100% { transform: none; }
+    20% { transform: rotate(-13deg); }
+    45% { transform: rotate(10deg); }
+    70% { transform: rotate(-5deg); }
+}
+#sloth-game .gs-tagw.gs-no { animation: gs-tag-no 0.5s ease; }
+
+/* ---------- вход вкладки: вещи выезжают по одной ---------- */
+@keyframes gs-rise {
+    0%   { transform: translateY(22px) scale(0.86); opacity: 0; }
+    60%  { transform: translateY(-4px) scale(1.03); opacity: 1; }
+    100% { transform: none; opacity: 1; }
+}
+@keyframes gs-fade { from { opacity: 0; } to { opacity: 1; } }
+#sloth-game .gs-list.gs-in .gs-item { animation: gs-rise 0.46s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; animation-delay: calc(0.14s + var(--i, 0) * 0.06s); }
+#sloth-game .gs-list.gs-in .gs-slate { animation: gs-fade 0.3s ease both; animation-delay: calc(0.24s + var(--i, 0) * 0.06s); }
+#sloth-game .gs-list.gs-in .gs-tagw { animation: gs-tag-in 1.2s ease-out both; animation-delay: calc(0.2s + var(--i, 0) * 0.06s); }
+
+/* ---------- покупка ---------- */
+@keyframes gs-hop {
+    0%   { transform: none; }
+    16%  { transform: translateY(2px) scale(1.1, 0.88); }
+    44%  { transform: translateY(-18px) scale(0.94, 1.08); }
+    72%  { transform: translateY(0) scale(1.08, 0.92); }
+    86%  { transform: scale(0.98, 1.02); }
+    100% { transform: none; }
+}
+@keyframes gs-tag-got {
+    0%   { transform: none; }
+    25%  { transform: scale(1.18) rotate(-10deg); }
+    55%  { transform: rotate(7deg); }
+    80%  { transform: rotate(-3deg); }
+    100% { transform: none; }
+}
+@keyframes gs-pop {
+    0%   { transform: scale(1.8); }
+    60%  { transform: scale(0.9); }
+    100% { transform: none; }
+}
+@keyframes gs-pip {
+    0%   { transform: scale(2.4); box-shadow: 0 0 0 0 rgba(193, 215, 127, 0.9); }
+    70%  { transform: scale(1); box-shadow: 0 0 0 7px rgba(193, 215, 127, 0); }
+    100% { transform: none; box-shadow: none; }
+}
+#sloth-game .gs-got .gs-item { animation: gs-hop 0.6s cubic-bezier(0.3, 0.6, 0.4, 1); }
+#sloth-game .gs-got .gs-tagw { animation: gs-tag-got 0.65s ease; }
+#sloth-game .gs-got-up .gs-next { display: inline-block; animation: gs-pop 0.5s 0.1s ease both; }
+#sloth-game .gs-got-up .gs-pips i.gs-last { animation: gs-pip 0.7s 0.15s ease both; }
+#sloth-game .gs-got-seed .gs-count { animation: gs-pop 0.45s 0.08s ease both; }
+
+/* Искры — восемь лучей из середины вещи. */
+#sloth-game .gs-burst { position: absolute; left: 50%; top: 52%; width: 0; height: 0; pointer-events: none; }
+#sloth-game .gs-burst i {
+    position: absolute;
+    left: -7px; top: -7px;
+    width: 14px; height: 14px;
+    animation: gs-ray 0.72s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+#sloth-game .gs-burst svg { display: block; width: 100%; height: 100%; overflow: visible; }
+@keyframes gs-ray {
+    0%   { transform: rotate(var(--a)) translateY(0) scale(0.2); opacity: 1; }
+    60%  { transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) scale(1); opacity: 1; }
+    100% { transform: rotate(var(--a)) translateY(calc(-1.25 * var(--d))) scale(0.3); opacity: 0; }
+}
+
+/* +1 к пакетику — цифра не слово (инвариант 9). */
+#sloth-game .gs-plus {
+    position: absolute;
+    left: 0; right: 0; top: 8px;
+    text-align: center;
+    font-weight: 800; font-size: 19px; line-height: 1;
+    color: #c1d77f;
+    text-shadow: 0 1.5px 0 #3b5a24, 1px 0 0 #3b5a24, -1px 0 0 #3b5a24, 0 -1px 0 #3b5a24;
+    pointer-events: none;
+    animation: gs-plus 0.95s ease-out forwards;
+}
+@keyframes gs-plus {
+    0%   { transform: translateY(10px) scale(0.6); opacity: 0; }
+    25%  { transform: translateY(-6px) scale(1.15); opacity: 1; }
+    100% { transform: translateY(-34px) scale(1); opacity: 0; }
+}
+
+/* Открытие вида: замок отскакивает дужкой и падает, пакет наливается
+   цветом. */
+#sloth-game .gs-got-unlock .gs-pack { animation: gs-color 0.8s ease 0.15s both; }
+@keyframes gs-color {
+    from { filter: grayscale(1) brightness(0.9); opacity: 0.82; }
+    to { filter: none; opacity: 1; }
+}
+#sloth-game .gs-lock.gs-drop { animation: gs-lock-drop 0.85s cubic-bezier(0.5, 0, 0.8, 0.6) forwards; pointer-events: none; }
+#sloth-game .gs-lock.gs-drop .gs-shackle { animation: gs-shackle 0.22s ease-out forwards; }
+@keyframes gs-lock-drop {
+    0%   { transform: none; }
+    22%  { transform: translateY(-8px) rotate(-8deg); }
+    100% { transform: translateY(70px) rotate(46deg); opacity: 0; }
+}
+@keyframes gs-shackle { to { transform: translateY(-6px) rotate(-14deg); } }
+
+/* Последняя ступень: вещь уходит с полки — подпрыгивает и тает. */
+@keyframes gs-leave {
+    0%   { transform: none; }
+    22%  { transform: translateY(4px) scale(1.08, 0.9); }
+    50%  { transform: translateY(-26px) scale(1.04); opacity: 1; }
+    100% { transform: translateY(-80px) scale(0.6); opacity: 0; }
+}
+#sloth-game .gs-leave .gs-item { animation: gs-leave 0.6s cubic-bezier(0.4, 0, 0.7, 0.4) forwards; }
+#sloth-game .gs-leave .gs-tagw,
+#sloth-game .gs-leave .gs-slate { opacity: 0; transition: opacity 0.3s ease 0.15s; }
+
+/* Всё выкуплено — на верхней полке стоит медаль с галочкой. */
+#sloth-game .gs-empty {
+    grid-column: 1 / -1;
+    height: 174px;
+    display: flex; align-items: flex-end; justify-content: center;
+    padding-bottom: 73px;
+    box-sizing: border-box;
+    animation: gs-rise 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) 0.15s both;
+}
+#sloth-game .gs-empty svg { width: 104px; height: 104px; overflow: visible; }
+
+/* ---------- кошелёк на прилавке ---------- */
+#sloth-game .gs-wallet {
+    position: absolute;
+    left: 0; right: 0; bottom: 19px;
+    display: flex; justify-content: center; gap: 16px;
+    pointer-events: none;
+}
 #sloth-game .gs-coin {
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    padding: 3px 8px 3px 4px;
+    padding: 3px 11px 3px 5px;
     border-radius: 999px;
-    background: #fcf6e6;
-    box-shadow: 0 0 0 1.5px #4a2e1a;
+    background: linear-gradient(180deg, #fcf6e6 0%, #f0e3c2 70%, #dac596 100%);
+    border: 1.5px solid #4a2e1a;
+    box-shadow: 0 0 0 2px #9a6b3d, 0 0 0 3.2px #4a2e1a, 2px 4px 5px rgba(44, 35, 21, 0.35);
     color: #4a2e1a;
     font-weight: 800;
-    font-size: 14px;
+    font-size: 16px;
     line-height: 1;
 }
-#sloth-game .gs-coin-art { width: 17px; height: 17px; display: block; }
+#sloth-game .gs-coin-art { width: 20px; height: 20px; display: block; overflow: visible; }
 
 /* Отказ вздрагивает ТОЙ валютой, которой не хватило, а не строкой под
    пальцем (docs/traps.md, п. 91). */
 #sloth-game .gs-coin.gs-no,
 #sloth-game .gs-wallet.gs-no {
     animation: gd-lack 0.45s ease;
-    background: #f0c4c1;
-    color: #8f211d;
-}
-
-#sloth-game .gs-list {
-    flex: 1 1 auto;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    padding: 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-/* Строка нажимается ЦЕЛИКОМ. Не по карману — приглушена, но живая: тап всё
-   равно отвечает (docs/traps.md, п. 91). */
-#sloth-game .gs-row {
-    display: grid;
-    grid-template-columns: 52px 1fr auto;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    border: 2px solid #dac596;
-    border-radius: 14px;
-    background: linear-gradient(180deg, #fffaf0 0%, #fcf6e6 100%);
-    box-shadow: 0 2px 0 #dac596;
-    padding: 7px 9px;
-    cursor: pointer;
-    transition: transform 0.12s ease, border-color 0.16s ease;
-}
-#sloth-game .gs-row:active { transform: scale(0.985); border-color: #8bab5a; }
-#sloth-game .gs-row.gs-poor { opacity: 0.48; }
-/* Закрытый вид — силуэтом: видно, ЧТО откроется, но что его ещё нет. */
-#sloth-game .gs-row.gs-locked .gs-pic { opacity: 0.4; }
-
-#sloth-game .gs-pic { width: 52px; height: 52px; display: block; }
-#sloth-game .gs-pic svg { width: 100%; height: 100%; display: block; }
-
-#sloth-game .gs-body { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-
-/* «Было → станет»: обмен через стрелку — один из трёх приёмов, которые
-   вообще работают без слов (docs/traps.md, п. 82). Чего именно станет
-   столько, говорит картинка слева. */
-#sloth-game .gs-step {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 6px;
-    font-weight: 800;
-    font-size: 16px;
-    color: #8a7f68;
-    line-height: 1;
-}
-#sloth-game .gs-step i { font-style: normal; font-size: 13px; }
-#sloth-game .gs-step b.gs-next { color: #2b2016; font-size: 19px; }
-
-#sloth-game .gs-have { font-weight: 800; font-size: 17px; color: #2b2016; line-height: 1; }
-
-#sloth-game .gs-pips { display: flex; gap: 4px; }
-#sloth-game .gs-pips i {
-    width: 9px; height: 9px; border-radius: 50%;
-    background: #d6c9ac;
-}
-#sloth-game .gs-pips i.on { background: #6d9541; }
-
-#sloth-game .gs-buy {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    min-width: 54px;
-    justify-content: center;
-    padding: 6px 11px;
-    border-radius: 999px;
-    background: linear-gradient(180deg, #c1d77f 0%, #6d9541 100%);
-    box-shadow: inset 0 -2px 0 #507632, 0 0 0 1.5px #4a2e1a;
-    color: #22331a;
-    font-weight: 800;
-    font-size: 15px;
-    line-height: 1;
-}
-#sloth-game .gs-row.gs-poor .gs-buy { background: #bdb49f; }
-
-#sloth-game .gs-empty {
-    text-align: center;
-    padding: 32px 0;
-    font-size: 30px;
-    color: #8bab5a;
+    background: linear-gradient(180deg, #e39cb1 0%, #c4473d 100%);
+    color: #fcf6e6;
 }
 
 /* ================= ПЕРЕЕЗД МЕЖДУ ГРЯДКАМИ ================= */

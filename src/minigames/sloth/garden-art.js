@@ -254,7 +254,9 @@ const GARDEN_ART = {
             rad('gdg-glove-grey', 0.34, 0.28, 0.85, [[0, k.gloveGrey[300]], [0.6, k.gloveGrey[500]], [1, k.gloveGrey[700]]]),
             rad('gdg-glove-inv', 0.66, 0.72, 0.85, [[0, k.glove[300]], [0.55, k.glove[500]], [1, k.glove[700]]]),
             rad('gdg-glove-grey-inv', 0.66, 0.72, 0.85, [[0, k.gloveGrey[300]], [0.6, k.gloveGrey[500]], [1, k.gloveGrey[700]]]),
-            rad('gdg-skin', 0.36, 0.3, 0.8, [[0, PALETTE.flesh[100] || PALETTE.flesh[300]], [0.6, PALETTE.flesh[300]], [1, PALETTE.flesh[500]]])
+            rad('gdg-skin', 0.36, 0.3, 0.8, [[0, PALETTE.flesh[100] || PALETTE.flesh[300]], [0.6, PALETTE.flesh[300]], [1, PALETTE.flesh[500]]]),
+            // Лавка (garden-shop-art.js): тент, вывески, бирки — каждая своим svg.
+            this.shopDefs ? this.shopDefs() : ''
         ].join('');
     },
 
