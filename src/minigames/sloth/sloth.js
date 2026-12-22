@@ -155,6 +155,7 @@ const SlothMinigame = {
 
     close() {
         if (typeof GardenBackdrop !== 'undefined') GardenBackdrop.release();
+        this.coachStop();
         // Закрытая мини-игра ничего не оставляет открытым внутри себя:
         // магазин, забытый поднятым, встретит игрока в следующий заход.
         if (typeof SlothShop !== 'undefined') SlothShop.close();

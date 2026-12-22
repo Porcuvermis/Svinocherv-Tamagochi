@@ -263,6 +263,9 @@ const GameState = {
             was.forEach(key => { d.garden.seeds[key] = 2; });
         }
         if (!d.garden.seeds || typeof d.garden.seeds !== 'object') d.garden.seeds = {};
+        // Опыт по действиям сада (подсказка жеста, sloth-coach.js). Нет в
+        // старом сейве — пустой: подсказку увидит и старый игрок, по разу.
+        if (!d.garden.learn || typeof d.garden.learn !== 'object') d.garden.learn = {};
         if (!d.garden.tools || typeof d.garden.tools !== 'object') {
             d.garden.tools = { can: 0, rake: 0, spade: 0, seed: 0 };
         }
