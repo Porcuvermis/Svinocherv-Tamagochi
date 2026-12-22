@@ -410,9 +410,9 @@ const SlothMinigame = {
             // другой. Одно засчитанное движение прощается, со второго
             // семечко уже в земле (GARDEN.work.sow.repick).
             const repick = work.action === 'sow' && work.done < (GARDEN.work.sow.repick || 0);
-            if (repick) mark(31, y + 21);
+            if (repick) mark(36, y + 4);
             return `<g transform="translate(0 ${y.toFixed(0)})">${GARDEN_ART.badge('work', work.frac)}${
-                repick ? `<g class="gd-repick${out}" transform="translate(31 21)">${GARDEN_ART.sackChip()}</g>` : ''}</g>`;
+                repick ? `<g class="gd-repick${out}" transform="translate(36 4)">${GARDEN_ART.sackChip()}</g>` : ''}</g>`;
         }
         // Заваленная грядка просит не руку, а ЖЕТОН: она стоит денег, и
         // узнать об этом игрок должен до того, как начнёт её разгребать.
