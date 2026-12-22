@@ -223,6 +223,12 @@ Object.assign(SlothMinigame, {
         // Прополка: грабли встают в глубине грядки над сорняком, который
         // выдерут первым (выдираются с последнего — так их снимает weeds()).
         // Сорняки — те же, что нарисованы: тот же сид, что у грядки.
+        // Удобрение: перчатка ждёт сбоку, чтобы было видно, как шлёпается
+        // какашка (над ней перчатка закрывала и падение, и растение);
+        // первое естественное движение — влево, в какашку. Пока она падает
+        // (частица), слой работы её не рисует.
+        const fert = action === 'fertilize';
+        if (fert) Object.assign(this.work, { phase: 0.9, lean: 0, smL: null, smR: null, dropped: false, trk: 0 });
         if (action === 'weed') {
             const bed = Backend.gardenBed(i) || {};
             const wseed = (bed.seed || (i + 1) * 17) + 91, spots = GARDEN_ART.weedSpots(wseed, 6);
@@ -233,6 +239,16 @@ Object.assign(SlothMinigame, {
         this.stroke = null;
         this.renderWork(true);
         this.render();
+        if (fert) {
+            const w = this.work, D = GARDEN_ART.DUNG, bx = GARDEN_ART.bedX(i), y = GARDEN_ART.SOIL_Y + D.y;
+            const alive = () => (this.work === w || (this.parked || {})[w.i] === w);
+            GardenDigFx.plop(bx, D.x, y, GARDEN_ART.dungArt(), () => {
+                w.dropped = true;
+                w.smL = w.smR = D.x;
+                if (this.work === w) this.renderWork();
+                GardenDigFx.aura(bx, D.x, y, alive, () => Math.max(0, 1 - w.done / w.need));
+            });
+        }
         if (sow) {
             const w = this.work;
             GardenDigFx.seed(GARDEN_ART.bedX(i), -1, GARDEN_ART.SOIL_Y + GARDEN_ART.HOLE_Y + 1.4,
@@ -327,6 +343,7 @@ Object.assign(SlothMinigame, {
         w.phase = Math.max(0, Math.min(1, (w.phase == null ? 0.12 : w.phase) + d / w.cfg.min));
         if (w.action === 'sow') this.sowMove(w, d, dir);
         if (w.action === 'weed' && w.spots) this.rakeMove(w, d, dir);
+        if (w.action === 'fertilize' && w.smL !== undefined) this.fertMove(w, d, dir);
 
         // Рывок (сбор) — единственное движение без возврата: плод срывают в
         // одну сторону, и ждать, пока рука вернётся, незачем.
@@ -370,6 +387,7 @@ Object.assign(SlothMinigame, {
         if (w.action === 'dig') this.digBeat(w, dir);
         if (w.action === 'sow') this.sowBeat(w, dir);
         if (w.action === 'weed' && w.spots) this.rakeBeat(w, dir);
+        if (w.action === 'fertilize' && w.smL !== undefined) this.fertBeat(w, dir);
         // Грядка меняется от КАЖДОГО засчитанного движения: камень отлетел,
         // лунка глубже, сорняк выдран. Перерисовывается она только здесь —
         // собирать шесть грядок заново на каждый кадр незачем.
@@ -539,6 +557,37 @@ Object.assign(SlothMinigame, {
         }
     },
 
+    // ---------- УДОБРЕНИЕ ----------
+    // На ходу: перчатка наклоняется против движения (пальцы волочатся),
+    // мазок тянется туда, куда она дотянулась, с пальцев летят бурые капли.
+    fertMove(w, d, dir) {
+        w.lean += ((dir > 0 ? 12 : -12) - w.lean) * 0.25;
+        if (!w.dropped) return;
+        const x = GARDEN_ART.fertX(w);
+        w.smL = Math.min(w.smL, x);
+        w.smR = Math.max(w.smR, x);
+        w.trk += Math.abs(d);
+        if (w.trk > 12) {
+            w.trk = 0;
+            const k = gdPal();
+            GardenDigFx.crumbs(GARDEN_ART.bedX(w.i) + x, GARDEN_ART.SOIL_Y + GARDEN_ART.DUNG.yS, 1,
+                { up: 0.5, spread: 6, side: -dir, colors: [k.dung[300], k.dung[500], k.dung[700]] });
+        }
+    },
+
+    // Шлепок: брызги из-под пальцев, зелёные искорки поднимаются из мазка в
+    // растение, растение подпрыгивает — его кормят.
+    fertBeat(w) {
+        if (!w.dropped) return;
+        const k = gdPal(), bx = GARDEN_ART.bedX(w.i), x = GARDEN_ART.fertX(w), y = GARDEN_ART.SOIL_Y + GARDEN_ART.DUNG.yS;
+        GardenDigFx.crumbs(bx + x, y, 6, { up: 0.9, spread: 10, colors: [k.dung[300], k.dung[500], k.dung[700]] });
+        for (let j = 0; j < 3; j++) {
+            GardenDigFx.spark(bx + x + (Math.random() - 0.5) * 16, y - 1, bx + (Math.random() - 0.5) * 10, GARDEN_ART.SOIL_Y - 30 - Math.random() * 26, j * 70);
+        }
+        GardenDigFx.bounce(`#gd-bed-${w.i} .gd-plant`, GARDEN_ART.SOIL_Y - 18, 0.05);
+        if (typeof Haptics !== 'undefined') Haptics.tick();
+    },
+
     finishWork() {
         const w = this.work;
         this.work = null;
@@ -559,6 +608,20 @@ Object.assign(SlothMinigame, {
                 GARDEN_ART.weedPileSlot(w.flung + j), `<g transform="scale(0.62)">${GARDEN_ART.weedTorn(w.wseed, idx, w.spots[idx])}</g>`, null, { arc: 34, life: 340 }));
             GardenDigFx.fade(bx, GARDEN_ART.weedPile(w.wseed, w.spots, [5, 4, 3, 2, 1, 0], w.flung) + GARDEN_ART.rakeMarks(w.marks), 520);
             GardenDigFx.dust(bx + pose.x, pose.yS, 4, 1.2);
+            if (typeof Haptics !== 'undefined') Haptics.impact('medium');
+        }
+        // Удобрение кончается: перчатка уходит, мазок впитывается в землю,
+        // искорки фонтаном в растение, оно подпрыгивает сильнее; мухи
+        // улетают сами — их работа кончилась.
+        if (w.action === 'fertilize' && w.smL !== undefined) {
+            const bx = GARDEN_ART.bedX(w.i), y = GARDEN_ART.SOIL_Y + GARDEN_ART.DUNG.yS;
+            GardenDigFx.exit(bx, GARDEN_ART.fertTool(w, 'glove'));
+            GardenDigFx.fade(bx, GARDEN_ART.fertTool(w, 'base'), 700);
+            for (let j = 0; j < 9; j++) {
+                const sx = (w.smL == null ? 0 : w.smL) + Math.random() * ((w.smR || 0) - (w.smL || 0));
+                GardenDigFx.spark(bx + sx, y - 1, bx + (Math.random() - 0.5) * 14, GARDEN_ART.SOIL_Y - 34 - Math.random() * 30, j * 45);
+            }
+            GardenDigFx.bounce(`#gd-bed-${w.i} .gd-plant`, GARDEN_ART.SOIL_Y - 18, 0.1);
             if (typeof Haptics !== 'undefined') Haptics.impact('medium');
         }
         // Прикапывание кончается хлопком по бугорку: перчатка уходит вверх,

@@ -115,24 +115,14 @@ Object.assign(GARDEN_ART, {
         }
 
         if (o.plant && (state === 'growing' || state === 'weedy' || state === 'ripening' || state === 'ripe')) {
-            out.push(this.plant(o.plant, o.growth, state, o.fruitKey, o.seed || 1, o.uid == null ? 0 : o.uid));
+            // Своя группа — чтобы растение могло подпрыгнуть (удобрение,
+            // garden-dung.js), не трогая разметку внутри.
+            out.push(`<g class="gd-plant">${this.plant(o.plant, o.growth, state, o.fruitKey, o.seed || 1, o.uid == null ? 0 : o.uid)}</g>`);
         }
 
-        if (state === 'growing' && w && w.action === 'fertilize') {
-            // Какашку не кладут целиком — её растирают по грядке. Комков
-            // становится меньше, тёмных пятен в земле больше.
-            const rng = gdRng((o.seed || 7) + 13);
-            const total = 3;
-            const left = Math.ceil(total * (1 - wf));
-            for (let i = 0; i < total; i++) {
-                const px = (rng() * 2 - 1) * (hw - 46);
-                if (i < left) {
-                    out.push(`<g transform="translate(${px.toFixed(0)} ${(y - 6).toFixed(0)}) scale(0.42)">${this.tool('dung')}</g>`);
-                } else {
-                    out.push(`<ellipse cx="${px.toFixed(0)}" cy="${(y - 4).toFixed(0)}" rx="24" ry="7" fill="${k.dung[700]}" opacity="0.5"/>`);
-                }
-            }
-        }
+        // Удобрение рисует слой работы (garden-dung.js): какашка, мазок и
+        // перчатка меняются на каждом движении пальца, а грядка — только на
+        // засчитанном.
 
         if (state === 'weedy') {
             // Сорняки поверх растения: они и есть «граблями сюда». Грабли
@@ -422,7 +412,9 @@ Object.assign(GARDEN_ART, {
         // Прикапывание — перчатка переносит комья из кучи в яму
         // (garden-sow.js).
         if (action === 'sow' && w) return this.sowTool(w);
-        // Удобрение: ладонь растирает землю, прижимаясь к ней в середине
+        // Удобрение — перчатка растирает какашку (garden-dung.js).
+        if (action === 'fertilize' && w && w.smL !== undefined) return this.fertTool(w);
+        // Прочее руками: ладонь растирает землю, прижимаясь к ней в середине
         // каждого движения.
         const press = 6 * (1 - Math.abs(sw));
         return `<g transform="translate(${(sw * 40).toFixed(1)} ${(y - 36 + press).toFixed(1)}) rotate(${(sw * 12).toFixed(1)})">

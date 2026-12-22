@@ -365,10 +365,18 @@ const GardenDigFx = {
 
     loop() {
         if (this.raf) return;
+        // Частица может родить другие прямо в своём кадре (ком упал —
+        // крошки, какашка шлёпнулась — мухи). Первая версия делала
+        // this.parts = this.parts.filter(...), и рождённое внутри filter
+        // терялось: узлы оставались в слое неподвижными, мухи не взлетали.
+        // Поэтому новорождённые копятся в чистом списке и дописываются после.
         const step = (now) => {
             this.raf = 0;
-            this.parts = this.parts.filter(p => this.tick(p, now));
-            if (this.parts.length) this.raf = requestAnimationFrame(step);
+            const cur = this.parts;
+            this.parts = [];
+            const keep = cur.filter(p => this.tick(p, now));
+            this.parts = keep.concat(this.parts);
+            if (this.parts.length && !this.raf) this.raf = requestAnimationFrame(step);
         };
         this.raf = requestAnimationFrame(step);
     },
@@ -420,7 +428,13 @@ const GardenDigFx = {
     clear() {
         if (this.raf) cancelAnimationFrame(this.raf);
         this.raf = 0;
-        this.parts.forEach(p => { if (p.kind === 'shake') p.el.removeAttribute('transform'); else if (p.el.parentNode) p.el.parentNode.removeChild(p.el); });
+        // Дрожь, хлопок и подпрыгивание правят transform ЧУЖОГО узла (слоя
+        // работы, растения) — его не удаляют, а только возвращают на место.
+        this.parts.forEach(p => {
+            if (p.kind === 'shake' || p.kind === 'press') { if (p.el) p.el.removeAttribute('transform'); }
+            else if (p.kind === 'bounce') { const el = document.querySelector(p.sel); if (el) el.removeAttribute('transform'); }
+            else if (p.el && p.el.parentNode) p.el.parentNode.removeChild(p.el);
+        });
         this.parts = [];
     }
 };

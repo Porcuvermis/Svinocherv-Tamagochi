@@ -78,7 +78,7 @@ Object.assign(GARDEN_ART, {
             F.forEach((f, j) => {
                 const h = 1.8 + 4.2 * dirt * (j === 3 ? 0.7 : 1);
                 out.push(`<rect x="${(f[0] + 0.5).toFixed(2)}" y="${(f[1] + 0.5).toFixed(2)}" width="${(f[2] - 1).toFixed(2)}" height="${h.toFixed(1)}" rx="${((f[2] - 1) / 2).toFixed(2)}"
-                                fill="${k.soil[500]}" opacity="${(0.4 + 0.45 * dirt).toFixed(2)}"/>`);
+                                fill="${(o && o.stain) || k.soil[500]}" opacity="${(0.4 + 0.45 * dirt).toFixed(2)}"/>`);
             });
             out.push(`<circle cx="-6.6" cy="${(-12.6 + 3 * dirt).toFixed(1)}" r="0.7" fill="${k.soil[700]}"/>
                       <circle cx="3.4" cy="${(-13.4 + 3 * dirt).toFixed(1)}" r="0.6" fill="${k.soilDry}"/>`);
@@ -180,7 +180,8 @@ Object.assign(GardenDigFx, {
         const side = (o && o.side) || 0, up = (o && o.up) || 1, spread = (o && o.spread) || 10;
         for (let i = 0; i < n; i++) {
             const c = Math.random();
-            const el = this.make('circle', { r: (1.1 + Math.random() * 1.5).toFixed(1), fill: c < 0.4 ? k.soilDry : c < 0.8 ? k.soil[300] : k.soil[500],
+            const pal = (o && o.colors) || [k.soilDry, k.soil[300], k.soil[500]];
+            const el = this.make('circle', { r: (1.1 + Math.random() * 1.5).toFixed(1), fill: c < 0.4 ? pal[0] : c < 0.8 ? pal[1] : pal[2],
                 stroke: ink, 'stroke-width': '0.6' }, L);
             this.parts.push({ el, kind: 'crumb', t0: now, life: 380 + Math.random() * 200,
                 x0: x + (Math.random() - 0.5) * spread, y0: y - 1,
