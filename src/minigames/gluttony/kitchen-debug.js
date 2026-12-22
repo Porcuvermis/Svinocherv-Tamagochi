@@ -203,7 +203,7 @@ const KitchenDebug = {
                 <button data-act="chopped">нарезано</button>
                 <button data-act="stove">к плите</button>
                 <button data-act="feed">к кормёжке</button>
-                <button data-act="room">${(typeof KitchenRoomPreview !== 'undefined' && KitchenRoomPreview.el) ? 'старая кухня' : 'каркас'}</button>
+                <button data-act="room">${(typeof KitchenRoomPreview !== 'undefined' && KitchenRoomPreview.el) ? 'старая кухня' : 'новая кухня'}</button>
              </div>`;
     }
 };

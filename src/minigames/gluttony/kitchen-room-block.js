@@ -5,9 +5,9 @@
 // встанет червь. Рисунок (п. 0.3–0.4 плана 35) ляжет поверх той же
 // геометрии.
 //
-// Смотрится через 🐞 → «каркас»: накрывает кухню, тап — следующий кадр
-// камеры (общий → холодильник → доска → плита → кастрюля). Игра под ним
-// не трогается — старая кухня живёт, пока новая не дорисована.
+// Сейчас просмотр через 🐞 показывает уже рисунок (ниже, KitchenRoomPreview);
+// болванка осталась для съёмки раскладки инструментом и для отладки
+// геометрии: KitchenRoomBlock.svg() — плоские грани и метки мест.
 const KitchenRoomBlock = {
 
     // ---------- ПРИМИТИВЫ ----------
@@ -272,11 +272,17 @@ const KitchenRoomBlock = {
 };
 
 // ---------- ПРОСМОТР ЧЕРЕЗ 🐞 ----------
+// Показывает РИСУНОК (kitchen-room-paint.js) так, как его будет показывать
+// игра: холст печётся под кадр камеры в пикселях экрана. На переезде
+// камеры растягивается старый холст (css transform, видеокарта), по
+// приезде печётся новый, чёткий, и плавно подменяет старый. Совпадают они
+// до пикселя — оба описаны в мире, а не на экране.
 const KitchenRoomPreview = {
     el: null,
-    cam: null,
     ORDER: ['overview', 'fridge', 'chop', 'stove', 'pot'],
     at: 0,
+    lastBakeMs: 0,
+    MOVE_MS: 620,
 
     toggle(host) {
         if (this.el) { this.close(); return false; }
@@ -288,40 +294,77 @@ const KitchenRoomPreview = {
         if (this.el || !host) return;
         const el = document.createElement('div');
         el.id = 'kt-room-preview';
-        el.innerHTML = `<svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">`
-            + `<rect width="390" height="844" fill="${PALETTE.kitchenScene.wall.hi}"/>`
-            + `<g id="kt-room-cam">${KitchenRoomBlock.svg()}</g></svg>`;
+        el.innerHTML = '<div class="kt-room-inner"><canvas></canvas><canvas></canvas></div>';
         el.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.next(); });
-        // Перед панелью отладки, чтобы её кнопки оставались сверху.
         const panel = host.querySelector('#kt-debug');
         host.insertBefore(el, panel || null);
         this.el = el;
-        this.cam = el.querySelector('#kt-room-cam');
+        this.inner = el.querySelector('.kt-room-inner');
+        this.cv = Array.from(el.querySelectorAll('canvas'));
         this.at = 0;
-        this.show(true);
+        this.fit();
+        this.cur = this.view(this.ORDER[0]);
+        this.bake(this.cv[0], this.cur);
+        this.cv[1].style.opacity = '0';
     },
 
     close() {
+        clearTimeout(this._t);
         if (this.el) this.el.remove();
-        this.el = this.cam = null;
+        this.el = null;
     },
 
-    next() { this.at = (this.at + 1) % this.ORDER.length; this.show(false); },
+    // Внутренний ящик 390×844 вписывается в окно так же, как svg игры
+    // (slice): заполняет целиком, лишнее уходит за край.
+    fit() {
+        const W = this.el.clientWidth, H = this.el.clientHeight, s = Math.max(W / 390, H / 844);
+        this.inner.style.transform = `translate(${((W - 390 * s) / 2).toFixed(1)}px, ${((H - 844 * s) / 2).toFixed(1)}px) scale(${s.toFixed(4)})`;
+        // Пиксели экрана на единицу стейджа — с учётом всех масштабов предков.
+        const r = this.inner.getBoundingClientRect();
+        this.px = Math.min(3, Math.max(1, r.width / 390 * (window.devicePixelRatio || 1)));
+    },
 
-    show(instant) {
-        const name = this.ORDER[this.at];
-        const f = KITCHEN_ROOM.focus()[name];
-        const s = Math.min(390 / f.w, 844 / f.h);
-        const tx = 195 - s * (f.x + f.w / 2), ty = 422 - s * (f.y + f.h / 2);
-        this.cam.style.transition = instant ? 'none' : '';
-        this.cam.setAttribute('transform', `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${s.toFixed(4)})`);
-        this.el.querySelectorAll('.kt-room-fridge').forEach(g => {
-            g.setAttribute('opacity', (g.dataset.open === '1') === (name === 'fridge') ? '1' : '0');
-        });
-        // Червь приходит только на кормёжку — на крупных планах его нет.
-        const worm = this.el.querySelector('.kt-room-worm');
-        if (worm) worm.setAttribute('opacity', name === 'overview' ? '1' : '0');
-        this.el.dataset.station = name;
+    // Кадр камеры → прямоугольник сцены, который он показывает (contain, как
+    // GluttonyMinigame.setCamera).
+    view(name) {
+        const f = KITCHEN_ROOM.focus()[name], s = Math.min(390 / f.w, 844 / f.h);
+        const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+        return { x: cx - 195 / s, y: cy - 422 / s, w: 390 / s, h: 844 / s };
+    },
+
+    bake(canvas, v) {
+        const t0 = performance.now();
+        canvas.width = Math.round(390 * this.px);
+        canvas.height = Math.round(844 * this.px);
+        KitchenRoomPaint.render(canvas, v);
+        canvas.style.transition = 'none';
+        canvas.style.transform = '';
+        this.lastBakeMs = Math.round(performance.now() - t0);
+    },
+
+    next() {
+        if (this._busy) return;
+        this._busy = true;
+        this.at = (this.at + 1) % this.ORDER.length;
+        const from = this.cur, to = this.view(this.ORDER[this.at]);
+        const [A, B] = this.cv;
+        const k = from.w / to.w;
+        A.style.transition = `transform ${this.MOVE_MS}ms cubic-bezier(0.32, 0.72, 0.2, 1)`;
+        A.style.transform = `translate(${((from.x - to.x) * 390 / to.w).toFixed(2)}px, ${((from.y - to.y) * 844 / to.h).toFixed(2)}px) scale(${k.toFixed(4)})`;
+        this._t = setTimeout(() => {
+            if (!this.el) return;
+            this.bake(B, to);
+            B.style.transition = 'opacity 0.18s ease';
+            B.style.opacity = '1';
+            this._t = setTimeout(() => {
+                A.style.transition = 'none';
+                A.style.opacity = '0';
+                this.inner.appendChild(A);
+                this.cv = [B, A];
+                this.cur = to;
+                this._busy = false;
+            }, 200);
+        }, this.MOVE_MS + 20);
     }
 };
 

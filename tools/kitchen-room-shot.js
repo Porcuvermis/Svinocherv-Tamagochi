@@ -1,5 +1,5 @@
-// Кадры каркаса новой кухни (kitchen-room-block.js): общий вид и все кадры
-// камеры, как их видно через 🐞 → «каркас».
+// Кадры новой кухни (рисунок kitchen-room-paint.js): общий вид и все кадры
+// камеры, как их видно через 🐞 → «новая кухня»; время выпечки кадра.
 //   NODE_PATH=/opt/node22/lib/node_modules node tools/kitchen-room-shot.js /tmp/kr-
 //   python3 tools/sheet.py /tmp/kr-      → лист кадров
 const { chromium } = require('playwright');
@@ -21,7 +21,8 @@ const harness = require('./harness');
   const names = await page.evaluate(() => KitchenRoomPreview.ORDER);
   for (let i = 0; i < names.length; i++) {
     if (i) await page.evaluate(() => KitchenRoomPreview.next());
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(1100);
+    console.log(names[i].padEnd(9), 'печь', await page.evaluate(() => KitchenRoomPreview.lastBakeMs), 'мс');
     await page.screenshot({ path: `${out}${i}-${names[i]}.png` });
   }
   const f = await page.evaluate(() => KITCHEN_ROOM.focus());

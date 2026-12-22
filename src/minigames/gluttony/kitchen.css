@@ -650,5 +650,9 @@
     z-index: 19;
     -webkit-tap-highlight-color: transparent;
 }
-#gluttony-game #kt-room-preview svg { width: 100%; height: 100%; display: block; }
-#gluttony-game #kt-room-cam { transition: transform 0.62s cubic-bezier(0.32, 0.72, 0.2, 1); }
+#gluttony-game #kt-room-preview { overflow: hidden; }
+#gluttony-game .kt-room-inner { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform-origin: 0 0; }
+#gluttony-game .kt-room-inner canvas {
+    position: absolute; left: 0; top: 0; width: 390px; height: 844px;
+    transform-origin: 0 0; will-change: transform;
+}
