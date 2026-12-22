@@ -132,13 +132,23 @@ const SlothShop = {
         });
     },
 
-    TABS: [{ key: 'tools', emoji: '🛠' }, { key: 'seeds', emoji: '🌱' }],
+    // Вкладки — рисунком сада, а не эмодзи: эмодзи рисует телефон своим
+    // шрифтом, и рядом с нарисованными вещами он читался заглушкой.
+    // Инструменты — лопата и грабли накрест, семена — завязанный мешок.
+    TABS: [{ key: 'tools' }, { key: 'seeds' }],
+
+    tabArt(key) {
+        const A = GARDEN_ART;
+        return key === 'tools'
+            ? `<g transform="rotate(-36) scale(0.5) translate(0 2.5)">${A.tool('rake')}</g><g transform="rotate(36) scale(0.48) translate(0 4.5)">${A.tool('spade')}</g>`
+            : `<g transform="scale(0.66) translate(0 -2.5)">${A.sackClosed()}</g>`;
+    },
 
     renderTabs() {
         if (!this.tabsEl) return;
         this.tabsEl.innerHTML = this.TABS.map(t => `
             <button type="button" class="gs-tab${t.key === this.tab ? ' on' : ''}"
-                    data-tab="${t.key}"><span>${t.emoji}</span></button>`).join('');
+                    data-tab="${t.key}"><svg class="gs-tab-art" viewBox="-21 -21 42 42">${this.tabArt(t.key)}</svg></button>`).join('');
         this.tabsEl.querySelectorAll('.gs-tab').forEach(btn => {
             btn.onclick = (e) => {
                 e.stopPropagation();

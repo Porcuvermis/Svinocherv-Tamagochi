@@ -259,7 +259,12 @@ const GardenSack = {
     // нажатие мимо посреди раскрытия не дёргает его в открытый вид.
     close(to, done) {
         if (!this.el) { if (done) done(); return; }
+        // Гасится КАЖДАЯ зона пальца, а не только корень: у ячеек свой
+        // pointer-events="all" (gdGrab), и он перебивает унаследованный none.
+        // Сворачивающийся мешок 240 мс ловил нажатие по значку, в который он
+        // садится, — повторный тап по мешочку сразу после закрытия пропадал.
         this.el.setAttribute('pointer-events', 'none');
+        this.el.querySelectorAll('[pointer-events]').forEach(e => e.setAttribute('pointer-events', 'none'));
         // Пыль не доигрывает: закрытие спокойное, а облачко, висящее над
         // уже улетевшим мешком, было бы чужим.
         this.dustEls.forEach(el => el.setAttribute('opacity', '0'));

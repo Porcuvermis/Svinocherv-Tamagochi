@@ -104,6 +104,9 @@ Object.assign(SlothMinigame, {
     answer(i, e) {
         const bed = Backend.gardenBed(i);
         if (!bed) return;
+        // Нажатие запоминается: значок, ушедший сразу после него, лопается
+        // (renderBadge), а сменившийся сам по себе — нет.
+        this.badgeTap = { i, at: performance.now() };
         const go = (action, opts) => {
             this.startWork(i, action, opts);
             if (this.work && this.work.action !== 'water') this.strokeStart(e);
@@ -745,7 +748,16 @@ Object.assign(SlothMinigame, {
     },
 
     // Отказ, сказанный движением: написать «сюда нельзя» нечем.
-    refuse(i) { this.bump(i, 'gd-no'); },
+    // Отказ вздрагивает и грядкой, и значком: значок теперь в своём слоте
+    // рядом с грядкой (sloth.js, renderBadge), а нажимали именно его.
+    refuse(i) {
+        this.bump(i, 'gd-no');
+        const slot = document.querySelector(`#gd-bed-${i} > .gd-slot`);
+        if (!slot) return;
+        slot.classList.remove('gd-shake');
+        void slot.getBoundingClientRect();
+        slot.classList.add('gd-shake');
+    },
 
     // Любая анимация грядки вешается на ВЛОЖЕННУЮ группу. На внешней записана
     // позиция грядки в сцене (`transform="translate(x 0)"`), и CSS-анимация,

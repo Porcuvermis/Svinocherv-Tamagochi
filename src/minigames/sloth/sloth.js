@@ -365,14 +365,24 @@ const SlothMinigame = {
                                 scoops: wk.scoops || 0, dumps: wk.dumps || 0, seedIn: !!wk.seedIn,
                                 species: wk.opts && wk.opts.species,
                                 ripped: wk.ripped, flung: wk.flung || 0, marks: wk.marks, cur: wk.cur } : null;
-            g.innerHTML = `<g class="gd-bed-in">` + GARDEN_ART.bed(bed.stage, {
+            // Значок — в своём слоте рядом с грядкой, а не внутри неё:
+            // грядка пересобирается каждую секунду, а значок — только когда
+            // сменился (renderBadge). Был внутри — и его подскок обрывался
+            // каждую секунду.
+            let inner = g.firstElementChild;
+            if (!inner || !inner.classList.contains('gd-bed-in') || !g.querySelector(':scope > .gd-slot')) {
+                g.innerHTML = '<g class="gd-bed-in"></g><g class="gd-slot"></g>';
+                inner = g.firstElementChild;
+            }
+            inner.innerHTML = GARDEN_ART.bed(bed.stage, {
                 seed: bed.seed || (i + 1) * 17,
                 // Плод берётся из вида, а НЕ из его ключа: у травы плода
                 // нет вовсе, и по ключу 'grass' кухня рисовала запасной
                 // пищеблок — трава колосилась кирпичом.
                 uid: i, plant, growth, work,
                 fruitKey: (GARDEN.species[bed.species] || {}).fruit || null
-            }) + this.badgeFor(bed, plant, growth, work, i) + `</g>`;
+            });
+            this.renderBadge(i, g.querySelector(':scope > .gd-slot'), this.badgeFor(bed, plant, growth, work, i));
         });
         this.buildFg();
         this.renderGauge();
@@ -397,12 +407,17 @@ const SlothMinigame = {
     badgeFor(bed, plant, growth, work, i) {
         // Где значок, запоминается: из его центра раскрывается мешок.
         const mark = (dx, y) => { (this.needAt || (this.needAt = {}))[i] = { dx, y }; };
-        // Перерисовка посреди открытого мешка не должна вернуть значок.
-        const out = (this.sackOpen && this.sackBed === i) ? ' gd-out' : '';
+        // Скрыт ли значок открытым мешком, решает renderBadge классом
+        // gd-out — в разметке его нет, иначе открытие мешка меняло бы
+        // разметку и значок пересобирался бы с начала.
+        //
+        // Внутри позиции — обёртка gd-pop-w без своего transform: на неё
+        // вешается пружина появления (позицию css-анимация стёрла бы).
         const at = (y, art) => {
             mark(0, y);
-            return `<g class="gd-need${out}" transform="translate(0 ${y.toFixed(0)})">${gdGrab(0, 0, 36, 36)}${art}</g>`;
+            return `<g class="gd-need" transform="translate(0 ${y.toFixed(0)})"><g class="gd-pop-w">${gdGrab(0, 0, 36, 36)}${art}</g></g>`;
         };
+        const still = (y, art) => `<g transform="translate(0 ${y.toFixed(0)})"><g class="gd-pop-w">${art}</g></g>`;
         const need = this.NEED[bed.stage];
         const waiting = bed.stage === 'growing' || bed.stage === 'ripening';
         // Пока идёт ручная работа, над грядкой висит её кольцо: сколько
@@ -430,9 +445,9 @@ const SlothMinigame = {
             // нажимали.
             const repick = work.action === 'sow' && work.done < (GARDEN.work.sow.repick || 0);
             if (repick) mark(0, y);
-            return `<g transform="translate(0 ${y.toFixed(0)})">${
-                repick ? `<g class="gd-repick${out}">${gdGrab(0, 0, 36, 36)}${GARDEN_ART.badge('seed')}</g>` : ''}${
-                GARDEN_ART.badge('work', work.frac, repick)}</g>`;
+            return still(y, `${
+                repick ? `<g class="gd-repick">${gdGrab(0, 0, 36, 36)}${GARDEN_ART.badge('seed')}</g>` : ''}${
+                GARDEN_ART.badge('work', work.frac, repick)}`);
         }
         // Заваленная грядка просит не руку, а ЖЕТОН: она стоит денег, и
         // узнать об этом игрок должен до того, как начнёт её разгребать.
@@ -454,9 +469,48 @@ const SlothMinigame = {
             const offer = dung > 0 && Backend.gardenCan(i, 'fertilize');
             const art = GARDEN_ART.badge('wait', growth, Backend.gardenLeft(bed))
                 + (offer ? `<g transform="translate(30 22)">${GARDEN_ART.dungChip(dung)}</g>` : '');
-            return offer ? at(y, art) : `<g transform="translate(0 ${y.toFixed(0)})">${art}</g>`;
+            return offer ? at(y, art) : still(y, art);
         }
         return at(y, GARDEN_ART.badge(need));
+    },
+
+    // Значок в слоте пересобирается, только когда сменилась разметка. Новый
+    // ВИД значка выскакивает пружиной (gd-pop); тот же вид с новым числом
+    // (часы роста идут каждую секунду) — тихо. Ушедший по нажатию —
+    // лопается (GARDEN_ART.badgeBurst): нажал — значок превратился в дело.
+    // Значки чужих грядок замирают (gd-far): их не видно, а css-анимации
+    // считаются и за краем экрана.
+    renderBadge(i, slot, html) {
+        if (!slot) return;
+        if (slot._html !== html) {
+            const kind = this.badgeKind(html), was = slot._kind;
+            const old = slot.querySelector('.gd-need');
+            const tap = this.badgeTap;
+            if (old && kind !== was && !old.classList.contains('gd-out') && tap && tap.i === i && performance.now() - tap.at < 700) {
+                const a = (this.needAt && this.needAt[i]) || { dx: 0, y: 0 };
+                GARDEN_ART.badgeBurst(old, GARDEN_ART.bedX(i) + a.dx, a.y);
+            }
+            slot.innerHTML = html;
+            slot._html = html;
+            slot._kind = kind;
+            if (kind && kind !== was) {
+                const w = slot.querySelector('.gd-pop-w');
+                if (w) w.classList.add('gd-pop');
+            }
+        }
+        const need = slot.querySelector('.gd-need, .gd-repick');
+        if (need) need.classList.toggle('gd-out', !!(this.sackOpen && this.sackBed === i));
+        slot.classList.toggle('gd-far', i !== this.bed);
+    },
+
+    badgeKind(html) {
+        if (!html) return '';
+        if (html.indexOf('gd-repick') >= 0) return 'repick';
+        const m = html.match(/gd-k-([a-z]+)/);
+        if (m) return m[1];
+        if (html.indexOf('gd-badge-wait') >= 0) return 'wait';
+        if (html.indexOf('gd-progress') >= 0) return 'work';
+        return 'other';
     },
 
     // ---------- ШКАЛА ЛЕНИ ----------

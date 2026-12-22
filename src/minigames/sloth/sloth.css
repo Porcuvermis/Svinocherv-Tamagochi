@@ -110,28 +110,174 @@
 }
 
 /* ---------- ЗНАЧОК НАД ГРЯДКОЙ ---------- */
-/* Просьба грядки пульсирует: неподвижный значок сливается со сценой, а он
-   здесь — единственный ответ на вопрос «а что дальше». Пульс живёт на
-   ВЛОЖЕННОЙ группе, а позиция задаётся внешней: анимация правит transform и
-   стёрла бы координаты (docs/traps.md, п. 2). */
+/* Рисунок — garden-badge.js, слот и смена — sloth.js (renderBadge).
+   Жизнь значка — ОДИН цикл на 2.6 с (GARDEN_ART.BADGE.P) у всех его частей:
+   подскок с приседанием, на приземлении инструмент делает своё, потом по
+   эмали бежит блик и вспыхивают искры, потом покой. Части в одном цикле
+   и рождаются вместе, поэтому идут в такт без всякого кода.
+   Было: значок плыл вверх-вниз синусом — и сад, перерисовываясь раз в
+   секунду, обрывал это плавание каждую секунду. Теперь значок в своём
+   слоте и пересобирается, только когда сменился.
+   Все анимации — на ВЛОЖЕННЫХ группах без своего transform: css-анимация
+   стирает атрибут transform (docs/traps.md, п. 2). Точки опоры — в
+   координатах значка (центр медальона — 0 0, кончик хвостика — 0 34). */
 #sloth-game .gd-need { cursor: pointer; }
 #sloth-game .gd-repick { cursor: pointer; }
 /* Значок, из которого вышел мешок: пока мешок открыт, его на месте нет. */
 #sloth-game .gd-need, #sloth-game .gd-repick { transition: opacity 0.12s; }
 #sloth-game .gd-out { opacity: 0; }
-/* Кнопка перевыбора не подпрыгивает: она не зовёт (работа уже идёт), и
+/* Кнопка перевыбора не живёт: она не зовёт (работа уже идёт), и
    неподвижное кольцо на прыгающем ободе разъезжалось бы с ним. */
-#sloth-game .gd-repick .gd-badge-need { animation: none; }
+#sloth-game .gd-repick .gd-badge-need,
+#sloth-game .gd-repick .gd-badge-need * { animation: none !important; }
+/* Чужие грядки за краем экрана — замирают целиком, со всем циклом. */
+#sloth-game .gd-slot.gd-far,
+#sloth-game .gd-slot.gd-far * { animation-play-state: paused !important; }
+
 #sloth-game .gd-badge-need {
-    animation: gd-badge 1.6s ease-in-out infinite;
-    transform-box: fill-box;
-    transform-origin: center;
+    animation: gd-hop 2.6s ease-in-out infinite;
+    transform-origin: 0 34px;
+}
+@keyframes gd-hop {
+    0%       { transform: translateY(0) scale(1, 1); }
+    7%       { transform: translateY(0) scale(1.07, 0.91); }
+    17%      { transform: translateY(-8px) scale(0.95, 1.06); }
+    27%      { transform: translateY(0) scale(1.06, 0.93); }
+    34%      { transform: translateY(-1.5px) scale(0.99, 1.01); }
+    40%, 100% { transform: translateY(0) scale(1, 1); }
 }
 
-@keyframes gd-badge {
-    0%, 100% { transform: translateY(0) scale(1); }
-    50%      { transform: translateY(-5px) scale(1.08); }
+/* Новый вид значка выскакивает пружиной из точки. */
+#sloth-game .gd-pop { animation: gd-pop 0.46s cubic-bezier(0.3, 0.7, 0.4, 1) both; transform-origin: 0 0; }
+@keyframes gd-pop {
+    0%   { transform: scale(0.2); opacity: 0; }
+    45%  { transform: scale(1.16); opacity: 1; }
+    70%  { transform: scale(0.94); }
+    100% { transform: scale(1); }
 }
+
+/* Отказ (жетона не хватает): значок мотает головой «нет». */
+#sloth-game .gd-slot.gd-shake > g > .gd-pop-w { animation: gd-shake 0.42s ease both; }
+@keyframes gd-shake {
+    0%, 100% { transform: translateX(0) rotate(0); }
+    18% { transform: translateX(-5px) rotate(-7deg); }
+    38% { transform: translateX(4px) rotate(6deg); }
+    58% { transform: translateX(-3px) rotate(-4deg); }
+    78% { transform: translateX(1.5px) rotate(2deg); }
+}
+
+/* ---- жесты иконок: на приземлении (27 % цикла) инструмент делает своё ---- */
+/* Лопата: на взлёте замахивается, на приземлении втыкает штык вниз-влево. */
+#sloth-game .gd-ic-spade { animation: gd-g-spade 2.6s ease-in-out infinite; }
+@keyframes gd-g-spade {
+    0%, 5%   { transform: none; }
+    17%      { transform: rotate(-13deg); }
+    26%      { transform: translate(-3px, 3px) rotate(6deg); }
+    33%      { transform: translate(-1px, 1px) rotate(-2deg); }
+    40%, 100% { transform: none; }
+}
+/* Грабли: после приземления — два-три маха по земле, от рукояти. */
+#sloth-game .gd-ic-rake { animation: gd-g-rake 2.6s ease-in-out infinite; transform-origin: -13px -17px; }
+@keyframes gd-g-rake {
+    0%, 24%  { transform: none; }
+    32%      { transform: rotate(10deg); }
+    42%      { transform: rotate(-8deg); }
+    52%      { transform: rotate(5deg); }
+    60%, 100% { transform: none; }
+}
+/* Лейка: наклоняется, держит — из розы падают капли, — возвращается. */
+#sloth-game .gd-can-tilt { animation: gd-g-can 2.6s ease-in-out infinite; transform-origin: 4px 4px; }
+@keyframes gd-g-can {
+    0%, 22%  { transform: none; }
+    32%      { transform: rotate(-22deg); }
+    58%      { transform: rotate(-22deg); }
+    67%      { transform: rotate(3deg); }
+    73%, 100% { transform: none; }
+}
+#sloth-game .gd-drip { animation: gd-drip 2.6s linear infinite both; }
+#sloth-game .gd-drip2 { animation-delay: 0.16s; }
+#sloth-game .gd-drip3 { animation-delay: 0.32s; }
+@keyframes gd-drip {
+    0%, 31%  { transform: translateY(-2px); opacity: 0; }
+    34%      { transform: translateY(0); opacity: 1; }
+    42%      { opacity: 1; }
+    48%      { transform: translateY(15px); opacity: 0; }
+    100%     { transform: translateY(15px); opacity: 0; }
+}
+/* Мешок: приседает и подпрыгивает вместе со значком, из горловины
+   выскакивают два семечка. */
+#sloth-game .gd-ic-seed { animation: gd-g-seed 2.6s ease-in-out infinite; transform-origin: 0 20px; }
+@keyframes gd-g-seed {
+    0%, 4%   { transform: none; }
+    10%      { transform: scale(1.07, 0.9); }
+    19%      { transform: translateY(-1px) scale(0.95, 1.07); }
+    28%      { transform: scale(1.04, 0.95); }
+    36%, 100% { transform: none; }
+}
+#sloth-game .gd-seedpop1 { animation: gd-seed-l 2.6s ease-out infinite both; }
+#sloth-game .gd-seedpop2 { animation: gd-seed-r 2.6s ease-out infinite both; }
+@keyframes gd-seed-l {
+    0%, 15%  { transform: translate(0, 7px); opacity: 0; }
+    19%      { opacity: 1; }
+    29%      { transform: translate(-5px, -8px) rotate(-60deg); }
+    41%      { transform: translate(-9px, 3px) rotate(-140deg); opacity: 0; }
+    100%     { transform: translate(-9px, 3px); opacity: 0; }
+}
+@keyframes gd-seed-r {
+    0%, 17%  { transform: translate(0, 7px); opacity: 0; }
+    21%      { opacity: 1; }
+    31%      { transform: translate(6px, -10px) rotate(70deg); }
+    44%      { transform: translate(10px, 2px) rotate(150deg); opacity: 0; }
+    100%     { transform: translate(10px, 2px); opacity: 0; }
+}
+/* Перчатка: машет от манжеты — «иди сюда, собирай». */
+#sloth-game .gd-ic-hand { animation: gd-g-hand 2.6s ease-in-out infinite; transform-origin: 2px 15px; }
+@keyframes gd-g-hand {
+    0%, 20%  { transform: none; }
+    28%      { transform: rotate(-13deg); }
+    36%      { transform: rotate(11deg); }
+    44%      { transform: rotate(-8deg); }
+    52%      { transform: rotate(4deg); }
+    60%, 100% { transform: none; }
+}
+/* Жетон на цене: в прыжке крутится монетой. Не хватает — лежит. */
+#sloth-game .gd-ic-coin { animation: gd-g-coin 2.6s ease-in-out infinite; transform-origin: 0 -3px; }
+#sloth-game .gd-poor .gd-ic-coin { animation: none; }
+@keyframes gd-g-coin {
+    0%, 6%   { transform: scaleX(1); }
+    13%      { transform: scaleX(0.06); }
+    20%      { transform: scaleX(-1); }
+    27%      { transform: scaleX(0.06); }
+    34%, 100% { transform: scaleX(1); }
+}
+/* Блик по эмали — после приземления, пока значок стоит. */
+#sloth-game .gd-shine { animation: gd-shine 2.6s ease-in-out infinite; }
+@keyframes gd-shine {
+    0%, 42%  { transform: translateX(-36px); }
+    64%, 100% { transform: translateX(36px); }
+}
+/* Две искры у обода — по очереди, в тихой части цикла. */
+#sloth-game .gd-twinkle { animation: gd-tw 2.6s ease-out infinite both; }
+#sloth-game .gd-tw1 { animation-delay: 0.85s; }
+#sloth-game .gd-tw2 { animation-delay: 1.45s; }
+@keyframes gd-tw {
+    0%       { transform: scale(0) rotate(0); }
+    7%       { transform: scale(1.2) rotate(45deg); }
+    15%      { transform: scale(0) rotate(90deg); }
+    100%     { transform: scale(0) rotate(90deg); }
+}
+/* Фишка удобрения у часов: коротко вспухает раз в цикл. Задержка —
+   отрицательная, из общих часов (dungChip): фишку пересобирают с часами
+   каждую секунду, и без этого её вспухание начиналось бы заново. */
+#sloth-game .gd-dung-chip { animation: gd-chip 2.6s ease-in-out infinite; }
+@keyframes gd-chip {
+    0%, 100% { transform: scale(1); }
+    8%       { transform: scale(1.14, 0.9); }
+    16%      { transform: scale(0.94, 1.08); }
+    24%      { transform: scale(1); }
+}
+#sloth-game .gd-count-s { font-size: 10.5px; stroke-width: 0; }
+#sloth-game .gd-price-s { font-size: 12.5px; text-anchor: middle; }
 
 /* Кольцо ожидания не пульсирует: оно не зовёт, а сообщает. Дёргающийся
    таймер читался бы как «сделай что-нибудь», а делать нечего. */
@@ -448,6 +594,7 @@
     cursor: pointer;
     transition: background 0.16s ease, transform 0.12s ease;
 }
+#sloth-game .gs-tab-art { display: block; width: 30px; height: 30px; margin: -5px -2px; overflow: visible; pointer-events: none; }
 #sloth-game .gs-tab.on { background: linear-gradient(180deg, #c1d77f, #6d9541); box-shadow: inset 0 -2px 0 #507632, 0 0 0 1.5px #4a2e1a; }
 #sloth-game .gs-tab:active { transform: scale(0.95); }
 

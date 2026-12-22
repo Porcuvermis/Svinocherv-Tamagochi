@@ -150,7 +150,7 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
   lust/ — lust-wash, lust-tail, lust-finale; gluttony/ — gluttony-cook,
   gluttony-input, gluttony-feed, kitchen-counter, kitchen-table;
   pride/ — pride-show, pride-store; sloth/ — sloth-work, sloth-pour (полив), sloth-harvest (сбор), sloth-clear (расчистка), garden-art-bed, garden-art-plant,
-  garden-art-ui, garden-sack (открытый мешок), garden-dig (лопата и копание), garden-sow (перчатка и прикапывание), garden-rake (грабли и прополка), garden-dung (удобрение), garden-can (лейка), garden-harvest (сбор урожая), garden-clear (завал), garden-backdrop-near, garden-backdrop-worm (червь в гамаке),
+  garden-art-ui, garden-badge (значок над грядкой), garden-sack (открытый мешок), garden-dig (лопата и копание), garden-sow (перчатка и прикапывание), garden-rake (грабли и прополка), garden-dung (удобрение), garden-can (лейка), garden-harvest (сбор урожая), garden-clear (завал), garden-backdrop-near, garden-backdrop-worm (червь в гамаке),
   garden-clouds-veil; kitchen-art-food; bath-art-wash; envy/ — envy-play;
   wrath/ — wrath-rogue-screens; core — worm-studio-panel;
   greed/ аппарат: GreedJunk (greed-junk) — +lever, +parts, +top, +top-lamps,

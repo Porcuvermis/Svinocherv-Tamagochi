@@ -20,15 +20,10 @@ Object.assign(GARDEN_ART, {
     // раньше, на золотом небе читалась дырой, а не вещью. Один и тот же
     // диск у значка над грядкой, у кнопки магазина и у предложения
     // удобрить: круглая эмаль в саду — это то, что нажимают.
-    disc(r) {
-        const k = gdPal(), ink = gdInk(), S = gdS();
-        return `
-            <circle cx="2" cy="4" r="${r + 4}" fill="${k.shadow}" opacity="0.28"/>
-            <circle r="${r + 4}" fill="url(#gdg-plank)" stroke="${ink}" stroke-width="${S.structure}"/>
-            <circle r="${r}" fill="url(#gdg-enamel)" stroke="${gdMix(ink, k.plank[700], 0.4)}" stroke-width="${S.detail}"/>
-            <path d="M${(-r * 0.62).toFixed(1)} ${(-r * 0.5).toFixed(1)} A${(r * 0.8).toFixed(1)} ${(r * 0.8).toFixed(1)} 0 0 1 ${(r * 0.3).toFixed(1)} ${(-r * 0.76).toFixed(1)}"
-                  fill="none" stroke="${k.cloud.lit}" stroke-width="2" stroke-linecap="round" opacity="0.9"/>`;
-    },
+    // Медальон — garden-badge.js (medal): обод со скосом и гвоздиками,
+    // эмаль утоплена в него. Здесь — без хвостика, для кнопки магазина и
+    // фишки удобрения.
+    disc(r) { return this.medal(r); },
 
     // Светящееся кольцо хода — общее у работы и часов роста. onButton —
     // кольцо лежит в ободе кнопки: своей дорожки не рисует.
@@ -42,8 +37,6 @@ Object.assign(GARDEN_ART, {
     },
 
     badge(kind, frac, leftMs) {
-        const k = gdPal();
-        const disc = (r) => this.disc(r);
         // Часы роста — тоже не кнопка, а сообщение: тот же воздух, что у
         // кольца работы (neonRing), цифры светлые с тёмной каймой — под
         // ними теперь сад, а не эмаль. Были на эмалевом диске, как кнопки,
@@ -81,27 +74,13 @@ Object.assign(GARDEN_ART, {
         // слово (инвариант 9), а «сколько стоит» показать больше нечем.
         // Красным — когда не хватает: отказ должен быть виден ДО того, как
         // игрок начнёт разгребать завал.
-        if (kind === 'price') {
-            const enough = !!leftMs;          // сюда приходит «хватает ли»
-            return `<g class="gd-badge gd-badge-need${enough ? '' : ' gd-poor'}">
-                ${disc(26)}
-                <g transform="translate(0 -6) scale(0.8)">${this.token(enough)}</g>
-                <text class="gd-price" x="0" y="19">${Backend.gardenBedCost().amount}</text>
-            </g>`;
-        }
+        // Медальон, жетон и дощечка с числом — garden-badge.js.
+        if (kind === 'price') return this.priceBadge(!!leftMs);   // сюда приходит «хватает ли»
         // Значок инструмента — тот же рисунок, что встанет в работу: нажал
-        // на лопату — над грядкой лопата.
-        const inner = kind === 'hand'
-            ? `<g transform="translate(0 -2.6) scale(0.92)">${this.hand()}</g>`
-            : kind === 'seed'
-                // Вскопанная грядка просит семечко — значок мешок: из него
-                // по нажатию и раскрывается мешок с семенами.
-                ? `<g transform="translate(0 -1.5) scale(0.68)">${this.sackClosed()}</g>`
-                : `<g transform="scale(0.56)">${this.tool(kind)}</g>`;
-        return `<g class="gd-badge gd-badge-need">
-            ${disc(22)}
-            ${inner}
-        </g>`;
+        // на лопату — над грядкой лопата. Вскопанная грядка просит семечко —
+        // значок мешок: из него по нажатию и раскрывается мешок с семенами.
+        // Медальон, поза иконки и её жест — garden-badge.js.
+        return this.needBadge(kind);
     },
 
     // Часы без слов: «2:45» — это два часа сорок пять минут, «12:30» — двенадцать
@@ -175,7 +154,7 @@ Object.assign(GARDEN_ART, {
         // что потом тащат на доску, — один предмет.
         if (kind === 'fruit') {
             return (typeof KITCHEN_ART !== 'undefined')
-                ? `<g transform="scale(0.4)">${KITCHEN_ART.ingredient(key, 3)}</g>` : '';
+                ? `<g transform="scale(0.5)">${KITCHEN_ART.ingredient(key, 3)}</g>` : '';
         }
         // Осколок лени: обломок с зазубренным краем — по силуэту видно, что
         // это ЧАСТЬ чего-то целого.
@@ -259,6 +238,7 @@ Object.assign(GARDEN_ART, {
             <g class="gd-shop-in">
                 ${this.disc(27)}
                 <g transform="translate(0 3) scale(0.84)">${this.shopBasket()}</g>
+                ${this.gloss(27)}
             </g>
         </g>`;
     },
@@ -267,11 +247,22 @@ Object.assign(GARDEN_ART, {
     // часов роста. Нажатие по часам — растереть её на грядке. Полки, с
     // которой её раньше тащили, нет, а часы — то место, куда игрок и так
     // смотрит, решая «ждать или ускорить».
+    // Число — в тёмной таблетке у края, как счётчик на иконке: голая цифра
+    // с обводкой налезала на обод и читалась опечаткой.
+    //
+    // Сад перерисовывается раз в секунду, и часы с фишкой собираются заново
+    // (время в них меняется). Подскок фишки поэтому начинается не с нуля,
+    // а с того места цикла, где он был бы по общим часам (отрицательная
+    // задержка), — иначе он обрывался бы каждую секунду.
     dungChip(n) {
-        return `<g class="gd-dung-chip">
+        const k = gdPal(), ink = gdInk(), S = gdS(), P = this.BADGE.P * 1000;
+        const s = String(n), w = 7 + s.length * 6;
+        return `<g class="gd-dung-chip" style="animation-delay:-${Math.round(performance.now() % P)}ms">
             ${this.disc(12)}
-            <g transform="translate(0 2) scale(0.5)">${this.tool('dung')}</g>
-            <text class="gd-count" x="12" y="17">${n}</text>
+            <g transform="translate(0 2) scale(0.52)">${this.tool('dung')}</g>
+            ${this.gloss(12)}
+            <rect x="${(13 - w / 2).toFixed(1)}" y="6" width="${w}" height="12" rx="6" fill="${k.plank[900]}" stroke="${ink}" stroke-width="${S.detail}"/>
+            <text class="gd-count gd-count-s" x="13" y="15.6">${s}</text>
         </g>`;
     },
 
@@ -314,11 +305,17 @@ Object.assign(GARDEN_ART, {
     // читалось бы как «ценник не нарисовался», а галочка говорит «всё».
     tagDone() {
         const k = gdPal(), ink = gdInk(), S = gdS();
+        // Медаль того же металла, что жетон: бортик, выдавленная галочка
+        // (тёмная, под ней светлая кромка) и глянец.
+        const tick = 'M-5.6 0.4 L-1.8 4.4 L6 -5.4';
         return `<g class="gd-tag gd-tag-done">
+            <circle cx="1.2" cy="2.2" r="13.5" fill="${k.shadow}" opacity="0.25"/>
             <circle r="13" fill="url(#gdg-token)" stroke="${ink}" stroke-width="${S.structure}"/>
-            <path d="M-6 0 l4 5 l8 -10" fill="none" stroke="${k.lawn[900]}"
-                  stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M-8.5 -5 A10 10 0 0 1 -2.5 -10" fill="none" stroke="${k.cloud.lit}" stroke-width="1.4" stroke-linecap="round"/>
+            <circle r="9.8" fill="none" stroke="${k.lawn[900]}" stroke-width="${S.detail}" opacity="0.6"/>
+            <circle r="8.9" fill="none" stroke="${k.lawn[100]}" stroke-width="${S.hairline}" opacity="0.8"/>
+            <path d="${tick}" transform="translate(0.6 0.8)" fill="none" stroke="${k.lawn[100]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
+            <path d="${tick}" fill="none" stroke="${k.lawn[900]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M-9 -5 A10.5 10.5 0 0 1 -2.6 -10.4" fill="none" stroke="${k.cloud.lit}" stroke-width="1.5" stroke-linecap="round" opacity="0.9"/>
         </g>`;
     },
 
@@ -444,28 +441,36 @@ Object.assign(GARDEN_ART, {
         const ink = gdInk(), S = gdS(), k = gdPal();
         const spec = (typeof GARDEN !== 'undefined' && GARDEN.species[key]) || null;
         const hue = spec ? Math.round((spec.hue[0] + spec.hue[1]) / 2) : 90;
-        const grain = `hsl(${hue}, 34%, 42%)`;
         const rng = gdRng(key.length * 37 + 11);
-        const heap = [];
-        for (let i = 0; i < 5; i++) {
-            const gx = (rng() * 2 - 1) * 13;
-            const gy = 8 + rng() * 7;
-            heap.push(`<ellipse cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" rx="5" ry="3.4"
-                                transform="rotate(${(rng() * 60 - 30).toFixed(0)} ${gx.toFixed(1)} ${gy.toFixed(1)})"
-                                fill="${grain}" stroke="${ink}" stroke-width="${S.hairline}"/>
-                       <ellipse cx="${(gx - 1.6).toFixed(1)}" cy="${(gy - 1.2).toFixed(1)}" rx="1.6" ry="0.9"
-                                fill="${k.cloud.lit}" opacity="0.55"/>`);
-        }
-        // Что вырастет. У плодовых это сам плод — тот же рисунок, что на
-        // кухне; у травы плода нет, и вместо него пучок травы: по нему сразу
-        // видно, что это «просто трава», а не чей-то урожай.
+        // Что вырастет — крупно, позади горки. У плодовых это сам плод — тот
+        // же рисунок, что на кухне; у травы плода нет, и вместо него пучок
+        // травы: по нему сразу видно, что это «просто трава».
+        //
+        // Было: плод в четверть размера висел над пятью зелёными овалами, и
+        // зёрна читались горохом, а плод — крошкой. Теперь плод вдвое
+        // крупнее, а семена — семена: светлые каплевидные зёрнышки, у всех
+        // видов одного цвета (различает их плод, а не оттенок зерна).
         const top = (spec && spec.fruit && typeof KITCHEN_ART !== 'undefined')
-            ? `<g transform="translate(0 -8) scale(0.26)">${KITCHEN_ART.ingredient(spec.fruit, 3)}</g>`
-            : `<g transform="translate(0 -6)">
-                 <path d="M0 8 q-3 -12 -10 -18 M0 8 q0 -14 0 -20 M0 8 q3 -12 10 -17"
-                       fill="none" stroke="hsl(${hue}, 40%, 44%)" stroke-width="3" stroke-linecap="round"/>
-               </g>`;
-        return `<g>${heap.join('')}${top}</g>`;
+            ? `<g transform="translate(0 -6) scale(0.42)">${KITCHEN_ART.ingredient(spec.fruit, 3)}</g>`
+            : (() => {
+                const blades = [[-11, -14, -6], [-5, -20, -2], [0, -22, 1], [5, -19, 3], [11, -13, 6]];
+                const d = blades.map(([x, y, c]) => `M${(c * 0.5).toFixed(1)} 6 Q${(c * 0.4 + x * 0.3).toFixed(1)} ${(y * 0.45).toFixed(1)} ${x} ${y}`).join(' ');
+                return `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${(3.2 + S.detail * 2).toFixed(1)}" stroke-linecap="round"/>
+                    <path d="${d}" fill="none" stroke="hsl(${hue}, 42%, 44%)" stroke-width="3.2" stroke-linecap="round"/>
+                    <path d="${d}" fill="none" stroke="hsl(${hue}, 50%, 66%)" stroke-width="1" stroke-linecap="round" transform="translate(-0.5 -0.4)"/>`;
+            })();
+        const grain = gdMix(k.bark[300], k.field.wheat, 0.35), edge = gdMix(ink, k.bark[700], 0.35);
+        const seeds = [[-9, 9, -40], [9, 9.5, 38], [-3, 11.5, 15], [4, 11, -20], [0, 7.5, 5], [-6, 6.8, -70], [6.5, 6.5, 70]].map(([x, y, a]) => {
+            const gx = x + (rng() - 0.5) * 1.4, gy = y + (rng() - 0.5) * 1.2;
+            return `<g transform="translate(${gx.toFixed(1)} ${gy.toFixed(1)}) rotate(${a})">
+                <path d="M0 -3.6 Q2.7 -0.6 0 3.1 Q-2.7 -0.6 0 -3.6 Z" fill="${grain}" stroke="${edge}" stroke-width="${S.hairline}"/>
+                <path d="M-0.8 -1.8 Q-1.2 0 -0.6 1.2" fill="none" stroke="${k.cloud.lit}" stroke-width="0.8" stroke-linecap="round" opacity="0.8"/>
+            </g>`;
+        });
+        return `<g>
+            <ellipse cx="0.5" cy="12.5" rx="14" ry="3.2" fill="${k.shadow}" opacity="0.22"/>
+            ${top}${seeds.join('')}
+        </g>`;
     },
 
     // Сено: перевязанный сноп. Второй продукт любого растения, и валюта, на
