@@ -211,6 +211,7 @@ const GARDEN_ART = {
             lin('gdg-soil', 0, y - 34, 0, y + 4, [[0, k.soil[700]], [0.35, k.soil[500]], [1, gdMix(k.soil[500], k.soilDry, 0.25)]], true),
             lin('gdg-soil-wet', 0, y - 34, 0, y + 4, [[0, k.soilDeep], [1, k.soil[700]]], true),
             rad('gdg-stone', 0.34, 0.28, 0.85, [[0, k.stone[300]], [0.4, k.stone[500]], [1, k.stone[700]]]),
+            lin('gdg-weathered', 0, 0, 0, 1, [[0, k.weathered[300]], [0.35, k.weathered[500]], [1, k.weathered[700]]]),
             rad('gdg-clod', 0.38, 0.3, 0.75, [[0, k.soilDry], [1, k.soil[700]]]),
             rad('gdg-wet', 0.5, 0.5, 0.5, [[0, k.soilDeep, 0.75], [0.7, k.soilDeep, 0.45], [1, k.soilDeep, 0]]),
             // Металл инструментов: блик полосой слева, к краю темнеет.

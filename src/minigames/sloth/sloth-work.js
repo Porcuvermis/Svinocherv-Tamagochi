@@ -230,6 +230,8 @@ Object.assign(SlothMinigame, {
         // (частица), слой работы её не рисует.
         const fert = action === 'fertilize';
         if (fert) Object.assign(this.work, { phase: 0.9, lean: 0, smL: null, smR: null, dropped: false, trk: 0 });
+        // Расчистка: перчатка встаёт на первый предмет завала (sloth-clear.js).
+        if (action === 'clear') this.clearInit(this.work);
         if (action === 'weed') {
             const bed = Backend.gardenBed(i) || {};
             const wseed = (bed.seed || (i + 1) * 17) + 91, spots = GARDEN_ART.weedSpots(wseed, 6);
@@ -396,6 +398,7 @@ Object.assign(SlothMinigame, {
         if (w.action === 'sow') this.sowBeat(w, dir);
         if (w.action === 'weed' && w.spots) this.rakeBeat(w, dir);
         if (w.action === 'fertilize' && w.smL !== undefined) this.fertBeat(w, dir);
+        if (w.action === 'clear' && w.items) this.clearBeat(w, dir);
         // Грядка меняется от КАЖДОГО засчитанного движения: камень отлетел,
         // лунка глубже, сорняк выдран. Перерисовывается она только здесь —
         // собирать шесть грядок заново на каждый кадр незачем.
@@ -602,6 +605,8 @@ Object.assign(SlothMinigame, {
         this.stroke = null;
         // Сбор: рывок — растение с корнями в кулаке (sloth-harvest.js).
         if (w.action === 'harvest') this.harvestSnap(w);
+        // Расчистка: перчатка отряхивается и уходит (sloth-clear.js).
+        if (w.action === 'clear' && w.items) this.clearFinish(w);
         // Лопата не пропадает, а выдёргивается из земли и тает; из ямы —
         // последний клуб земли. Обрыв на полудвижении читался «отняли».
         if (w.action === 'dig') {

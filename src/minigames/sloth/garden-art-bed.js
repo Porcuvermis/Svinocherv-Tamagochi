@@ -54,7 +54,7 @@ Object.assign(GARDEN_ART, {
             // разбирают, предметы убывают по одному за движение.
             const total = 7;
             const left = w && w.action === 'clear' ? Math.ceil(total * (1 - wf)) : total;
-            out.push(this.rubble(o.seed || 3, left, total));
+            out.push(this.rubble(o.seed || 3, left, total, w && w.action === 'clear' && w.cur != null ? w.cur : -1));
             out.push(gdGrab(0, y - 10, hw, 44));
             return out.join('');
         }
@@ -277,60 +277,7 @@ Object.assign(GARDEN_ART, {
                     <path d="M-2.6 0.7 Q0 2.1 2.6 0.7" fill="none" stroke="${k.soilDry}" stroke-width="0.9" stroke-linecap="round" opacity="0.9"/></g>`).join('') : ''}`;
     },
 
-    // ---------- ЗАВАЛ ----------
-    // Семь предметов: камни (купол со светом слева), хворост (палки с
-    // развилкой), старая доска с гвоздём, сухая трава. Убывают по одному.
-    rubble(seed, left, total) {
-        const k = gdPal(), ink = gdInk(), S = gdSZ(), y = this.SOIL_Y;
-        const rng = gdRng(seed);
-        const kinds = ['stone', 'stick', 'stone', 'board', 'stone', 'straw', 'stick'];
-        const items = [];
-        for (let i = 0; i < total; i++) {
-            const p = this.soilPoint(rng, 22);
-            items.push({ kind: kinds[(i + seed) % kinds.length], x: p.x, y: p.y - 2, s: 1.35 + rng() * 0.55, rot: (rng() * 2 - 1) * 30, r2: rng(), i });
-        }
-        // Дальние раньше: завал лежит кучей, ближнее закрывает дальнее.
-        items.sort((a, b) => a.y - b.y);
-        const out = [];
-        items.forEach(it => {
-            if (it.i >= left) return;
-            const tf = `translate(${it.x.toFixed(1)} ${it.y.toFixed(1)})`;
-            if (it.kind === 'stone') {
-                const r = 9 * it.s;
-                out.push(`<g transform="${tf}">
-                    <ellipse cx="${(r * 0.35).toFixed(1)}" cy="${(r * 0.3).toFixed(1)}" rx="${(r * 1.15).toFixed(1)}" ry="${(r * 0.45).toFixed(1)}" fill="${k.soilDeep}" opacity="0.45"/>
-                    <path d="M${-r} 0 Q${(-r).toFixed(1)} ${(-r * 0.95).toFixed(1)} ${(-r * 0.1).toFixed(1)} ${(-r * 0.9).toFixed(1)} Q${(r * 1.05).toFixed(1)} ${(-r * 0.8).toFixed(1)} ${r.toFixed(1)} ${(r * 0.05).toFixed(1)} Q0 ${(r * 0.5).toFixed(1)} ${-r} 0 Z"
-                          fill="url(#gdg-stone)" stroke="${ink}" stroke-width="${S.structure}" stroke-linejoin="round"/>
-                    <path d="M${(-r * 0.5).toFixed(1)} ${(-r * 0.55).toFixed(1)} q${(r * 0.25).toFixed(1)} ${(-r * 0.2).toFixed(1)} ${(r * 0.55).toFixed(1)} ${(-r * 0.15).toFixed(1)}" stroke="${k.cloud.lit}" stroke-width="${S.detail}" stroke-linecap="round" fill="none" opacity="0.8"/>
-                    <path d="M${(r * 0.1).toFixed(1)} ${(-r * 0.2).toFixed(1)} l${(r * 0.3).toFixed(1)} ${(r * 0.25).toFixed(1)}" stroke="${k.stone[700]}" stroke-width="${S.hairline}"/>
-                </g>`);
-            } else if (it.kind === 'stick') {
-                const L = 30 * it.s;
-                out.push(`<g transform="${tf} rotate(${it.rot.toFixed(0)})">
-                    <path d="M${(-L / 2 + 3).toFixed(1)} 3 L${(L / 2 + 3).toFixed(1)} 3" stroke="${k.soilDeep}" stroke-width="3" opacity="0.4" stroke-linecap="round"/>
-                    <path d="M${(-L / 2).toFixed(1)} 0 L${(L / 2).toFixed(1)} -1 M${(L * 0.1).toFixed(1)} -0.6 l${(L * 0.22).toFixed(1)} -6" stroke="${ink}" stroke-width="${(3.4 + S.structure).toFixed(2)}" stroke-linecap="round"/>
-                    <path d="M${(-L / 2).toFixed(1)} 0 L${(L / 2).toFixed(1)} -1 M${(L * 0.1).toFixed(1)} -0.6 l${(L * 0.22).toFixed(1)} -6" stroke="${k.bark[500]}" stroke-width="3.4" stroke-linecap="round"/>
-                    <path d="M${(-L / 2 + 1).toFixed(1)} -0.9 L${(L / 2 - 1).toFixed(1)} -1.8" stroke="${k.bark[300]}" stroke-width="1" stroke-linecap="round"/>
-                </g>`);
-            } else if (it.kind === 'board') {
-                out.push(`<g transform="${tf} rotate(${(it.rot * 0.5 - 8).toFixed(0)})">
-                    <rect x="-22" y="-1" width="46" height="9" rx="1" fill="${k.soilDeep}" opacity="0.35"/>
-                    <rect x="-24" y="-6" width="46" height="8" rx="1" fill="${k.weathered[500]}" stroke="${ink}" stroke-width="${S.structure}"/>
-                    <path d="M-23 -4.6 H21" stroke="${k.weathered[300]}" stroke-width="1"/>
-                    <path d="M-18 -1.5 q10 -1 20 0 q8 1 16 -0.5" stroke="${k.weathered[700]}" stroke-width="${S.hairline}" fill="none"/>
-                    <path d="M14 -3 l4 -6" stroke="${k.iron[500]}" stroke-width="1.1" stroke-linecap="round"/><circle cx="14" cy="-2.6" r="1" fill="${k.iron[700]}"/>
-                </g>`);
-            } else {
-                out.push(`<g transform="${tf} scale(${it.s.toFixed(2)})">
-                    <ellipse cx="3" cy="1" rx="12" ry="3" fill="${k.soilDeep}" opacity="0.35"/>
-                    <path d="M-8 0 q2 -9 -4 -14 M-3 0 q0 -10 3 -16 M2 0 q3 -8 9 -12 M6 0 q5 -5 11 -6 M-6 0 q-5 -5 -11 -5"
-                          stroke="${k.field.straw}" stroke-width="1.6" stroke-linecap="round" fill="none"/>
-                    <path d="M-3 0 q0 -10 3 -16 M2 0 q3 -8 9 -12" stroke="${k.field.wheat}" stroke-width="0.7" stroke-linecap="round" fill="none"/>
-                </g>`);
-            }
-        });
-        return out.join('');
-    },
+    // Завал (предметы, раскладка) — garden-clear.js.
 
     // ---------- СОРНЯКИ ----------
     // Розетка одуванчика с рваными листьями и пучок пырея. Выдираются по одному.
@@ -405,6 +352,8 @@ Object.assign(GARDEN_ART, {
                         <g transform="scale(1.25)">${this.tool('rake')}</g>
                     </g>`;
         }
+        // Расчистка — перчатка расшатывает предмет завала (garden-clear.js).
+        if (action === 'clear' && w && w.items) return this.clearTool(w);
         if (action === 'clear') {
             // Завал разбирают рукой: она ходит вбок и откидывает камни.
             return `<g transform="translate(${(sw * 46).toFixed(1)} ${(y - 40).toFixed(1)}) rotate(${(sw * 18).toFixed(1)})">
