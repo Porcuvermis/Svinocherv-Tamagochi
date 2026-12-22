@@ -367,7 +367,8 @@ const SlothMinigame = {
             const work = wk ? { action: wk.action, frac: wk.done / wk.need, done: wk.done,
                                 landed: wk.landed || 0, tosses: Math.max(1, wk.need / 2),
                                 scoops: wk.scoops || 0, dumps: wk.dumps || 0, seedIn: !!wk.seedIn,
-                                species: wk.opts && wk.opts.species } : null;
+                                species: wk.opts && wk.opts.species,
+                                ripped: wk.ripped, flung: wk.flung || 0, marks: wk.marks } : null;
             g.innerHTML = `<g class="gd-bed-in">` + GARDEN_ART.bed(bed.stage, {
                 seed: bed.seed || (i + 1) * 17,
                 // Плод берётся из вида, а НЕ из его ключа: у травы плода

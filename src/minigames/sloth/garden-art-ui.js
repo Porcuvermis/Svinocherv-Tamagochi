@@ -243,20 +243,10 @@ Object.assign(GARDEN_ART, {
                     <path d="M-12 -10 Q-4 -27 10 -10" fill="none" stroke="${ink}" stroke-width="${(3.6 + S.structure).toFixed(1)}" stroke-linecap="round"/>
                     <path d="M-12 -10 Q-4 -27 10 -10" fill="none" stroke="${k.iron[300]}" stroke-width="3.6" stroke-linecap="round"/>
                     <path d="M-10 -12.5 Q-5 -21 0 -19" fill="none" stroke="${k.stone[100]}" stroke-width="1" stroke-linecap="round"/>`;
-            case 'rake': {
-                const tines = [];
-                for (let i = 0; i < 5; i++) {
-                    const x = -14 + i * 7;
-                    tines.push(`M${x - 1.6} 9 L${x + 1.6} 9 L${x + 1.2} 21 Q${x + 0.4} 25 ${x - 1.8} 25.5 Q${x - 0.4} 22 ${x - 1.2} 21 Z`);
-                }
-                return `${gdGrab(0, 0, 26, 34)}
-                    <rect x="-3.4" y="-38" width="6.8" height="42" rx="3" fill="url(#gdg-wood)" ${line}/>
-                    <path d="M-2 -35 V0" stroke="${k.plank[100]}" stroke-width="1" stroke-linecap="round" opacity="0.6"/>
-                    <path d="M-4.5 -1 L4.5 -1 L5.5 4 L-5.5 4 Z" fill="url(#gdg-iron)" ${line}/>
-                    <path d="${tines.join(' ')}" fill="url(#gdg-iron-v)" ${line}/>
-                    <rect x="-19" y="3.5" width="38" height="6.5" rx="3" fill="url(#gdg-iron-v)" ${line}/>
-                    <path d="M-17 5 H17" stroke="${k.stone[100]}" stroke-width="${S.detail}" stroke-linecap="round" opacity="0.9"/>`;
-            }
+            case 'rake':
+                // Рисунок — в системе кончиков зубьев (garden-rake.js, RAKE),
+                // здесь сдвинут в прежнюю систему значка.
+                return `${gdGrab(0, 0, 26, 34)}<g transform="translate(0 35)">${this.rakeArt()}</g>`;
             case 'dung':
                 // Удобрение — та самая какашка, которую червь оставил на полу.
                 // Три витка: свет слева сверху, тень справа снизу и один

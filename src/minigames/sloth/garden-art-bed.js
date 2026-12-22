@@ -105,6 +105,15 @@ Object.assign(GARDEN_ART, {
                       <path d="M-30 ${y - 16} q6 -2 12 0 M14 ${y - 9} q5 -1.6 10 0" stroke="${k.water[300]}" stroke-width="${S.detail}" stroke-linecap="round" fill="none" opacity="0.55"/>`);
         }
 
+        // Прополка (garden-rake.js): борозды от зубьев и ямки на месте
+        // выдранных сорняков лежат на земле — под растением.
+        const weeding = state === 'weedy' && w && w.action === 'weed' && w.ripped != null;
+        const spots = state === 'weedy' ? this.weedSpots((o.seed || 5) + 91, 6) : null;
+        if (weeding) {
+            out.push(this.rakeMarks(w.marks));
+            for (let j = 0; j < Math.min(6, w.ripped); j++) out.push(this.weedDivot(spots[5 - j].x, spots[5 - j].y + 0.5));
+        }
+
         if (o.plant && (state === 'growing' || state === 'weedy' || state === 'ripening' || state === 'ripe')) {
             out.push(this.plant(o.plant, o.growth, state, o.fruitKey, o.seed || 1, o.uid == null ? 0 : o.uid));
         }
@@ -126,17 +135,13 @@ Object.assign(GARDEN_ART, {
         }
 
         if (state === 'weedy') {
-            // Сорняки поверх растения: они и есть «граблями сюда». Выдираются по
-            // одному, и рядом растёт кучка выдранного.
+            // Сорняки поверх растения: они и есть «граблями сюда». Грабли
+            // выдирают их по одному (w.ripped, с последнего), выдранные летят
+            // в кучу сбоку (w.flung — сколько долетело).
             const total = 6;
-            const left = (w && w.action === 'weed') ? Math.ceil(total * (1 - wf)) : total;
+            const left = weeding ? total - Math.min(total, w.ripped) : total;
             out.push(this.weeds((o.seed || 5) + 91, left, total));
-            if (w && w.action === 'weed' && wf > 0) {
-                out.push(`<g transform="translate(${(-hw * 0.6).toFixed(0)} ${(y - 2).toFixed(0)}) scale(${(0.5 + 0.5 * wf).toFixed(2)})">
-                    ${this.weed(gdRng(5), 'grass', 0.8)}
-                    <g transform="translate(9 2) rotate(70)">${this.weed(gdRng(9), 'rosette', 0.7)}</g>
-                </g>`);
-            }
+            if (weeding && w.flung) out.push(this.weedPile((o.seed || 5) + 91, spots, [5, 4, 3, 2, 1, 0], w.flung));
         }
 
         out.push(gdGrab(0, y - 20, hw, 56));
@@ -332,11 +337,7 @@ Object.assign(GARDEN_ART, {
     // ---------- СОРНЯКИ ----------
     // Розетка одуванчика с рваными листьями и пучок пырея. Выдираются по одному.
     weeds(seed, left, total) {
-        const rng = gdRng(seed), out = [], items = [];
-        for (let i = 0; i < total; i++) {
-            const p = this.soilPoint(rng, 20);
-            items.push({ x: p.x, y: p.y, i, kind: i % 3 === 1 ? 'grass' : 'rosette', s: 1.3 + rng() * 0.5 });
-        }
+        const out = [], items = this.weedSpots(seed, total);
         items.sort((a, b) => a.y - b.y);
         items.forEach(it => {
             if (it.i >= left) return;
@@ -396,6 +397,7 @@ Object.assign(GARDEN_ART, {
             const p = (w && w.phase != null) ? w.phase : (sw + 1) / 2;
             return this.digTool(p, f, !!(w && w.loaded));
         }
+        if (action === 'weed' && w && w.ripped != null) return this.rakeTool(w);
         if (action === 'weed') {
             // Грабли стоят зубьями в земле, и их ТЯНУТ К СЕБЕ — то есть вниз
             // по экрану, а не возят вбок. Направление движения инструмента
