@@ -47,11 +47,6 @@ const SlothMinigame = {
     // которой он затевался.
     ACT_MS: 520,
 
-    // Во сколько раз лейка над грядкой крупнее своего рисунка. Число нужно и
-    // носику: струя выходит из повёрнутого и увеличенного рисунка, а не из
-    // точки «примерно там».
-    CAN_SCALE: 1.6,
-
     camX: 0,
     camRaf: 0,
     locked: false,
@@ -177,13 +172,14 @@ const SlothMinigame = {
         this.parked = {};
         this.stroke = null;
         this.sackOpen = false;
+        this.canOut = null;
         this.renderWork();
         const wl = document.getElementById('gd-work');
         if (wl) wl.innerHTML = '';
         GardenSack.clear();
         GardenDigFx.clear();
-        LiquidStream.clear(this.stream);
-        if (this.wetEl) this.wetEl.innerHTML = '';
+        (this.streams || []).forEach(st => LiquidStream.clear(st));
+        CanSpray.clear();
         this.watchMark = 0;
     },
 
@@ -539,26 +535,28 @@ const SlothMinigame = {
     buildFg() {
         if (document.getElementById('gd-fg-shop')) return;
         this.fgEl.innerHTML =
-            `<g id="gd-fg-wet"></g>
-             <g id="gd-fg-can"></g>
-             <g id="gd-fg-stream" filter="url(#gd-goo)" fill="${PALETTE.garden.water[500]}"></g>
+            `<g id="gd-fg-can"></g>
+             <g id="gd-fg-stream" filter="url(#gd-goo-fine)" fill="${PALETTE.garden.water[500]}"></g>
+             <g id="gd-fg-spray"></g>
              <g id="gd-fg-nav"></g>
              <g id="gd-fg-shop" transform="translate(195 ${this.SHOP_Y})">${GARDEN_ART.shopButton()}</g>
              <g id="gd-fg-sack"></g>`;
-        this.wetEl = document.getElementById('gd-fg-wet');
         // Тот же движок струи, что на кухне (src/core/liquid-stream.js).
         // Шарики летят в координатах ЭКРАНА: лейку игрок держит перед собой, и
         // ездить вместе с участком она не должна.
-        // Числа подобраны по картинке, и вот что каждое держит:
-        //   emitMs пореже — струя рвалась на отдельные бусины на пути от
-        //     поднятой лейки до земли (это метра полтора по сцене);
-        //   bow небольшой — у лейки короткий носик, и вода из неё падает
-        //     почти сразу, а не летит дугой, как из опрокинутой бутыли.
-        //   taper мягче кухонного — лейку поднимают высоко, и при обычном
+        // Струй три — душ из розы (sloth-pour.js); одна толстая читалась
+        // шлангом. Числа подобраны по картинке, и вот что каждое держит:
+        //   r втрое тоньше прежнего, emitMs чаще — тонкая струя при прежней
+        //     частоте рвалась на бусины;
+        //   bow небольшой — вода выходит из розы вбок и сразу падает, а не
+        //     летит дугой, как из опрокинутой бутыли;
+        //   taper мягче кухонного — лейку держат высоко, и при обычном
         //     сужении струя таяла над самой грядкой, не долетев.
-        this.stream = LiquidStream.make(document.getElementById('gd-fg-stream'), {
-            pool: 64, r: 8, emitMs: 15, base: 0.85, acc: 1.4, bow: 0.22, ref: 220, taper: 0.08
-        });
+        const layer = document.getElementById('gd-fg-stream');
+        this.streams = [0, 1, 2].map(() => LiquidStream.make(layer, {
+            pool: 34, r: 3.4, emitMs: 12, base: 0.85, acc: 1.4, bow: 0.22, ref: 220, taper: 0.08
+        }));
+        CanSpray.init(document.getElementById('gd-fg-spray'));
     },
 
     // ---------- ПОЧЕМУ КНОПКА МАГАЗИНА НЕ У САМОЙ КРОМКИ ----------

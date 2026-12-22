@@ -365,7 +365,7 @@ const harness = require('./harness');
     await page.waitForTimeout(ms);
     const st = await page.evaluate((i) => ({
       stage: GameState.data.garden.beds[i].stage,
-      live: SlothMinigame.stream.live
+      live: SlothMinigame.streamLive()
     }), bed);
     await page.mouse.up();
     await page.waitForTimeout(700);
@@ -381,7 +381,7 @@ const harness = require('./harness');
   say('держим ещё:        ' + full.stage + (full.stage === 'growing' ? '  ✓ полито' : '  ✗ НЕ ПОЛИТО'));
   const cleaned = await page.evaluate(() => ({
     can: document.querySelectorAll('#gd-fg-can > *').length,
-    live: SlothMinigame.stream.live
+    live: SlothMinigame.streamLive()
   }));
   say('после долива:      лейка ушла: ' + (cleaned.can === 0) + ', струя: ' + cleaned.live +
       (cleaned.can === 0 && cleaned.live === 0 ? '  ✓ прибрано' : '  ✗ ОСТАЛСЯ МУСОР'));

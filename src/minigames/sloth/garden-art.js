@@ -276,6 +276,16 @@ const GARDEN_ART = {
                     0 0 1 0 0
                     0 0 0 26 -11"/>
             </filter>
+            <!-- Тонкая «гуашь» — для душа из розы лейки: струи там втрое
+                 тоньше, и под крупным размытием они таяли целиком. -->
+            <filter id="gd-goo-fine" x="-25%" y="-15%" width="150%" height="130%">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="1.8" result="b"/>
+                <feColorMatrix in="b" type="matrix" values="
+                    1 0 0 0 0
+                    0 1 0 0 0
+                    0 0 1 0 0
+                    0 0 0 20 -7"/>
+            </filter>
         </defs>`);
 
         // Трава переднего плана теперь — газон в печёном холсте (плитка,

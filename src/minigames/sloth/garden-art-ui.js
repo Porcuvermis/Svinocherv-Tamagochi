@@ -211,7 +211,7 @@ Object.assign(GARDEN_ART, {
     // штыке лопаты, медная насадка лейки, блик на какашке. Внешний контур —
     // structure, внутренние линии тоньше: так вещь читается силуэтом на любом
     // фоне, а не сеткой линий. Габариты и зоны захвата прежние: под них
-    // выставлены полка, носик лейки (CAN_SPOUT) и рабочие позы.
+    // выставлены полка и рабочие позы; устройство лейки — garden-can.js (CAN).
     tool(kind) {
         const k = gdPal(), ink = gdInk(), S = gdS();
         const line = `stroke="${ink}" stroke-width="${S.structure}" stroke-linejoin="round"`;
@@ -224,25 +224,9 @@ Object.assign(GARDEN_ART, {
                 // испачкан: деталь «жизни», лопата не со склада.
                 return `${gdGrab(0, 0, 26, 36)}<g transform="translate(0 36.5)">${this.spadeArt({ dirt: 0.3 })}</g>`;
             case 'can':
-                // Носик описан ЗДЕСЬ же (CAN_SPOUT/CAN_AXIS ниже): откуда
-                // течёт вода — свойство рисунка, и экран не должен угадывать
-                // его координаты по памяти. Насадка-«роза» стоит ровно в
-                // CAN_SPOUT, а трубка носика идёт по CAN_AXIS.
-                return `${gdGrab(0, 0, 30, 26)}
-                    <path d="M12 -2 Q24 -2 23 8 Q22 16 12 17" fill="none" stroke="${ink}" stroke-width="${(4.4 + S.structure).toFixed(1)}" stroke-linecap="round"/>
-                    <path d="M12 -2 Q24 -2 23 8 Q22 16 12 17" fill="none" stroke="${k.iron[500]}" stroke-width="4.4" stroke-linecap="round"/>
-                    <path d="M-15 12 L-30 -8 L-25.5 -11 L-11 7 Z" fill="url(#gdg-iron-v)" ${line}/>
-                    <path d="M-20 -14 Q-38 -22 -40 -9 Q-37 -4 -28 -8 Z" fill="url(#gdg-coin)" ${line}/>
-                    <path d="M-36.5 -13 l1.5 1.2 M-35 -9.5 l1.6 0.6 M-38 -10 l1.4 0.8" ${thin}/>
-                    <path d="M-20 -8 H14 V18 Q14 25 6 25 H-12 Q-20 25 -20 18 Z" fill="url(#gdg-iron)" ${line}/>
-                    <ellipse cx="-3" cy="-8" rx="17" ry="3.6" fill="${k.iron[700]}" ${line}/>
-                    <ellipse cx="-3" cy="-8.6" rx="13" ry="2.2" fill="${gdMix(k.iron[700], ink, 0.4)}"/>
-                    <path d="M-20 2 H14 M-20 15 H14" stroke="${k.iron[700]}" stroke-width="${S.detail}"/>
-                    <path d="M-20 3.4 H14 M-20 16.4 H14" stroke="${k.stone[100]}" stroke-width="${S.hairline}" opacity="0.8"/>
-                    <path d="M-15 -4 V21" stroke="${k.stone[100]}" stroke-width="2.4" stroke-linecap="round" opacity="0.55"/>
-                    <path d="M-12 -10 Q-4 -27 10 -10" fill="none" stroke="${ink}" stroke-width="${(3.6 + S.structure).toFixed(1)}" stroke-linecap="round"/>
-                    <path d="M-12 -10 Q-4 -27 10 -10" fill="none" stroke="${k.iron[300]}" stroke-width="3.6" stroke-linecap="round"/>
-                    <path d="M-10 -12.5 Q-5 -21 0 -19" fill="none" stroke="${k.stone[100]}" stroke-width="1" stroke-linecap="round"/>`;
+                // Рисунок — в системе кузова (garden-can.js, canBody), здесь
+                // сдвинут в прежнюю систему значка.
+                return `${gdGrab(0, 0, 30, 26)}<g transform="translate(2 6)">${this.canBody({ water: 1 })}</g>`;
             case 'rake':
                 // Рисунок — в системе кончиков зубьев (garden-rake.js, RAKE),
                 // здесь сдвинут в прежнюю систему значка.
@@ -289,33 +273,6 @@ Object.assign(GARDEN_ART, {
             <g transform="translate(0 2) scale(0.5)">${this.tool('dung')}</g>
             <text class="gd-count" x="12" y="17">${n}</text>
         </g>`;
-    },
-
-    // ---------- НОСИК ЛЕЙКИ ----------
-    // Точка, из которой выходит вода, и направление её оси — в СВОИХ
-    // координатах лейки, до поворота и масштаба. Экран поворачивает их вместе
-    // с предметом: так струя выходит из носика при любом наклоне, а не из
-    // точки, подобранной на глаз под один-единственный угол.
-    CAN_SPOUT: { x: -34, y: -12 },
-    CAN_AXIS:  { x: -16, y: -10 },
-    // На сколько опрокидывается лейка при поливе. Знак тот же, что у SVG
-    // rotate: против часовой — носик уходит вниз.
-    CAN_TILT: -52,
-
-    // Лужа под струёй: сколько вылито, столько и мокрого. Это единственный
-    // показатель прогресса полива, который не требует ни цифр, ни подписи —
-    // земля просто темнеет.
-    puddle(frac) {
-        const k = gdPal();
-        const f = Math.max(0, Math.min(1, frac));
-        const rx = 10 + 44 * f, ry = 4 + 13 * f;
-        // Мокрая земля ТЕМНЕЕТ — это и читается как «полито». Синяя лужа на
-        // грядке выглядела бы разлитой краской: воду видно в струе, а в земле
-        // видно только её след.
-        return `<ellipse cx="0" cy="0" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}"
-                         fill="${k.soil[700]}" opacity="${(0.3 + 0.55 * f).toFixed(2)}"/>
-                <ellipse cx="0" cy="${(-ry * 0.15).toFixed(1)}" rx="${(rx * 0.5).toFixed(1)}" ry="${(ry * 0.45).toFixed(1)}"
-                         fill="${k.water[500]}" opacity="${(0.2 + 0.3 * f).toFixed(2)}"/>`;
     },
 
     // ---------- МЕШОК С СЕМЕНАМИ ----------

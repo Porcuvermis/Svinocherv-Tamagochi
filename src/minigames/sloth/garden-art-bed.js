@@ -97,12 +97,14 @@ Object.assign(GARDEN_ART, {
         // Посеяно: яма засыпана, бугорок примят перчаткой — на нём вмятины
         // от пальцев. Тот же рисунок, каким кончается прикапывание, чтобы
         // смена состояния не дёргала картинку.
-        if (state === 'sown') out.push(this.holeFill(1, null, true));
+        // Слои мокрого (.gd-bed-wet под бугорком, -top поверх) пусты: их
+        // наполняет полив (sloth-pour.js, wetBed) — пятно растёт с налитым.
+        if (state === 'sown') out.push('<g class="gd-bed-wet"></g>', this.holeFill(1, null, true), '<g class="gd-bed-wet-top"></g>');
 
         if (wet && state !== 'ripe') {
-            // Полито: у корня тёмное мокрое пятно и пара бликов воды.
-            out.push(`<ellipse cx="0" cy="${y - 12}" rx="58" ry="15" fill="url(#gdg-wet)"/>
-                      <path d="M-30 ${y - 16} q6 -2 12 0 M14 ${y - 9} q5 -1.6 10 0" stroke="${k.water[300]}" stroke-width="${S.detail}" stroke-linecap="round" fill="none" opacity="0.55"/>`);
+            // Полито: у корня тёмное мокрое пятно с лужицами — тем же
+            // рисунком, каким кончается полив (garden-can.js, wetPatch).
+            out.push(this.wetPatch(1, o.seed || 3));
         }
 
         // Прополка (garden-rake.js): борозды от зубьев и ямки на месте
