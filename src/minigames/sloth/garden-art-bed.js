@@ -73,18 +73,21 @@ Object.assign(GARDEN_ART, {
         out.push(this.furrows(furrow, wet));
 
         if (w && w.action === 'dig') {
-            // Лунка углубляется с каждым рывком лопаты, а рядом растёт кучка
-            // выброшенной земли: копание видно по тому, что земли стало где-то
-            // больше, а где-то меньше.
+            // Яма углубляется с каждым ударом лопаты, рядом растёт куча —
+            // ком за комом, ровно столько, сколько их долетело (w.landed):
+            // копание видно по тому, что земли стало где-то больше, а где-то
+            // меньше. Мелкие комья на поверхности уходят под лопату.
+            out.push(this.clods((o.seed || 3) + 41, Math.round(16 * (1 - wf)), 0.9));
             out.push(this.hole(wf));
-            out.push(this.heap(hw * 0.46, y - 4, 0.35 + 0.65 * wf));
+            const n = w.tosses ? this.HEAP.length * Math.min(1, (w.landed || 0) / w.tosses) : this.HEAP.length * wf;
+            out.push(this.heap(hw * 0.46, y - 4, n));
             out.push(gdGrab(0, y - 20, hw, 56));
             return out.join('');
         }
 
         if (state === 'dug') {
             out.push(this.hole(1));
-            out.push(this.heap(hw * 0.46, y - 4, 1));
+            out.push(this.heap(hw * 0.46, y - 4, this.HEAP.length));
             // Пока приминают землю — над лункой растёт бугорок с семенем.
             if (w && w.action === 'sow') out.push(this.mound(0.4 + 0.6 * wf, false));
         }
@@ -252,31 +255,7 @@ Object.assign(GARDEN_ART, {
         return out.join('');
     },
 
-    // Лунка: валик выброшенной земли, освещённая дальняя стенка, тёмное дно.
-    // frac — насколько она уже выкопана.
-    hole(frac) {
-        const k = gdPal(), ink = gdInk(), S = gdSZ();
-        const f = Math.max(0.08, Math.min(1, frac));
-        const y = this.SOIL_Y - 8;
-        return `
-            <ellipse cx="2" cy="${y + 1}" rx="${(31 * f).toFixed(1)}" ry="${(12 * f).toFixed(1)}" fill="url(#gdg-clod)"/>
-            <ellipse cx="0" cy="${y}" rx="${(21 * f).toFixed(1)}" ry="${(8 * f).toFixed(1)}" fill="${k.soilDeep}" stroke="${gdMix(ink, k.soil[700], 0.3)}" stroke-width="${S.detail}"/>
-            <path d="M${(-19 * f).toFixed(1)} ${y} A${(21 * f).toFixed(1)} ${(8 * f).toFixed(1)} 0 0 1 ${(19 * f).toFixed(1)} ${y}
-                     A${(19 * f).toFixed(1)} ${(5 * f).toFixed(1)} 0 0 0 ${(-19 * f).toFixed(1)} ${y} Z" fill="${k.soil[500]}" opacity="0.9"/>`;
-    },
-
-    // Кучка выброшенной земли рядом с лункой.
-    heap(x, y, f) {
-        const k = gdPal(), ink = gdInk(), S = gdSZ();
-        const rx = 22 * f, ry = 9 * f;
-        return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">
-            <ellipse cx="${(rx * 0.3).toFixed(1)}" cy="${(ry * 0.4).toFixed(1)}" rx="${(rx * 1.05).toFixed(1)}" ry="${(ry * 0.6).toFixed(1)}" fill="${k.soilDeep}" opacity="0.4"/>
-            <path d="M${(-rx).toFixed(1)} 0 Q${(-rx * 0.6).toFixed(1)} ${(-ry * 1.4).toFixed(1)} 0 ${(-ry * 1.3).toFixed(1)} Q${(rx * 0.7).toFixed(1)} ${(-ry * 1.2).toFixed(1)} ${rx.toFixed(1)} 0 Z"
-                  fill="url(#gdg-clod)" stroke="${gdMix(ink, k.soil[700], 0.35)}" stroke-width="${S.detail}"/>
-            <circle cx="${(-rx * 0.3).toFixed(1)}" cy="${(-ry * 0.7).toFixed(1)}" r="${(1.4 * f).toFixed(1)}" fill="${k.soilDry}"/>
-            <circle cx="${(rx * 0.25).toFixed(1)}" cy="${(-ry * 0.9).toFixed(1)}" r="${(1.1 * f).toFixed(1)}" fill="${k.soilDry}"/>
-        </g>`;
-    },
+    // Яма и куча — garden-dig.js (hole, heap): они часть копания.
 
     // Бугорок над посаженным семенем; seed — видно ли кончик семечка.
     mound(f, seed) {
@@ -399,20 +378,17 @@ Object.assign(GARDEN_ART, {
     //
     // swing — где сейчас палец в размахе (−1..1), frac — сколько работы уже
     // сделано. Рисуется в координатах грядки, как и всё остальное.
-    workTool(action, swing, frac) {
+    workTool(action, swing, frac, w) {
         const y = this.SOIL_Y;
         const sw = Math.max(-1, Math.min(1, swing || 0));
         const f = Math.max(0, Math.min(1, frac || 0));
 
         if (action === 'dig') {
-            // Лопата воткнута в землю и ходит вверх-вниз вместе с пальцем.
-            // Уходит она тем глубже, чем больше выкопано.
+            // Лопата втыкается в землю и ходит за пальцем (garden-dig.js).
             // Знак ПРЯМОЙ: палец вниз — лопата вниз. С обратным знаком
             // инструмент уезжал навстречу пальцу, и это читалось как поломка.
-            const lift = sw * 26;
-            return `<g transform="translate(-6 ${(y - 38 + 14 * f + lift).toFixed(1)}) rotate(${(-16 + sw * 7).toFixed(1)})">
-                        <g transform="scale(1.25)">${this.tool('spade')}</g>
-                    </g>`;
+            const p = (w && w.phase != null) ? w.phase : (sw + 1) / 2;
+            return this.digTool(p, f, !!(w && w.loaded));
         }
         if (action === 'weed') {
             // Грабли стоят зубьями в земле, и их ТЯНУТ К СЕБЕ — то есть вниз

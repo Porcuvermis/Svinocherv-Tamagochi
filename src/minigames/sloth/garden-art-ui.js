@@ -219,19 +219,10 @@ Object.assign(GARDEN_ART, {
         if (kind === 'shop') return this.shopBasket();
         switch (kind) {
             case 'spade':
-                return `${gdGrab(0, 0, 26, 36)}
-                    <path d="M-8 -41 Q-8 -46 0 -46 Q8 -46 8 -41 L8 -38 Q8 -35 4 -34 L-4 -34 Q-8 -35 -8 -38 Z
-                             M-4.5 -42 L4.5 -42 L4.5 -38.5 L-4.5 -38.5 Z" fill="url(#gdg-wood)" fill-rule="evenodd" ${line}/>
-                    <rect x="-3.6" y="-35" width="7.2" height="38" rx="2" fill="url(#gdg-wood)" ${line}/>
-                    <path d="M-2.2 -31 V-2" stroke="${k.plank[100]}" stroke-width="1" stroke-linecap="round" opacity="0.6"/>
-                    <path d="M-5 0 L5 0 L6.5 9 L-6.5 9 Z" fill="url(#gdg-iron)" ${line}/>
-                    <path d="M-13 8 H13 Q14.5 22 9.5 28.5 Q3 35.5 0 36.5 Q-3 35.5 -9.5 28.5 Q-14.5 22 -13 8 Z"
-                          fill="url(#gdg-iron)" ${line}/>
-                    <path d="M-12.4 9.6 H12.4" stroke="${k.stone[100]}" stroke-width="${S.detail}" opacity="0.9"/>
-                    <path d="M0 11 V31" stroke="${k.iron[700]}" stroke-width="${S.hairline}" opacity="0.7"/>
-                    <path d="M-9 13 Q-10 22 -6 27" fill="none" stroke="${k.stone[100]}" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/>
-                    <path d="M-7.5 30.5 Q-3 34.6 0 35.4 Q3 34.6 7.5 30.5 Q4 31.6 1 30.4 Q-3 32.4 -7.5 30.5 Z" fill="${k.soil[500]}"/>
-                    <circle cx="-3.5" cy="2.5" r="0.9" fill="${k.iron[700]}"/><circle cx="3.5" cy="2.5" r="0.9" fill="${k.iron[700]}"/>`;
+                // Рисунок — в системе кончика штыка (garden-dig.js, SPADE);
+                // здесь он сдвинут в прежнюю систему значка, и чуть
+                // испачкан: деталь «жизни», лопата не со склада.
+                return `${gdGrab(0, 0, 26, 36)}<g transform="translate(0 36.5)">${this.spadeArt({ dirt: 0.3 })}</g>`;
             case 'can':
                 // Носик описан ЗДЕСЬ же (CAN_SPOUT/CAN_AXIS ниже): откуда
                 // течёт вода — свойство рисунка, и экран не должен угадывать

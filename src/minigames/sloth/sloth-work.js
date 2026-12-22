@@ -210,7 +210,10 @@ Object.assign(SlothMinigame, {
             // Сколько движений нужно, решает Backend по ступени инструмента:
             // прокачка сокращает работу, и экрану об этом знать нечего.
             need: action === 'water' ? Backend.gardenPourMs() : Backend.gardenWorkNeed(action),
-            done: 0, swing: 0
+            done: 0, swing: 0,
+            // Фаза пальца (0 — инструмент поднят, 1 — вогнан) и копание:
+            // лежит ли ком на штыке, сколько комьев долетело до кучи.
+            phase: 0.12, loaded: false, landed: 0
         };
         this.stroke = null;
         this.renderWork(true);
@@ -293,6 +296,11 @@ Object.assign(SlothMinigame, {
         if (!d) return;
         st.last = now;
         const dir = d > 0 ? 1 : -1;
+        // Фаза — НЕПРЕРЫВНОЕ положение инструмента: копит сдвиг пальца,
+        // полный размах (cfg.min) проводит её от края до края. Размах
+        // (swing) обнуляется на каждом развороте, и поза, посчитанная от
+        // него, прыгала из глубины в середину ровно в миг зачёта.
+        w.phase = Math.max(0, Math.min(1, (w.phase == null ? 0.12 : w.phase) + d / w.cfg.min));
 
         // Рывок (сбор) — единственное движение без возврата: плод срывают в
         // одну сторону, и ждать, пока рука вернётся, незачем.
@@ -311,7 +319,7 @@ Object.assign(SlothMinigame, {
             const earned = st.run >= w.cfg.min;
             st.dir = dir;
             st.run = Math.abs(d);
-            if (earned) { this.countStroke(); return; }
+            if (earned) { this.countStroke(-dir); return; }
         } else {
             st.run += Math.abs(d);
         }
@@ -328,10 +336,12 @@ Object.assign(SlothMinigame, {
         this.renderWork();
     },
 
-    countStroke() {
+    // dir — какое движение зачтено: 1 — вниз (по экрану), −1 — вверх.
+    countStroke(dir) {
         const w = this.work;
         w.done++;
         w.swing = 0;
+        if (w.action === 'dig') this.digBeat(w, dir);
         // Грядка меняется от КАЖДОГО засчитанного движения: камень отлетел,
         // лунка глубже, сорняк выдран. Перерисовывается она только здесь —
         // собирать шесть грядок заново на каждый кадр незачем.
@@ -340,10 +350,43 @@ Object.assign(SlothMinigame, {
         if (w.done >= w.need) this.finishWork();
     },
 
+    // Такт копания. Вниз — удар: штык вошёл, из среза крошки и пыль, лопата
+    // дрожит, на штыке ком. Вверх — бросок: ком слетает в кучу, и куча
+    // прирастает в миг его приземления (landed), а не в миг зачёта.
+    digBeat(w, dir) {
+        const bx = GARDEN_ART.bedX(w.i), f = w.done / w.need;
+        if (dir > 0) {
+            const pose = GARDEN_ART.digPose(1, f, false);
+            w.loaded = true;
+            const L = this.workLayers();
+            GardenDigFx.thrust(bx, pose.ex, pose.ey, L && L.act);
+            if (typeof Haptics !== 'undefined') Haptics.impact('light');
+            return;
+        }
+        if (dir < 0 && w.loaded) {
+            const pose = GARDEN_ART.digPose(w.phase, f, true);
+            const from = GARDEN_ART.digPoint(pose, 0, GARDEN_ART.SPADE.scoop.y);
+            const tosses = Math.max(1, w.need / 2), H = GARDEN_ART.HEAP.length;
+            const slot = Math.min(H - 1, Math.max(0, Math.round(H * Math.min(1, (w.landed + 1) / tosses)) - 1));
+            w.loaded = false;
+            GardenDigFx.toss(bx, from, GARDEN_ART.heapSlot(slot), () => {
+                w.landed++;
+                if (this.work === w) this.render();
+            });
+        }
+    },
+
     finishWork() {
         const w = this.work;
         this.work = null;
         this.stroke = null;
+        // Лопата не пропадает, а выдёргивается из земли и тает; из ямы —
+        // последний клуб земли. Обрыв на полудвижении читался «отняли».
+        if (w.action === 'dig') {
+            const bx = GARDEN_ART.bedX(w.i), pose = GARDEN_ART.digPose(w.phase, 1, w.loaded);
+            GardenDigFx.exit(bx, GARDEN_ART.digTool(Math.min(w.phase, 0.3), 1, w.loaded));
+            GardenDigFx.dust(bx + pose.ex, pose.ey, 5, 1.3);
+        }
         this.renderWork();
         this.act(w.i, w.action, w.opts);
     },
@@ -362,7 +405,7 @@ Object.assign(SlothMinigame, {
         const layer = document.getElementById('gd-work');
         if (!layer) return null;
         if (!layer.querySelector('.gd-work-act')) {
-            layer.innerHTML = '<g class="gd-work-park"></g><g class="gd-work-act"></g>';
+            layer.innerHTML = '<g class="gd-work-park"></g><g class="gd-work-act"></g><g class="gd-work-fx"></g>';
         }
         return { park: layer.querySelector('.gd-work-park'), act: layer.querySelector('.gd-work-act') };
     },
@@ -373,7 +416,7 @@ Object.assign(SlothMinigame, {
         const w = this.work;
         this.renderCan();
         if (!w || w.action === 'water') { L.act.innerHTML = ''; return; }
-        const art = GARDEN_ART.workTool(w.action, w.swing, w.done / w.need);
+        const art = GARDEN_ART.workTool(w.action, w.swing, w.done / w.need, w);
         const inner = L.act.querySelector('.gd-work-in');
         if (rebuild || !inner) {
             L.act.innerHTML = `<g transform="translate(${GARDEN_ART.bedX(w.i)} 0)">`
@@ -389,7 +432,7 @@ Object.assign(SlothMinigame, {
         const L = this.workLayers();
         if (!L) return;
         L.park.innerHTML = Object.values(this.parked || {}).map(w =>
-            `<g transform="translate(${GARDEN_ART.bedX(w.i)} 0)">${GARDEN_ART.workTool(w.action, 0, w.done / w.need)}</g>`).join('');
+            `<g transform="translate(${GARDEN_ART.bedX(w.i)} 0)">${GARDEN_ART.workTool(w.action, 0, w.done / w.need, w)}</g>`).join('');
     },
 
     // ---------- ДЕЙСТВИЕ ----------

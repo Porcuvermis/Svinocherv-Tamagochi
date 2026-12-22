@@ -181,6 +181,7 @@ const SlothMinigame = {
         const wl = document.getElementById('gd-work');
         if (wl) wl.innerHTML = '';
         GardenSack.clear();
+        GardenDigFx.clear();
         LiquidStream.clear(this.stream);
         if (this.wetEl) this.wetEl.innerHTML = '';
         this.watchMark = 0;
@@ -363,7 +364,8 @@ const SlothMinigame = {
             // Работа этой грядки — идущая или оставленная на ней, пока игрок
             // ушёл к соседней: кольцо и примятая земля остаются где были.
             const wk = (this.work && this.work.i === i) ? this.work : (this.parked || {})[i];
-            const work = wk ? { action: wk.action, frac: wk.done / wk.need, done: wk.done } : null;
+            const work = wk ? { action: wk.action, frac: wk.done / wk.need, done: wk.done,
+                                landed: wk.landed || 0, tosses: Math.max(1, wk.need / 2) } : null;
             g.innerHTML = `<g class="gd-bed-in">` + GARDEN_ART.bed(bed.stage, {
                 seed: bed.seed || (i + 1) * 17,
                 // Плод берётся из вида, а НЕ из его ключа: у травы плода
