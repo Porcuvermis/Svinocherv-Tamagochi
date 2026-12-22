@@ -22,7 +22,9 @@ Object.assign(GluttonyMinigame, {
         setTimeout(() => {
             this.moveTo(this.el('kt-board'), KITCHEN_ART.FG.board.fridge);
         }, 260);
-        setTimeout(() => { if (this.phase === 'fridge') this.fillShelves(); }, 360);
+        // Дверь сперва держит уплотнитель (~0.1 с), к 0.4 с обе уже отошли
+        // от полок (kitchen-room-layer.js, path).
+        setTimeout(() => { if (this.phase === 'fridge') this.fillShelves(); }, 420);
         this.touched();
     },
 

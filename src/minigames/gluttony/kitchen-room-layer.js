@@ -28,8 +28,11 @@
 const KitchenRoomLayer = {
     el: null,
     MOVE_MS: 620,          // = переход #kt-cam в kitchen.css
-    DOOR_MS: 450,
+    DOOR_LAG: 60,          // верхняя дверь отстаёт от нижней, мс
+    LAMP_AT: 0.3,          // лампа загорается, когда дверь открыта на столько
     door: 0,
+    doorHi: 0,
+    lamp: 0,
 
     mount(host, before) {
         if (this.el || !host) return;
@@ -37,7 +40,7 @@ const KitchenRoomLayer = {
         el.id = 'kt-bg';
         el.innerHTML = '<div class="kt-bg-fit"><div class="kt-bg-cam">' +
             '<canvas></canvas><canvas></canvas><canvas></canvas><canvas class="kt-bg-live"></canvas>' +
-            '</div></div>';
+            '<div class="kt-bg-fx"></div></div></div>';
         host.insertBefore(el, before || host.firstChild);
         this.el = el;
         this.fitEl = el.firstChild;
@@ -48,6 +51,7 @@ const KitchenRoomLayer = {
         this.live = cv[3];
         this.pair.forEach(c => { c.style.display = 'none'; });
         this.live.style.display = 'none';
+        if (typeof KitchenRoomFx !== 'undefined') KitchenRoomFx.mount(el.querySelector('.kt-bg-fx'));
         window.addEventListener('resize', () => { if (this.el && this.el.clientWidth) this.refit(); });
     },
 
@@ -79,7 +83,10 @@ const KitchenRoomLayer = {
     start(state) {
         this.state = state || {};
         this.fit();
-        this.door = 0;
+        cancelAnimationFrame(this._raf);
+        this.door = this.doorHi = this.lamp = 0;
+        this._lampT0 = null;
+        if (typeof KitchenRoomFx !== 'undefined') KitchenRoomFx.clear();
         this.liveOn = false;
         this.live.style.display = 'none';
         this.pair.forEach(c => { c.style.display = 'none'; c.view = null; });
@@ -204,24 +211,94 @@ const KitchenRoomLayer = {
     drawLive() {
         if (!this.liveOn || !this.liveView) return;
         const t0 = performance.now();
-        KitchenRoomPaint.renderLive(this.live, this.liveView, { door: this.door });
+        KitchenRoomPaint.renderLive(this.live, this.liveView, { door: this.door, doorHi: this.doorHi, lamp: this.lamp });
         this.lastLiveMs = Math.max(this.lastLiveMs || 0, Math.round(performance.now() - t0));
     },
 
     // Двери — от текущего угла к цели, по кадрам; done — по окончании.
-    // Открываются быстро и мягко приезжают, закрываются с разгоном —
-    // как настоящая дверь, которую толкнули.
+    //
+    // Ход — участки [мс, до чего, кривая]. Открывают рывком: уплотнитель
+    // сперва держит (дверь чуть подаётся), потом отлипает, дверь долетает до
+    // упора ЕЩЁ НА СКОРОСТИ, отскакивает и доводится защёлкой петли.
+    // Закрывают с разгоном: удар об уплотнитель, магнит подтягивает. Ровная
+    // кривая без отскока читалась слайдом презентации, а не дверью.
+    path(from, to) {
+        if (Math.abs(to - from) < 0.001) return [];
+        if (to > from) {
+            const seal = from < 0.01 ? [[110, 0.012, 'out']] : [];
+            return seal.concat([[370 * (to - from) + 30, to, 'fling'], [120, to - 0.07, 'out'],
+                [160, to, 'inout'], [90, to - 0.018, 'out'], [120, to, 'inout']]);
+        }
+        return to > 0.001 ? [[380 * (from - to) + 20, to, 'inout']]
+            : [[380 * from + 20, 0, 'in'], [70, 0.035, 'out'], [100, 0, 'in']];
+    },
+    EASE: {
+        // Швырнули: быстрый старт, к упору скорость ещё есть (0.3).
+        fling: k => 0.7 * (1 - (1 - k) * (1 - k)) + 0.3 * k,
+        out: k => 1 - (1 - k) * (1 - k),
+        in: k => k * k,
+        inout: k => (1 - Math.cos(Math.PI * k)) / 2
+    },
+    sample(path, from, t) {
+        let v = from;
+        for (const [ms, to, ease] of path) {
+            if (t < ms) return t <= 0 ? v : v + (to - v) * this.EASE[ease](t / ms);
+            t -= ms; v = to;
+        }
+        return v;
+    },
+
+    // Лампа старая, накаливания: вспыхивает, мигает и разгорается.
+    FLICKER: [[0, 0], [30, 0.85], [70, 0.3], [115, 1], [150, 0.7], [210, 1]],
+    flicker(t) {
+        const F = this.FLICKER;
+        for (let i = 1; i < F.length; i++) {
+            if (t < F[i][0]) { const a = F[i - 1], b = F[i]; return a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]); }
+        }
+        return 1;
+    },
+
+    // Свет и дымка следуют за дверью: открыли на LAMP_AT — лампа мигнула,
+    // дымка пошла; почти закрыли — погасла.
+    lampStep(opening, now) {
+        if (opening) {
+            if (this._lampT0 == null) {
+                if (this.door < this.LAMP_AT) { this.lamp = 0; return; }
+                this._lampT0 = now;
+                if (typeof KitchenRoomFx !== 'undefined') KitchenRoomFx.open();
+            }
+            this.lamp = this.flicker(now - this._lampT0);
+        } else {
+            this._lampT0 = null;
+            if (this.door < 0.08) this.lamp = 0;
+        }
+    },
+
     doors(to, done) {
         cancelAnimationFrame(this._raf);
-        const from = this.door, t0 = performance.now(), ms = this.DOOR_MS * Math.abs(to - from);
-        if (!this.liveOn || !ms) { this.door = to; this.drawLive(); if (done) done(); return; }
+        const opening = to > this.door;
+        const lo = this.path(this.door, to), hi = this.path(this.doorHi, to);
+        const fromLo = this.door, fromHi = this.doorHi;
+        const total = Math.max(lo.reduce((s, p) => s + p[0], 0), hi.reduce((s, p) => s + p[0], 0) + this.DOOR_LAG);
+        const Fx = typeof KitchenRoomFx !== 'undefined' ? KitchenRoomFx : null;
+        if (!opening && Fx) Fx.close();
+        if (!this.liveOn || !lo.length) {
+            this.door = this.doorHi = to;
+            this.lamp = to > 0 ? 1 : 0;
+            this._lampT0 = to > 0 ? 0 : null;
+            this.drawLive();
+            if (done) done();
+            return;
+        }
+        const t0 = performance.now();
         const step = () => {
             if (!this.el) return;
-            const k = Math.min(1, (performance.now() - t0) / ms);
-            const e = to > from ? 1 - Math.pow(1 - k, 3) : k * k;
-            this.door = from + (to - from) * e;
+            const now = performance.now(), t = now - t0;
+            this.door = this.sample(lo, fromLo, t);
+            this.doorHi = this.sample(hi, fromHi, t - this.DOOR_LAG);
+            this.lampStep(opening, now);
             this.drawLive();
-            if (k < 1) this._raf = requestAnimationFrame(step);
+            if (t < total) this._raf = requestAnimationFrame(step);
             else {
                 this.hideLive();
                 if (done) done();

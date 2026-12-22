@@ -42,11 +42,13 @@ const KitchenRoomPaint = {
 
     // Живой слой: то, что двигается поверх выпечки (двери холодильника).
     // Тот же мир и та же камера — поэтому стык с выпечкой не виден.
-    // state: { door: 0…1 } — насколько открыты двери.
+    // state: { door, doorHi: 0…1 — нижняя и верхняя дверь; lamp: 0…1 }.
     renderLive(canvas, view, state) {
         this.begin(canvas, view);
         const s = state || {};
-        this.ctx.save(); this.fridgeDoors(s.door || 0); this.ctx.restore();
+        const lamp = s.lamp == null ? 1 : s.lamp;
+        this.ctx.save(); this.fridgeLight(lamp, s.door || 0); this.ctx.restore();
+        this.ctx.save(); this.fridgeDoors(s.door || 0, s.doorHi); this.ctx.restore();
     },
 
     begin(canvas, view, opts) {

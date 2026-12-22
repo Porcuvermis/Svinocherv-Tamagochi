@@ -1,7 +1,8 @@
 // Кадры кухни в самой игре: общий вид и все кадры камеры (выпечка
 // KitchenRoomLayer + живое svg), двери холодильника открыты и на полпути;
 // время выпечки кадра и худший кадр живого слоя. Плюс снимок посреди
-// переезда камеры — видно, не съезжает ли svg с выпечки.
+// переезда камеры — видно, не съезжает ли svg с выпечки. И открытие
+// холодильника по кадрам: двери, лампа, дымка, блики (план 35, п. 1.1).
 //   NODE_PATH=/opt/node22/lib/node_modules node tools/kitchen-room-shot.js /tmp/kr-
 //   python3 tools/sheet.py /tmp/kr-      → лист кадров
 const { chromium } = require('playwright');
@@ -46,6 +47,40 @@ const harness = require('./harness');
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}6-mid-move.png` });
   await page.waitForTimeout(900);
+  // Открытие холодильника по кадрам (план 35, п. 1.1): время остановлено —
+  // двери и лампа выставляются по той же кривой, что в игре, а дымка и
+  // блики (Web Animations) ставятся на паузу в нужный миг.
+  await page.evaluate(() => { GluttonyMinigame.setCamera('fridge', true); });
+  await page.waitForTimeout(700);
+  const times = [60, 180, 300, 420, 600, 900, 1500, 2600];
+  for (const t of times) {
+    const st = await page.evaluate((t) => {
+      const L = KitchenRoomLayer, path = L.path(0, 1);
+      let tl = null;
+      for (let u = 0; u < 2000; u += 5) if (L.sample(path, 0, u) >= L.LAMP_AT) { tl = u; break; }
+      if (!window._fxOn) { KitchenRoomFx.open(); window._fxOn = true; }
+      L.door = L.sample(path, 0, t);
+      L.doorHi = L.sample(path, 0, t - L.DOOR_LAG);
+      L.lamp = t < tl ? 0 : L.flicker(t - tl);
+      L.drawLive();
+      document.getAnimations().forEach(a => { a.pause(); a.currentTime = Math.max(0, t - tl); });
+      return { door: +L.door.toFixed(3), hi: +L.doorHi.toFixed(3), lamp: +L.lamp.toFixed(2) };
+    }, t);
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: `${out}7-open-${String(t).padStart(4, '0')}.png` });
+    console.log('открытие', String(t).padStart(4), 'мс', JSON.stringify(st));
+  }
+  // То же вживую, полным ходом игры: продукты, доска, струйка дымки.
+  await page.evaluate(() => {
+    KitchenRoomFx.clear(); window._fxOn = false;
+    KitchenRoomLayer.door = KitchenRoomLayer.doorHi = KitchenRoomLayer.lamp = 0; KitchenRoomLayer._lampT0 = null;
+    GluttonyMinigame.setCamera('overview', true);
+  });
+  await page.waitForTimeout(800);
+  await page.evaluate(() => GluttonyMinigame.openFridge());
+  await page.waitForTimeout(3200);
+  await page.screenshot({ path: `${out}8-fridge-game.png` });
+  console.log('живой слой с лампой, худший кадр:', await page.evaluate(() => KitchenRoomLayer.lastLiveMs), 'мс');
   console.log(errors.length ? errors.join('\n') : 'ошибок нет');
   await browser.close();
 })();
