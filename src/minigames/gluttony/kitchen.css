@@ -642,3 +642,13 @@
 }
 #gluttony-game .bf-step i { font-style: normal; font-size: 14px; }
 #gluttony-game .bf-step b.next { color: var(--bf-ink); font-size: 20px; }
+
+/* Каркас новой кухни (kitchen-room-block.js) — накрывает игру, пока смотришь. */
+#gluttony-game #kt-room-preview {
+    position: absolute;
+    inset: 0;
+    z-index: 19;
+    -webkit-tap-highlight-color: transparent;
+}
+#gluttony-game #kt-room-preview svg { width: 100%; height: 100%; display: block; }
+#gluttony-game #kt-room-cam { transition: transform 0.62s cubic-bezier(0.32, 0.72, 0.2, 1); }

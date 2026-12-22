@@ -103,6 +103,14 @@ const KitchenDebug = {
         const g = (typeof GluttonyMinigame !== 'undefined') ? GluttonyMinigame : null;
 
         if (act === 'plus') { this.add(key, 1); return; }
+
+        // Новая кухня из одного каркаса (план 35, разд. 0) — поверх старой,
+        // пока та не заменена. Тап по ней — следующий кадр камеры.
+        if (act === 'room') {
+            if (typeof KitchenRoomPreview !== 'undefined') KitchenRoomPreview.toggle(this.host);
+            this.render();
+            return;
+        }
         if (act === 'minus') { this.add(key, -1); return; }
 
         if (act === 'full' || act === 'empty') {
@@ -195,6 +203,7 @@ const KitchenDebug = {
                 <button data-act="chopped">нарезано</button>
                 <button data-act="stove">к плите</button>
                 <button data-act="feed">к кормёжке</button>
+                <button data-act="room">${(typeof KitchenRoomPreview !== 'undefined' && KitchenRoomPreview.el) ? 'старая кухня' : 'каркас'}</button>
              </div>`;
     }
 };
