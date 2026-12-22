@@ -282,7 +282,10 @@ const KitchenRoomPreview = {
     ORDER: ['overview', 'fridge', 'chop', 'stove', 'pot'],
     at: 0,
     lastBakeMs: 0,
+    lastLiveMs: 0,
     MOVE_MS: 620,
+    DOOR_MS: 450,
+    door: 0,
 
     toggle(host) {
         if (this.el) { this.close(); return false; }
@@ -290,28 +293,36 @@ const KitchenRoomPreview = {
         return true;
     },
 
+    // Три холста: два под выпечку (текущий и следующий кадр — подмена
+    // плавная) и живой слой поверх — двери холодильника.
     open(host) {
         if (this.el || !host) return;
         const el = document.createElement('div');
         el.id = 'kt-room-preview';
-        el.innerHTML = '<div class="kt-room-inner"><canvas></canvas><canvas></canvas></div>';
+        el.innerHTML = '<div class="kt-room-inner"><canvas></canvas><canvas></canvas><canvas class="kt-room-live"></canvas></div>';
         el.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.next(); });
         const panel = host.querySelector('#kt-debug');
         host.insertBefore(el, panel || null);
         this.el = el;
         this.inner = el.querySelector('.kt-room-inner');
-        this.cv = Array.from(el.querySelectorAll('canvas'));
+        const all = Array.from(el.querySelectorAll('canvas'));
+        this.live = all.pop();
+        this.cv = all;
         this.at = 0;
+        this.door = 0;
         this.fit();
         this.cur = this.view(this.ORDER[0]);
         this.bake(this.cv[0], this.cur);
+        this.drawLive();
         this.cv[1].style.opacity = '0';
     },
 
     close() {
         clearTimeout(this._t);
+        cancelAnimationFrame(this._raf);
         if (this.el) this.el.remove();
         this.el = null;
+        this._busy = false;
     },
 
     // Внутренний ящик 390×844 вписывается в окно так же, как svg игры
@@ -322,6 +333,8 @@ const KitchenRoomPreview = {
         // Пиксели экрана на единицу стейджа — с учётом всех масштабов предков.
         const r = this.inner.getBoundingClientRect();
         this.px = Math.min(3, Math.max(1, r.width / 390 * (window.devicePixelRatio || 1)));
+        this.live.width = Math.round(390 * this.px);
+        this.live.height = Math.round(844 * this.px);
     },
 
     // Кадр камеры → прямоугольник сцены, который он показывает (contain, как
@@ -342,27 +355,63 @@ const KitchenRoomPreview = {
         this.lastBakeMs = Math.round(performance.now() - t0);
     },
 
+    drawLive() {
+        const t0 = performance.now();
+        KitchenRoomPaint.renderLive(this.live, this.cur, { door: this.door });
+        this.lastLiveMs = Math.max(this.lastLiveMs, Math.round(performance.now() - t0));
+    },
+
+    // Двери — от текущего угла к цели, по кадрам; done — по окончании.
+    animDoor(to, done) {
+        const from = this.door, t0 = performance.now(), ms = this.DOOR_MS * Math.abs(to - from);
+        if (!ms) { if (done) done(); return; }
+        const step = () => {
+            if (!this.el) return;
+            const k = Math.min(1, (performance.now() - t0) / ms);
+            const e = to > from ? 1 - Math.pow(1 - k, 3) : k * k;
+            this.door = from + (to - from) * e;
+            this.drawLive();
+            if (k < 1) this._raf = requestAnimationFrame(step);
+            else if (done) done();
+        };
+        this._raf = requestAnimationFrame(step);
+    },
+
     next() {
         if (this._busy) return;
         this._busy = true;
+        // От холодильника камера уезжает только с закрытыми дверями.
+        if (this.door > 0) { this.animDoor(0, () => this.move()); return; }
+        this.move();
+    },
+
+    move() {
         this.at = (this.at + 1) % this.ORDER.length;
-        const from = this.cur, to = this.view(this.ORDER[this.at]);
+        const name = this.ORDER[this.at];
+        const from = this.cur, to = this.view(name);
         const [A, B] = this.cv;
         const k = from.w / to.w;
-        A.style.transition = `transform ${this.MOVE_MS}ms cubic-bezier(0.32, 0.72, 0.2, 1)`;
-        A.style.transform = `translate(${((from.x - to.x) * 390 / to.w).toFixed(2)}px, ${((from.y - to.y) * 844 / to.h).toFixed(2)}px) scale(${k.toFixed(4)})`;
+        const tf = `translate(${((from.x - to.x) * 390 / to.w).toFixed(2)}px, ${((from.y - to.y) * 844 / to.h).toFixed(2)}px) scale(${k.toFixed(4)})`;
+        [A, this.live].forEach(c => {
+            c.style.transition = `transform ${this.MOVE_MS}ms cubic-bezier(0.32, 0.72, 0.2, 1)`;
+            c.style.transform = tf;
+        });
         this._t = setTimeout(() => {
             if (!this.el) return;
             this.bake(B, to);
+            this.cur = to;
+            this.live.style.transition = 'none';
+            this.live.style.transform = '';
+            this.drawLive();
             B.style.transition = 'opacity 0.18s ease';
             B.style.opacity = '1';
             this._t = setTimeout(() => {
                 A.style.transition = 'none';
                 A.style.opacity = '0';
-                this.inner.appendChild(A);
+                this.inner.insertBefore(A, this.live);
                 this.cv = [B, A];
-                this.cur = to;
-                this._busy = false;
+                if (name === 'fridge') this.animDoor(1, () => { this._busy = false; });
+                else this._busy = false;
             }, 200);
         }, this.MOVE_MS + 20);
     }

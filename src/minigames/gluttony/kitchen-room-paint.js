@@ -25,6 +25,20 @@ const KitchenRoomPaint = {
     k: 1,
 
     render(canvas, view, opts) {
+        this.begin(canvas, view, opts);
+        this.layers.forEach(name => { this.ctx.save(); this[name](); this.ctx.restore(); });
+    },
+
+    // Живой слой: то, что двигается поверх выпечки (двери холодильника).
+    // Тот же мир и та же камера — поэтому стык с выпечкой не виден.
+    // state: { door: 0…1 } — насколько открыты двери.
+    renderLive(canvas, view, state) {
+        this.begin(canvas, view);
+        const s = state || {};
+        this.ctx.save(); this.fridgeDoors(s.door || 0); this.ctx.restore();
+    },
+
+    begin(canvas, view, opts) {
         const ctx = canvas.getContext('2d');
         this.ctx = ctx;
         this.view = view;
@@ -37,7 +51,6 @@ const KitchenRoomPaint = {
         ctx.setTransform(this.k, 0, 0, this.k, -view.x * this.k, -view.y * this.k);
         ctx.lineJoin = 'round';
         ctx.lineCap = 'round';
-        this.layers.forEach(name => { ctx.save(); this[name](); ctx.restore(); });
     },
 
     // Порядок — от дальнего к ближнему (как у болванки).

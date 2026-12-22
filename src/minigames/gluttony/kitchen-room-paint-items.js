@@ -187,73 +187,7 @@ Object.assign(KitchenRoomPaint, {
         });
     },
 
-    // ---------- ХОЛОДИЛЬНИК ----------
-    // Ретро: скруглённый эмалевый корпус, хромовые ручки на стойках, магниты
-    // и детский рисунок. Свет из окна — справа, поэтому правый край двери
-    // светлее, а левый уходит в тень у стены.
-    fridgePaint() {
-        const R = this.R, Fr = R.FRIDGE, C = this.C, S = PALETTE.kitchenScene.steel;
-        const F = this.front(Fr.z0), side = this.side(Fr.x1);
-        this.soft(this.quad(this.front(Fr.z0 + 0.02), Fr.x0 - 0.04, 0, Fr.x0 + 0.06, Fr.h), this.A(C.shadow, 0.35), 20);
-        // Бок к окну.
-        this.fill(this.quad(side, Fr.z0 + 0.04, 0.02, Fr.z1, Fr.h - 0.04), this.lin([Fr.x1, 0, Fr.z0], [Fr.x1, 0, Fr.z1], [[0, C.fridge.hi], [1, C.fridge.lo]]));
-        this.ao(side, Fr.z0 + 0.04, 0.02, Fr.z1, 0.25, 'b0', 0.25);
-        // Цоколь.
-        this.fill(this.quad(this.front(Fr.z0 + 0.03), Fr.x0 + 0.04, 0, Fr.x1 - 0.04, 0.08), C.cab.gap);
-        const doorG = (b0, b1) => this.lin(F(Fr.x0, b0), F(Fr.x1, b0), [[0, C.fridge.lo], [0.18, C.fridge[500]], [0.7, C.fridge.hi], [0.9, C.fridge[500]], [1, C.fridge.deep]]);
-        const sp = Fr.split;
-        this.fill(this.rr(F, Fr.x0, 0.07, Fr.x1, sp - 0.008, 0.06, 6), doorG(0.07, sp));
-        this.fill(this.rr(F, Fr.x0, sp + 0.008, Fr.x1, Fr.h, 0.08, 6), doorG(sp, Fr.h));
-        this.edge(this.rr(F, Fr.x0, 0.07, Fr.x1, sp - 0.008, 0.06, 6), Fr.z0, 0.4);
-        this.edge(this.rr(F, Fr.x0, sp + 0.008, Fr.x1, Fr.h, 0.08, 6), Fr.z0, 0.4);
-        // Шов между дверями.
-        this.fill(this.quad(F, Fr.x0 + 0.03, sp - 0.012, Fr.x1 - 0.03, sp - 0.004), this.A(C.fridge.deep, 0.7));
-        // Мягкий вертикальный блик — глянец эмали.
-        const hx = Fr.x0 + (Fr.x1 - Fr.x0) * 0.66;
-        this.fill(this.quad(F, hx, 0.12, hx + 0.05, Fr.h - 0.08), this.A(C.fridge.hi, 0.6));
-        this.grain(this.quad(F, Fr.x0, 0.07, Fr.x1, Fr.h), 0.035);
-        // Хромовые ручки на стойках.
-        const handle = (b0, b1) => {
-            const x = Fr.x1 - 0.06, c = this.ctx, th = this.rz(0.022, Fr.z0);
-            const A = this.P([x, b0, Fr.z0 - 0.035]), Z = this.P([x, b1, Fr.z0 - 0.035]);
-            [[b0 + 0.02], [b1 - 0.02]].forEach(([bb]) => {
-                const p = this.P([x, bb, Fr.z0]), q = this.P([x, bb, Fr.z0 - 0.035]);
-                c.strokeStyle = S[500]; c.lineWidth = th * 0.7;
-                c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke();
-            });
-            c.strokeStyle = this.A(C.shadow, 0.25); c.lineWidth = th * 1.1;
-            c.beginPath(); c.moveTo(A.x + th * 0.8, A.y); c.lineTo(Z.x + th * 0.8, Z.y); c.stroke();
-            c.strokeStyle = S[300]; c.lineWidth = th;
-            c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(Z.x, Z.y); c.stroke();
-            c.strokeStyle = S[100]; c.lineWidth = th * 0.35;
-            c.beginPath(); c.moveTo(A.x + th * 0.15, A.y); c.lineTo(Z.x + th * 0.15, Z.y); c.stroke();
-        };
-        handle(sp + 0.1, sp + 0.36);
-        handle(sp - 0.5, sp - 0.1);
-        // Эмблема-овал без букв.
-        const em = this.ellipse(F, (Fr.x0 + Fr.x1) / 2, Fr.h - 0.12, 0.06, 0.022, 20);
-        this.fill(em, this.lin(F(0, Fr.h - 0.1), F(0, Fr.h - 0.14), [[0, S[100]], [1, S[500]]]));
-        // Магниты и детский рисунок.
-        const mag = (a, b, r, col) => {
-            const q = this.P(F(a, b)), rr = this.rz(r, Fr.z0), c = this.ctx;
-            c.fillStyle = this.A(C.shadow, 0.3); c.beginPath(); c.arc(q.x + rr * 0.2, q.y + rr * 0.3, rr, 0, 7); c.fill();
-            c.fillStyle = col; c.beginPath(); c.arc(q.x, q.y, rr, 0, 7); c.fill();
-            c.fillStyle = this.A(C.frame.hi, 0.6); c.beginPath(); c.arc(q.x - rr * 0.3, q.y - rr * 0.3, rr * 0.35, 0, 7); c.fill();
-        };
-        const pa0 = Fr.x0 + 0.1, pb1 = sp - 0.12;
-        const paper = [F(pa0, pb1 - 0.26), F(pa0 + 0.22, pb1 - 0.24), F(pa0 + 0.21, pb1 + 0.01), F(pa0 - 0.01, pb1)];
-        this.soft(paper, this.A(C.shadow, 0.3), 5);
-        this.fill(paper, C.frame.hi);
-        const sun = this.P(F(pa0 + 0.07, pb1 - 0.06)), c = this.ctx;
-        c.fillStyle = C.brass.hi; c.beginPath(); c.arc(sun.x, sun.y, this.rz(0.025, Fr.z0), 0, 7); c.fill();
-        c.strokeStyle = PALETTE.flesh[500]; c.lineWidth = this.rz(0.012, Fr.z0);
-        c.beginPath();
-        for (let i = 0; i <= 10; i++) { const q = this.P(F(pa0 + 0.03 + i * 0.016, pb1 - 0.19 + Math.sin(i * 0.9) * 0.02)); if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y); }
-        c.stroke();
-        mag(pa0 + 0.1, pb1 - 0.005, 0.016, PALETTE.kitchen.tomato[500]);
-        mag(Fr.x0 + 0.42, sp + 0.25, 0.018, C.cab[500]);
-        mag(Fr.x0 + 0.36, sp + 0.42, 0.015, C.brass[500]);
-    },
+    // Холодильник — в kitchen-room-paint-fridge.js.
 
     // ---------- КРЫЛО С ПЛИТОЙ ----------
     wingRun() {

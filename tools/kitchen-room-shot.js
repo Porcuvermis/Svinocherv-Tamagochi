@@ -21,10 +21,16 @@ const harness = require('./harness');
   const names = await page.evaluate(() => KitchenRoomPreview.ORDER);
   for (let i = 0; i < names.length; i++) {
     if (i) await page.evaluate(() => KitchenRoomPreview.next());
-    await page.waitForTimeout(1100);
+    await page.waitForTimeout(names[i] === 'fridge' ? 1800 : 1100);
     console.log(names[i].padEnd(9), 'печь', await page.evaluate(() => KitchenRoomPreview.lastBakeMs), 'мс');
     await page.screenshot({ path: `${out}${i}-${names[i]}.png` });
   }
+  console.log('живой слой (двери), худший кадр:', await page.evaluate(() => KitchenRoomPreview.lastLiveMs), 'мс');
+  // Двери на полпути — проверка, что поворот не рвёт плиту двери.
+  await page.evaluate(() => { const p = KitchenRoomPreview; p.cur = p.view('fridge'); p.door = 0.45; p.drawLive();
+    KitchenRoomPaint.render(p.cv[0], p.cur); p.cv[0].style.opacity = '1'; p.cv[1].style.opacity = '0'; });
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${out}9-door-half.png` });
   const f = await page.evaluate(() => KITCHEN_ROOM.focus());
   for (const k in f) console.log(k.padEnd(9), Object.values(f[k]).map(v => Math.round(v)).join(' '));
   console.log(errors.length ? errors.join('\n') : 'ошибок нет');
