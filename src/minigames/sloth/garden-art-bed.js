@@ -86,13 +86,18 @@ Object.assign(GARDEN_ART, {
         }
 
         if (state === 'dug') {
-            out.push(this.hole(1));
-            out.push(this.heap(hw * 0.46, y - 4, this.HEAP.length));
-            // Пока приминают землю — над лункой растёт бугорок с семенем.
-            if (w && w.action === 'sow') out.push(this.mound(0.4 + 0.6 * wf, false));
+            // Прикапывание (garden-sow.js): комья переезжают из кучи в яму —
+            // куча убывает на взятые (scoops), яма засыпается сброшенными
+            // (dumps). Без работы — просто яма и полная куча.
+            const sow = w && w.action === 'sow', H = this.HEAP.length, T = (w && w.tosses) || 1;
+            out.push(sow ? this.holeFill((w.dumps || 0) / T, w.seedIn ? this.seedColor(w.species) : null) : this.hole(1));
+            out.push(this.heap(hw * 0.46, y - 4, sow ? H * (1 - Math.min(1, (w.scoops || 0) / T)) : H));
         }
 
-        if (state === 'sown') out.push(this.mound(1, true));
+        // Посеяно: яма засыпана, бугорок примят перчаткой — на нём вмятины
+        // от пальцев. Тот же рисунок, каким кончается прикапывание, чтобы
+        // смена состояния не дёргала картинку.
+        if (state === 'sown') out.push(this.holeFill(1, null, true));
 
         if (wet && state !== 'ripe') {
             // Полито: у корня тёмное мокрое пятно и пара бликов воды.
@@ -258,14 +263,15 @@ Object.assign(GARDEN_ART, {
     // Яма и куча — garden-dig.js (hole, heap): они часть копания.
 
     // Бугорок над посаженным семенем; seed — видно ли кончик семечка.
-    mound(f, seed) {
+    mound(f, pressed) {
         const k = gdPal(), ink = gdInk(), S = gdSZ(), y = this.SOIL_Y - 8;
         const rx = 24 * f, ry = 10 * f;
         return `<ellipse cx="3" cy="${y + 3}" rx="${(rx * 1.1).toFixed(1)}" ry="${(ry * 0.5).toFixed(1)}" fill="${k.soilDeep}" opacity="0.4"/>
             <path d="M${(-rx).toFixed(1)} ${y + 2} Q${(-rx * 0.5).toFixed(1)} ${(y - ry).toFixed(1)} 0 ${(y - ry).toFixed(1)} Q${(rx * 0.5).toFixed(1)} ${(y - ry).toFixed(1)} ${rx.toFixed(1)} ${y + 2} Z"
                   fill="url(#gdg-clod)" stroke="${gdMix(ink, k.soil[700], 0.35)}" stroke-width="${S.detail}"/>
-            ${seed ? `<ellipse cx="-2" cy="${y - ry + 2}" rx="3.2" ry="2" transform="rotate(-20 -2 ${y - ry + 2})" fill="${k.field.straw}" stroke="${gdMix(ink, k.field.straw, 0.4)}" stroke-width="${S.hairline}"/>
-                    <path d="M-3.5 ${y - ry + 1.3} l2 -0.7" stroke="${k.cloud.lit}" stroke-width="${S.hairline}"/>` : ''}`;
+            ${pressed ? [[-11, 4.4, -8], [-4.2, 2.6, -3], [2.8, 2.8, 4], [9.4, 4.6, 10]].map(([dx, dy, r]) => `<g transform="translate(${dx + 2.6} ${(y - ry + dy).toFixed(1)}) rotate(${r})">
+                    <ellipse rx="3" ry="1.4" fill="${k.soilDeep}" opacity="0.85"/>
+                    <path d="M-2.6 0.7 Q0 2.1 2.6 0.7" fill="none" stroke="${k.soilDry}" stroke-width="0.9" stroke-linecap="round" opacity="0.9"/></g>`).join('') : ''}`;
     },
 
     // ---------- ЗАВАЛ ----------
@@ -401,46 +407,26 @@ Object.assign(GARDEN_ART, {
         }
         if (action === 'clear') {
             // Завал разбирают рукой: она ходит вбок и откидывает камни.
-            return `<g transform="translate(${(sw * 46).toFixed(1)} ${(y - 34).toFixed(1)}) rotate(${(sw * 18).toFixed(1)})">
-                        <g transform="scale(1.7)">${this.hand()}</g>
+            return `<g transform="translate(${(sw * 46).toFixed(1)} ${(y - 40).toFixed(1)}) rotate(${(sw * 18).toFixed(1)})">
+                        <g transform="scale(1.5)">${this.hand()}</g>
                     </g>`;
         }
         if (action === 'harvest') {
             // Рука тянет плод вверх: чем сильнее рывок, тем выше она ушла.
-            return `<g transform="translate(0 ${(y - 60 + sw * 30).toFixed(1)})">
-                        <g transform="scale(1.7)">${this.hand()}</g>
+            return `<g transform="translate(0 ${(y - 64 + sw * 30).toFixed(1)})">
+                        <g transform="scale(1.5)">${this.hand()}</g>
                     </g>`;
         }
-        // Посев и удобрение: ладонь приминает и растирает землю, прижимаясь к
-        // ней в середине каждого движения.
+        // Прикапывание — перчатка переносит комья из кучи в яму
+        // (garden-sow.js).
+        if (action === 'sow' && w) return this.sowTool(w);
+        // Удобрение: ладонь растирает землю, прижимаясь к ней в середине
+        // каждого движения.
         const press = 6 * (1 - Math.abs(sw));
-        return `<g transform="translate(${(sw * 40).toFixed(1)} ${(y - 30 + press).toFixed(1)}) rotate(${(sw * 12).toFixed(1)})">
-                    <g transform="scale(1.7)">${this.hand()}</g>
+        return `<g transform="translate(${(sw * 40).toFixed(1)} ${(y - 36 + press).toFixed(1)}) rotate(${(sw * 12).toFixed(1)})">
+                    <g transform="scale(1.5)">${this.hand()}</g>
                 </g>`;
     },
 
-    // Ладонь. Одна на всё: значок над грядкой, работа руками, будущие
-    // подсказки. Второй руки в игре быть не должно.
-    // Рисуется «контур под заливкой»: все части сначала одним тёмным
-    // силуэтом с толстой линией, сверху те же части заливкой без линии. Так
-    // пальцы срастаются с ладонью без шва поперёк основания, а наружу
-    // остаётся один чистый контур (план 33).
-    hand() {
-        const ink = gdInk(), S = gdS(), f = PALETTE.flesh;
-        const parts = [
-            'M-10 3 Q-10 -3 -4 -3 H4 Q10 -3 10 3 V7 Q10 14 2 14 H-3 Q-10 14 -10 7 Z',
-            '<rect x="-8.6" y="-15" width="4.2" height="16" rx="2.1"/>',
-            '<rect x="-4.1" y="-17" width="4.2" height="18" rx="2.1"/>',
-            '<rect x="0.4" y="-16" width="4.2" height="17" rx="2.1"/>',
-            '<rect x="4.9" y="-12" width="4" height="13" rx="2"/>',
-            '<rect x="-2.2" y="-11" width="4.4" height="12" rx="2.2" transform="translate(-9 6) rotate(-38)"/>'
-        ].map(d => d.charAt(0) === '<' ? d : `<path d="${d}"/>`).join('');
-        return `<g>
-            <g fill="${ink}" stroke="${ink}" stroke-width="${(S.structure * 2).toFixed(1)}" stroke-linejoin="round">${parts}</g>
-            <g fill="url(#gdg-skin)">${parts}</g>
-            <path d="M-4.3 -2 V2 M0.2 -2 V2.5 M4.7 -1.5 V2" stroke="${f[500]}" stroke-width="${S.detail}" stroke-linecap="round" opacity="0.8"/>
-            <path d="M-7.6 -12 V-4 M-3 -14.5 V-6" stroke="${f[100]}" stroke-width="1" stroke-linecap="round" opacity="0.8"/>
-            <path d="M-6 8 Q-1 11 5 8" fill="none" stroke="${f[500]}" stroke-width="${S.hairline}" opacity="0.7"/>
-        </g>`;
-    },
+    // Рука — перчатка: garden-sow.js (glove, hand).
 });

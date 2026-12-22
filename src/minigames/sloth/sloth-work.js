@@ -215,9 +215,23 @@ Object.assign(SlothMinigame, {
             // лежит ли ком на штыке, сколько комьев долетело до кучи.
             phase: 0.12, loaded: false, landed: 0
         };
+        // Прикапывание начинается у кучи с комом в перчатке: первое же
+        // естественное движение — влево, к яме — уже что-то переносит.
+        // Начни перчатка пустой, первый ход влево ушёл бы вхолостую.
+        const sow = action === 'sow';
+        if (sow) Object.assign(this.work, { phase: 1, loaded: true, scoops: 1, dumps: 0, lift: 0, lean: 14, seedIn: false });
         this.stroke = null;
         this.renderWork(true);
         this.render();
+        if (sow) {
+            const w = this.work;
+            GardenDigFx.seed(GARDEN_ART.bedX(i), -1, GARDEN_ART.SOIL_Y + GARDEN_ART.HOLE_Y + 1.4,
+                GARDEN_ART.seedColor(opts && opts.species), () => {
+                    w.seedIn = true;
+                    if (typeof Haptics !== 'undefined') Haptics.tick();
+                    if (this.work === w || (this.parked || {})[w.i] === w) this.render();
+                });
+        }
     },
 
     // ---------- РАБОТА НА НЕСКОЛЬКИХ ГРЯДКАХ ----------
@@ -301,6 +315,7 @@ Object.assign(SlothMinigame, {
         // (swing) обнуляется на каждом развороте, и поза, посчитанная от
         // него, прыгала из глубины в середину ровно в миг зачёта.
         w.phase = Math.max(0, Math.min(1, (w.phase == null ? 0.12 : w.phase) + d / w.cfg.min));
+        if (w.action === 'sow') this.sowMove(w, d, dir);
 
         // Рывок (сбор) — единственное движение без возврата: плод срывают в
         // одну сторону, и ждать, пока рука вернётся, незачем.
@@ -342,6 +357,7 @@ Object.assign(SlothMinigame, {
         w.done++;
         w.swing = 0;
         if (w.action === 'dig') this.digBeat(w, dir);
+        if (w.action === 'sow') this.sowBeat(w, dir);
         // Грядка меняется от КАЖДОГО засчитанного движения: камень отлетел,
         // лунка глубже, сорняк выдран. Перерисовывается она только здесь —
         // собирать шесть грядок заново на каждый кадр незачем.
@@ -376,6 +392,54 @@ Object.assign(SlothMinigame, {
         }
     },
 
+    // Прикапывание на ходу: подъём и наклон перчатки сглажены по движению
+    // (скачок в миг зачёта — рывок позы), с кома на ходу сыплются крошки.
+    // Пустая перчатка, идущая вправо, поднята над землёй — возвращается за
+    // следующим комом; влево она всегда вдавлена в землю.
+    sowMove(w, d, dir) {
+        const tl = (w.loaded || dir < 0) ? 0 : 1, tn = dir < 0 ? 16 : -8;
+        w.lift = (w.lift || 0) + (tl - (w.lift || 0)) * 0.22;
+        w.lean = (w.lean == null ? 14 : w.lean) + (tn - (w.lean == null ? 14 : w.lean)) * 0.2;
+        if (w.loaded && dir < 0) {
+            w.trk = (w.trk || 0) + Math.abs(d);
+            if (w.trk > 9) {
+                w.trk = 0;
+                const p = GARDEN_ART.sowPose(w);
+                GardenDigFx.crumbs(GARDEN_ART.bedX(w.i) + p.x - 3, p.yS - 3, 1, { side: 1, up: 0.4, spread: 6 });
+            }
+        }
+    },
+
+    // Такт прикапывания. Вправо дошёл — перчатка у кучи, забирает верхний
+    // ком (куча убывает). Влево дошёл — ком сброшен в яму: крошки, пыль,
+    // хлопок перчаткой, отдача. Пустой ход влево — просто прихлопнуть.
+    sowBeat(w, dir) {
+        const bx = GARDEN_ART.bedX(w.i), T = Math.max(1, w.need / 2), H = GARDEN_ART.HEAP.length;
+        const haptic = typeof Haptics !== 'undefined';
+        if (dir > 0) {
+            if (w.loaded || w.scoops >= T) return;
+            const left = Math.round(H * (1 - w.scoops / T));
+            const s = GARDEN_ART.heapSlot(Math.max(0, left - 1));
+            w.scoops++;
+            w.loaded = true;
+            GardenDigFx.crumbs(bx + s.x, s.y, 5, { side: -1, up: 0.8, spread: 8 });
+            if (haptic) Haptics.tick();
+            return;
+        }
+        const y = GARDEN_ART.SOIL_Y + GARDEN_ART.HOLE_Y, L = this.workLayers();
+        if (w.loaded) {
+            w.loaded = false;
+            w.dumps++;
+            GardenDigFx.crumbs(bx - 6, y, 10, { up: 1.1, spread: 16 });
+            GardenDigFx.dust(bx - 4, y, 3, 1.1);
+            if (haptic) Haptics.impact('light');
+        } else {
+            GardenDigFx.dust(bx - 2, y, 2, 0.8);
+            if (haptic) Haptics.tick();
+        }
+        GardenDigFx.press(L && L.act);
+    },
+
     finishWork() {
         const w = this.work;
         this.work = null;
@@ -386,6 +450,15 @@ Object.assign(SlothMinigame, {
             const bx = GARDEN_ART.bedX(w.i), pose = GARDEN_ART.digPose(w.phase, 1, w.loaded);
             GardenDigFx.exit(bx, GARDEN_ART.digTool(Math.min(w.phase, 0.3), 1, w.loaded));
             GardenDigFx.dust(bx + pose.ex, pose.ey, 5, 1.3);
+        }
+        // Прикапывание кончается хлопком по бугорку: перчатка уходит вверх,
+        // из-под неё крошки и пыль, отдача чуть сильнее обычной.
+        if (w.action === 'sow') {
+            const bx = GARDEN_ART.bedX(w.i), y = GARDEN_ART.SOIL_Y + GARDEN_ART.HOLE_Y;
+            GardenDigFx.exit(bx, GARDEN_ART.sowTool(Object.assign({}, w, { loaded: false, lift: 0.4 })));
+            GardenDigFx.crumbs(bx, y - 2, 9, { up: 0.9, spread: 28 });
+            GardenDigFx.dust(bx, y, 4, 1.2);
+            if (typeof Haptics !== 'undefined') Haptics.impact('medium');
         }
         this.renderWork();
         this.act(w.i, w.action, w.opts);
