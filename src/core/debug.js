@@ -530,12 +530,14 @@ const DebugTiming = {
             ' мс · ' + source + this.warmLine();
     },
 
-    // Прогрев мини-игр под пеленой (src/core/boot-warm.js): весь и по играм
-    // «рамка+заход» — по нему видно на телефоне, во что обходится загрузка.
+    // Прогрев переходов под пеленой (src/core/boot-warm.js): весь и по
+    // играм — по нему видно на телефоне, во что обходится загрузка.
     warmLine() {
         const W = window.BootWarm;
-        if (!W || W.total == null) return '';
-        const per = Object.keys(W.done).map(k => k + ' ' + W.done[k].join('+')).join(', ');
+        if (!W) return '';
+        if (W.skipped) return ' · прогрев пропущен (прошлый оборвался)';
+        if (W.total == null) return '';
+        const per = Object.keys(W.done).filter(k => W.done[k] > 0).map(k => k + ' ' + W.done[k]).join(', ');
         return ' · прогрев ' + W.total + ' мс (' + per + ')';
     }
 };

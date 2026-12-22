@@ -291,17 +291,26 @@ const MinigameWindow = {
         // но крупными кусками и с ответом «готово». Под чёрной пеленой кадр
         // комнаты беречь незачем, а сплошной кусок в секунды остановил бы
         // огоньки прогресса — поэтому всё-таки кусками.
+        // Ошибка в рисовании — тоже «готово»: обещание, которое не ответит
+        // никогда, держало бы экран загрузки до предохранителя.
         handle.warmSkin = (ms) => new Promise((done) => {
-            begin();
             const step = () => {
-                const job = handle._skinJob;
-                if (!job) { done(); return; }
-                const t0 = performance.now();
-                while (performance.now() - t0 < ms) {
-                    if (job.next().done) { if (handle._skinJob === job) handle._skinJob = null; done(); return; }
+                try {
+                    const job = handle._skinJob;
+                    if (!job) { done(); return; }
+                    const t0 = performance.now();
+                    while (performance.now() - t0 < ms) {
+                        if (job.next().done) { if (handle._skinJob === job) handle._skinJob = null; done(); return; }
+                    }
+                } catch (err) {
+                    handle._skinJob = null;
+                    console.warn('[Окно] рамка не дорисовалась', err);
+                    done();
+                    return;
                 }
                 setTimeout(step, 0);
             };
+            try { begin(); } catch (err) { console.warn('[Окно] рамка не начата', err); done(); return; }
             step();
         });
         const slice = () => {
