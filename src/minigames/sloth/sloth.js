@@ -625,7 +625,9 @@ const SlothMinigame = {
     // Центр значка над грядкой в координатах экрана (там живёт мешок).
     needPoint(i) {
         const a = (this.needAt && this.needAt[i]) || { dx: 0, y: GARDEN_ART.SOIL_Y - 86 };
-        return this.toStagePoint(GARDEN_ART.bedX(i) + a.dx, a.y);
+        const p = this.toStagePoint(GARDEN_ART.bedX(i) + a.dx, a.y);
+        p.r = 26 * GARDEN_ART.ZOOM;        // обод значка (disc(22) + 4) на экране
+        return p;
     },
 
     // ---------- КОШЕЛЁК ----------
