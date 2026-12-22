@@ -15,17 +15,24 @@ Object.assign(GARDEN_ART, {
     // без числа отвечает только «скоро/не скоро»: разницу между двумя часами
     // и двадцатью минутами по дуге не увидеть, а решение «ждать или скинуть
     // какашкой» принимается именно по ней.
-    badge(kind, frac, leftMs) {
+    // Материал интерфейса лени (план 33): кремовая эмаль в деревянном
+    // ободе и тень на сцену. Тёмная полупрозрачная таблетка, что была
+    // раньше, на золотом небе читалась дырой, а не вещью. Один и тот же
+    // диск у значка над грядкой, у кнопки магазина и у предложения
+    // удобрить: круглая эмаль в саду — это то, что нажимают.
+    disc(r) {
         const k = gdPal(), ink = gdInk(), S = gdS();
-        // Материал интерфейса лени (план 33): кремовая эмаль в деревянном
-        // ободе и тень на сцену. Тёмная полупрозрачная таблетка, что была
-        // раньше, на золотом небе читалась дырой, а не вещью.
-        const disc = (r) => `
+        return `
             <circle cx="2" cy="4" r="${r + 4}" fill="${k.shadow}" opacity="0.28"/>
             <circle r="${r + 4}" fill="url(#gdg-plank)" stroke="${ink}" stroke-width="${S.structure}"/>
             <circle r="${r}" fill="url(#gdg-enamel)" stroke="${gdMix(ink, k.plank[700], 0.4)}" stroke-width="${S.detail}"/>
             <path d="M${(-r * 0.62).toFixed(1)} ${(-r * 0.5).toFixed(1)} A${(r * 0.8).toFixed(1)} ${(r * 0.8).toFixed(1)} 0 0 1 ${(r * 0.3).toFixed(1)} ${(-r * 0.76).toFixed(1)}"
                   fill="none" stroke="${k.cloud.lit}" stroke-width="2" stroke-linecap="round" opacity="0.9"/>`;
+    },
+
+    badge(kind, frac, leftMs) {
+        const k = gdPal();
+        const disc = (r) => this.disc(r);
         const ring = (r, done, w) => {
             const C = 2 * Math.PI * r;
             return `<circle r="${r}" fill="none" stroke="${k.enamel[500]}" stroke-width="${w}"/>
@@ -62,8 +69,8 @@ Object.assign(GARDEN_ART, {
                 <text class="gd-price" x="0" y="19">${Backend.gardenBedCost().amount}</text>
             </g>`;
         }
-        // Значок инструмента — тот же рисунок, что на полке, только мельче:
-        // игрок ищет глазами ровно ту вещь, которую грядка просит.
+        // Значок инструмента — тот же рисунок, что встанет в работу: нажал
+        // на лопату — над грядкой лопата.
         const inner = kind === 'hand'
             ? `<g transform="scale(1.05)">${this.hand()}</g>`
             : kind === 'seed'
@@ -253,40 +260,31 @@ Object.assign(GARDEN_ART, {
         }
     },
 
-    // ---------- ПОЛКА ----------
-    // Доска, положенная на траву поперёк низа экрана: на ней стоят
-    // инструменты. Без неё предметы висели в воздухе поверх газона и
-    // читались кнопками, а не вещами (план 33). Координаты экранные: полка,
-    // как и инструменты, камере не подчиняется.
-    // TOOL_FOOT — где у каждого предмета низ (в его координатах): под ним
-    // кладётся тень на доску.
-    SHELF: { top: 787, front: 800, bottom: 815 },
-    TOOL_FOOT: { spade: 36, can: 25, rake: 25.5, dung: 21, shop: 21, sack: 27 },
+    // ---------- КНОПКА МАГАЗИНА ----------
+    // Внизу экрана, где раньше стояла полка с инструментами. Полку убрали:
+    // новички раз за разом жали на значок над грядкой, а не искали внизу
+    // лопату, чтобы тащить её наверх, — инструменты встают в работу по
+    // нажатию на значок. Осталась одна дверь в магазин — корзина на той же
+    // эмали, что у значков. Координаты экранные: камере не подчиняется.
+    shopButton() {
+        return `<g class="gd-shop-btn">
+            ${gdGrab(0, 0, 44, 44)}
+            <g class="gd-shop-in">
+                ${this.disc(27)}
+                <g transform="translate(0 3) scale(0.84)">${this.shopBasket()}</g>
+            </g>
+        </g>`;
+    },
 
-    shelf() {
-        const k = gdPal(), ink = gdInk(), S = gdS(), B = this.SHELF;
-        const x0 = -8, x1 = 398;
-        const soft = gdMix(ink, k.plank[900], 0.35);
-        const grain = [], rng = gdRng(77);
-        for (let j = 0; j < 4; j++) {
-            const gy = B.front + 3 + j * 3 + rng();
-            let d = `M${x0} ${gy.toFixed(1)}`;
-            for (let x = 40; x <= x1 + 40; x += 80) d += ` Q${x - 20} ${(gy + (rng() * 2 - 1) * 1.2).toFixed(1)} ${x} ${gy.toFixed(1)}`;
-            grain.push(d);
-        }
-        const knots = [52, 171, 318].map((x, i) => `<ellipse cx="${x}" cy="${B.front + 6 + (i % 2) * 4}" rx="3.4" ry="1.5" fill="${k.plank[700]}" stroke="${soft}" stroke-width="${S.hairline}"/>`).join('');
-        return `<g class="gd-shelf" pointer-events="none">
-            <rect x="${x0}" y="${B.bottom}" width="${x1 - x0}" height="5" fill="${k.shadow}" opacity="0.3"/>
-            <rect x="${x0}" y="${B.bottom + 5}" width="${x1 - x0}" height="6" fill="${k.shadow}" opacity="0.14"/>
-            <path d="M${x0} ${B.top} H${x1} V${B.front} H${x0} Z" fill="url(#gdg-plank-top)"/>
-            <path d="M${x0} ${B.top + 0.8} H${x1}" stroke="${k.cloud.lit}" stroke-width="${S.detail}" opacity="0.6"/>
-            <path d="M${x0} ${B.front} H${x1} V${B.bottom} H${x0} Z" fill="url(#gdg-plank)"/>
-            <path d="M${x0} ${B.front + 0.8} H${x1}" stroke="${k.plank[100]}" stroke-width="${S.detail}" opacity="0.7"/>
-            <path d="${grain.join(' ')}" fill="none" stroke="${k.plank[700]}" stroke-width="${S.hairline}" opacity="0.55"/>
-            ${knots}
-            <path d="M131 ${B.top} V${B.bottom} M262 ${B.top} V${B.bottom}" stroke="${soft}" stroke-width="${S.detail}"/>
-            <path d="M132.2 ${B.top} V${B.bottom} M263.2 ${B.top} V${B.bottom}" stroke="${k.plank[100]}" stroke-width="${S.hairline}" opacity="0.6"/>
-            <path d="M${x0} ${B.top} H${x1} M${x0} ${B.front} H${x1} M${x0} ${B.bottom} H${x1}" stroke="${ink}" stroke-width="${S.structure}"/>
+    // Предложение удобрить: какашка и сколько её, маленьким диском сбоку от
+    // часов роста. Нажатие по часам — растереть её на грядке. Полки, с
+    // которой её раньше тащили, нет, а часы — то место, куда игрок и так
+    // смотрит, решая «ждать или ускорить».
+    dungChip(n) {
+        return `<g class="gd-dung-chip">
+            ${this.disc(12)}
+            <g transform="translate(0 2) scale(0.5)">${this.tool('dung')}</g>
+            <text class="gd-count" x="12" y="17">${n}</text>
         </g>`;
     },
 
@@ -318,15 +316,10 @@ Object.assign(GARDEN_ART, {
     },
 
     // ---------- МЕШОК С СЕМЕНАМИ ----------
-    // Вместо ряда одинаковых пакетиков — один мешок. Причина простая: видов
-    // будет больше, чем помещается на полке, и ряд пакетиков превратился бы в
-    // ленту прокрутки, то есть в меню. Мешок — предмет: его держат, его
-    // открывают, в него заглядывают. Интерфейс остаётся диегетическим, как
-    // холодильник на кухне.
-    //
-    // Открывается удержанием: короткий тап по мешку ничего не делает, и это
-    // правильно — полка тесная, случайное касание не должно разворачивать
-    // пол-экрана.
+    // Вместо ряда одинаковых пакетиков — один мешок: видов больше, чем
+    // поместилось бы в ряд, и ряд стал бы лентой прокрутки, то есть меню.
+    // Мешок — предмет, в него заглядывают. Открывается нажатием на
+    // семечко над вскопанной грядкой.
     // Нутро — скруглённый ПРЯМОУГОЛЬНИК, а не овал: в мешок разложена сетка,
     // и у овала угловые ячейки вылезают за край — семечко лежит наполовину
     // снаружи. Форма подчиняется раскладке, а не наоборот.
@@ -445,9 +438,8 @@ Object.assign(GARDEN_ART, {
     },
 
     // ---------- ВХОД В МАГАЗИН ----------
-    // Корзина на полке: плетёнка с ручкой, из неё торчат плод и ботва — по
-    // ним видно, что это «рынок», а не ещё один инструмент. Рисуется в тех же
-    // габаритах, что остальные предметы полки.
+    // Корзина на кнопке магазина: плетёнка с ручкой, из неё торчат плод и
+    // ботва — по ним видно, что это «рынок», а не ещё один инструмент.
     shopBasket() {
         const k = gdPal(), ink = gdInk(), S = gdS();
         const line = `stroke="${ink}" stroke-width="${S.structure}" stroke-linejoin="round"`;

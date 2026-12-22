@@ -152,16 +152,14 @@ const harness = require('./harness');
   });
   await page.waitForTimeout(700);
 
-  const shelf = await page.evaluate(() =>
-    Array.from(document.querySelectorAll('#gd-fg-tools .gd-tool')).map(g => g.dataset.kind).join(','));
-  // Какашка на полке появляется, только если она есть, поэтому сверяется не
-  // точный список, а ПОРЯДОК: лопата → семена → лейка → какашка → грабли.
-  // Корзина магазина стоит на полке последней: она не инструмент, а вход в
-  // отдельный экран, и место ей за рядом того, чем работают.
-  const ORDER = ['spade', 'sack', 'can', 'dung', 'rake', 'shop'];
-  const idx = shelf.split(',').map(k => ORDER.indexOf(k));
-  const sorted = idx.every((v, n) => n === 0 || v >= idx[n - 1]);
-  say('полка: ' + shelf + (sorted ? '  ✓ по порядку применения' : '  ✗ ПОРЯДОК НЕ ТОТ'));
+  // Полки с инструментами нет: инструмент встаёт в работу по нажатию на
+  // значок над грядкой. Внизу — одна кнопка магазина.
+  const bottom = await page.evaluate(() => ({
+    tools: document.querySelectorAll('#gd-fg .gd-tool').length,
+    shop: document.querySelectorAll('#gd-fg-shop .gd-shop-btn').length
+  }));
+  say('низ экрана: инструментов ' + bottom.tools + ', кнопок магазина ' + bottom.shop +
+      (bottom.tools === 0 && bottom.shop === 1 ? '  ✓ только магазин' : '  ✗ НЕ ТАК'));
 
   // Куда целиться пальцем: землю грядки берём из координат сцены, а не из
   // габаритов группы — значок над кустом уводит её центр в небо.
@@ -176,12 +174,13 @@ const harness = require('./harness');
     const q = SvgSpace.toClient(document.getElementById('gd-svg'), p.x, p.y);
     return { x: q.x, y: q.y + (dy || 0) };
   }, [i, dy || 0]);
-  const toolPoint = (kind) => page.evaluate((kind) => {
-    const g = document.querySelector(`#gd-fg-tools .gd-tool[data-kind="${kind}"]`);
+  // Значок над грядкой — кнопка: на нём то, что грядка просит.
+  const badgePoint = (i) => page.evaluate((i) => {
+    const g = document.querySelector(`#gd-bed-${i} .gd-need`);
     if (!g) return null;
     const r = g.getBoundingClientRect();
     return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-  }, kind);
+  }, i);
   const stageOf = (i) => page.evaluate((i) => GameState.data.garden.beds[i].stage, i);
   const workOf = () => page.evaluate(() => SlothMinigame.work
     ? SlothMinigame.work.action + ' ' + SlothMinigame.work.done + '/' + SlothMinigame.work.need : 'нет');
@@ -192,28 +191,25 @@ const harness = require('./harness');
     await page.waitForTimeout(200);
   };
 
-  // Принести инструмент — это ТОЛЬКО начало работы: он встаёт в рабочее
-  // положение, грядка при этом не меняется.
-  const bring = async (kind, bed) => {
-    const a = await toolPoint(kind), b = await bedPoint(bed);
-    await page.mouse.move(a.x, a.y); await page.mouse.down();
-    await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 5 });
-    await page.mouse.move(b.x, b.y, { steps: 5 });
-    await page.mouse.up();
+  // Нажать на значок — это ТОЛЬКО начало работы: инструмент встаёт в
+  // рабочее положение, грядка при этом не меняется.
+  const tapBadge = async (bed) => {
+    const a = await badgePoint(bed);
+    if (!a) return false;
+    await page.mouse.click(a.x, a.y);
     await page.waitForTimeout(300);
+    return true;
   };
   // ---------- МЕШОК С СЕМЕНАМИ ----------
-  // Открывается ТАПОМ — тем же жестом, каким игрок трогает всё остальное.
+  // Открывается нажатием на семечко над вскопанной грядкой.
   const sackOpen = () => page.evaluate(() => !!SlothMinigame.sackOpen);
   const tapSack = async () => {
-    const a = await toolPoint('sack');
-    await page.mouse.click(a.x, a.y);
-    await page.waitForTimeout(200);
+    await tapBadge(0);
     return await sackOpen();
   };
-  // Взять семечко из ячейки и донести до грядки: мешок при этом закрывается,
-  // иначе он закрывает собой ровно ту грядку, куда несут.
-  const seedFromSack = async (key, bed) => {
+  // Выбрать семечко: мешок закрывается, семечко ложится в лунку той
+  // грядки, для которой мешок открыли, — дальше игрок приминает землю.
+  const seedFromSack = async (key) => {
     const cell = await page.evaluate((key) => {
       const g = document.querySelector(`#gd-fg-sack .gd-sack-cell[data-key="${key}"]`);
       if (!g) return null;
@@ -221,12 +217,7 @@ const harness = require('./harness');
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     }, key);
     if (!cell) return 'нет ячейки ' + key;
-    const b = await bedPoint(bed);
-    await page.mouse.move(cell.x, cell.y);
-    await page.mouse.down();
-    await page.mouse.move((cell.x + b.x) / 2, (cell.y + b.y) / 2, { steps: 5 });
-    await page.mouse.move(b.x, b.y, { steps: 5 });
-    await page.mouse.up();
+    await page.mouse.click(cell.x, cell.y);
     await page.waitForTimeout(300);
     return 'ок';
   };
@@ -284,8 +275,8 @@ const harness = require('./harness');
       (await stageOf(0) === 'empty' && token === 0 ? '  ✓ разобрано, жетон списан' : '  ✗ НЕ ТАК'));
 
   // ---------- ЛУНКА ДЁРГАНЬЕМ ЛОПАТЫ ----------
-  await bring('spade', 0);
-  say('лопата донесена:   работа «' + await workOf() + '», грядка ' + await stageOf(0) +
+  await tapBadge(0);
+  say('нажали на лопату:  работа «' + await workOf() + '», грядка ' + await stageOf(0) +
       (await stageOf(0) === 'empty' ? '  ✓ встала в работу, но не сработала' : '  ✗ СРАБОТАЛА САМА'));
   // Длинный свайп в одну сторону работой не считается — иначе весь этап
   // проскакивал за долю секунды одним махом.
@@ -314,7 +305,7 @@ const harness = require('./harness');
     Array.from(document.querySelectorAll('#gd-fg-sack .gd-sack-cell')).map(g => g.dataset.key).join(','));
   say('в мешке: ' + cells + (cells.split(',')[0] === 'grass' ? '  ✓ трава первой, места закреплены' : '  ✗ ПОРЯДОК ЯЧЕЕК ПЛЫВЁТ'));
   const seedsBefore = await page.evaluate(() => GameState.data.garden.seeds.potato || 0);
-  say('взяли картошку: ' + await seedFromSack('potato', 0) +
+  say('взяли картошку: ' + await seedFromSack('potato') +
       ', мешок ' + (await sackOpen() ? '✗ ОСТАЛСЯ ОТКРЫТ' : 'закрылся  ✓'));
 
   // Мелкое дрожание работой не считается: иначе действие делается само.
@@ -329,15 +320,13 @@ const harness = require('./harness');
       (seedsAfter === seedsBefore - 1 ? '  ✓ потрачена' : '  ✗ СЕМЕНА БЕСКОНЕЧНЫ'));
 
   // ---------- ПОЛИВ УДЕРЖАНИЕМ ----------
-  // Лейка не «срабатывает», её ДЕРЖАТ, пока льётся вода. Поднёс и отпустил —
-  // не полито; подержал сколько нужно — полито, а лейка вернулась на полку.
+  // Нажатие на лейку ставит её над грядкой, и она льёт, пока палец держат.
+  // Отпустил — налитое осталось, нажал снова (где угодно над грядкой) —
+  // льёт дальше; долил — полито, лейка ушла.
   const hold = async (bed, ms) => {
-    const a = await toolPoint('can'), b = await bedPoint(bed);
+    const a = (await badgePoint(bed)) || (await bedPoint(bed, -240));
     await page.mouse.move(a.x, a.y);
     await page.mouse.down();
-    // Зона полива — во всю высоту НАД грядкой: лейку держат сверху, иначе она
-    // закрывает собой ровно то, что поливает.
-    await page.mouse.move(b.x, b.y - 240, { steps: 6 });
     await page.waitForTimeout(ms);
     const st = await page.evaluate((i) => ({
       stage: GameState.data.garden.beds[i].stage,
@@ -350,16 +339,17 @@ const harness = require('./harness');
 
   const need = await page.evaluate(() => Backend.gardenPourMs());
   const early = await hold(0, Math.round(need * 0.35));
-  say('держим треть срока:' + early.stage + ', струя из ' + early.live + ' шариков' +
-      (early.stage === 'sown' && early.live > 0 ? '  ✓ льётся, но не полито' : '  ✗ ПОЛИВ НЕ ТАК'));
+  const kept = await page.evaluate(() => SlothMinigame.work ? Math.round(SlothMinigame.work.done) : -1);
+  say('держим треть срока:' + early.stage + ', струя из ' + early.live + ' шариков, налито ' + kept + ' мс' +
+      (early.stage === 'sown' && early.live > 0 && kept > 0 ? '  ✓ льётся, но не полито, налитое осталось' : '  ✗ ПОЛИВ НЕ ТАК'));
   const full = await hold(0, need + 500);
-  say('держим полный срок:' + full.stage + (full.stage === 'growing' ? '  ✓ полито' : '  ✗ НЕ ПОЛИТО'));
+  say('держим ещё:        ' + full.stage + (full.stage === 'growing' ? '  ✓ полито' : '  ✗ НЕ ПОЛИТО'));
   const cleaned = await page.evaluate(() => ({
-    ghost: document.querySelectorAll('#gd-fg .gd-dragging').length,
+    can: document.querySelectorAll('#gd-fg-can > *').length,
     live: SlothMinigame.stream.live
   }));
-  say('после долива:      лейка на полке: ' + (cleaned.ghost === 0) + ', струя: ' + cleaned.live +
-      (cleaned.ghost === 0 && cleaned.live === 0 ? '  ✓ прибрано' : '  ✗ ОСТАЛСЯ МУСОР'));
+  say('после долива:      лейка ушла: ' + (cleaned.can === 0) + ', струя: ' + cleaned.live +
+      (cleaned.can === 0 && cleaned.live === 0 ? '  ✓ прибрано' : '  ✗ ОСТАЛСЯ МУСОР'));
 
   // Ступени лейки: ранние сокращают полив, поздние — часы роста.
   const tiers = await page.evaluate(() => {
@@ -379,7 +369,7 @@ const harness = require('./harness');
     b.at -= 4 * 3600000; GameState.save(); Backend.gardenSettle(); SlothMinigame.render();
   });
   await page.waitForTimeout(250);
-  await bring('rake', 0);
+  await tapBadge(0);
   // Грабли тянут К СЕБЕ, то есть вверх-вниз: ось работы обязана совпадать с
   // тем, куда движется инструмент на картинке.
   await strokes(0, 22, 'y', 50);
@@ -477,7 +467,8 @@ const harness = require('./harness');
 
   // ---------- УДОБРЕНИЕ ТОЖЕ РУКАМИ ----------
   // Какашку не кладут на грядку, её РАСТИРАЮТ: то же правило, что и у
-  // остальных действий, — предмет донесли, дальше работает игрок.
+  // остальных действий. Предложение — диск с какашкой у часов роста;
+  // нажатие по часам ставит её в работу.
   await page.evaluate(() => {
     const b = GameState.data.garden.beds[0];
     Object.assign(b, { stage: 'growing', species: 'potato', seed: 5, at: GameTime.now(), skipped: 0 });
@@ -485,7 +476,9 @@ const harness = require('./harness');
     GameState.save(); SlothMinigame.render();
   });
   await page.waitForTimeout(250);
-  await bring('dung', 0);
+  const chip = await page.evaluate(() => !!document.querySelector('#gd-bed-0 .gd-dung-chip'));
+  say('какашка у часов:   ' + (chip ? 'есть  ✓' : '✗ НЕТ'));
+  await tapBadge(0);
   const fertWork = await workOf();
   await strokes(0, 22, 'x', 56);
   const skipped = await page.evaluate(() => GameState.data.garden.beds[0].skipped);
@@ -525,7 +518,8 @@ const harness = require('./harness');
         Object.assign(b, { stage: 'empty', species: null, at: null, seed: 0, skipped: 0 });
         GameState.save(); SlothMinigame.render();
       });
-      await bring('spade', 1);
+      await lookAt(1);
+      await tapBadge(1);
       await strokes(1, 10, 'y', 50);
     } else {
       await page.waitForTimeout(3000);

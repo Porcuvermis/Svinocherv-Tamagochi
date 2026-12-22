@@ -1,7 +1,11 @@
 // ================= МИНИ-ИГРА ГРЕХ ЛЕНИ: САД =================
 // Участок с грядками вместо одного горшка (docs/plan/19-sloth-garden.md).
-// Интерфейс диегетический, как на кухне: инструмент ТАЩАТ на грядку, а не
-// выбирают в меню. Слов нет ни одного (инвариант 9), окно общее (инвариант 8).
+// Над грядкой висит значок — что она просит. Нажал на значок (или на саму
+// грядку) — нужный инструмент встаёт над ней в рабочее положение, дальше
+// игрок работает им сам. Полки с инструментами внизу больше нет: новички,
+// впервые открыв сад, все до одного жали на значок, а не искали внизу
+// лопату, чтобы тащить её наверх. Внизу осталась кнопка магазина.
+// Слов нет ни одного (инвариант 9), окно общее (инвариант 8).
 //
 // ---------- КРУГ ГРЯДКИ ----------
 //   разобрал завал (рукой) → вскопал лунку → посеял → полил
@@ -43,15 +47,13 @@ const SlothMinigame = {
     // которой он затевался.
     ACT_MS: 520,
 
-    // Во сколько раз предмет в руке крупнее, чем на полке. Предмет под
-    // пальцем обязан быть крупнее самого пальца, иначе не видно, что держишь.
-    // Число нужно и носику лейки: струя выходит из повёрнутого и увеличенного
-    // рисунка, а не из точки «примерно там».
-    DRAG_SCALE: 1.6,
+    // Во сколько раз лейка над грядкой крупнее своего рисунка. Число нужно и
+    // носику: струя выходит из повёрнутого и увеличенного рисунка, а не из
+    // точки «примерно там».
+    CAN_SCALE: 1.6,
 
     camX: 0,
     camRaf: 0,
-    drag: null,
     locked: false,
     tickId: null,
 
@@ -104,7 +106,6 @@ const SlothMinigame = {
         // — вопрос, которого у сада нет, а память о нём сделала бы вход
         // непредсказуемым.
         this.bed = 0;
-        this.drag = null;
         this.locked = false;
         // Метка пребывания ставится ЗАНОВО при каждом открытии: время, пока
         // сад был закрыт, лени не засчитывается.
@@ -170,13 +171,13 @@ const SlothMinigame = {
         this.work = null;
         this.stroke = null;
         this.sackOpen = false;
+        this.renderWork();
         const wl = document.getElementById('gd-work');
         if (wl) wl.innerHTML = '';
         const sl = document.getElementById('gd-fg-sack');
         if (sl) sl.innerHTML = '';
         LiquidStream.clear(this.stream);
         if (this.wetEl) this.wetEl.innerHTML = '';
-        this.drag = null;
         this.watchMark = 0;
     },
 
@@ -362,9 +363,9 @@ const SlothMinigame = {
                 // пищеблок — трава колосилась кирпичом.
                 uid: i, plant, growth, work,
                 fruitKey: (GARDEN.species[bed.species] || {}).fruit || null
-            }) + this.badgeFor(bed, plant, growth, work) + `</g>`;
+            }) + this.badgeFor(bed, plant, growth, work, i) + `</g>`;
         });
-        this.renderTools();
+        this.buildFg();
         this.renderGauge();
         this.renderWallet();
         // Стрелки зависят от того, сколько грядок открыто: разобрал завал —
@@ -374,20 +375,27 @@ const SlothMinigame = {
     },
 
     // Что грядка просит прямо сейчас. Одна таблица на всё: если состоянию
-    // нечего сюда положить, значит от игрока в нём ничего не ждут.
-    // Порядок тот же, что у полки с инструментами: рука → лопата → семечко →
-    // лейка → грабли → рука.
+    // нечего сюда положить, значит от игрока в нём ничего не ждут. Нажатие
+    // на значок делает ровно то, что на нём нарисовано (sloth-work.js,
+    // answer): рука → лопата → семечко → лейка → грабли → рука.
     NEED: { locked: 'hand', empty: 'spade', dug: 'seed', sown: 'can', weedy: 'rake', ripe: 'hand' },
 
     // Значок висит НАД растением, а не на фиксированной высоте: иначе выросший
     // куст закрывает собой ровно ту подсказку, которая к нему относится.
-    badgeFor(bed, plant, growth, work) {
+    // Значок — кнопка: класс gd-need и невидимый круг под палец побольше
+    // рисунка. Ловит его общий обработчик грядки (значок лежит внутри её
+    // группы), отдельного маршрута у нажатия нет.
+    badgeFor(bed, plant, growth, work, i) {
+        const at = (y, art) => `<g class="gd-need" transform="translate(0 ${y.toFixed(0)})">${gdGrab(0, 0, 36, 36)}${art}</g>`;
         const need = this.NEED[bed.stage];
         const waiting = bed.stage === 'growing' || bed.stage === 'ripening';
         // Пока идёт ручная работа, над грядкой висит её кольцо: сколько
         // движений осталось. Просить инструмент в этот момент незачем — он
         // уже в руках.
         if (work) {
+            // У полива кольца нет: место над грядкой занимает лейка, а
+            // сколько налито, показывает лужа.
+            if (work.action === 'water') return '';
             // Выше обычного значка: под кольцом стоит инструмент в рабочем
             // положении, и на прежней высоте черенок лопаты упирался в него.
             const y = Math.max(110, GARDEN_ART.SOIL_Y - (plant ? GARDEN_ART.plantHeight(plant, growth) + 18 : 30) - 112);
@@ -398,23 +406,29 @@ const SlothMinigame = {
         if (bed.stage === 'locked') {
             const cost = Backend.gardenBedCost();
             const enough = GameState.currency(cost.currency) >= cost.amount;
-            return `<g transform="translate(0 ${(GARDEN_ART.SOIL_Y - 92).toFixed(0)})">${
-                GARDEN_ART.badge('price', 0, enough)}</g>`;
+            return at(GARDEN_ART.SOIL_Y - 92, GARDEN_ART.badge('price', 0, enough));
         }
         if (!need && !waiting) return '';
         // Высоту куста спрашиваем у того же кода, который его рисует: свой
         // расчёт разъезжается с настоящим, и значок садится кусту на голову.
         const top = plant ? GARDEN_ART.plantHeight(plant, growth) + 18 : 30;
         const y = Math.max(120, GARDEN_ART.SOIL_Y - top - 56);
-        const art = waiting
-            ? GARDEN_ART.badge('wait', growth, Backend.gardenLeft(bed))
-            : GARDEN_ART.badge(need);
-        return `<g transform="translate(0 ${y.toFixed(0)})">${art}</g>`;
+        if (waiting) {
+            // Пока растёт — можно ускорить какашкой: диск с ней и числом
+            // сбоку от часов. Нечем или нельзя — одни часы, и нажимать там
+            // нечего.
+            const dung = GameState.currency('dung');
+            const offer = dung > 0 && Backend.gardenCan(i, 'fertilize');
+            const art = GARDEN_ART.badge('wait', growth, Backend.gardenLeft(bed))
+                + (offer ? `<g transform="translate(25 22)">${GARDEN_ART.dungChip(dung)}</g>` : '');
+            return offer ? at(y, art) : `<g transform="translate(0 ${y.toFixed(0)})">${art}</g>`;
+        }
+        return at(y, GARDEN_ART.badge(need));
     },
 
     // ---------- ШКАЛА ЛЕНИ ----------
     // Её не было видно вообще: игрок делал действия и не понимал, зачем.
-    // Лежит поверх сцены сверху — снизу грядки и инструменты, и закрывать их
+    // Лежит поверх сцены сверху — снизу грядки и магазин, и закрывать их
     // нечем.
     renderGauge() {
         const el = document.getElementById('gd-gauge-bar');
@@ -480,39 +494,19 @@ const SlothMinigame = {
         return bed.stage === 'ripe' ? 1 : 0.1;
     },
 
-    // ---------- ИНСТРУМЕНТЫ ----------
-    // Полка с инструментами лежит в переднем плане: она не уезжает вместе с
-    // участком, потому что инструменты игрок держит при себе.
-    // Полка выложена ПО ПОРЯДКУ ПРИМЕНЕНИЯ, слева направо, как круг грядки и
-    // идёт: лопата (лунка) → семена (посев) → лейка (полив) → какашка
-    // (удобрение) → грабли (прополка). Порядок сам по себе объясняет цикл, и
-    // искать нужную вещь не приходится — она следующая справа.
-    tools() {
-        const list = [{ kind: 'spade' }, { kind: 'sack' }, { kind: 'can' }];
-        if (GameState.currency('dung') > 0) list.push({ kind: 'dung' });
-        list.push({ kind: 'rake' });
-        // Вход в магазин — последним в ряду. Он не инструмент и в круг грядки
-        // не входит, поэтому и стоит с краю, а не между лейкой и граблями:
-        // порядок полки объясняет цикл, и чужой предмет в середине его рвёт.
-        //
-        // Сейчас это просто корзина. Нарративное оформление магазина —
-        // отдельная работа; здесь нужна работающая механика, а не вид.
-        list.push({ kind: 'shop' });
-        return list;
-    },
-
-    // Передний план разложен на слои РАЗ и навсегда: полка перерисовывается
-    // каждую секунду, а пул шариков струи создаётся один раз и переживать
-    // перерисовку обязан. Раньше `fgEl.innerHTML = ...` сносил бы его вместе
-    // с полкой.
+    // ---------- ПЕРЕДНИЙ ПЛАН ----------
+    // Передний план разложен на слои РАЗ и навсегда: пул шариков струи
+    // создаётся один раз и переживать перерисовки обязан. Лейка над грядкой
+    // встаёт в gd-fg-can — под струёй, чтобы вода выходила из носика, а не
+    // из-под него.
     buildFg() {
-        if (document.getElementById('gd-fg-tools')) return;
+        if (document.getElementById('gd-fg-shop')) return;
         this.fgEl.innerHTML =
             `<g id="gd-fg-wet"></g>
+             <g id="gd-fg-can"></g>
              <g id="gd-fg-stream" filter="url(#gd-goo)" fill="${PALETTE.garden.water[500]}"></g>
              <g id="gd-fg-nav"></g>
-             <g id="gd-fg-shelf">${GARDEN_ART.shelf ? GARDEN_ART.shelf() : ''}</g>
-             <g id="gd-fg-tools"></g>
+             <g id="gd-fg-shop" transform="translate(195 ${this.SHOP_Y})">${GARDEN_ART.shopButton()}</g>
              <g id="gd-fg-sack"></g>`;
         this.wetEl = document.getElementById('gd-fg-wet');
         // Тот же движок струи, что на кухне (src/core/liquid-stream.js).
@@ -530,46 +524,22 @@ const SlothMinigame = {
         });
     },
 
-    // ---------- ПОЧЕМУ ПОЛКА НЕ У САМОЙ КРОМКИ ----------
-    // Холст 844 единицы высотой, но мини-игра видит НЕ ВЕСЬ: шапку окна
-    // занимает заголовок с крестиком, а svg сцены растянут по ширине
-    // (preserveAspectRatio="slice") и потому срезан сверху и снизу примерно
-    // на два десятка единиц. Полка стояла на 782 и упиралась в этот срез с
-    // запасом в три единицы — на телефоне её срезало (docs/traps.md, п. 134).
-    //
-    // 770 даёт полтора десятка единиц запаса. Ровнять по 844 нельзя: до
-    // нижней кромки холста полка никогда не доходит.
-    SHELF_Y: 770,
-
-    renderTools() {
-        this.buildFg();
-        const list = this.tools();
-        const step = Math.min(64, 340 / Math.max(1, list.length));
-        const x0 = 195 - step * (list.length - 1) / 2;
-        const shadows = [];
-        const html = list.map((t, i) => {
-            const art = t.kind === 'sack' ? GARDEN_ART.sackClosed() : GARDEN_ART.tool(t.kind);
-            const badge = t.kind === 'dung'
-                ? `<text class="gd-count" x="0" y="34">${GameState.currency('dung')}</text>` : '';
-            // Тень предмета на доске — отдельно от рисунка: рисунок копирует
-            // предмет в руке, и тень летала бы вместе с ним по воздуху.
-            const x = x0 + i * step;
-            const foot = this.SHELF_Y + ((GARDEN_ART.TOOL_FOOT || {})[t.kind] || 26);
-            shadows.push(`<ellipse cx="${(x + 4).toFixed(1)}" cy="${(foot - 0.5).toFixed(1)}" rx="19" ry="3.4" fill="${PALETTE.garden.shadow}" opacity="0.3"/>`);
-            return `<g class="gd-tool" data-kind="${t.kind}"
-                        transform="translate(${x.toFixed(1)} ${this.SHELF_Y})">${art}${badge}</g>`;
-        }).join('');
-        document.getElementById('gd-fg-tools').innerHTML = `<g pointer-events="none">${shadows.join('')}</g>` + html;
-    },
+    // ---------- ПОЧЕМУ КНОПКА МАГАЗИНА НЕ У САМОЙ КРОМКИ ----------
+    // Холст 844 единицы высотой, но мини-игра видит НЕ ВЕСЬ: svg сцены
+    // растянут по ширине (preserveAspectRatio="slice") и потому срезан
+    // сверху и снизу примерно на два десятка единиц. Полка инструментов,
+    // стоявшая здесь раньше, на 782 упиралась в этот срез, и на телефоне её
+    // срезало (docs/traps.md, п. 134). Кнопка стоит там, где стояли
+    // предметы полки, — с тем же запасом (tools/test-stage-fit.js).
+    SHOP_Y: 768,
 
     // ---------- МЕШОК С СЕМЕНАМИ ----------
-    // Открывается тапом, закрывается тапом мимо или тем, что семечку вынули.
+    // Открывается нажатием на семечко над вскопанной грядкой — для неё
+    // (sackBed). Закрывается тапом мимо или тем, что семечку выбрали: она
+    // сразу ложится в лунку, и игрок приминает землю.
     // Один жест на всё: в саду больше ничего не открывается удержанием, и
     // отдельное правило для одного предмета читается как поломка.
 
-    // Что лежит в мешке. Порядок ячеек — порядок видов в конфиге, и он
-    // ПОСТОЯНЕН: место каждого вида закреплено, чтобы через неделю игрок
-    // тянулся за помидором не глядя.
     // Что лежит в мешке. Порядок ячеек — порядок видов в конфиге, и он
     // ПОСТОЯНЕН: место каждого вида закреплено, чтобы через неделю игрок
     // тянулся за помидором не глядя.
@@ -591,37 +561,35 @@ const SlothMinigame = {
             });
     },
 
-    // Хватает ли на цену. Одна читалка на мешок и на ценники полки: две
+    // Хватает ли на цену. Одна читалка на мешок и на магазин: две
     // разошлись бы на первой же валюте, добавленной в одну из них.
     affordable(price) {
         return !Object.keys(price || {}).some(cur => GameState.currency(cur) < price[cur]);
     },
 
-    openSack() {
+    openSack(i) {
         this.sackOpen = true;
+        this.sackBed = i == null ? this.bed : i;
         const layer = document.getElementById('gd-fg-sack');
         if (layer) layer.innerHTML = GARDEN_ART.sackOpen(this.sackItems());
-        this.renderTools();
     },
 
     closeSack() {
         this.sackOpen = false;
         const layer = document.getElementById('gd-fg-sack');
         if (layer) layer.innerHTML = '';
-        this.renderTools();
     },
 
     // ---------- КОШЕЛЁК ----------
     // Сено и жетон лени. Заведён вместе с магазином, и не для красоты: отказ
     // «не хватило» обязан показываться ТАМ, ГДЕ ЛЕЖИТ НЕДОСТАЮЩЕЕ, а не под
-    // пальцем (docs/traps.md, п. 91). Покупки в саду разбросаны по предметам —
-    // ценники на полке, цены в мешке, цена грядки на самой грядке, — и общего
-    // места для отказа до него не было.
+    // пальцем (docs/traps.md, п. 91). Покупки в саду разбросаны — магазин,
+    // цена грядки на самой грядке, — и общего места для отказа до него не было.
     renderWallet() {
         const hay = document.getElementById('gd-w-hay');
         const tok = document.getElementById('gd-w-token');
         if (!hay || !tok) return;
-        // Значки рисуются тем же кодом, что и в саду: жетон лени на полке и
+        // Значки рисуются тем же кодом, что и в саду: жетон лени на грядке и
         // жетон лени в кошельке — один предмет (docs/traps.md, п. 83).
         const svg = (inner) => `<svg viewBox="-20 -20 40 40" class="gd-coin-art">${inner}</svg>`;
         hay.innerHTML = svg(GARDEN_ART.hay()) + `<b>${GameState.currency('hay')}</b>`;
