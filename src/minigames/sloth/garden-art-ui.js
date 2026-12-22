@@ -15,56 +15,72 @@ Object.assign(GARDEN_ART, {
     // без числа отвечает только «скоро/не скоро»: разницу между двумя часами
     // и двадцатью минутами по дуге не увидеть, а решение «ждать или скинуть
     // какашкой» принимается именно по ней.
+    // Материал интерфейса лени (план 33): кремовая эмаль в деревянном
+    // ободе и тень на сцену. Тёмная полупрозрачная таблетка, что была
+    // раньше, на золотом небе читалась дырой, а не вещью. Один и тот же
+    // диск у значка над грядкой, у кнопки магазина и у предложения
+    // удобрить: круглая эмаль в саду — это то, что нажимают.
+    // Медальон — garden-badge.js (medal): обод со скосом и гвоздиками,
+    // эмаль утоплена в него. Здесь — без хвостика, для кнопки магазина и
+    // фишки удобрения.
+    disc(r) { return this.medal(r); },
+
+    // Светящееся кольцо хода — общее у работы и часов роста. onButton —
+    // кольцо лежит в ободе кнопки: своей дорожки не рисует.
+    neonRing(done, onButton) {
+        const n = gdPal().neon, r = 24, C = 2 * Math.PI * r;
+        const arc = (color, w, op) => done <= 0 ? '' : `<circle r="${r}" fill="none" stroke="${color}" stroke-width="${w}"
+                stroke-linecap="round" transform="rotate(-90)" opacity="${op}"
+                stroke-dasharray="${(C * done).toFixed(1)} ${C.toFixed(1)}"/>`;
+        return `${onButton ? '' : `<circle r="${r}" fill="none" stroke="${n.track}" stroke-width="4" opacity="0.22"/>`}
+            ${arc(n.halo, 10, 0.3)}${arc(n[500], 4, 1)}${arc(n.hi, 1.4, 0.9)}`;
+    },
+
     badge(kind, frac, leftMs) {
-        const k = gdPal(), ink = gdInk(), S = gdS();
+        // Часы роста — тоже не кнопка, а сообщение: тот же воздух, что у
+        // кольца работы (neonRing), цифры светлые с тёмной каймой — под
+        // ними теперь сад, а не эмаль. Были на эмалевом диске, как кнопки,
+        // и по виду обещали нажатие, которого нет.
         if (kind === 'wait') {
-            const r = 20, C = 2 * Math.PI * r;
             const done = Math.max(0, Math.min(1, frac));
-            return `<g class="gd-badge gd-badge-wait">
-                <circle r="${r + 7}" fill="${k.soil[700]}" opacity="0.62"/>
-                <circle r="${r}" fill="none" stroke="${k.sky[100]}" stroke-width="4" opacity="0.3"/>
-                <circle r="${r}" fill="none" stroke="${k.sky[100]}" stroke-width="4"
-                        stroke-linecap="round" transform="rotate(-90)"
-                        stroke-dasharray="${(C * done).toFixed(1)} ${C.toFixed(1)}"/>
+            return `<g class="gd-progress gd-badge-wait" pointer-events="none">
+                ${this.neonRing(done, false)}
                 <text class="gd-clock" x="0" y="0">${this.clock(leftMs)}</text>
             </g>`;
         }
         // Кольцо работы: сколько движений уже сделано. Не пульсирует —
         // работа идёт прямо сейчас, звать никуда не надо.
+        //
+        // Нарочно НЕ материал. Было кольцо на том же эмалевом диске в
+        // деревянном ободе, что и значок-кнопка, — и игрок тыкал в кольцо,
+        // не замечая инструмента, вставшего на грядку: одинаковое на вид
+        // обещает одинаковое действие. Теперь кнопки плотные, с обводкой и
+        // тенью, а ход работы — воздух: еле заметная прозрачная дорожка без
+        // обводки, по которой бежит светящаяся трубка. Пустое кольцо почти
+        // не видно. Свечение — три штриха (ореол, трубка, середина), а не
+        // фильтр размытия: фильтр пересчитывался бы на каждое движение.
+        //
+        // Радиус — ровно середина деревянного обода значка (disc(22): эмаль
+        // до 22, обод до 26). Когда под кольцом стоит кнопка (перевыбор
+        // семечки, onButton), трубка ложится в обод, а своей дорожки не
+        // рисует: дорожкой служит сам обод, белая поверх него осветляла
+        // дерево. Без кнопки кольцо того же размера — не прыгает, когда
+        // кнопка пропадает.
         if (kind === 'work') {
-            const r = 20, C = 2 * Math.PI * r;
             const done = Math.max(0, Math.min(1, frac));
-            return `<g class="gd-badge gd-badge-wait">
-                <circle r="${r + 7}" fill="${k.soil[700]}" opacity="0.62"/>
-                <circle r="${r}" fill="none" stroke="${k.turf[300]}" stroke-width="5" opacity="0.3"/>
-                <circle r="${r}" fill="none" stroke="${k.turf[300]}" stroke-width="5"
-                        stroke-linecap="round" transform="rotate(-90)"
-                        stroke-dasharray="${(C * done).toFixed(1)} ${C.toFixed(1)}"/>
-            </g>`;
+            return `<g class="gd-progress" pointer-events="none">${this.neonRing(done, !!leftMs)}</g>`;
         }
         // Цена заваленной грядки: жетон лени и сколько их надо. Цифра не
         // слово (инвариант 9), а «сколько стоит» показать больше нечем.
         // Красным — когда не хватает: отказ должен быть виден ДО того, как
         // игрок начнёт разгребать завал.
-        if (kind === 'price') {
-            const enough = !!leftMs;          // сюда приходит «хватает ли»
-            return `<g class="gd-badge gd-badge-need">
-                <circle r="26" fill="${k.soil[700]}" opacity="${enough ? 0.55 : 0.7}"/>
-                <g transform="translate(0 -6) scale(0.85)">${this.token(enough)}</g>
-                <text class="gd-price" x="0" y="19">${Backend.gardenBedCost().amount}</text>
-            </g>`;
-        }
-        // Значок инструмента — тот же рисунок, что на полке, только мельче:
-        // игрок ищет глазами ровно ту вещь, которую грядка просит.
-        const inner = kind === 'hand'
-            ? this.hand()
-            : kind === 'seed'
-                ? `<g transform="scale(0.85)">${this.seedItem('potato')}</g>`
-                : `<g transform="scale(0.62)">${this.tool(kind)}</g>`;
-        return `<g class="gd-badge gd-badge-need">
-            <circle r="24" fill="${k.soil[700]}" opacity="0.55"/>
-            ${inner}
-        </g>`;
+        // Медальон, жетон и дощечка с числом — garden-badge.js.
+        if (kind === 'price') return this.priceBadge(!!leftMs);   // сюда приходит «хватает ли»
+        // Значок инструмента — тот же рисунок, что встанет в работу: нажал
+        // на лопату — над грядкой лопата. Вскопанная грядка просит семечко —
+        // значок мешок: из него по нажатию и раскрывается мешок с семенами.
+        // Медальон, поза иконки и её жест — garden-badge.js.
+        return this.needBadge(kind);
     },
 
     // Часы без слов: «2:45» — это два часа сорок пять минут, «12:30» — двенадцать
@@ -83,14 +99,22 @@ Object.assign(GARDEN_ART, {
 
     // Жетон лени: росток в круге. Тем же значком помечена цена грядки и
     // будущий магазин — валюта обязана выглядеть одинаково везде, иначе её
-    // не узнать.
+    // не узнать. Монета с бортиком: светлый скат слева сверху, росток
+    // выдавлен (тёмная линия и под ней светлая — свет падает на край
+    // вмятины). Не по карману — та же монета, но серая.
     token(enough) {
         const k = gdPal(), ink = gdInk(), S = gdS();
-        const body = enough === false ? k.iron[300] : k.turf[300];
+        const off = enough === false;
+        const deep = off ? k.stone[700] : k.lawn[900];
+        const lit = off ? k.stone[100] : k.lawn[100];
+        const sprout = 'M0 8 V-2 M0 1 Q-1 -6 -8 -7 Q-7 0 0 1 M0 -1 Q1 -9 8 -10 Q8 -2 0 -1';
         return `<g>
-            <circle r="15" fill="${body}" stroke="${ink}" stroke-width="${S.structure}"/>
-            <path d="M0 7 V-3 q0 -8 8 -9 q1 8 -8 9 M0 1 q0 -7 -8 -8 q-1 7 8 8"
-                  fill="none" stroke="${ink}" stroke-width="${S.detail}" stroke-linecap="round"/>
+            <circle r="15" fill="url(#${off ? 'gdg-token-off' : 'gdg-token'})" stroke="${ink}" stroke-width="${S.structure}"/>
+            <circle r="11.2" fill="none" stroke="${deep}" stroke-width="${S.detail}" opacity="0.7"/>
+            <circle r="10.2" fill="none" stroke="${lit}" stroke-width="${S.hairline}" opacity="0.8"/>
+            <path d="${sprout}" transform="translate(0.6 0.8)" fill="none" stroke="${lit}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
+            <path d="${sprout}" fill="none" stroke="${deep}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M-10.5 -6 A12 12 0 0 1 -3 -12.2" fill="none" stroke="${k.cloud.lit}" stroke-width="1.6" stroke-linecap="round" opacity="0.85"/>
         </g>`;
     },
 
@@ -116,8 +140,11 @@ Object.assign(GARDEN_ART, {
         const k = gdPal(), ink = gdInk(), S = gdS();
         if (kind === 'gold') {
             return `<g>
-                <circle r="15" fill="${k.coin[500]}" stroke="${ink}" stroke-width="${S.structure}"/>
-                <circle r="9" fill="none" stroke="${ink}" stroke-width="${S.detail}" opacity="0.6"/>
+                <circle r="15" fill="url(#gdg-coin)" stroke="${ink}" stroke-width="${S.structure}"/>
+                <circle r="10.5" fill="none" stroke="${k.coin[700]}" stroke-width="${S.detail}"/>
+                <circle r="9.6" fill="none" stroke="${k.coin[300]}" stroke-width="${S.hairline}"/>
+                <path d="M-10.5 -6 A12 12 0 0 1 -3 -12.2" fill="none" stroke="${k.cloud.lit}" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M4 -3 l1.4 -3.2 l1.4 3.2 l3.2 1.4 l-3.2 1.4 l-1.4 3.2 l-1.4 -3.2 l-3.2 -1.4 Z" fill="${k.cloud.lit}" opacity="0.9"/>
             </g>`;
         }
         if (kind === 'seed') return `<g transform="scale(1.1)">${this.seedItem(key || 'potato')}</g>`;
@@ -127,104 +154,124 @@ Object.assign(GARDEN_ART, {
         // что потом тащат на доску, — один предмет.
         if (kind === 'fruit') {
             return (typeof KITCHEN_ART !== 'undefined')
-                ? `<g transform="scale(0.4)">${KITCHEN_ART.ingredient(key, 3)}</g>` : '';
+                ? `<g transform="scale(0.5)">${KITCHEN_ART.ingredient(key, 3)}</g>` : '';
         }
         // Осколок лени: обломок с зазубренным краем — по силуэту видно, что
         // это ЧАСТЬ чего-то целого.
         if (kind === 'sloth_shard') {
-            return `<g>
-                <path d="M-13 -8 L4 -14 L14 2 L6 15 L-8 12 L-14 2 Z"
-                      fill="${k.turf[300]}" stroke="${ink}" stroke-width="${S.structure}" stroke-linejoin="round"/>
-                <path d="M-6 -4 L2 8" stroke="${ink}" stroke-width="${S.detail}" opacity="0.5"/>
-            </g>`;
+            return this.shardArt(k.lawn[100], k.lawn[300], k.lawn[700]);
         }
         // Осколок жетона гнева — то же тело, но своего цвета: валюта чужая.
+        return this.shardArt(k.shard[300], k.shard[500], k.shard[700]);
+    },
+
+    // Осколок: обломок монеты с зазубренным краем и тремя гранями — светлая
+    // к солнцу, средняя, тёмная в тени. Плоский многоугольник с одной
+    // линией посередине читался листком бумаги.
+    shardArt(hi, mid, lo) {
+        const ink = gdInk(), S = gdS(), k = gdPal();
         return `<g>
-            <path d="M-13 -8 L4 -14 L14 2 L6 15 L-8 12 L-14 2 Z"
-                  fill="${k.shard[500]}" stroke="${ink}" stroke-width="${S.structure}" stroke-linejoin="round"/>
-            <path d="M-6 -4 L2 8" stroke="${ink}" stroke-width="${S.detail}" opacity="0.5"/>
+            <path d="M-13 -8 L4 -14 L14 2 L6 15 L-8 12 L-14 2 Z" fill="${mid}"/>
+            <path d="M-13 -8 L4 -14 L-1 0 L-14 2 Z" fill="${hi}"/>
+            <path d="M-1 0 L14 2 L6 15 Z" fill="${lo}"/>
+            <path d="M-13 -8 L4 -14 L14 2 L6 15 L-8 12 L-14 2 Z" fill="none" stroke="${ink}" stroke-width="${S.structure}" stroke-linejoin="round"/>
+            <path d="M4 -14 L-1 0 L14 2 M-1 0 L-8 12 M-1 0 L-14 2" fill="none" stroke="${ink}" stroke-width="${S.hairline}" opacity="0.6"/>
+            <path d="M-10 -6 L1 -10.5" stroke="${k.cloud.lit}" stroke-width="1.4" stroke-linecap="round" opacity="0.85"/>
         </g>`;
     },
 
     // ---------- ИНСТРУМЕНТЫ ----------
     // Лежат на переднем плане и камере не подчиняются: их держат перед собой.
     // Интерфейс диегетический — предмет тащат на грядку, а не выбирают в меню.
+    //
+    // Перерисовка (план 33, задача 3): один свет на всё — слева сверху. Черенок
+    // — цилиндр (gdg-wood: блик слева, тень справа), металл — оцинковка с
+    // бликом полосой (gdg-iron), у каждой вещи одна деталь «жизни»: земля на
+    // штыке лопаты, медная насадка лейки, блик на какашке. Внешний контур —
+    // structure, внутренние линии тоньше: так вещь читается силуэтом на любом
+    // фоне, а не сеткой линий. Габариты и зоны захвата прежние: под них
+    // выставлены полка и рабочие позы; устройство лейки — garden-can.js (CAN).
     tool(kind) {
         const k = gdPal(), ink = gdInk(), S = gdS();
         const line = `stroke="${ink}" stroke-width="${S.structure}" stroke-linejoin="round"`;
+        const thin = `stroke="${ink}" stroke-width="${S.detail}" stroke-linejoin="round" stroke-linecap="round"`;
         if (kind === 'shop') return this.shopBasket();
         switch (kind) {
             case 'spade':
-                return `${gdGrab(0, 0, 26, 34)}
-                    <rect x="-4" y="-34" width="8" height="40" rx="4" fill="${k.wood[500]}" ${line}/>
-                    <path d="M-13 4 H13 L9 26 Q0 34 -9 26 Z" fill="${k.iron[300]}" ${line}/>`;
+                // Рисунок — в системе кончика штыка (garden-dig.js, SPADE);
+                // здесь он сдвинут в прежнюю систему значка, и чуть
+                // испачкан: деталь «жизни», лопата не со склада.
+                return `${gdGrab(0, 0, 26, 36)}<g transform="translate(0 36.5)">${this.spadeArt({ dirt: 0.3 })}</g>`;
             case 'can':
-                // Носик описан ЗДЕСЬ же (CAN_SPOUT/CAN_AXIS ниже): откуда
-                // течёт вода — свойство рисунка, и экран не должен угадывать
-                // его координаты по памяти.
-                return `${gdGrab(0, 0, 30, 26)}
-                    <path d="M-18 -8 h30 v26 q0 8 -8 8 h-14 q-8 0 -8 -8 Z" fill="${k.iron[500]}" ${line}/>
-                    <path d="M-18 -2 l-14 -12 l-4 6 l12 12 Z" fill="${k.iron[300]}" ${line}/>
-                    <path d="M-4 -8 q0 -14 12 -14" fill="none" stroke="${ink}" stroke-width="${S.detail}"/>`;
+                // Рисунок — в системе кузова (garden-can.js, canBody), здесь
+                // сдвинут в прежнюю систему значка.
+                return `${gdGrab(0, 0, 30, 26)}<g transform="translate(2 6)">${this.canBody({ water: 1 })}</g>`;
             case 'rake':
-                return `${gdGrab(0, 0, 26, 34)}
-                    <rect x="-4" y="-34" width="8" height="40" rx="4" fill="${k.wood[500]}" ${line}/>
-                    <path d="M-16 6 H16" stroke="${k.iron[500]}" stroke-width="7" stroke-linecap="round"/>
-                    <path d="M-13 6 V22 M-4 6 V24 M5 6 V24 M14 6 V22"
-                          stroke="${k.iron[500]}" stroke-width="4" stroke-linecap="round"/>`;
+                // Рисунок — в системе кончиков зубьев (garden-rake.js, RAKE),
+                // здесь сдвинут в прежнюю систему значка.
+                return `${gdGrab(0, 0, 26, 34)}<g transform="translate(0 35)">${this.rakeArt()}</g>`;
             case 'dung':
                 // Удобрение — та самая какашка, которую червь оставил на полу.
+                // Три витка: свет слева сверху, тень справа снизу и один
+                // влажный блик — без него она читалась камнем.
                 return `${gdGrab(0, 0, 26, 20)}
-                    <ellipse cx="0" cy="10" rx="22" ry="10" fill="${k.dung[500]}" ${line}/>
-                    <ellipse cx="-2" cy="-1" rx="15" ry="8" fill="${k.dung[500]}" ${line}/>
-                    <ellipse cx="2" cy="-11" rx="9" ry="6" fill="${k.dung[300]}" ${line}/>`;
+                    <path d="M-22 14 Q-24 4 -12 3 Q-2 1 10 3 Q24 4 22 14 Q20 21 0 21 Q-20 21 -22 14 Z" fill="url(#gdg-dung)" ${line}/>
+                    <path d="M-15 3.5 Q-18 -6 -6 -7 Q4 -8 12 -5 Q18 -2 14 4 Q2 7 -15 3.5 Z" fill="url(#gdg-dung)" ${line}/>
+                    <path d="M-8 -6.5 Q-9 -15 0 -16 Q4 -21 7 -18 Q5 -16 6 -13 Q10 -10 6 -6 Q0 -4 -8 -6.5 Z" fill="url(#gdg-dung)" ${line}/>
+                    <path d="M-16 13 Q-4 16 14 12 M-10 2 Q0 4 10 1" fill="none" stroke="${k.dung[700]}" stroke-width="${S.detail}" opacity="0.8"/>
+                    <path d="M-15 8 Q-12 5 -7 5.5 M-11 -2 Q-8 -4 -4 -4 M-4 -11 Q-2 -13 1 -13" fill="none" stroke="${k.dung[300]}" stroke-width="1.4" stroke-linecap="round"/>
+                    <ellipse cx="-12" cy="9" rx="2.6" ry="1.4" fill="${k.cloud.lit}" opacity="0.55"/>`;
             default:
                 return '';
         }
     },
 
-    // ---------- НОСИК ЛЕЙКИ ----------
-    // Точка, из которой выходит вода, и направление её оси — в СВОИХ
-    // координатах лейки, до поворота и масштаба. Экран поворачивает их вместе
-    // с предметом: так струя выходит из носика при любом наклоне, а не из
-    // точки, подобранной на глаз под один-единственный угол.
-    CAN_SPOUT: { x: -34, y: -12 },
-    CAN_AXIS:  { x: -16, y: -10 },
-    // На сколько опрокидывается лейка при поливе. Знак тот же, что у SVG
-    // rotate: против часовой — носик уходит вниз.
-    CAN_TILT: -52,
+    // ---------- КНОПКА МАГАЗИНА ----------
+    // Внизу экрана, где раньше стояла полка с инструментами. Полку убрали:
+    // новички раз за разом жали на значок над грядкой, а не искали внизу
+    // лопату, чтобы тащить её наверх, — инструменты встают в работу по
+    // нажатию на значок. Осталась одна дверь в магазин — корзина на той же
+    // эмали, что у значков. Координаты экранные: камере не подчиняется.
+    shopButton() {
+        return `<g class="gd-shop-btn">
+            ${gdGrab(0, 0, 44, 44)}
+            <g class="gd-shop-in">
+                ${this.disc(27)}
+                <g transform="translate(0 3) scale(0.84)">${this.shopBasket()}</g>
+                ${this.gloss(27)}
+            </g>
+        </g>`;
+    },
 
-    // Лужа под струёй: сколько вылито, столько и мокрого. Это единственный
-    // показатель прогресса полива, который не требует ни цифр, ни подписи —
-    // земля просто темнеет.
-    puddle(frac) {
-        const k = gdPal();
-        const f = Math.max(0, Math.min(1, frac));
-        const rx = 10 + 44 * f, ry = 4 + 13 * f;
-        // Мокрая земля ТЕМНЕЕТ — это и читается как «полито». Синяя лужа на
-        // грядке выглядела бы разлитой краской: воду видно в струе, а в земле
-        // видно только её след.
-        return `<ellipse cx="0" cy="0" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}"
-                         fill="${k.soil[700]}" opacity="${(0.3 + 0.55 * f).toFixed(2)}"/>
-                <ellipse cx="0" cy="${(-ry * 0.15).toFixed(1)}" rx="${(rx * 0.5).toFixed(1)}" ry="${(ry * 0.45).toFixed(1)}"
-                         fill="${k.water[500]}" opacity="${(0.2 + 0.3 * f).toFixed(2)}"/>`;
+    // Предложение удобрить: какашка и сколько её, маленьким диском сбоку от
+    // часов роста. Нажатие по часам — растереть её на грядке. Полки, с
+    // которой её раньше тащили, нет, а часы — то место, куда игрок и так
+    // смотрит, решая «ждать или ускорить».
+    // Число — в тёмной таблетке у края, как счётчик на иконке: голая цифра
+    // с обводкой налезала на обод и читалась опечаткой.
+    //
+    // Сад перерисовывается раз в секунду, и часы с фишкой собираются заново
+    // (время в них меняется). Подскок фишки поэтому начинается не с нуля,
+    // а с того места цикла, где он был бы по общим часам (отрицательная
+    // задержка), — иначе он обрывался бы каждую секунду.
+    dungChip(n) {
+        const k = gdPal(), ink = gdInk(), S = gdS(), P = this.BADGE.P * 1000;
+        const s = String(n), w = 7 + s.length * 6;
+        return `<g class="gd-dung-chip" style="animation-delay:-${Math.round(performance.now() % P)}ms">
+            ${this.disc(12)}
+            <g transform="translate(0 2) scale(0.52)">${this.tool('dung')}</g>
+            ${this.gloss(12)}
+            <rect x="${(13 - w / 2).toFixed(1)}" y="6" width="${w}" height="12" rx="6" fill="${k.plank[900]}" stroke="${ink}" stroke-width="${S.detail}"/>
+            <text class="gd-count gd-count-s" x="13" y="15.6">${s}</text>
+        </g>`;
     },
 
     // ---------- МЕШОК С СЕМЕНАМИ ----------
-    // Вместо ряда одинаковых пакетиков — один мешок. Причина простая: видов
-    // будет больше, чем помещается на полке, и ряд пакетиков превратился бы в
-    // ленту прокрутки, то есть в меню. Мешок — предмет: его держат, его
-    // открывают, в него заглядывают. Интерфейс остаётся диегетическим, как
-    // холодильник на кухне.
-    //
-    // Открывается удержанием: короткий тап по мешку ничего не делает, и это
-    // правильно — полка тесная, случайное касание не должно разворачивать
-    // пол-экрана.
-    // Нутро — скруглённый ПРЯМОУГОЛЬНИК, а не овал: в мешок разложена сетка,
-    // и у овала угловые ячейки вылезают за край — семечко лежит наполовину
-    // снаружи. Форма подчиняется раскладке, а не наоборот.
-    SACK: { cx: 195, cy: 688, w: 336, h: 212, cols: 4, rows: 2 },
-
+    // Вместо ряда одинаковых пакетиков — один мешок: видов больше, чем
+    // поместилось бы в ряд, и ряд стал бы лентой прокрутки, то есть меню.
+    // Мешок — предмет, в него заглядывают. Открытый мешок и его раскрытие —
+    // garden-sack.js; здесь — завязанный мешок, он же значок над
+    // вскопанной грядкой.
     // ---------- ЦЕННИК НА ПОЛКЕ ----------
     // Магазин лени не экран, а ЦЕННИКИ на тех же предметах, которыми
     // работают (план, раздел 6). Причина та же, по которой мешок открывается
@@ -244,8 +291,11 @@ Object.assign(GARDEN_ART, {
         const n = price ? price[cur] : 0;
         return `<g class="gd-tag${enough ? '' : ' gd-poor'}">
             ${gdGrab(0, 0, 30, 20)}
-            <rect x="-27" y="-15" width="54" height="30" rx="13"
-                  fill="${k.wood[300]}" stroke="${ink}" stroke-width="${S.structure}"/>
+            <rect x="-25" y="-11" width="54" height="30" rx="15" fill="${k.shadow}" opacity="0.28"/>
+            <rect x="-27" y="-15" width="54" height="30" rx="15"
+                  fill="url(#gdg-plank)" stroke="${ink}" stroke-width="${S.structure}"/>
+            <rect x="-24" y="-12" width="48" height="24" rx="12"
+                  fill="url(#gdg-enamel)" stroke="${gdMix(ink, k.plank[700], 0.4)}" stroke-width="${S.detail}"/>
             <g transform="translate(-11 0) scale(0.62)">${this.token(enough)}</g>
             <text class="gd-price gd-tag-n" x="10" y="6">${n}</text>
         </g>`;
@@ -255,10 +305,17 @@ Object.assign(GARDEN_ART, {
     // читалось бы как «ценник не нарисовался», а галочка говорит «всё».
     tagDone() {
         const k = gdPal(), ink = gdInk(), S = gdS();
+        // Медаль того же металла, что жетон: бортик, выдавленная галочка
+        // (тёмная, под ней светлая кромка) и глянец.
+        const tick = 'M-5.6 0.4 L-1.8 4.4 L6 -5.4';
         return `<g class="gd-tag gd-tag-done">
-            <circle r="13" fill="${k.turf[300]}" stroke="${ink}" stroke-width="${S.structure}"/>
-            <path d="M-6 0 l4 5 l8 -10" fill="none" stroke="${ink}"
-                  stroke-width="${S.structure}" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="1.2" cy="2.2" r="13.5" fill="${k.shadow}" opacity="0.25"/>
+            <circle r="13" fill="url(#gdg-token)" stroke="${ink}" stroke-width="${S.structure}"/>
+            <circle r="9.8" fill="none" stroke="${k.lawn[900]}" stroke-width="${S.detail}" opacity="0.6"/>
+            <circle r="8.9" fill="none" stroke="${k.lawn[100]}" stroke-width="${S.hairline}" opacity="0.8"/>
+            <path d="${tick}" transform="translate(0.6 0.8)" fill="none" stroke="${k.lawn[100]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
+            <path d="${tick}" fill="none" stroke="${k.lawn[900]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M-9 -5 A10.5 10.5 0 0 1 -2.6 -10.4" fill="none" stroke="${k.cloud.lit}" stroke-width="1.5" stroke-linecap="round" opacity="0.9"/>
         </g>`;
     },
 
@@ -266,16 +323,6 @@ Object.assign(GARDEN_ART, {
     // берётся из таблицы видов): через неделю игрок помнит, что помидор лежит
     // второй во втором ряду, и тянется туда не глядя. Сетка при этом не
     // нарисована — ячейки нужны раскладке, а не глазу.
-    sackCell(n) {
-        const S = this.SACK;
-        const cw = S.w / S.cols, ch = S.h / S.rows;
-        const col = n % S.cols, row = Math.floor(n / S.cols);
-        return {
-            x: S.cx - S.w / 2 + cw * (col + 0.5),
-            y: S.cy - S.h / 2 + ch * (row + 0.5),
-            w: cw, h: ch
-        };
-    },
 
     // ---------- СТРЕЛКИ ПЕРЕХОДА МЕЖДУ ГРЯДКАМИ ----------
     // Свободной панорамы у сада больше нет: в центре внимания ВСЕГДА одна
@@ -315,97 +362,77 @@ Object.assign(GARDEN_ART, {
         // светлого неба до тёмной земли, — и светлая линия на светлом
         // пропадает. Тёмный подбой стоит дешевле любой плашки: он ровно по
         // форме самой галочки и места собой не занимает.
+        // Перерисовка (план 33): галочка того же материала, что значки, —
+        // кремовая эмаль в тёмном ободе и тень, упавшая вправо вниз, как у
+        // всего в саду. Прежняя голубоватая линия была цветом неба, которого
+        // в предвечернем саду больше нет.
         return `<g class="gd-arrow" data-dir="${dir}">
             <rect x="${x}" y="${A.y}" width="${A.w}" height="${A.h}"
-                  fill="#000" fill-opacity="0" pointer-events="all"/>
-            <path d="${d}" fill="none" stroke="${ink}" stroke-width="10"
+                  fill="${ink}" fill-opacity="0" pointer-events="all"/>
+            <path d="${d}" transform="translate(2 3)" fill="none" stroke="${k.shadow}" stroke-width="11"
                   stroke-opacity="0.3" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="${d}" fill="none" stroke="${k.sky[100]}" stroke-width="4.5"
+            <path d="${d}" fill="none" stroke="${k.plank[900]}" stroke-width="10.5"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="${d}" fill="none" stroke="${k.enamel[300]}" stroke-width="6"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="${d}" transform="translate(-0.6 -0.9)" fill="none" stroke="${k.enamel[100]}" stroke-width="2.4"
                   stroke-linecap="round" stroke-linejoin="round"/>
         </g>`;
     },
 
     // ---------- ВХОД В МАГАЗИН ----------
-    // Корзина на полке. Намеренно самая простая вещь в саду: магазин пока
-    // нужен работающим, а не красивым, и оформлять его будут отдельно.
-    // Рисуется в тех же габаритах, что остальные предметы полки.
+    // Корзина на кнопке магазина: плетёнка с ручкой, из неё торчат плод и
+    // ботва — по ним видно, что это «рынок», а не ещё один инструмент.
     shopBasket() {
         const k = gdPal(), ink = gdInk(), S = gdS();
+        const line = `stroke="${ink}" stroke-width="${S.structure}" stroke-linejoin="round"`;
+        const weave = [];
+        for (let r = 0; r < 3; r++) {
+            const y0 = 0 + r * 6.2;
+            weave.push(`M${(-20.5 + r * 1.2).toFixed(1)} ${(y0 + 3).toFixed(1)} Q0 ${(y0 + 6).toFixed(1)} ${(20.5 - r * 1.2).toFixed(1)} ${(y0 + 3).toFixed(1)}`);
+        }
+        const stakes = [];
+        for (let i = -2; i <= 2; i++) stakes.push(`M${(i * 8).toFixed(1)} -4 L${(i * 6.6).toFixed(1)} 20`);
         return `${gdGrab(0, 0, 30, 32)}
-            <path d="M-22 -6 H22 L17 20 H-17 Z" fill="${k.wood[300]}"
-                  stroke="${ink}" stroke-width="${S.contour}" stroke-linejoin="round"/>
-            <path d="M-14 -6 q0 -16 14 -16 q14 0 14 16" fill="none"
-                  stroke="${ink}" stroke-width="${S.structure}" stroke-linecap="round"/>
-            <path d="M-22 2 H22 M-9 -6 L-7 20 M9 -6 L7 20" fill="none"
-                  stroke="${k.wood[500]}" stroke-width="${S.detail}"/>
-        </g>`.replace('</g>', '');
+            <path d="M-15 -6 Q-15 -26 0 -26 Q15 -26 15 -6" fill="none" stroke="${ink}" stroke-width="${(4.2 + S.structure).toFixed(1)}" stroke-linecap="round"/>
+            <path d="M-15 -6 Q-15 -26 0 -26 Q15 -26 15 -6" fill="none" stroke="${k.plank[300]}" stroke-width="4.2" stroke-linecap="round"/>
+            <path d="M-13 -9 Q-13.5 -23 -2 -24.5" fill="none" stroke="${k.plank[100]}" stroke-width="1.2" stroke-linecap="round"/>
+            <circle cx="-7" cy="-8" r="7" fill="${k.bloom.red}" ${line}/>
+            <path d="M-10 -11 q2 -2.4 4.6 -2" fill="none" stroke="${k.cloud.lit}" stroke-width="1.3" stroke-linecap="round" opacity="0.8"/>
+            <path d="M-7 -15 q1 -3 3 -4" fill="none" stroke="${k.bark[700]}" stroke-width="1.2" stroke-linecap="round"/>
+            <path d="M4 -6 Q2 -20 8 -22 Q9 -14 6 -6 Z M8 -6 Q11 -18 17 -17 Q14 -10 10 -5 Z" fill="${k.leaf[300]}" ${line}/>
+            <path d="M-22 -5 H22 L17.5 19 Q17 21 15 21 H-15 Q-17 21 -17.5 19 Z" fill="url(#gdg-wicker)" ${line}/>
+            <path d="${stakes.join(' ')}" fill="none" stroke="${k.plank[700]}" stroke-width="${S.detail}" opacity="0.8"/>
+            <path d="${weave.join(' ')}" fill="none" stroke="${k.plank[500]}" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="${weave.join(' ')}" fill="none" stroke="${k.plank[100]}" stroke-width="0.8" stroke-linecap="round" transform="translate(0 -0.9)"/>
+            <rect x="-24" y="-8" width="48" height="6" rx="3" fill="url(#gdg-plank)" ${line}/>
+            <path d="M-21 -6.4 H18" stroke="${k.plank[100]}" stroke-width="1" stroke-linecap="round" opacity="0.8"/>`;
     },
 
-    // Закрытый мешок: перевязанный горловиной куль. Рисуется в тех же
-    // габаритах, что и остальные инструменты на полке.
+    // Закрытый мешок с семенами: холщовый куль, горловина перехвачена
+    // бечёвкой, сверху торчит оборка. На боку оттиснут росток — по нему
+    // мешок с семенами не спутать с мешком картошки.
     sackClosed() {
         const k = gdPal(), ink = gdInk(), S = gdS();
-        const w = 27;
+        const line = `stroke="${ink}" stroke-width="${S.structure}" stroke-linejoin="round"`;
+        const hatch = [];
+        for (let i = -4; i <= 4; i++) hatch.push(`M${i * 5 - 6} 22 L${i * 5 + 6} -4`);
         return `${gdGrab(0, 0, 30, 34)}
-            <path d="M${-w} 8 q0 -20 ${w * 0.5} -24 q${w * 0.5} 4 ${w} 24 q0 18 -${w} 18 q-${w} 0 -${w} -18 Z"
-                  transform="translate(0 4)" fill="${k.wood[300]}" stroke="${ink}"
-                  stroke-width="${S.contour}" stroke-linejoin="round"/>
-            <path d="M-13 -14 q13 -8 26 0 q-4 -12 -13 -14 q-9 2 -13 14 Z"
-                  fill="${k.wood[500]}" stroke="${ink}" stroke-width="${S.structure}" stroke-linejoin="round"/>
-            <path d="M-14 -13 q14 6 28 0" fill="none" stroke="${ink}" stroke-width="${S.structure}"/>
-            <path d="M-6 6 q6 -4 12 0 M-8 14 q8 -4 16 0" fill="none"
-                  stroke="${k.wood[500]}" stroke-width="${S.detail}" opacity="0.8"/>`;
+            <path d="M-10 -9 Q-26 0 -25 15 Q-24 27 0 27 Q24 27 25 15 Q26 0 10 -9 Z" fill="url(#gdg-burlap)" ${line}/>
+            <g clip-path="url(#gd-sack-c)">
+                <path d="${hatch.join(' ')}" stroke="${k.burlap[700]}" stroke-width="${S.hairline}" opacity="0.35"/>
+                <path d="M12 -6 Q24 4 22 18 Q20 26 8 27 L30 30 L30 -10 Z" fill="${k.burlap[700]}" opacity="0.35"/>
+            </g>
+            <path d="M-6 -6 Q-14 6 -12 20 M5 -6 Q12 6 10 21" fill="none" stroke="${k.burlap[700]}" stroke-width="${S.detail}" opacity="0.6"/>
+            <path d="M-17 4 Q-20 10 -19 16" fill="none" stroke="${k.burlap[100]}" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/>
+            <path d="M0 20 V11 M0 15 Q-1 9 -6 8 Q-5 13 0 15 M0 13 Q1 7 6 6 Q6 11 0 13" fill="none" stroke="${k.leaf[700]}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+            <path d="M-10 -9 Q-15 -16 -12 -21 Q-6 -17 -3 -22 Q0 -17 4 -22 Q7 -17 12 -21 Q15 -16 10 -9 Z" fill="${k.burlap[300]}" ${line}/>
+            <path d="M-8 -12 Q-4 -15 0 -13 Q4 -15 8 -12" fill="none" stroke="${k.burlap[700]}" stroke-width="${S.hairline}"/>
+            <path d="M-11.5 -9.5 Q0 -5 11.5 -9.5" fill="none" stroke="${ink}" stroke-width="${(2.6 + S.detail).toFixed(1)}" stroke-linecap="round"/>
+            <path d="M-11.5 -9.5 Q0 -5 11.5 -9.5" fill="none" stroke="${k.cloth.warm}" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M3 -7 q4 5 1 10 M5 -7 q6 3 6 8" fill="none" stroke="${k.cloth.warm}" stroke-width="1.6" stroke-linecap="round"/>`;
     },
 
-    // Открытый мешок: вид СВЕРХУ, как будто заглядываешь внутрь. Отвёрнутая
-    // горловина кольцом, тёмное нутро, и в нём по ячейкам разложены семена.
-    // items — [{ key, count }] в порядке ячеек; count === null означает
-    // «бесконечно» (трава), и цифры у неё нет.
-    sackOpen(items) {
-        const k = gdPal(), ink = gdInk(), S = gdS();
-        const B = this.SACK;
-        const x = B.cx - B.w / 2, y = B.cy - B.h / 2;
-        const out = [`
-            <rect x="${(x - 16).toFixed(1)}" y="${(y - 14).toFixed(1)}"
-                  width="${(B.w + 32).toFixed(1)}" height="${(B.h + 28).toFixed(1)}" rx="42"
-                  fill="${k.wood[500]}" stroke="${ink}" stroke-width="${S.contour}"/>
-            <rect x="${(x - 7).toFixed(1)}" y="${(y - 6).toFixed(1)}"
-                  width="${(B.w + 14).toFixed(1)}" height="${(B.h + 12).toFixed(1)}" rx="36"
-                  fill="${k.wood[300]}" stroke="${ink}" stroke-width="${S.structure}"/>
-            <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${B.w}" height="${B.h}" rx="30"
-                  fill="${k.soil[700]}"/>
-            <ellipse cx="${B.cx}" cy="${y.toFixed(1)}" rx="${(B.w * 0.46).toFixed(1)}" ry="${(B.h * 0.3).toFixed(1)}"
-                     fill="#000" opacity="0.16"/>`];
-
-        // Сено лежит тут же, в углу горловины: им будут покупаться семена, и
-        // смотреть на него игрок будет ровно в тот момент, когда открыл мешок
-        // и увидел пустые ячейки.
-        if (typeof GameState !== 'undefined') {
-            // Над горловиной, а не внутри: внутри всё место занято ячейками,
-            // и сноп налез бы на семена.
-            out.push(`<g transform="translate(${B.cx} ${(y - 34).toFixed(1)})">
-                ${this.hay()}
-                <text class="gd-seed-count" x="26" y="8">${GameState.currency('hay')}</text>
-            </g>`);
-        }
-
-        // Место каждого вида закреплено, поэтому ячейка никуда не девается,
-        // что бы с ней ни было. Пустая приглушена, но остаётся: вид знаком,
-        // семечек нет, — по ней видно, что искать. Купить её тут нельзя:
-        // покупки живут в магазине (sloth-shop.js), и одно и то же не должно
-        // продаваться в двух местах.
-        (items || []).forEach((it, n) => {
-            const c = this.sackCell(n);
-            out.push(`<g class="gd-sack-cell gd-${it.state}" data-key="${it.key}"
-                         data-state="${it.state}"
-                         transform="translate(${c.x.toFixed(1)} ${c.y.toFixed(1)})">
-                ${gdGrab(0, 0, c.w / 2 - 2, c.h / 2 - 2)}
-                <g transform="translate(0 -6)">${this.seedItem(it.key)}</g>
-                ${it.count === null ? '' : `<text class="gd-seed-count" x="0" y="32">${it.count}</text>`}
-            </g>`);
-        });
-        return out.join('');
-    },
 
     // Одна семечка в ячейке: горстка зёрен цвета своего вида и над ней —
     // маленький силуэт того, что вырастет. Без силуэта семена неразличимы:
@@ -414,37 +441,59 @@ Object.assign(GARDEN_ART, {
         const ink = gdInk(), S = gdS(), k = gdPal();
         const spec = (typeof GARDEN !== 'undefined' && GARDEN.species[key]) || null;
         const hue = spec ? Math.round((spec.hue[0] + spec.hue[1]) / 2) : 90;
-        const grain = `hsl(${hue}, 34%, 42%)`;
         const rng = gdRng(key.length * 37 + 11);
-        const heap = [];
-        for (let i = 0; i < 5; i++) {
-            const gx = (rng() * 2 - 1) * 13;
-            const gy = 8 + rng() * 7;
-            heap.push(`<ellipse cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" rx="5" ry="3.4"
-                                transform="rotate(${(rng() * 60 - 30).toFixed(0)} ${gx.toFixed(1)} ${gy.toFixed(1)})"
-                                fill="${grain}" stroke="${ink}" stroke-width="${S.hairline}"/>`);
-        }
-        // Что вырастет. У плодовых это сам плод — тот же рисунок, что на
-        // кухне; у травы плода нет, и вместо него пучок травы: по нему сразу
-        // видно, что это «просто трава», а не чей-то урожай.
+        // Что вырастет — крупно, позади горки. У плодовых это сам плод — тот
+        // же рисунок, что на кухне; у травы плода нет, и вместо него пучок
+        // травы: по нему сразу видно, что это «просто трава».
+        //
+        // Было: плод в четверть размера висел над пятью зелёными овалами, и
+        // зёрна читались горохом, а плод — крошкой. Теперь плод вдвое
+        // крупнее, а семена — семена: светлые каплевидные зёрнышки, у всех
+        // видов одного цвета (различает их плод, а не оттенок зерна).
         const top = (spec && spec.fruit && typeof KITCHEN_ART !== 'undefined')
-            ? `<g transform="translate(0 -8) scale(0.26)">${KITCHEN_ART.ingredient(spec.fruit, 3)}</g>`
-            : `<g transform="translate(0 -6)">
-                 <path d="M0 8 q-3 -12 -10 -18 M0 8 q0 -14 0 -20 M0 8 q3 -12 10 -17"
-                       fill="none" stroke="hsl(${hue}, 40%, 44%)" stroke-width="3" stroke-linecap="round"/>
-               </g>`;
-        return `<g>${heap.join('')}${top}</g>`;
+            ? `<g transform="translate(0 -6) scale(0.42)">${KITCHEN_ART.ingredient(spec.fruit, 3)}</g>`
+            : (() => {
+                const blades = [[-11, -14, -6], [-5, -20, -2], [0, -22, 1], [5, -19, 3], [11, -13, 6]];
+                const d = blades.map(([x, y, c]) => `M${(c * 0.5).toFixed(1)} 6 Q${(c * 0.4 + x * 0.3).toFixed(1)} ${(y * 0.45).toFixed(1)} ${x} ${y}`).join(' ');
+                return `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${(3.2 + S.detail * 2).toFixed(1)}" stroke-linecap="round"/>
+                    <path d="${d}" fill="none" stroke="hsl(${hue}, 42%, 44%)" stroke-width="3.2" stroke-linecap="round"/>
+                    <path d="${d}" fill="none" stroke="hsl(${hue}, 50%, 66%)" stroke-width="1" stroke-linecap="round" transform="translate(-0.5 -0.4)"/>`;
+            })();
+        const grain = gdMix(k.bark[300], k.field.wheat, 0.35), edge = gdMix(ink, k.bark[700], 0.35);
+        const seeds = [[-9, 9, -40], [9, 9.5, 38], [-3, 11.5, 15], [4, 11, -20], [0, 7.5, 5], [-6, 6.8, -70], [6.5, 6.5, 70]].map(([x, y, a]) => {
+            const gx = x + (rng() - 0.5) * 1.4, gy = y + (rng() - 0.5) * 1.2;
+            return `<g transform="translate(${gx.toFixed(1)} ${gy.toFixed(1)}) rotate(${a})">
+                <path d="M0 -3.6 Q2.7 -0.6 0 3.1 Q-2.7 -0.6 0 -3.6 Z" fill="${grain}" stroke="${edge}" stroke-width="${S.hairline}"/>
+                <path d="M-0.8 -1.8 Q-1.2 0 -0.6 1.2" fill="none" stroke="${k.cloud.lit}" stroke-width="0.8" stroke-linecap="round" opacity="0.8"/>
+            </g>`;
+        });
+        return `<g>
+            <ellipse cx="0.5" cy="12.5" rx="14" ry="3.2" fill="${k.shadow}" opacity="0.22"/>
+            ${top}${seeds.join('')}
+        </g>`;
     },
 
     // Сено: перевязанный сноп. Второй продукт любого растения, и валюта, на
     // которую потом будут покупаться семена.
     hay() {
+        // Сноп: веер соломин, перехваченный жгутом. Соломины в два тона —
+        // освещённые спереди, тёмные позади: плоский пучок одного цвета
+        // читался метлой.
         const k = gdPal(), ink = gdInk(), S = gdS();
+        const back = [], front = [];
+        for (let i = 0; i < 7; i++) {
+            const a = -0.9 + i * 0.3, top = -16 - (i % 2) * 3;
+            back.push(`M${(a * 3).toFixed(1)} 4 Q${(a * 6).toFixed(1)} -6 ${(a * 13).toFixed(1)} ${top}`);
+            front.push(`M${(a * 2).toFixed(1)} 4 Q${(a * 2.5).toFixed(1)} 12 ${(a * 7).toFixed(1)} 15`);
+        }
         return `<g>
-            <path d="M-14 12 q2 -22 6 -26 M-6 13 q0 -24 2 -28 M2 13 q2 -24 6 -27 M10 12 q0 -20 4 -24"
-                  fill="none" stroke="${k.wood[300]}" stroke-width="4" stroke-linecap="round"/>
-            <path d="M-16 6 q16 6 32 -2" fill="none" stroke="${ink}" stroke-width="${S.structure}"/>
-            <path d="M-15 12 q16 6 31 -3" fill="none" stroke="${k.wood[500]}" stroke-width="${S.structure}"/>
+            <path d="${back.join(' ')}" fill="none" stroke="${ink}" stroke-width="${(3.4 + S.detail * 2).toFixed(1)}" stroke-linecap="round"/>
+            <path d="${front.join(' ')}" fill="none" stroke="${ink}" stroke-width="${(3.4 + S.detail * 2).toFixed(1)}" stroke-linecap="round"/>
+            <path d="${back.join(' ')}" fill="none" stroke="${k.field.straw}" stroke-width="3.4" stroke-linecap="round"/>
+            <path d="${front.join(' ')}" fill="none" stroke="${k.field.straw}" stroke-width="3.4" stroke-linecap="round"/>
+            <path d="${back.join(' ')}" fill="none" stroke="${k.field.wheat}" stroke-width="1.3" stroke-linecap="round" transform="translate(-0.6 -0.4)"/>
+            <path d="M-8 2.5 Q0 6 8 2.5 L8 6.5 Q0 10 -8 6.5 Z" fill="${k.cloth.warm}" stroke="${ink}" stroke-width="${S.detail}" stroke-linejoin="round"/>
+            <path d="M-6.5 4.2 Q0 7 6.5 4.2" fill="none" stroke="${k.cloth.pale}" stroke-width="0.9" opacity="0.8"/>
         </g>`;
     },
 });

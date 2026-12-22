@@ -5,11 +5,11 @@ Object.assign(GARDEN_ART, {
 
     // ---------- ОДНА ГРЯДКА ----------
     // Состояние грядки видно ПО НЕЙ САМОЙ, без подписей:
-    //   locked   — завалена камнями и хворостом, разбирают руками,
-    //   empty    — расчищена, но земля нетронутая и ровная,
-    //   dug      — вскопана лунка: борозды и ямка под семя,
-    //   sown     — в лунке семя, земля сухая,
-    //   growing  — росток тем выше, чем ближе срок,
+    //   locked   — завалена камнями, хворостом и старой доской, разбирают руками,
+    //   empty    — расчищена, земля ровная, комья мелкие,
+    //   dug      — вскопана: борозды и лунка под семя,
+    //   sown     — в лунке семя, засыпанное бугорком,
+    //   growing  — полито (земля тёмная, мокрая), росток тем выше, чем ближе срок,
     //   weedy    — выросло, но заросло сорняками,
     //   ripening — прополото, плод набухает,
     //   ripe     — плод налился, его видно целиком.
@@ -17,8 +17,23 @@ Object.assign(GARDEN_ART, {
     // Разница между «расчищена» и «вскопана» — не украшение: посадка идёт
     // только в лунку, и если ровную землю не отличить от вскопанной, игрок не
     // поймёт, почему семя не ложится.
+    //
+    // ---------- КОРОБ (план 33, задача 2) ----------
+    // Приподнятая грядка из досок: видны верхние торцы бортов (самые светлые
+    // — смотрят на солнце), лицевая доска в два ряда с волокном и гвоздями,
+    // угловые столбики, внутренние стенки бортов над землёй. Свет слева:
+    // левый внутренний борт в тени, правый — на свету; тень короба ложится на
+    // газон вправо. Земля — на четыре единицы ниже торцов: грядку видно
+    // ящиком, а не нарисованным на траве прямоугольником.
+    BED_GEO: {
+        oT: { bx: 90, by: -38, fx: 106, fy: 6 },      // внешний край торцов
+        iT: { bx: 84, by: -34, fx: 100, fy: 1 },      // внутренний край торцов
+        soilBack: -31,                                // задняя кромка земли
+        front: { y0: 6, y1: 27, hw: 107 },            // лицевая доска
+    },
+
     bed(state, opts) {
-        const k = gdPal(), ink = gdInk(), S = gdS();
+        const k = gdPal(), ink = gdInk(), S = gdSZ();
         const o = opts || {};
         const y = this.SOIL_Y;
         const hw = this.BED_W / 2;
@@ -29,142 +44,282 @@ Object.assign(GARDEN_ART, {
         // «дёргаю, и ничего не происходит».
         const w = o.work || null;
         const wf = w ? Math.max(0, Math.min(1, w.frac)) : 0;
+        const wet = state === 'growing' || state === 'weedy' || state === 'ripening' || state === 'ripe';
 
-        // Короб грядки — трапеция: низ шире верха, как доска на кухне. Из этого
-        // сразу читается, что смотрим сверху-сбоку, а не в упор.
-        out.push(`
-        <path d="M${-hw + 16} ${y - 34} H${hw - 16} L${hw} ${y + 22} H${-hw} Z"
-              fill="${k.soil[500]}" stroke="${ink}" stroke-width="${S.contour}" stroke-linejoin="round"/>`);
+        out.push(this.bedBox(o.seed || 3, wet, state === 'locked'));
 
         if (state === 'locked') {
-            // Завал: камни и хворост. Форма из сида грядки, чтобы шесть
-            // заваленных грядок не были одинаковыми. Пока его разбирают,
-            // камни убывают по одному за движение.
-            const rng = gdRng(o.seed || 3);
+            // Завал: камни, хворост, старая доска и сухая трава. Форма из сида
+            // грядки — десять заваленных грядок не одинаковы. Пока его
+            // разбирают, предметы убывают по одному за движение.
             const total = 7;
             const left = w && w.action === 'clear' ? Math.ceil(total * (1 - wf)) : total;
-            for (let i = 0; i < total; i++) {
-                const px = (rng() * 2 - 1) * (hw - 26);
-                const py = y - 18 + rng() * 30;
-                const r = 9 + rng() * 13;
-                const stone = rng() > 0.5;
-                if (i >= left) continue;
-                out.push(`<ellipse cx="${px.toFixed(0)}" cy="${py.toFixed(0)}" rx="${r.toFixed(0)}" ry="${(r * 0.72).toFixed(0)}"
-                        fill="${stone ? k.iron[300] : k.wood[500]}" stroke="${ink}" stroke-width="${S.detail}"/>`);
-            }
+            out.push(this.rubble(o.seed || 3, left, total, w && w.action === 'clear' && w.cur != null ? w.cur : -1));
             out.push(gdGrab(0, y - 10, hw, 44));
             return out.join('');
         }
 
         if (state === 'empty' && !(w && w.action === 'dig')) {
-            // Расчищено, но не тронуто: ровная земля, редкие камушки. Борозд
+            // Расчищено, но не тронуто: ровная земля и мелкие комья. Борозд
             // нет — им взяться неоткуда, лопата сюда ещё не приходила.
-            const rng = gdRng((o.seed || 3) + 41);
-            for (let i = 0; i < 5; i++) {
-                out.push(`<ellipse cx="${((rng() * 2 - 1) * (hw - 30)).toFixed(0)}" cy="${(y - 12 + rng() * 24).toFixed(0)}"
-                                   rx="${(3 + rng() * 4).toFixed(0)}" ry="${(2 + rng() * 3).toFixed(0)}"
-                                   fill="${k.soil[300]}" opacity="0.7"/>`);
-            }
+            out.push(this.clods((o.seed || 3) + 41, 16, 0.9));
             out.push(gdGrab(0, y - 20, hw, 56));
             return out.join('');
         }
 
-        // Вскопанная земля: борозды. Они темнее самой земли — по ним и видно,
-        // что грядку трогали лопатой. Пока копают — проступают постепенно.
+        // Вскопанная земля: борозды — гребень на свету, канавка в тени. По
+        // ним и видно, что грядку трогали лопатой. Пока копают — проступают.
         const furrow = (w && w.action === 'dig') ? wf : 1;
-        out.push(`<path d="M${-hw + 30} ${y - 16} H${hw - 30} M${-hw + 26} ${y - 2} H${hw - 26} M${-hw + 22} ${y + 12} H${hw - 22}"
-                        stroke="${k.soil[700]}" stroke-width="${S.detail}" opacity="${(0.7 * furrow).toFixed(2)}"/>`);
+        out.push(this.furrows(furrow, wet));
 
         if (w && w.action === 'dig') {
-            // Лунка углубляется с каждым рывком лопаты, а рядом растёт кучка
-            // выброшенной земли: копание видно по тому, что земли стало где-то
-            // больше, а где-то меньше.
+            // Яма углубляется с каждым ударом лопаты, рядом растёт куча —
+            // ком за комом, ровно столько, сколько их долетело (w.landed):
+            // копание видно по тому, что земли стало где-то больше, а где-то
+            // меньше. Мелкие комья на поверхности уходят под лопату.
+            out.push(this.clods((o.seed || 3) + 41, Math.round(16 * (1 - wf)), 0.9));
             out.push(this.hole(wf));
-            out.push(`<ellipse cx="${(hw * 0.42).toFixed(0)}" cy="${(y + 2).toFixed(0)}"
-                               rx="${(10 + 22 * wf).toFixed(1)}" ry="${(4 + 9 * wf).toFixed(1)}"
-                               fill="${k.soil[300]}" stroke="${ink}" stroke-width="${S.hairline}" opacity="0.9"/>`);
+            const n = w.tosses ? this.HEAP.length * Math.min(1, (w.landed || 0) / w.tosses) : this.HEAP.length * wf;
+            out.push(this.heap(hw * 0.46, y - 4, n));
             out.push(gdGrab(0, y - 20, hw, 56));
             return out.join('');
         }
 
         if (state === 'dug') {
-            out.push(this.hole(1));
-            // Пока приминают землю — над лункой растёт бугорок с семенем.
-            if (w && w.action === 'sow') {
-                out.push(`<ellipse cx="0" cy="${(y - 6 - 2 * wf).toFixed(1)}"
-                                   rx="${(13 + 11 * wf).toFixed(1)}" ry="${(4 + 4 * wf).toFixed(1)}"
-                                   fill="${k.soil[300]}" stroke="${ink}" stroke-width="${S.detail}"/>`);
-            }
+            // Прикапывание (garden-sow.js): комья переезжают из кучи в яму —
+            // куча убывает на взятые (scoops), яма засыпается сброшенными
+            // (dumps). Без работы — просто яма и полная куча.
+            const sow = w && w.action === 'sow', H = this.HEAP.length, T = (w && w.tosses) || 1;
+            out.push(sow ? this.holeFill((w.dumps || 0) / T, w.seedIn ? this.seedColor(w.species) : null) : this.hole(1));
+            out.push(this.heap(hw * 0.46, y - 4, sow ? H * (1 - Math.min(1, (w.scoops || 0) / T)) : H));
         }
 
-        if (state === 'sown') {
-            // В лунке лежит семя: валик земли остался, ямка засыпана бугорком.
-            out.push(`
-                <ellipse cx="0" cy="${y - 6}" rx="24" ry="12" fill="${k.soil[300]}" opacity="0.7"/>
-                <ellipse cx="0" cy="${y - 8}" rx="13" ry="8" fill="${k.soil[300]}"
-                         stroke="${ink}" stroke-width="${S.detail}"/>`);
+        // Посеяно: яма засыпана, бугорок примят перчаткой — на нём вмятины
+        // от пальцев. Тот же рисунок, каким кончается прикапывание, чтобы
+        // смена состояния не дёргала картинку.
+        // Слои мокрого (.gd-bed-wet под бугорком, -top поверх) пусты: их
+        // наполняет полив (sloth-pour.js, wetBed) — пятно растёт с налитым.
+        if (state === 'sown') out.push('<g class="gd-bed-wet"></g>', this.holeFill(1, null, true), '<g class="gd-bed-wet-top"></g>');
+
+        if (wet && state !== 'ripe') {
+            // Полито: у корня тёмное мокрое пятно с лужицами — тем же
+            // рисунком, каким кончается полив (garden-can.js, wetPatch).
+            out.push(this.wetPatch(1, o.seed || 3));
+        }
+
+        // Прополка (garden-rake.js): борозды от зубьев и ямки на месте
+        // выдранных сорняков лежат на земле — под растением.
+        const weeding = state === 'weedy' && w && w.action === 'weed' && w.ripped != null;
+        const spots = state === 'weedy' ? this.weedSpots((o.seed || 5) + 91, 6) : null;
+        if (weeding) {
+            out.push(this.rakeMarks(w.marks));
+            for (let j = 0; j < Math.min(6, w.ripped); j++) out.push(this.weedDivot(spots[5 - j].x, spots[5 - j].y + 0.5));
+        }
+
+        // Корнеплод сидит в земле и торчит из неё (garden-harvest.js) — под
+        // ботвой, поэтому раньше растения.
+        if (o.plant && (state === 'ripening' || state === 'ripe') && o.fruitKey && this.ROOT_FRUIT && this.ROOT_FRUIT[o.fruitKey]) {
+            out.push(this.rootFruit(o.fruitKey, o.seed || 1, state, o.uid == null ? 0 : o.uid));
         }
 
         if (o.plant && (state === 'growing' || state === 'weedy' || state === 'ripening' || state === 'ripe')) {
-            out.push(this.plant(o.plant, o.growth, state, o.fruitKey, o.seed || 1, o.uid == null ? 0 : o.uid));
+            // Своя группа — чтобы растение могло подпрыгнуть (удобрение,
+            // garden-dung.js), не трогая разметку внутри.
+            out.push(`<g class="gd-plant">${this.plant(o.plant, o.growth, state, o.fruitKey, o.seed || 1, o.uid == null ? 0 : o.uid)}</g>`);
         }
 
-        if (state === 'growing' && w && w.action === 'fertilize') {
-            // Какашку не кладут целиком — её растирают по грядке. Комков
-            // становится меньше, тёмных пятен в земле больше.
-            const rng = gdRng((o.seed || 7) + 13);
-            const total = 3;
-            const left = Math.ceil(total * (1 - wf));
-            for (let i = 0; i < total; i++) {
-                const px = (rng() * 2 - 1) * (hw - 46);
-                if (i < left) {
-                    out.push(`<g transform="translate(${px.toFixed(0)} ${(y - 4).toFixed(0)}) scale(0.5)">
-                                ${this.tool('dung')}</g>`);
-                } else {
-                    out.push(`<ellipse cx="${px.toFixed(0)}" cy="${(y - 2).toFixed(0)}" rx="26" ry="9"
-                                       fill="${k.dung[700]}" opacity="0.55"/>`);
-                }
-            }
-        }
+        // Удобрение рисует слой работы (garden-dung.js): какашка, мазок и
+        // перчатка меняются на каждом движении пальца, а грядка — только на
+        // засчитанном.
 
         if (state === 'weedy') {
-            // Сорняки поверх растения: они и есть «руками сюда». Выдираются по
-            // одному, и рядом растёт кучка выдранного.
-            const rng = gdRng((o.seed || 5) + 91);
+            // Сорняки поверх растения: они и есть «граблями сюда». Грабли
+            // выдирают их по одному (w.ripped, с последнего), выдранные летят
+            // в кучу сбоку (w.flung — сколько долетело).
             const total = 6;
-            const left = (w && w.action === 'weed') ? Math.ceil(total * (1 - wf)) : total;
-            for (let i = 0; i < total; i++) {
-                const px = (rng() * 2 - 1) * (hw - 30);
-                const h = 26 + rng() * 26;
-                const bend = (rng() * 2 - 1) * 16;
-                if (i >= left) continue;
-                out.push(`<path d="M${px.toFixed(0)} ${y - 8} q${bend.toFixed(0)} ${(-h * 0.6).toFixed(0)} ${(bend * 1.6).toFixed(0)} ${(-h).toFixed(0)}"
-                        fill="none" stroke="${k.weed[500]}" stroke-width="${S.structure}" stroke-linecap="round"/>`);
-            }
-            if (w && w.action === 'weed' && wf > 0) {
-                out.push(`<g transform="translate(${(-hw * 0.62).toFixed(0)} ${(y + 8).toFixed(0)})">
-                    <ellipse rx="${(8 + 20 * wf).toFixed(1)}" ry="${(3 + 7 * wf).toFixed(1)}" fill="${k.weed[700]}" opacity="0.85"/>
-                    <path d="M${(-6 - 8 * wf).toFixed(0)} -2 q6 -10 12 -3 M2 -3 q7 -9 12 -1"
-                          fill="none" stroke="${k.weed[500]}" stroke-width="${S.detail}" stroke-linecap="round"/>
-                </g>`);
-            }
+            const left = weeding ? total - Math.min(total, w.ripped) : total;
+            out.push(this.weeds((o.seed || 5) + 91, left, total));
+            if (weeding && w.flung) out.push(this.weedPile((o.seed || 5) + 91, spots, [5, 4, 3, 2, 1, 0], w.flung));
         }
 
         out.push(gdGrab(0, y - 20, hw, 56));
         return out.join('');
     },
 
-    // Лунка: тёмная ямка с валиком выброшенной земли по краю. frac — насколько
-    // она уже выкопана.
-    hole(frac) {
-        const k = gdPal(), ink = gdInk(), S = gdS();
-        const f = Math.max(0.08, Math.min(1, frac));
-        const y = this.SOIL_Y - 6;
-        return `
-            <ellipse cx="0" cy="${y}" rx="${(26 * f).toFixed(1)}" ry="${(14 * f).toFixed(1)}"
-                     fill="${k.soil[300]}" opacity="0.8"/>
-            <ellipse cx="0" cy="${y}" rx="${(20 * f).toFixed(1)}" ry="${(10 * f).toFixed(1)}"
-                     fill="${k.soil[700]}" stroke="${ink}" stroke-width="${S.detail}"/>`;
+    // Короб с землёй. Без состояния: одинаков у всех грядок, кроме мокрой
+    // земли и сучков (из сида).
+    bedBox(seed, wet, bare) {
+        const k = gdPal(), ink = gdInk(), S = gdSZ(), y = this.SOIL_Y, G = this.BED_GEO;
+        const o = G.oT, i = G.iT, F = G.front;
+        const P = (x, dy) => `${x} ${(y + dy).toFixed(1)}`;
+        const soft = gdMix(ink, k.plank[900], 0.35);
+        const out = [];
+        // Тень короба на газоне: вправо и чуть вниз, солнце низко слева.
+        out.push(`<path d="M${P(o.fx - 4, F.y1)} L${P(o.fx + 30, F.y1 + 4)} L${P(o.bx + 40, o.by + 12)} L${P(o.bx, o.by)} Z" fill="${k.shadow}" opacity="0.2"/>
+                  <ellipse cx="8" cy="${y + F.y1 + 1}" rx="${F.hw + 8}" ry="5" fill="${k.shadow}" opacity="0.3"/>`);
+        // Внешний контур всего короба — одна толстая линия, внутри — тоньше.
+        const outline = `M${P(-o.bx, o.by)} L${P(o.bx, o.by)} L${P(o.fx, o.fy)} L${P(F.hw, F.y1)} L${P(-F.hw, F.y1)} L${P(-o.fx, o.fy)} Z`;
+        out.push(`<path d="${outline}" fill="${k.plank[700]}"/>`);
+        // Верхние торцы бортов.
+        out.push(`<path d="M${P(-o.bx, o.by)} L${P(o.bx, o.by)} L${P(o.fx, o.fy)} L${P(-o.fx, o.fy)} Z
+                           M${P(-i.bx, i.by)} L${P(-i.fx, i.fy)} L${P(i.fx, i.fy)} L${P(i.bx, i.by)} Z"
+                        fill="url(#gdg-plank-top)" fill-rule="evenodd"/>`);
+        // Стыки торцов в углах — короб собран из четырёх досок.
+        out.push(`<path d="M${P(-o.bx, o.by)} L${P(-i.bx, i.by)} M${P(o.bx, o.by)} L${P(i.bx, i.by)}
+                           M${P(-o.fx, o.fy)} L${P(-i.fx, i.fy)} M${P(o.fx, o.fy)} L${P(i.fx, i.fy)}"
+                        stroke="${soft}" stroke-width="${S.hairline}" opacity="0.8"/>`);
+        // Внутренние стенки над землёй: задняя к нам лицом, левая в тени,
+        // правая на свету.
+        const sb = G.soilBack;
+        out.push(`<path d="M${P(-i.bx, i.by)} L${P(i.bx, i.by)} L${P(i.bx - 1, sb)} L${P(-i.bx + 1, sb)} Z" fill="url(#gdg-plank-in)"/>
+                  <path d="M${P(-i.bx, i.by)} L${P(-i.bx + 1, sb)} L${P(-i.fx + 4, i.fy)} L${P(-i.fx, i.fy)} Z" fill="${k.plank[900]}"/>
+                  <path d="M${P(i.bx, i.by)} L${P(i.bx - 1, sb)} L${P(i.fx - 4, i.fy)} L${P(i.fx, i.fy)} Z" fill="${k.plank[500]}"/>`);
+        // Земля.
+        const soil = `M${P(-i.bx + 1, sb)} L${P(i.bx - 1, sb)} L${P(i.fx - 4, i.fy)} L${P(-i.fx + 4, i.fy)} Z`;
+        out.push(`<path d="${soil}" fill="url(#${wet ? 'gdg-soil-wet' : 'gdg-soil'})"/>`);
+        // Тень левого борта на земле — свет слева, борт заслоняет полосу.
+        out.push(`<path d="M${P(-i.bx + 1, sb)} L${P(-i.bx + 12, sb)} L${P(-i.fx + 18, i.fy)} L${P(-i.fx + 4, i.fy)} Z" fill="${k.soilDeep}" opacity="0.35"/>
+                  <path d="M${P(-i.bx + 1, sb)} L${P(i.bx - 1, sb)} L${P(i.bx - 1, sb + 4)} L${P(-i.bx + 1, sb + 4)} Z" fill="${k.soilDeep}" opacity="0.3"/>`);
+        if (!bare) out.push(this.clods(seed, 26, wet ? 0.55 : 1));
+        else {
+            // Заброшенная грядка: земля пересохла, посветлела и пошла
+            // трещинами — видно, что её давно не трогали.
+            const cr = gdRng(seed * 5 + 1), cracks = [];
+            out.push(`<path d="${soil}" fill="${k.soilDry}" opacity="0.32"/>`);
+            for (let j = 0; j < 7; j++) {
+                const p0 = this.soilPoint(cr, 6);
+                let x = p0.x, yy = p0.y, d = `M${x.toFixed(1)} ${yy.toFixed(1)}`;
+                for (let q = 0; q < 3; q++) {
+                    x += (cr() * 2 - 1) * 9; yy += (cr() * 2 - 1) * 2.6;
+                    d += ` L${x.toFixed(1)} ${yy.toFixed(1)}`;
+                }
+                cracks.push(d);
+            }
+            out.push(`<path d="${cracks.join(' ')}" fill="none" stroke="${k.soil[700]}" stroke-width="${S.detail}" stroke-linejoin="round" opacity="0.7"/>`);
+        }
+        // Лицевая доска в два ряда.
+        out.push(`<path d="M${P(-o.fx, o.fy)} L${P(o.fx, o.fy)} L${P(F.hw, F.y1)} L${P(-F.hw, F.y1)} Z" fill="url(#gdg-plank)"/>
+                  <path d="M${P(-o.fx, o.fy + 0.6)} L${P(o.fx, o.fy + 0.6)}" stroke="${k.plank[100]}" stroke-width="${S.detail}" opacity="0.7"/>
+                  <path d="M${P(-F.hw + 0.5, (o.fy + F.y1) / 2)} L${P(F.hw - 0.5, (o.fy + F.y1) / 2)}" stroke="${soft}" stroke-width="${S.detail}"/>
+                  <path d="M${P(-F.hw + 0.5, (o.fy + F.y1) / 2 + 1)} L${P(F.hw - 0.5, (o.fy + F.y1) / 2 + 1)}" stroke="${k.plank[300]}" stroke-width="${S.hairline}" opacity="0.6"/>`);
+        // Волокно и сучки: из сида, у каждой грядки свои.
+        const rng = gdRng(seed * 3 + 7), grain = [];
+        for (let r = 0; r < 2; r++) {
+            const y0 = o.fy + 2.5 + r * 10.5;
+            for (let j = 0; j < 3; j++) {
+                const gy = y0 + j * 2.6 + rng() * 1.2, x0 = -F.hw + 6 + rng() * 30, x1 = F.hw - 6 - rng() * 30;
+                const bump = (rng() * 2 - 1) * 1.4;
+                grain.push(`M${x0.toFixed(0)} ${(y + gy).toFixed(1)} C${(x0 + (x1 - x0) * 0.3).toFixed(0)} ${(y + gy + bump).toFixed(1)} ${(x0 + (x1 - x0) * 0.6).toFixed(0)} ${(y + gy - bump).toFixed(1)} ${x1.toFixed(0)} ${(y + gy).toFixed(1)}`);
+            }
+        }
+        out.push(`<path d="${grain.join(' ')}" fill="none" stroke="${k.plank[700]}" stroke-width="${S.hairline}" opacity="0.55"/>`);
+        for (let n = 0; n < 2; n++) {
+            const kx = -70 + rng() * 140, ky = y + o.fy + 4 + Math.floor(rng() * 2) * 10.5 + rng() * 3;
+            out.push(`<ellipse cx="${kx.toFixed(0)}" cy="${ky.toFixed(1)}" rx="3.2" ry="1.4" fill="${k.plank[700]}" stroke="${soft}" stroke-width="${S.hairline}"/>`);
+        }
+        // Угловые столбики — чуть выше и выступают вперёд, с гвоздями.
+        [-1, 1].forEach(sd => {
+            const x0 = sd < 0 ? -F.hw - 4 : F.hw - 7, x1 = x0 + 11;
+            out.push(`<path d="M${P(x0, 1)} L${P(x1, 1)} L${P(x1, F.y1 + 2)} L${P(x0, F.y1 + 2)} Z" fill="url(#gdg-post)" stroke="${ink}" stroke-width="${S.structure}" stroke-linejoin="round"/>
+                      <path d="M${P(x0, 1)} L${P(x0 + 2.5, -2.5)} L${P(x1 + 2.5, -2.5)} L${P(x1, 1)} Z" fill="${k.plank[100]}" stroke="${ink}" stroke-width="${S.detail}" stroke-linejoin="round"/>
+                      <circle cx="${sd < 0 ? x1 + 4 : x0 - 4}" cy="${y + o.fy + 5}" r="0.9" fill="${k.iron[700]}"/>
+                      <circle cx="${sd < 0 ? x1 + 4 : x0 - 4}" cy="${y + o.fy + 15.5}" r="0.9" fill="${k.iron[700]}"/>`);
+        });
+        out.push(`<path d="${outline}" fill="none" stroke="${ink}" stroke-width="${S.contour}" stroke-linejoin="round"/>
+                  <path d="M${P(-o.fx, o.fy)} L${P(o.fx, o.fy)}" stroke="${ink}" stroke-width="${S.structure}"/>`);
+        return out.join('');
+    },
+
+    // Где на земле можно лежать предмету: внутри трапеции почвы.
+    soilPoint(rng, pad) {
+        const G = this.BED_GEO, y = this.SOIL_Y, p = pad || 0;
+        const t = 0.12 + rng() * 0.8;
+        const yy = G.soilBack + (G.iT.fy - G.soilBack) * t;
+        const half = (G.iT.bx + (G.iT.fx - G.iT.bx) * t) - 8 - p;
+        return { x: (rng() * 2 - 1) * half, y: y + yy, t };
+    },
+
+    // Комья: свет слева сверху, тень вправо. Мелкие — фактура, а не узор.
+    clods(seed, n, amt) {
+        const k = gdPal(), rng = gdRng(seed), out = [];
+        for (let j = 0; j < n; j++) {
+            const p = this.soilPoint(rng, 2), r = (0.9 + rng() * 2.2) * (0.7 + p.t * 0.5) * amt;
+            out.push(`<ellipse cx="${(p.x + r * 0.45).toFixed(1)}" cy="${(p.y + r * 0.35).toFixed(1)}" rx="${(r * 1.1).toFixed(1)}" ry="${(r * 0.55).toFixed(1)}" fill="${k.soilDeep}" opacity="0.45"/>
+                      <ellipse cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" rx="${r.toFixed(1)}" ry="${(r * 0.7).toFixed(1)}" fill="url(#gdg-clod)"/>`);
+        }
+        return out.join('');
+    },
+
+    // Борозды поперёк грядки: гребень на свету, канавка в тени.
+    furrows(frac, wet) {
+        const k = gdPal(), S = gdSZ(), y = this.SOIL_Y, G = this.BED_GEO;
+        const out = [];
+        for (let j = 0; j < 4; j++) {
+            const t = 0.16 + j * 0.24, yy = y + G.soilBack + (G.iT.fy - G.soilBack) * t;
+            const half = (G.iT.bx + (G.iT.fx - G.iT.bx) * t) - 6;
+            out.push(`<path d="M${-half} ${(yy + 1.2).toFixed(1)} Q0 ${(yy + 2).toFixed(1)} ${half} ${(yy + 1.2).toFixed(1)}" stroke="${k.soilDeep}" stroke-width="${(S.structure * 1.4).toFixed(2)}" fill="none" stroke-linecap="round" opacity="${(0.55 * frac).toFixed(2)}"/>
+                      <path d="M${-half} ${(yy - 1).toFixed(1)} Q0 ${(yy - 0.3).toFixed(1)} ${half} ${(yy - 1).toFixed(1)}" stroke="${wet ? k.soil[300] : k.soilDry}" stroke-width="${S.detail}" fill="none" stroke-linecap="round" opacity="${(0.7 * frac).toFixed(2)}"/>`);
+        }
+        return out.join('');
+    },
+
+    // Яма и куча — garden-dig.js (hole, heap): они часть копания.
+
+    // Бугорок над посаженным семенем; seed — видно ли кончик семечка.
+    mound(f, pressed) {
+        const k = gdPal(), ink = gdInk(), S = gdSZ(), y = this.SOIL_Y - 8;
+        const rx = 24 * f, ry = 10 * f;
+        return `<ellipse cx="3" cy="${y + 3}" rx="${(rx * 1.1).toFixed(1)}" ry="${(ry * 0.5).toFixed(1)}" fill="${k.soilDeep}" opacity="0.4"/>
+            <path d="M${(-rx).toFixed(1)} ${y + 2} Q${(-rx * 0.5).toFixed(1)} ${(y - ry).toFixed(1)} 0 ${(y - ry).toFixed(1)} Q${(rx * 0.5).toFixed(1)} ${(y - ry).toFixed(1)} ${rx.toFixed(1)} ${y + 2} Z"
+                  fill="url(#gdg-clod)" stroke="${gdMix(ink, k.soil[700], 0.35)}" stroke-width="${S.detail}"/>
+            ${pressed ? [[-11, 4.4, -8], [-4.2, 2.6, -3], [2.8, 2.8, 4], [9.4, 4.6, 10]].map(([dx, dy, r]) => `<g transform="translate(${dx + 2.6} ${(y - ry + dy).toFixed(1)}) rotate(${r})">
+                    <ellipse rx="3" ry="1.4" fill="${k.soilDeep}" opacity="0.85"/>
+                    <path d="M-2.6 0.7 Q0 2.1 2.6 0.7" fill="none" stroke="${k.soilDry}" stroke-width="0.9" stroke-linecap="round" opacity="0.9"/></g>`).join('') : ''}`;
+    },
+
+    // Завал (предметы, раскладка) — garden-clear.js.
+
+    // ---------- СОРНЯКИ ----------
+    // Розетка одуванчика с рваными листьями и пучок пырея. Выдираются по одному.
+    weeds(seed, left, total) {
+        const out = [], items = this.weedSpots(seed, total);
+        items.sort((a, b) => a.y - b.y);
+        items.forEach(it => {
+            if (it.i >= left) return;
+            out.push(`<g transform="translate(${it.x.toFixed(1)} ${it.y.toFixed(1)})">${this.weed(gdRng(seed + it.i * 7), it.kind, it.s)}</g>`);
+        });
+        return out.join('');
+    },
+
+    weed(rng, kind, s) {
+        const k = gdPal(), ink = gdInk(), S = gdSZ();
+        const line = gdMix(ink, k.weed[700], 0.35);
+        if (kind === 'grass') {
+            const b = [];
+            for (let j = 0; j < 6; j++) {
+                const a = -1 + j * 0.4, h = (16 + rng() * 10) * s;
+                b.push(`<path d="M${(a * 2).toFixed(1)} 0 q${(a * 4).toFixed(1)} ${(-h * 0.6).toFixed(1)} ${(a * 9 + rng() * 3).toFixed(1)} ${(-h).toFixed(1)}" stroke="${a < 0 ? k.weed[300] : k.weed[500]}"/>`);
+            }
+            return `<ellipse cx="3" cy="1" rx="${8 * s}" ry="2" fill="${k.soilDeep}" opacity="0.4"/>
+                    <g fill="none" stroke-width="${(1.6 * s).toFixed(2)}" stroke-linecap="round">${b.join('')}</g>`;
+        }
+        const leaves = [];
+        const n = 7;
+        for (let j = 0; j < n; j++) {
+            const a = 180 + (j + 0.5) * (180 / n) + (rng() * 2 - 1) * 8, L = (12 + rng() * 6) * s;
+            // Рваный край: зубцы назад по листу.
+            const d = `M0 0 L${(L * 0.25).toFixed(1)} ${(-L * 0.12).toFixed(1)} L${(L * 0.32).toFixed(1)} ${(-L * 0.05).toFixed(1)}
+                       L${(L * 0.55).toFixed(1)} ${(-L * 0.17).toFixed(1)} L${(L * 0.62).toFixed(1)} ${(-L * 0.07).toFixed(1)}
+                       L${L.toFixed(1)} 0 L${(L * 0.6).toFixed(1)} ${(L * 0.12).toFixed(1)} L${(L * 0.3).toFixed(1)} ${(L * 0.1).toFixed(1)} Z`;
+            const lit = Math.cos(a * Math.PI / 180) < 0;
+            leaves.push(`<g transform="rotate(${a.toFixed(0)}) scale(1 ${0.7 + 0.3 * Math.abs(Math.sin(a * Math.PI / 180))})">
+                <path d="${d}" fill="${lit ? k.weed[300] : k.weed[500]}" stroke="${line}" stroke-width="${S.hairline}" stroke-linejoin="round"/>
+                <path d="M1 0 H${(L * 0.8).toFixed(1)}" stroke="${k.weed[700]}" stroke-width="${S.hairline}"/></g>`);
+        }
+        const flower = rng() < 0.5 ? `<path d="M0 -2 q2 -9 1 -16" stroke="${k.weed[500]}" stroke-width="${(1.2 * s).toFixed(2)}" fill="none"/>
+            <circle cx="1" cy="${(-18 * s).toFixed(1)}" r="${(3.6 * s).toFixed(1)}" fill="${k.bloom.yellow}" stroke="${gdMix(ink, k.bloom.orange, 0.5)}" stroke-width="${S.hairline}"/>
+            <circle cx="0.2" cy="${(-18.8 * s).toFixed(1)}" r="${(1.4 * s).toFixed(1)}" fill="${k.cloud.lit}" opacity="0.6"/>` : '';
+        return `<ellipse cx="3" cy="1.5" rx="${(12 * s).toFixed(1)}" ry="${(2.6 * s).toFixed(1)}" fill="${k.soilDeep}" opacity="0.4"/>${leaves.join('')}${flower}`;
     },
 
     // ---------- ИНСТРУМЕНТ В РАБОТЕ ----------
@@ -175,21 +330,19 @@ Object.assign(GARDEN_ART, {
     //
     // swing — где сейчас палец в размахе (−1..1), frac — сколько работы уже
     // сделано. Рисуется в координатах грядки, как и всё остальное.
-    workTool(action, swing, frac) {
+    workTool(action, swing, frac, w) {
         const y = this.SOIL_Y;
         const sw = Math.max(-1, Math.min(1, swing || 0));
         const f = Math.max(0, Math.min(1, frac || 0));
 
         if (action === 'dig') {
-            // Лопата воткнута в землю и ходит вверх-вниз вместе с пальцем.
-            // Уходит она тем глубже, чем больше выкопано.
+            // Лопата втыкается в землю и ходит за пальцем (garden-dig.js).
             // Знак ПРЯМОЙ: палец вниз — лопата вниз. С обратным знаком
             // инструмент уезжал навстречу пальцу, и это читалось как поломка.
-            const lift = sw * 26;
-            return `<g transform="translate(-6 ${(y - 38 + 14 * f + lift).toFixed(1)}) rotate(${(-16 + sw * 7).toFixed(1)})">
-                        <g transform="scale(1.25)">${this.tool('spade')}</g>
-                    </g>`;
+            const p = (w && w.phase != null) ? w.phase : (sw + 1) / 2;
+            return this.digTool(p, f, !!(w && w.loaded));
         }
+        if (action === 'weed' && w && w.ripped != null) return this.rakeTool(w);
         if (action === 'weed') {
             // Грабли стоят зубьями в земле, и их ТЯНУТ К СЕБЕ — то есть вниз
             // по экрану, а не возят вбок. Направление движения инструмента
@@ -199,336 +352,28 @@ Object.assign(GARDEN_ART, {
                         <g transform="scale(1.25)">${this.tool('rake')}</g>
                     </g>`;
         }
+        // Расчистка — перчатка расшатывает предмет завала (garden-clear.js).
+        if (action === 'clear' && w && w.items) return this.clearTool(w);
         if (action === 'clear') {
             // Завал разбирают рукой: она ходит вбок и откидывает камни.
-            return `<g transform="translate(${(sw * 46).toFixed(1)} ${(y - 34).toFixed(1)}) rotate(${(sw * 18).toFixed(1)})">
-                        <g transform="scale(1.7)">${this.hand()}</g>
+            return `<g transform="translate(${(sw * 46).toFixed(1)} ${(y - 40).toFixed(1)}) rotate(${(sw * 18).toFixed(1)})">
+                        <g transform="scale(1.5)">${this.hand()}</g>
                     </g>`;
         }
-        if (action === 'harvest') {
-            // Рука тянет плод вверх: чем сильнее рывок, тем выше она ушла.
-            return `<g transform="translate(0 ${(y - 60 + sw * 30).toFixed(1)})">
-                        <g transform="scale(1.7)">${this.hand()}</g>
-                    </g>`;
-        }
-        // Посев и удобрение: ладонь приминает и растирает землю, прижимаясь к
-        // ней в середине каждого движения.
+        // Сбор — кулак на стебле, тянет за пальцем (garden-harvest.js).
+        if (action === 'harvest') return this.harvestTool(w || {});
+        // Прикапывание — перчатка переносит комья из кучи в яму
+        // (garden-sow.js).
+        if (action === 'sow' && w) return this.sowTool(w);
+        // Удобрение — перчатка растирает какашку (garden-dung.js).
+        if (action === 'fertilize' && w && w.smL !== undefined) return this.fertTool(w);
+        // Прочее руками: ладонь растирает землю, прижимаясь к ней в середине
+        // каждого движения.
         const press = 6 * (1 - Math.abs(sw));
-        return `<g transform="translate(${(sw * 40).toFixed(1)} ${(y - 30 + press).toFixed(1)}) rotate(${(sw * 12).toFixed(1)})">
-                    <g transform="scale(1.7)">${this.hand()}</g>
+        return `<g transform="translate(${(sw * 40).toFixed(1)} ${(y - 36 + press).toFixed(1)}) rotate(${(sw * 12).toFixed(1)})">
+                    <g transform="scale(1.5)">${this.hand()}</g>
                 </g>`;
     },
 
-    // Ладонь. Одна на всё: значок над грядкой, работа руками, будущие
-    // подсказки. Второй руки в игре быть не должно.
-    hand() {
-        const ink = gdInk(), S = gdS();
-        return `<path d="M-9 6 q-4 -12 2 -12 q2 -8 6 -4 q3 -7 6 -1 q4 -4 5 3 l1 10 q0 8 -9 8 q-8 0 -11 -4 Z"
-                      fill="${PALETTE.flesh ? PALETTE.flesh[300] : '#e8b0a8'}" stroke="${ink}"
-                      stroke-width="${S.structure}" stroke-linejoin="round"/>`;
-    },
-
-    // ---------- РАСТЕНИЕ ----------
-    // Это ПОРТ прежнего сада, где растение рисовалось на canvas: там оно
-    // получалось живым — стебель сужался кверху и врастал в почву корневым
-    // расширением, листья цеплялись к настоящей кривой стебля и имели
-    // прожилки, на верхушке распускался цветок. Первая SVG-версия всё это
-    // растеряла (кривая одной линией, лист одной заливкой) — и сад стал
-    // выглядеть чертежом. Здесь та же геометрия, но нарисованная в SVG:
-    // одна система координат со всей сценой, одна камера, никаких шести
-    // холстов, которые надо синхронизировать с масштабом стейджа.
-    //
-    // Числа геометрии живут в СЦЕНЕ (грядка 216 единиц шириной), а не в
-    // пикселях холста: сцена одного размера всегда (инвариант 11), поэтому
-    // пересчитывать нечего.
-    PLANT_MAX_H: 210,
-       // высота самого рослого вида при полном росте
-    PLANT_LATERAL: 62,
-      // предел бокового ухода: за свою грядку не вылезаем
-
-    // Насколько растение поднялось над землёй. Отдельной функцией, потому что
-    // это же число нужно экрану, чтобы повесить значок НАД кустом: два разных
-    // расчёта высоты разъезжаются, и значок садится кусту на голову.
-    plantHeight(p, growth) {
-        const g = Math.max(0.08, Math.min(1, growth));
-        return Math.max(18, this.PLANT_MAX_H * p.heightFrac * g);
-    },
-
-    // Кубическая кривая стебля. P0 — земля, P1 строго над ней (стебель всегда
-    // выходит из почвы вертикально, иначе основание выглядит приклеенным),
-    // P2/P3 — наклон и изгиб по типу стебля.
-    stemGeo(p, growth) {
-        const stemDef = PlantModel.STEM_TYPES[p.stemType] || PlantModel.STEM_TYPES.straight;
-        const len = this.plantHeight(p, growth);
-        const tiltRad = (p.tilt || 0) * Math.PI / 180;
-        let lateral = Math.sin(tiltRad) * len + (p.curve || 0) * len * stemDef.curveMul;
-        lateral = Math.max(-this.PLANT_LATERAL, Math.min(this.PLANT_LATERAL, lateral));
-        const rootLen = len * 0.22;
-        const geo = {
-            len, stemDef, lateral,
-            P0: { x: 0, y: 0 },
-            P1: { x: 0, y: -rootLen },
-            P2: { x: lateral * 0.72, y: -len * 0.62 },
-            P3: { x: lateral, y: -len }
-        };
-        const tip = this.stemPointAt(geo, p, 1);
-        geo.tipX = tip.x; geo.tipY = tip.y;
-        return geo;
-    },
-
-    cubicPoint(a, b, c, d, t) {
-        const u = 1 - t;
-        return {
-            x: u * u * u * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t * t * t * d.x,
-            y: u * u * u * a.y + 3 * u * u * t * b.y + 3 * u * t * t * c.y + t * t * t * d.y
-        };
-    },
-
-    cubicTangent(a, b, c, d, t) {
-        const u = 1 - t;
-        return {
-            x: 3 * u * u * (b.x - a.x) + 6 * u * t * (c.x - b.x) + 3 * t * t * (d.x - c.x),
-            y: 3 * u * u * (b.y - a.y) + 6 * u * t * (c.y - b.y) + 3 * t * t * (d.y - c.y)
-        };
-    },
-
-    // Точка НА РЕАЛЬНО НАРИСОВАННОЙ кривой в доле t плюс единичная нормаль.
-    // Единственное место, где считаются точки стебля: когда листья крепились
-    // к прямой «земля → верхушка», а стебель рисовался кривой, листья на
-    // изогнутых стеблях съезжали в сторону от него.
-    stemPointAt(geo, p, t) {
-        const pt = this.cubicPoint(geo.P0, geo.P1, geo.P2, geo.P3, t);
-        const tan = this.cubicTangent(geo.P0, geo.P1, geo.P2, geo.P3, t);
-        const tl = Math.hypot(tan.x, tan.y) || 1;
-        const nx = -tan.y / tl, ny = tan.x / tl;
-        let x = pt.x, y = pt.y;
-        if (geo.stemDef.wobbleAmp > 0) {
-            // Амплитуда волны растёт от нуля у земли к максимуму у верхушки:
-            // излом не должен портить вертикальный старт.
-            const wob = geo.stemDef.wobbleAmp *
-                Math.sin(t * Math.PI * geo.stemDef.wobbleFreq * 2 + (p.wobblePhase || 0)) * geo.len * 0.11 * t;
-            x += nx * wob; y += ny * wob;
-        }
-        const lim = this.PLANT_LATERAL + 12;
-        return { x: Math.max(-lim, Math.min(lim, x)), y, nx, ny };
-    },
-
-    // Ширина стебля в доле t: сужается кверху, у самой земли расширяется
-    // корневым утолщением.
-    stemWidthAt(t, base, tip, p) {
-        let w = base + (tip - base) * t;
-        if (t < 0.14) w += base * ((p.rootFlare || 1.6) - 1) * (1 - t / 0.14) * 0.5;
-        return w;
-    },
-
-    // Формы листа. Рисуются В СВОЕЙ системе координат (черешок в нуле, лист
-    // вдоль +x) и поворачиваются целиком: считать изогнутый лист сразу в
-    // координатах сцены — верный способ получить тонкий серп вместо листа.
-    leafPath(shape, L, W) {
-        if (shape === 'pointed') {
-            return `M0 0 Q${(L * 0.32).toFixed(1)} ${(-W * 0.42).toFixed(1)} ${L.toFixed(1)} 0
-                    Q${(L * 0.32).toFixed(1)} ${(W * 0.42).toFixed(1)} 0 0 Z`;
-        }
-        if (shape === 'heart') {
-            const n = W * 0.14;
-            return `M0 0 Q${(L * 0.18).toFixed(1)} ${(-n).toFixed(1)} ${(L * 0.42).toFixed(1)} ${(-W * 0.62).toFixed(1)}
-                    Q${(L * 0.95).toFixed(1)} ${(-W * 0.3).toFixed(1)} ${L.toFixed(1)} 0
-                    Q${(L * 0.95).toFixed(1)} ${(W * 0.3).toFixed(1)} ${(L * 0.42).toFixed(1)} ${(W * 0.62).toFixed(1)}
-                    Q${(L * 0.18).toFixed(1)} ${n.toFixed(1)} 0 0 Z`;
-        }
-        if (shape === 'fern') {
-            // Перистый лист: центральная ость с дольками по обе стороны.
-            const segs = 5;
-            let d = 'M0 0';
-            for (let s = 1; s <= segs; s++) {
-                const t = s / segs, sx = L * t;
-                const sw = W * 0.5 * Math.sin(Math.PI * t) + W * 0.06;
-                d += ` Q${(sx - L * 0.06).toFixed(1)} ${(-sw).toFixed(1)} ${sx.toFixed(1)} ${(-W * 0.05).toFixed(1)}`;
-            }
-            d += ` L${L.toFixed(1)} 0`;
-            for (let s = segs; s >= 1; s--) {
-                const t = s / segs, sx = L * t;
-                const sw = W * 0.5 * Math.sin(Math.PI * t) + W * 0.06;
-                d += ` Q${(sx - L * 0.06).toFixed(1)} ${sw.toFixed(1)} ${(sx - L / segs).toFixed(1)} ${(W * 0.05 * (s % 2 === 0 ? 1 : 0.4)).toFixed(1)}`;
-            }
-            return d + ' L0 0 Z';
-        }
-        return `M0 0 Q${(L * 0.4).toFixed(1)} ${(-W * 0.6).toFixed(1)} ${L.toFixed(1)} 0
-                Q${(L * 0.4).toFixed(1)} ${(W * 0.6).toFixed(1)} 0 0 Z`;
-    },
-
-    // Само растение. uid нужен только для имён градиентов: шесть грядок живут
-    // в одном документе, и одинаковые id склеили бы их заливки.
-    plant(p, growth, state, fruitKey, seed, uid) {
-        const g = Math.max(0.08, Math.min(1, growth));
-        const y0 = this.SOIL_Y - 18;            // поверхность грядки, не кромка короба
-        const geo = this.stemGeo(p, g);
-        const id = (n) => `gd-${uid}-${n}`;
-
-        const H = p.hue, Sa = Math.round(p.satBase), Li = Math.round(p.lightBase);
-        const hsl = (h, s, l) => `hsl(${Math.round(h)}, ${Math.round(s)}%, ${Math.round(Math.max(6, Math.min(92, l)))}%)`;
-
-        const base = Math.max(3, 3 + p.thickness * 5.5 * g);
-        const tipW = Math.max(1, base * 0.2);
-
-        const defs = [];
-        const out = [];
-
-        // ---- КОРНЕВОЕ РАСШИРЕНИЕ ----
-        // Мягкое пятно цвета стебля с бугорками: без него основание выглядит
-        // обрубленным и приклеенным поверх грядки.
-        const flareW = base * (p.rootFlare || 1.6), flareH = flareW * 0.4;
-        defs.push(`<radialGradient id="${id('rt')}">
-            <stop offset="0" stop-color="${hsl(H, Sa, Li - 10)}"/>
-            <stop offset="1" stop-color="${hsl(H, Sa, Li - 10)}" stop-opacity="0"/>
-        </radialGradient>`);
-        out.push(`<ellipse cx="0" cy="0" rx="${(flareW * 0.75).toFixed(1)}" ry="${flareH.toFixed(1)}"
-                           fill="url(#${id('rt')})"/>`);
-        (p.rootBumps || []).forEach(b => {
-            const bx = Math.cos(b.angle) * flareW * b.dist * 0.55;
-            const by = Math.abs(Math.sin(b.angle)) * flareH * b.dist * 0.2;
-            out.push(`<ellipse cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}"
-                               rx="${(flareW * b.r * 0.5).toFixed(1)}" ry="${(flareH * b.r * 0.6).toFixed(1)}"
-                               fill="${hsl(H, Sa, Li - 14)}" opacity="0.75"/>`);
-        });
-
-        // ---- СТЕБЕЛЬ ----
-        // Не линия, а силуэт: две стороны, посчитанные от нормали к кривой.
-        // Линией постоянной толщины стебель читается проводом.
-        const SAMPLES = 20;
-        const left = [], right = [];
-        for (let i = 0; i <= SAMPLES; i++) {
-            const t = i / SAMPLES;
-            const sp = this.stemPointAt(geo, p, t);
-            const hwid = this.stemWidthAt(t, base, tipW, p) / 2;
-            left.push([sp.x + sp.nx * hwid, sp.y + sp.ny * hwid]);
-            right.push([sp.x - sp.nx * hwid, sp.y - sp.ny * hwid]);
-        }
-        const poly = 'M' + left.map(pt => `${pt[0].toFixed(1)} ${pt[1].toFixed(1)}`).join(' L') +
-                     ' L' + right.reverse().map(pt => `${pt[0].toFixed(1)} ${pt[1].toFixed(1)}`).join(' L') + ' Z';
-        defs.push(`<linearGradient id="${id('st')}" x1="${(-base).toFixed(1)}" y1="0" x2="${base.toFixed(1)}" y2="0"
-                                   gradientUnits="userSpaceOnUse">
-            <stop offset="0"    stop-color="${hsl(H, Sa, Li - 8)}"/>
-            <stop offset="0.45" stop-color="${hsl(H, Sa, Li + 6)}"/>
-            <stop offset="0.7"  stop-color="${hsl(H, Math.min(70, Sa + 8), Li + 16)}"/>
-            <stop offset="1"    stop-color="${hsl(H, Sa, Li - 4)}"/>
-        </linearGradient>`);
-        out.push(`<path d="${poly}" fill="url(#${id('st')})" stroke="${hsl(H, Sa, Li - 12)}"
-                        stroke-width="${gdS().hairline}" stroke-linejoin="round"/>`);
-
-        // ---- ЛИСТЬЯ ----
-        // Три градиента на растение, а не по одному на лист: листьев бывает
-        // полтора десятка, а грядок шесть, и каждый градиент — узел в
-        // документе, который перестраивается каждую секунду.
-        for (let v = 0; v < 3; v++) {
-            const hv = H + (v - 1) * 5;
-            defs.push(`<linearGradient id="${id('lf' + v)}" x1="0" y1="0" x2="1" y2="0.6">
-                <stop offset="0"    stop-color="${hsl(hv, Sa - 6, Li + 2 + v * 3)}"/>
-                <stop offset="0.55" stop-color="${hsl(hv, Sa + 10, Li + 16 + v * 3)}"/>
-                <stop offset="1"    stop-color="${hsl(hv + 6, Sa + 14, Li + 26 + v * 2)}"/>
-            </linearGradient>`);
-        }
-
-        (p.leaves || []).forEach((lf, n) => {
-            // Лист появляется не сразу: он «раскрывается», когда стебель дорос
-            // до его высоты. Иначе куст вырастает целиком и рост не читается.
-            const revealAt = lf.t * 0.78;
-            if (g < revealAt) return;
-            const local = Math.min(1, (g - revealAt) / 0.22);
-            if (local <= 0) return;
-
-            const sp = this.stemPointAt(geo, p, lf.t);
-            const hwid = this.stemWidthAt(lf.t, base, tipW, p) / 2;
-            const nx = sp.nx * lf.side, ny = sp.ny * lf.side;
-            // Черешок выносит крепление НА поверхность стебля, а не в его
-            // центр: иначе лист проваливается внутрь стебля.
-            const lx = sp.x + nx * hwid * 0.55 * (lf.distScale || 1);
-            const ly = sp.y + ny * hwid * 0.55 * (lf.distScale || 1);
-            const ang = (Math.atan2(ny, nx) + (lf.angleVar || 0)) * 180 / Math.PI;
-
-            const sizeMul = p.leafSizeBase * (lf.sizeScale || 1) * local;
-            // Лист меряется от стебля, а не от холста: тонкий стебель с
-            // огромным листом выглядит поломанным. Числа подняты против
-            // прежнего сада ровно во столько, во сколько сцена грядки крупнее
-            // того холста в горшке.
-            const L = Math.max(5, (15 + p.thickness * 10) * sizeMul);
-            const W = L * 0.56;
-            const grad = id('lf' + (n % 3));
-
-            const veins = p.leafShape === 'fern' ? '' : `
-                <path d="M2 0 L${(L - 2).toFixed(1)} 0" stroke="${hsl(H, Sa - 4, Li - 12)}"
-                      stroke-width="${gdS().hairline}" opacity="0.55" fill="none"/>
-                <path d="M${(L * 0.3).toFixed(1)} 0 Q${(L * 0.5).toFixed(1)} ${(-W * 0.18).toFixed(1)} ${(L * 0.68).toFixed(1)} ${(-W * 0.32).toFixed(1)}
-                         M${(L * 0.3).toFixed(1)} 0 Q${(L * 0.5).toFixed(1)} ${(W * 0.18).toFixed(1)} ${(L * 0.68).toFixed(1)} ${(W * 0.32).toFixed(1)}"
-                      stroke="${hsl(H, Sa - 4, Li - 12)}" stroke-width="${gdS().hairline}" opacity="0.35" fill="none"/>`;
-
-            out.push(`<g transform="translate(${lx.toFixed(1)} ${ly.toFixed(1)}) rotate(${ang.toFixed(1)})">
-                <path d="${this.leafPath(p.leafShape, L, W)}" fill="url(#${grad})"
-                      stroke="${hsl(H, Sa, Li - 14)}" stroke-width="${gdS().hairline}" stroke-linejoin="round"/>
-                ${veins}
-            </g>`);
-        });
-
-        // ---- ЦВЕТОК ----
-        // Только пока плода нет: цветок — обещание урожая, и висеть рядом с
-        // готовым плодом ему незачем.
-        if (g > 0.86 && state === 'growing') {
-            const bloom = Math.min(1, (g - 0.86) / 0.14);
-            out.push(this.flower(geo.tipX, geo.tipY, bloom, p, id('fl')));
-        }
-
-        // ---- ПЛОД ----
-        // Рисует его КУХНЯ своим же кодом: то, что выросло на грядке, и то,
-        // что потом тащат на разделочную доску, — один предмет, и второй
-        // картинки того же помидора в игре быть не должно.
-        // fruitKey === null — плода у вида нет (трава). Проверка обязательна:
-        // по неизвестному ключу кухня отдаёт запасной рисунок, и на грядке
-        // вырастал пищеблок.
-        if ((state === 'ripening' || state === 'ripe') && fruitKey && typeof KITCHEN_ART !== 'undefined') {
-            const scale = state === 'ripe' ? 0.46 : 0.3;
-            out.push(`<g transform="translate(${geo.tipX.toFixed(1)} ${(geo.tipY + 12).toFixed(1)}) scale(${scale})">
-                        ${KITCHEN_ART.ingredient(fruitKey, seed)}
-                      </g>`);
-        }
-
-        return `<g transform="translate(0 ${y0})">
-            <defs>${defs.join('')}</defs>
-            ${out.join('')}
-        </g>`;
-    },
-
-    // Цветок: лепестки-капли с градиентом от тёмного основания к светлому
-    // кончику, мягкий ореол и сердцевина. Плоские кружки на месте цветка
-    // выглядели наклейкой.
-    flower(cx, cy, bloom, p, gid) {
-        const len = (11 + p.thickness * 2.4) * bloom, wide = len * 0.52;
-        const petals = [];
-        const count = p.petalCount || 6;
-        for (let i = 0; i < count; i++) {
-            petals.push(`<path transform="rotate(${(360 * i / count).toFixed(1)})"
-                d="M0 0 Q${(len * 0.35).toFixed(1)} ${(-wide * 0.5).toFixed(1)} ${len.toFixed(1)} 0
-                   Q${(len * 0.35).toFixed(1)} ${(wide * 0.5).toFixed(1)} 0 0 Z"
-                fill="url(#${gid}-p)"/>`);
-        }
-        const core = len * 0.42;
-        return `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)})">
-            <defs>
-                <radialGradient id="${gid}-g">
-                    <stop offset="0" stop-color="${p.flowerColor}" stop-opacity="0.33"/>
-                    <stop offset="1" stop-color="${p.flowerColor}" stop-opacity="0"/>
-                </radialGradient>
-                <linearGradient id="${gid}-p" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0" stop-color="${p.flowerColor}" stop-opacity="0.75"/>
-                    <stop offset="1" stop-color="${p.flowerColor}"/>
-                </linearGradient>
-                <radialGradient id="${gid}-c" cx="0.35" cy="0.35">
-                    <stop offset="0" stop-color="#fff8d0"/>
-                    <stop offset="1" stop-color="#e8b93a"/>
-                </radialGradient>
-            </defs>
-            <circle r="${(len * 2.1).toFixed(1)}" fill="url(#${gid}-g)"/>
-            ${petals.join('')}
-            <circle r="${core.toFixed(1)}" fill="url(#${gid}-c)" stroke="rgba(140,100,10,0.35)" stroke-width="${gdS().hairline}"/>
-        </g>`;
-    },
+    // Рука — перчатка: garden-sow.js (glove, hand).
 });

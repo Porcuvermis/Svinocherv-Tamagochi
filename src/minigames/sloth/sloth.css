@@ -16,25 +16,46 @@
     -webkit-tap-highlight-color: transparent;
 }
 
+/* ---------- ФОН: ПЕЧЁНЫЕ ХОЛСТЫ ---------- */
+/* Под svg участка. Пока холсты пекутся (под покровом перехода), виден этот
+   запасной фон: небо сверху, газон снизу — не чёрная дыра. Касания
+   проходят насквозь в svg. */
+#sloth-game .gd-back {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background: linear-gradient(180deg, #a6c3d3 0%, #e7d8b4 36%, #97ba5c 37%, #507632 100%);
+}
+#sloth-game .gd-back-stage {
+    position: absolute;
+    left: 0; top: 0;
+    width: 390px; height: 844px;
+    transform-origin: 0 0;
+}
+/* Каждый холст — свой слой видеокарты: камера двигает их трансформацией,
+   страница при этом ничего не перекрашивает. Фон и z-index общего правила
+   canvas (style.css) сняты: тёмная заливка закрывала все слои под холстом,
+   и небо пропадало за прозрачными местами ближнего плана. */
+#sloth-game .gd-back-layer {
+    position: absolute;
+    left: 0; top: 0;
+    background: none;
+    z-index: auto;
+    transform-origin: 0 0;
+    will-change: transform;
+}
+
 /* ---------- КАМЕРА ---------- */
 /* Слои двигает покадрово JS (SlothMinigame.setCam), поэтому css-перехода на
    них быть НЕ должно: он тянулся бы следом за каждым кадром и превращал
    переезд в ватную кашу. Правило записано здесь явно, чтобы его не вернули
    «чтобы было плавнее» — плавность уже есть, и она в glideCam. */
-#sloth-game #gd-sky,
-#sloth-game #gd-mid,
-#sloth-game #gd-near,
-#sloth-game #gd-cam { transition: none; }
+#sloth-game #gd-cam,
+#sloth-game .gd-back-layer { transition: none; }
 
 /* ---------- ГРЯДКА ---------- */
 #sloth-game .gd-bed { cursor: pointer; }
-
-/* Куда попадёт инструмент — видно ДО того, как игрок отпустил. Обещание,
-   которое подсветка даёт, всегда выполнимо: она загорается только там, где
-   действие пройдёт. */
-#sloth-game .gd-bed.gd-target {
-    filter: drop-shadow(0 0 8px var(--mg-accent, #8E8E93));
-}
 
 /* Работа инструментом: грядка коротко приседает. Действие обязано быть видно
    движением — сказать «вскопал» нечем.
@@ -60,44 +81,203 @@
 
 /* Собранный плод уходит вниз — туда, где кладовая и кухня. Связь «сад кормит
    кухню» показывается движением, а не объяснением. */
-#sloth-game .gd-bed-in.gd-harvest { animation: gd-harvest 0.6s ease; }
-
-@keyframes gd-harvest {
-    0%   { transform: translateY(0);    opacity: 1; }
-    100% { transform: translateY(20px); opacity: 1; }
+/* ---------- КНОПКА МАГАЗИНА ---------- */
+/* Нажатие видно сразу, ещё до того, как поднялся магазин: кнопка
+   проседает под пальцем. Позиция — на внешней группе, анимация — на
+   вложенной (docs/traps.md, п. 2). */
+#sloth-game .gd-shop-btn { cursor: pointer; }
+#sloth-game .gd-shop-in {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 0.12s ease;
 }
+#sloth-game .gd-shop-btn:active .gd-shop-in { transform: scale(0.92); }
 
-/* ---------- ИНСТРУМЕНТЫ ---------- */
-#sloth-game .gd-tool { cursor: grab; }
-#sloth-game .gd-tool.gd-dragging { cursor: grabbing; pointer-events: none; }
+/* Лейка над грядкой появляется сверху, как втыкается лопата. */
+#sloth-game .gd-can-in { animation: gd-plant-tool 0.22s ease-out; }
 
 /* Число рядом с какашкой — сколько её осталось. Цифра не слово, а
    пиктограмма количества (инвариант 9). */
 #sloth-game .gd-count {
     font: 800 15px/1 -apple-system, system-ui, sans-serif;
     text-anchor: middle;
-    fill: var(--mg-accent, #d8d8d8);
+    fill: #fcf6e6;
     paint-order: stroke;
-    stroke: rgba(0, 0, 0, 0.55);
-    stroke-width: 3px;
+    stroke: #4a2e1a;
+    stroke-width: 3.5px;
+    stroke-linejoin: round;
     pointer-events: none;
 }
 
 /* ---------- ЗНАЧОК НАД ГРЯДКОЙ ---------- */
-/* Просьба грядки пульсирует: неподвижный значок сливается со сценой, а он
-   здесь — единственный ответ на вопрос «а что дальше». Пульс живёт на
-   ВЛОЖЕННОЙ группе, а позиция задаётся внешней: анимация правит transform и
-   стёрла бы координаты (docs/traps.md, п. 2). */
+/* Рисунок — garden-badge.js, слот и смена — sloth.js (renderBadge).
+   Жизнь значка — ОДИН цикл на 2.6 с (GARDEN_ART.BADGE.P) у всех его частей:
+   подскок с приседанием, на приземлении инструмент делает своё, потом по
+   эмали бежит блик и вспыхивают искры, потом покой. Части в одном цикле
+   и рождаются вместе, поэтому идут в такт без всякого кода.
+   Было: значок плыл вверх-вниз синусом — и сад, перерисовываясь раз в
+   секунду, обрывал это плавание каждую секунду. Теперь значок в своём
+   слоте и пересобирается, только когда сменился.
+   Все анимации — на ВЛОЖЕННЫХ группах без своего transform: css-анимация
+   стирает атрибут transform (docs/traps.md, п. 2). Точки опоры — в
+   координатах значка (центр медальона — 0 0, кончик хвостика — 0 34). */
+#sloth-game .gd-need { cursor: pointer; }
+#sloth-game .gd-repick { cursor: pointer; }
+/* Значок, из которого вышел мешок: пока мешок открыт, его на месте нет. */
+#sloth-game .gd-need, #sloth-game .gd-repick { transition: opacity 0.12s; }
+#sloth-game .gd-out { opacity: 0; }
+/* Кнопка перевыбора не живёт: она не зовёт (работа уже идёт), и
+   неподвижное кольцо на прыгающем ободе разъезжалось бы с ним. */
+#sloth-game .gd-repick .gd-badge-need,
+#sloth-game .gd-repick .gd-badge-need * { animation: none !important; }
+/* Чужие грядки за краем экрана — замирают целиком, со всем циклом. */
+#sloth-game .gd-slot.gd-far,
+#sloth-game .gd-slot.gd-far * { animation-play-state: paused !important; }
+
 #sloth-game .gd-badge-need {
-    animation: gd-badge 1.6s ease-in-out infinite;
-    transform-box: fill-box;
-    transform-origin: center;
+    animation: gd-hop 2.6s ease-in-out infinite;
+    transform-origin: 0 34px;
+}
+@keyframes gd-hop {
+    0%       { transform: translateY(0) scale(1, 1); }
+    7%       { transform: translateY(0) scale(1.07, 0.91); }
+    17%      { transform: translateY(-8px) scale(0.95, 1.06); }
+    27%      { transform: translateY(0) scale(1.06, 0.93); }
+    34%      { transform: translateY(-1.5px) scale(0.99, 1.01); }
+    40%, 100% { transform: translateY(0) scale(1, 1); }
 }
 
-@keyframes gd-badge {
-    0%, 100% { transform: translateY(0) scale(1); }
-    50%      { transform: translateY(-5px) scale(1.08); }
+/* Новый вид значка выскакивает пружиной из точки. */
+#sloth-game .gd-pop { animation: gd-pop 0.46s cubic-bezier(0.3, 0.7, 0.4, 1) both; transform-origin: 0 0; }
+@keyframes gd-pop {
+    0%   { transform: scale(0.2); opacity: 0; }
+    45%  { transform: scale(1.16); opacity: 1; }
+    70%  { transform: scale(0.94); }
+    100% { transform: scale(1); }
 }
+
+/* Отказ (жетона не хватает): значок мотает головой «нет». */
+#sloth-game .gd-slot.gd-shake > g > .gd-pop-w { animation: gd-shake 0.42s ease both; }
+@keyframes gd-shake {
+    0%, 100% { transform: translateX(0) rotate(0); }
+    18% { transform: translateX(-5px) rotate(-7deg); }
+    38% { transform: translateX(4px) rotate(6deg); }
+    58% { transform: translateX(-3px) rotate(-4deg); }
+    78% { transform: translateX(1.5px) rotate(2deg); }
+}
+
+/* ---- жесты иконок: на приземлении (27 % цикла) инструмент делает своё ---- */
+/* Лопата: на взлёте замахивается, на приземлении втыкает штык вниз-влево. */
+#sloth-game .gd-ic-spade { animation: gd-g-spade 2.6s ease-in-out infinite; }
+@keyframes gd-g-spade {
+    0%, 5%   { transform: none; }
+    17%      { transform: rotate(-13deg); }
+    26%      { transform: translate(-3px, 3px) rotate(6deg); }
+    33%      { transform: translate(-1px, 1px) rotate(-2deg); }
+    40%, 100% { transform: none; }
+}
+/* Грабли: после приземления — два-три маха по земле, от рукояти. */
+#sloth-game .gd-ic-rake { animation: gd-g-rake 2.6s ease-in-out infinite; transform-origin: -13px -17px; }
+@keyframes gd-g-rake {
+    0%, 24%  { transform: none; }
+    32%      { transform: rotate(10deg); }
+    42%      { transform: rotate(-8deg); }
+    52%      { transform: rotate(5deg); }
+    60%, 100% { transform: none; }
+}
+/* Лейка: наклоняется, держит — из розы падают капли, — возвращается. */
+#sloth-game .gd-can-tilt { animation: gd-g-can 2.6s ease-in-out infinite; transform-origin: 4px 4px; }
+@keyframes gd-g-can {
+    0%, 22%  { transform: none; }
+    32%      { transform: rotate(-22deg); }
+    58%      { transform: rotate(-22deg); }
+    67%      { transform: rotate(3deg); }
+    73%, 100% { transform: none; }
+}
+#sloth-game .gd-drip { animation: gd-drip 2.6s linear infinite both; }
+#sloth-game .gd-drip2 { animation-delay: 0.16s; }
+#sloth-game .gd-drip3 { animation-delay: 0.32s; }
+@keyframes gd-drip {
+    0%, 31%  { transform: translateY(-2px); opacity: 0; }
+    34%      { transform: translateY(0); opacity: 1; }
+    42%      { opacity: 1; }
+    48%      { transform: translateY(15px); opacity: 0; }
+    100%     { transform: translateY(15px); opacity: 0; }
+}
+/* Мешок: приседает и подпрыгивает вместе со значком, из горловины
+   выскакивают два семечка. */
+#sloth-game .gd-ic-seed { animation: gd-g-seed 2.6s ease-in-out infinite; transform-origin: 0 20px; }
+@keyframes gd-g-seed {
+    0%, 4%   { transform: none; }
+    10%      { transform: scale(1.07, 0.9); }
+    19%      { transform: translateY(-1px) scale(0.95, 1.07); }
+    28%      { transform: scale(1.04, 0.95); }
+    36%, 100% { transform: none; }
+}
+#sloth-game .gd-seedpop1 { animation: gd-seed-l 2.6s ease-out infinite both; }
+#sloth-game .gd-seedpop2 { animation: gd-seed-r 2.6s ease-out infinite both; }
+@keyframes gd-seed-l {
+    0%, 15%  { transform: translate(0, 7px); opacity: 0; }
+    19%      { opacity: 1; }
+    29%      { transform: translate(-5px, -8px) rotate(-60deg); }
+    41%      { transform: translate(-9px, 3px) rotate(-140deg); opacity: 0; }
+    100%     { transform: translate(-9px, 3px); opacity: 0; }
+}
+@keyframes gd-seed-r {
+    0%, 17%  { transform: translate(0, 7px); opacity: 0; }
+    21%      { opacity: 1; }
+    31%      { transform: translate(6px, -10px) rotate(70deg); }
+    44%      { transform: translate(10px, 2px) rotate(150deg); opacity: 0; }
+    100%     { transform: translate(10px, 2px); opacity: 0; }
+}
+/* Перчатка: машет от манжеты — «иди сюда, собирай». */
+#sloth-game .gd-ic-hand { animation: gd-g-hand 2.6s ease-in-out infinite; transform-origin: 2px 15px; }
+@keyframes gd-g-hand {
+    0%, 20%  { transform: none; }
+    28%      { transform: rotate(-13deg); }
+    36%      { transform: rotate(11deg); }
+    44%      { transform: rotate(-8deg); }
+    52%      { transform: rotate(4deg); }
+    60%, 100% { transform: none; }
+}
+/* Жетон на цене: в прыжке крутится монетой. Не хватает — лежит. */
+#sloth-game .gd-ic-coin { animation: gd-g-coin 2.6s ease-in-out infinite; transform-origin: 0 -3px; }
+#sloth-game .gd-poor .gd-ic-coin { animation: none; }
+@keyframes gd-g-coin {
+    0%, 6%   { transform: scaleX(1); }
+    13%      { transform: scaleX(0.06); }
+    20%      { transform: scaleX(-1); }
+    27%      { transform: scaleX(0.06); }
+    34%, 100% { transform: scaleX(1); }
+}
+/* Блик по эмали — после приземления, пока значок стоит. */
+#sloth-game .gd-shine { animation: gd-shine 2.6s ease-in-out infinite; }
+@keyframes gd-shine {
+    0%, 42%  { transform: translateX(-36px); }
+    64%, 100% { transform: translateX(36px); }
+}
+/* Две искры у обода — по очереди, в тихой части цикла. */
+#sloth-game .gd-twinkle { animation: gd-tw 2.6s ease-out infinite both; }
+#sloth-game .gd-tw1 { animation-delay: 0.85s; }
+#sloth-game .gd-tw2 { animation-delay: 1.45s; }
+@keyframes gd-tw {
+    0%       { transform: scale(0) rotate(0); }
+    7%       { transform: scale(1.2) rotate(45deg); }
+    15%      { transform: scale(0) rotate(90deg); }
+    100%     { transform: scale(0) rotate(90deg); }
+}
+/* Фишка удобрения у часов: коротко вспухает раз в цикл. Задержка —
+   отрицательная, из общих часов (dungChip): фишку пересобирают с часами
+   каждую секунду, и без этого её вспухание начиналось бы заново. */
+#sloth-game .gd-dung-chip { animation: gd-chip 2.6s ease-in-out infinite; }
+@keyframes gd-chip {
+    0%, 100% { transform: scale(1); }
+    8%       { transform: scale(1.14, 0.9); }
+    16%      { transform: scale(0.94, 1.08); }
+    24%      { transform: scale(1); }
+}
+#sloth-game .gd-count-s { font-size: 10.5px; stroke-width: 0; }
+#sloth-game .gd-price-s { font-size: 12.5px; text-anchor: middle; }
 
 /* Кольцо ожидания не пульсирует: оно не зовёт, а сообщает. Дёргающийся
    таймер читался бы как «сделай что-нибудь», а делать нечего. */
@@ -110,10 +290,13 @@
     font: 800 15px/1 -apple-system, system-ui, sans-serif;
     text-anchor: middle;
     dominant-baseline: central;
-    fill: #f2f7fa;
+    /* Светлая цифра с тёмной каймой: часы больше не на эмали, а прямо над
+       садом (не кнопка — кнопки материальные), фон под цифрой любой. */
+    fill: #fcf6e6;
     paint-order: stroke;
-    stroke: rgba(0, 0, 0, 0.6);
-    stroke-width: 3px;
+    stroke: #2d1f15;
+    stroke-width: 3.5px;
+    stroke-linejoin: round;
     pointer-events: none;
 }
 
@@ -129,21 +312,20 @@
     100% { transform: translateY(0);     opacity: 1; }
 }
 
-/* Цена заваленной грядки. Цифра не слово (инвариант 9). */
+/* Цена заваленной грядки. Цифра не слово (инвариант 9). Тёмная на эмали;
+   не хватает — красная, видно до того, как начнёшь разгребать. */
 #sloth-game .gd-price {
     font: 800 15px/1 -apple-system, system-ui, sans-serif;
     text-anchor: middle;
-    fill: #f2f7fa;
-    paint-order: stroke;
-    stroke: rgba(0, 0, 0, 0.6);
-    stroke-width: 3px;
+    fill: #4a2e1a;
     pointer-events: none;
 }
+#sloth-game .gd-poor .gd-price { fill: #c4473d; }
 
 /* ---------- МЕШОК С СЕМЕНАМИ ---------- */
 /* Сетка ячеек не нарисована: она нужна раскладке, а не глазу. Видно только
    семена, лежащие каждое на своём месте. */
-#sloth-game .gd-sack-cell { cursor: grab; }
+#sloth-game .gd-sack-cell { cursor: pointer; }
 
 /* Пустая ячейка приглушена: вид знаком, но семечек нет. Значок остаётся на
    месте — по нему видно, что искать. */
@@ -159,10 +341,11 @@
 #sloth-game .gd-seed-count {
     font: 800 15px/1 -apple-system, system-ui, sans-serif;
     text-anchor: middle;
-    fill: #f2f7fa;
+    fill: #fcf6e6;
     paint-order: stroke;
-    stroke: rgba(0, 0, 0, 0.65);
-    stroke-width: 3px;
+    stroke: #2d1f15;
+    stroke-width: 3.5px;
+    stroke-linejoin: round;
     pointer-events: none;
 }
 
@@ -176,6 +359,10 @@
    и находка улетала в левый верхний угол сцены, за край экрана. Ловушка
    docs/traps.md п. 2, третий раз. */
 #sloth-game .gd-find-fly .gd-find { animation: gd-find 1s ease-out forwards; }
+/* Находка — картинка, а не предмет: летит ровно через значок над грядкой и
+   глотала нажатие на него, пока не растает (нажал на лопату сразу после
+   разбора завала — ничего не случилось). */
+#sloth-game #gd-finds { pointer-events: none; }
 
 /* Летит выше, чем раньше: со сбора приходит до четырёх ресурсов подряд, и на
    короткой траектории они наезжали друг на друга. */
@@ -193,10 +380,11 @@
     font: 800 17px/1 -apple-system, system-ui, sans-serif;
     text-anchor: end;
     dominant-baseline: alphabetic;
-    fill: #f6f9e8;
+    fill: #fcf6e6;
     paint-order: stroke;
-    stroke: rgba(0, 0, 0, 0.7);
-    stroke-width: 3.5px;
+    stroke: #4a2e1a;
+    stroke-width: 4px;
+    stroke-linejoin: round;
     pointer-events: none;
 }
 
@@ -206,12 +394,18 @@
 #sloth-game .gd-gauge-wrap {
     position: absolute;
     left: 8%; right: 8%; top: 12px;
-    height: 18px;
-    background: #150a10;
-    border: 2px solid #3a2c1f;
-    border-radius: 12px;
+    height: 16px;
+    /* Материал интерфейса лени (план 33): кремовая эмаль в деревянном ободе
+       и тень на сцену. Чёрный жёлоб был из другой игры — в предвечернем саду
+       он читался дырой в небе. Обод — двумя тенями-кольцами: border даёт
+       тёмную линию, первое кольцо — дерево, второе — внешний контур. */
+    background: linear-gradient(180deg, #dac596 0%, #f0e3c2 45%, #fcf6e6 100%);
+    border: 1.5px solid #4a2e1a;
+    border-radius: 10px;
     overflow: hidden;
-    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 0 0 3px #9a6b3d, 0 0 0 4.5px #4a2e1a,
+                2px 5px 6px rgba(44, 35, 21, 0.4),
+                inset 0 2px 3px rgba(74, 46, 26, 0.35);
     z-index: 6;
     pointer-events: none;
 }
@@ -231,7 +425,10 @@
     transform: scaleX(0);
     transform-origin: left center;
     border-radius: 10px;
-    background: linear-gradient(90deg, #6d9445, #93b866);
+    /* Полоса — та же зелень, что газон и жетон: сверху светлый блик, снизу
+       тень, как у выпуклой эмали. */
+    background: linear-gradient(180deg, #c1d77f 0%, #97ba5c 30%, #6d9541 68%, #507632 100%);
+    box-shadow: inset 0 -1px 0 rgba(44, 35, 21, 0.35);
 }
 
 /* Каждое действие даёт шкале заметно дёрнуться: без этого игрок не связывает
@@ -293,17 +490,21 @@
     top: 46px;
     right: 12px;
     display: flex;
-    gap: 7px;
+    gap: 12px;
     pointer-events: none;
 }
 #sloth-game .gd-coin {
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    padding: 3px 9px 3px 5px;
+    padding: 3px 10px 3px 5px;
     border-radius: 999px;
-    background: rgba(24, 38, 20, 0.55);
-    color: #f2f6ec;
+    /* Та же эмаль в деревянном ободе, что у шкалы и значков (план 33). */
+    background: linear-gradient(180deg, #fcf6e6 0%, #f0e3c2 70%, #dac596 100%);
+    border: 1.5px solid #4a2e1a;
+    box-shadow: 0 0 0 2px #9a6b3d, 0 0 0 3.2px #4a2e1a,
+                2px 4px 5px rgba(44, 35, 21, 0.35);
+    color: #4a2e1a;
     font-weight: 800;
     font-size: 15px;
     line-height: 1;
@@ -321,7 +522,8 @@
 #sloth-game .gd-coin.gd-no,
 #sloth-game .gd-wallet.gd-no {
     animation: gd-lack 0.45s ease;
-    background: rgba(150, 38, 34, 0.75);
+    background: linear-gradient(180deg, #e39cb1 0%, #c4473d 100%);
+    color: #fcf6e6;
 }
 
 
@@ -338,7 +540,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(16, 28, 14, 0.58);
+    background: rgba(44, 35, 21, 0.55);
     opacity: 0;
     visibility: hidden;
     transition: opacity 0.24s ease, visibility 0s linear 0.24s;
@@ -357,9 +559,13 @@
     display: flex;
     flex-direction: column;
     border-radius: 22px;
-    background: #f3ecdc;
-    border: 3px solid #2b2016;
-    box-shadow: 0 16px 38px rgba(0, 0, 0, 0.45);
+    /* Прилавок того же материала, что весь интерфейс сада (план 33):
+       эмаль в деревянном ободе — обод двумя кольцами тени поверх рамки. */
+    background: linear-gradient(180deg, #fcf6e6 0%, #f0e3c2 100%);
+    border: 2px solid #4a2e1a;
+    box-shadow: 0 0 0 5px #9a6b3d, 0 0 0 7px #4a2e1a,
+                0 0 0 8px rgba(228, 194, 144, 0.5),
+                6px 18px 36px rgba(44, 35, 21, 0.5);
     overflow: hidden;
     transform: translateY(24px) scale(0.94);
     transition: transform 0.26s cubic-bezier(0.22, 0.9, 0.3, 1);
@@ -373,21 +579,23 @@
     justify-content: space-between;
     gap: 8px;
     padding: 10px 12px;
-    background: #e2d7c0;
-    border-bottom: 2px solid #c3b596;
+    background: linear-gradient(180deg, #c49563 0%, #9a6b3d 100%);
+    border-bottom: 2px solid #4a2e1a;
 }
 #sloth-game .gs-tabs { display: flex; gap: 6px; }
 #sloth-game .gs-tab {
     border: 0;
     border-radius: 999px;
-    background: #cfc0a2;
+    background: #f0e3c2;
+    box-shadow: inset 0 -2px 0 #dac596, 0 0 0 1.5px #4a2e1a;
     padding: 6px 14px;
     font-size: 19px;
     line-height: 1;
     cursor: pointer;
     transition: background 0.16s ease, transform 0.12s ease;
 }
-#sloth-game .gs-tab.on { background: #8bab5a; }
+#sloth-game .gs-tab-art { display: block; width: 30px; height: 30px; margin: -5px -2px; overflow: visible; pointer-events: none; }
+#sloth-game .gs-tab.on { background: linear-gradient(180deg, #c1d77f, #6d9541); box-shadow: inset 0 -2px 0 #507632, 0 0 0 1.5px #4a2e1a; }
 #sloth-game .gs-tab:active { transform: scale(0.95); }
 
 #sloth-game .gs-wallet { display: flex; gap: 6px; }
@@ -397,8 +605,9 @@
     gap: 3px;
     padding: 3px 8px 3px 4px;
     border-radius: 999px;
-    background: #fbf6ea;
-    color: #2b2016;
+    background: #fcf6e6;
+    box-shadow: 0 0 0 1.5px #4a2e1a;
+    color: #4a2e1a;
     font-weight: 800;
     font-size: 14px;
     line-height: 1;
@@ -432,9 +641,10 @@
     align-items: center;
     gap: 10px;
     width: 100%;
-    border: 2px solid #d6c9ac;
+    border: 2px solid #dac596;
     border-radius: 14px;
-    background: #fbf6ea;
+    background: linear-gradient(180deg, #fffaf0 0%, #fcf6e6 100%);
+    box-shadow: 0 2px 0 #dac596;
     padding: 7px 9px;
     cursor: pointer;
     transition: transform 0.12s ease, border-color 0.16s ease;
@@ -471,7 +681,7 @@
     width: 9px; height: 9px; border-radius: 50%;
     background: #d6c9ac;
 }
-#sloth-game .gs-pips i.on { background: #8bab5a; }
+#sloth-game .gs-pips i.on { background: #6d9541; }
 
 #sloth-game .gs-buy {
     display: inline-flex;
@@ -481,8 +691,9 @@
     justify-content: center;
     padding: 6px 11px;
     border-radius: 999px;
-    background: #8bab5a;
-    color: #1d2a12;
+    background: linear-gradient(180deg, #c1d77f 0%, #6d9541 100%);
+    box-shadow: inset 0 -2px 0 #507632, 0 0 0 1.5px #4a2e1a;
+    color: #22331a;
     font-weight: 800;
     font-size: 15px;
     line-height: 1;
@@ -515,4 +726,3 @@
     transition: opacity 0.16s ease;
 }
 #sloth-game .gd-arrow:active { opacity: 0.6; }
-

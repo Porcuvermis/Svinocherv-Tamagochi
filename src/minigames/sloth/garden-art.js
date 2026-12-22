@@ -23,10 +23,20 @@
 const gdPal = () => PALETTE.garden;
 const gdInk = () => PALETTE.ink;
 
-// Толщины: сцена сада нарисована в масштабе стейджа (1:1), поэтому лестница
-// линий берётся как есть, без удвоения, — в отличие от кухни, нарисованной
-// в двойном размере.
+// Толщины. Две лестницы, и это одна и та же лестница STROKE:
+//   gdS()  — для того, что живёт в координатах ЭКРАНА (полка, предмет в
+//            руке, интерфейс): толщины как есть;
+//   gdSZ() — для того, что живёт на УЧАСТКЕ под зумом камеры (грядка,
+//            растение, значок над ней): толщины делятся на зум, и на экране
+//            контур грядки равен контуру лопаты на полке. Пока участок брал
+//            лестницу 1:1, контур грядки выходил в 4,3 точки — толще всего в
+//            игре (docs/plan/33-sloth-redraw.md, разд. 1).
 const gdS = () => STROKE;
+const gdSZ = () => {
+    const z = (typeof GARDEN_ART !== 'undefined' && GARDEN_ART.ZOOM) || 1;
+    return { contour: STROKE.contour / z, structure: STROKE.structure / z,
+             detail: STROKE.detail / z, hairline: STROKE.hairline / z };
+};
 
 function gdRng(seed) {
     let h = (seed >>> 0) ^ 0x85ebca6b;
@@ -37,6 +47,34 @@ function gdRng(seed) {
         t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
+}
+
+// ---------- ЦВЕТ: СМЕСЬ И ПРОЗРАЧНОСТЬ ----------
+// Цвет берётся из палитры (CLAUDE.md, стиль), но сцене нужны его ОТТЕНКИ:
+// дальний холм — это зелень, ушедшая в дымку, внутренняя линия — чернила,
+// разбавленные цветом предмета. Смешивать здесь, а не заводить в палитре
+// по hex на каждую ступень дали.
+function gdHex(h) {
+    const n = parseInt(String(h).slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function gdMix(a, b, t) {
+    const A = gdHex(a), B = gdHex(b);
+    const c = A.map((v, i) => Math.round(v + (B[i] - v) * t));
+    return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+}
+function gdA(h, a) {
+    const c = gdHex(h);
+    return `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+}
+// Плавный шум по одной оси: гребни холмов, кромка леса, край газона. Из
+// сида — сад одинаков от запуска к запуску.
+function gdNoise(seed) {
+    const r = gdRng(seed), pts = [];
+    for (let i = 0; i < 256; i++) pts.push(r() * 2 - 1);
+    const at = (i) => pts[((i % 256) + 256) % 256];
+    const n = (x) => { const i = Math.floor(x), f = x - i, t = f * f * (3 - 2 * f); return at(i) + (at(i + 1) - at(i)) * t; };
+    return (x) => n(x) * 0.62 + n(x * 2.1 + 17) * 0.26 + n(x * 4.3 + 41) * 0.12;
 }
 
 // Невидимая зона захвата. Как и на кухне: `fill="none"` событий не ловит,
@@ -121,14 +159,12 @@ const GARDEN_ART = {
     //                  палец, зоны захвата, положение работы. Его доля
     //                  обязана остаться единицей, иначе придётся переписать
     //                  перевод «экран → сцена» (SlothMinigame.toScene).
-    //   near  (0.55) — деревья, кусты, цветы, колодец: то, что стоит сразу
-    //                  за грядками.
-    //   mid   (0.28) — сама земля, дальние поля и полоса леса на горизонте.
-    //                  Земля живёт ЗДЕСЬ, а не в переднем слое: сплошная
-    //                  заливка из переднего слоя закрыла бы собой оба
-    //                  дальних, а её собственное движение всё равно не
-    //                  видно — у однотонного поля нет примет.
-    //   sky   (0.08) — небо и облака.
+    //   near  (0.55) — изгородь, деревья, гамак, сарай, колодец: то, что
+    //                  стоит сразу за грядками, и земля за изгородью.
+    //   mid   (0.28) — холмы с полями, лесополоса, дальний луг.
+    //   sky   (0.08) — небо, солнце и облака.
+    // Три дальних — печёные холсты (GardenBackdrop), передний — svg. Газон
+    // переднего плана — тоже холст, но едет с долей переднего слоя.
     //
     // Доли подобраны по картинке, но не на глаз: между соседними слоями
     // разница должна быть примерно вдвое, иначе они едут «почти одинаково» и
@@ -151,186 +187,90 @@ const GARDEN_ART = {
         return this.viewW() + this.camXMax(bedCount) * factor;
     },
 
+    // ---------- ОБЩИЕ ГРАДИЕНТЫ ----------
+    // Один раз на документ (#gd-defs в index.html). Грядки перерисовываются
+    // раз в секунду, предмет в руке — копия разметки полки (innerHTML): свои
+    // градиенты у каждого плодили бы одинаковые id, и при удалении первого
+    // копия теряла бы заливку. Свет у всех один — слева сверху, поэтому и
+    // градиенты одни. userSpaceOnUse считается в координатах ГРЯДКИ (её
+    // группа сдвинута на место), так что заливка одна на все десять.
+    defs() {
+        const k = gdPal(), y = this.SOIL_Y;
+        const lin = (id, x1, y1, x2, y2, stops, user) => `<linearGradient id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${user ? ' gradientUnits="userSpaceOnUse"' : ''}>${
+            stops.map(s => `<stop offset="${s[0]}" stop-color="${s[1]}"${s[2] != null ? ` stop-opacity="${s[2]}"` : ''}/>`).join('')}</linearGradient>`;
+        const rad = (id, cx, cy, r, stops) => `<radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}">${
+            stops.map(s => `<stop offset="${s[0]}" stop-color="${s[1]}"${s[2] != null ? ` stop-opacity="${s[2]}"` : ''}/>`).join('')}</radialGradient>`;
+        return [
+            // Доски грядки: лицевая — свет слева, к правому краю темнее;
+            // торец сверху — самый светлый, он смотрит на солнце.
+            lin('gdg-plank', 0, 0, 1, 0, [[0, k.plank[300]], [0.45, k.plank[500]], [1, k.plank[700]]]),
+            lin('gdg-plank-top', 0, 0, 0, 1, [[0, k.plank[100]], [1, k.plank[300]]]),
+            lin('gdg-plank-in', 0, 0, 0, 1, [[0, k.plank[700]], [1, k.plank[900]]]),
+            lin('gdg-post', 0, 0, 1, 0, [[0, k.plank[300]], [0.5, k.plank[500]], [1, k.plank[900]]]),
+            // Земля: у задней доски темнее (тень борта), к лицевой светлее.
+            lin('gdg-soil', 0, y - 34, 0, y + 4, [[0, k.soil[700]], [0.35, k.soil[500]], [1, gdMix(k.soil[500], k.soilDry, 0.25)]], true),
+            lin('gdg-soil-wet', 0, y - 34, 0, y + 4, [[0, k.soilDeep], [1, k.soil[700]]], true),
+            rad('gdg-stone', 0.34, 0.28, 0.85, [[0, k.stone[300]], [0.4, k.stone[500]], [1, k.stone[700]]]),
+            lin('gdg-weathered', 0, 0, 0, 1, [[0, k.weathered[300]], [0.35, k.weathered[500]], [1, k.weathered[700]]]),
+            rad('gdg-clod', 0.38, 0.3, 0.75, [[0, k.soilDry], [1, k.soil[700]]]),
+            rad('gdg-wet', 0.5, 0.5, 0.5, [[0, k.soilDeep, 0.75], [0.7, k.soilDeep, 0.45], [1, k.soilDeep, 0]]),
+            // Металл инструментов: блик полосой слева, к краю темнеет.
+            lin('gdg-iron', 0, 0, 1, 0, [[0, k.iron[300]], [0.25, k.stone[100]], [0.55, k.iron[300]], [1, k.iron[700]]]),
+            lin('gdg-iron-v', 0, 0, 0, 1, [[0, k.stone[100]], [0.35, k.iron[300]], [1, k.iron[700]]]),
+            // Черенок — цилиндр: свет слева, тень справа.
+            lin('gdg-wood', 0, 0, 1, 0, [[0, k.wood[300]], [0.4, gdMix(k.wood[300], k.plank[100], 0.4)], [0.7, k.wood[500]], [1, k.wood[700]]]),
+            lin('gdg-burlap', 0, 0, 1, 1, [[0, k.burlap[300]], [0.55, k.burlap[500]], [1, k.burlap[700]]]),
+            // Открытый мешок (garden-sack.js): валик горловины на свету,
+            // нутро — дальняя стенка светлее, к ближней темнота, дно чуть
+            // светлее нутра, плечи к краю уходят в тень.
+            lin('gdg-sack-lip', 0, 0, 1, 1, [[0, k.burlap[100]], [0.45, k.burlap[300]], [1, k.burlap[500]]]),
+            lin('gdg-sack-in', 0, 0, 0, 1, [[0, k.burlap[500]], [0.22, k.burlap[700]], [0.5, gdMix(k.burlap[700], k.soilDeep, 0.75)], [1, k.soilDeep]]),
+            rad('gdg-sack-floor', 0.5, 0.45, 0.6, [[0, gdMix(k.burlap[700], k.soilDeep, 0.35)], [0.7, gdMix(k.burlap[700], k.soilDeep, 0.6), 0.8], [1, k.soilDeep, 0]]),
+            // Пыль из-под лопаты (garden-dig.js) — сухая земля, тает к краю.
+            rad('gdg-soil-dust', 0.5, 0.5, 0.5, [[0, k.soilDry, 0.75], [0.5, k.soilDry, 0.4], [1, k.soilDry, 0]]),
+            rad('gdg-dust', 0.5, 0.5, 0.5, [[0, gdMix(k.burlap[100], k.burlap[300], 0.3), 0.95], [0.45, k.burlap[100], 0.6], [1, k.burlap[100], 0]]),
+            rad('gdg-sack-shade', 0.4, 0.34, 0.72, [[0, k.burlap[700], 0], [0.7, k.burlap[700], 0], [1, k.burlap[700], 0.55]]),
+            lin('gdg-wicker', 0, 0, 0, 1, [[0, k.plank[100]], [1, k.plank[500]]]),
+            rad('gdg-dung', 0.36, 0.3, 0.8, [[0, k.dung[300]], [0.55, k.dung[500]], [1, k.dung[700]]]),
+            rad('gdg-enamel', 0.4, 0.32, 0.75, [[0, k.enamel[100]], [0.7, k.enamel[300]], [1, k.enamel[500]]]),
+            // Обод значка (garden-badge.js): свет слева сверху по диагонали —
+            // у кольца горизонтальный градиент доски давал тёмный бок справа
+            // и светлый слева, будто кольцо освещено сбоку.
+            lin('gdg-rim', 0, 0, 1, 1, [[0, k.plank[100]], [0.3, k.plank[300]], [0.65, k.plank[500]], [1, k.plank[700]]]),
+            // Эмаль значка: середина светлее края — диск выпуклый, а не плоский.
+            rad('gdg-face', 0.42, 0.36, 0.72, [[0, k.cloud.lit], [0.55, k.enamel[100]], [0.85, k.enamel[300]], [1, k.enamel[500]]]),
+            // Блик, пробегающий по эмали значка, режется по её кругу.
+            '<clipPath id="gdc-face"><circle r="22"/></clipPath>',
+            rad('gdg-coin', 0.36, 0.3, 0.8, [[0, k.coin[300]], [0.6, k.coin[500]], [1, k.coin[700]]]),
+            rad('gdg-token', 0.36, 0.3, 0.8, [[0, k.lawn[100]], [0.6, k.lawn[300]], [1, k.lawn[700]]]),
+            rad('gdg-token-off', 0.36, 0.3, 0.8, [[0, k.stone[100]], [0.6, k.stone[300]], [1, k.stone[700]]]),
+            // Обрез мешка: в общих, а не в самом мешке — его разметку
+            // копирует предмет в руке, и два одинаковых id в документе.
+            '<clipPath id="gd-sack-c"><path d="M-10 -9 Q-26 0 -25 15 Q-24 27 0 27 Q24 27 25 15 Q26 0 10 -9 Z"/></clipPath>',
+            // Перчатка: каждый палец и ладонь — свой «надутый» объём с бликом
+            // слева сверху (нейлон блестит), как у кожи ниже, но в красном.
+            rad('gdg-glove', 0.34, 0.28, 0.85, [[0, k.glove[300]], [0.55, k.glove[500]], [1, k.glove[700]]]),
+            // Серое — темнее нейлона по свету: светлым оно сливалось с бликом.
+            rad('gdg-glove-grey', 0.34, 0.28, 0.85, [[0, k.gloveGrey[300]], [0.6, k.gloveGrey[500]], [1, k.gloveGrey[700]]]),
+            rad('gdg-glove-inv', 0.66, 0.72, 0.85, [[0, k.glove[300]], [0.55, k.glove[500]], [1, k.glove[700]]]),
+            rad('gdg-glove-grey-inv', 0.66, 0.72, 0.85, [[0, k.gloveGrey[300]], [0.6, k.gloveGrey[500]], [1, k.gloveGrey[700]]]),
+            rad('gdg-skin', 0.36, 0.3, 0.8, [[0, PALETTE.flesh[100] || PALETTE.flesh[300]], [0.6, PALETTE.flesh[300]], [1, PALETTE.flesh[500]]])
+        ].join('');
+    },
+
     // ---------- УЧАСТОК ----------
-    // Возвращает разметку КАЖДОГО слоя по отдельности: собирает их экран
-    // (SlothMinigame.buildScene), потому что каждому нужен свой transform.
+    // В svg живёт только ПЕРЕДНИЙ слой — то, что меняется и что трогает
+    // палец. Три дальних слоя и газон — неподвижная картинка, она печётся в
+    // холсты один раз (GardenBackdrop, garden-backdrop.js) и лежит под svg.
     sceneLayers(bedCount) {
-        return {
-            sky:   this.skyLayer(bedCount),
-            mid:   this.midLayer(bedCount),
-            near:  this.nearLayer(bedCount),
-            front: this.frontLayer(bedCount)
-        };
-    },
-
-    // ---------- НЕБО ----------
-    // Заливка нарочно шире и выше нужного: слой ездит, и любой край,
-    // показавшийся из-под соседнего, читался бы дырой.
-    skyLayer(bedCount) {
-        const k = gdPal();
-        const W = this.layerW(bedCount, 0.08);
-        const rng = gdRng(11);
-        const parts = [`<rect x="-500" y="-500" width="${(W + 1000).toFixed(0)}" height="${this.SOIL_Y + 900}"
-                              fill="${k.sky[300]}"/>`];
-        // Облака редкие и крупные: мелкие на дальнем слое читаются шумом.
-        for (let i = 0; i < 6; i++) {
-            const cx = -60 + i * ((W + 120) / 5.5);
-            const cy = 60 + rng() * 110;
-            const r = 26 + rng() * 24;
-            parts.push(`<g opacity="0.92">
-                <ellipse cx="${cx.toFixed(0)}" cy="${cy.toFixed(0)}" rx="${(r * 1.8).toFixed(0)}" ry="${r.toFixed(0)}" fill="${k.sky[100]}"/>
-                <ellipse cx="${(cx + r).toFixed(0)}" cy="${(cy - r * 0.45).toFixed(0)}" rx="${(r * 1.05).toFixed(0)}" ry="${(r * 0.78).toFixed(0)}" fill="${k.sky[100]}"/>
-                <ellipse cx="${(cx - r * 1.1).toFixed(0)}" cy="${(cy - r * 0.2).toFixed(0)}" rx="${(r * 0.8).toFixed(0)}" ry="${(r * 0.6).toFixed(0)}" fill="${k.sky[100]}"/>
-            </g>`);
-        }
-        return parts.join('');
-    },
-
-    // ---------- ДАЛЬНИЙ ПЛАН: ЗЕМЛЯ, ПОЛЯ, ЛЕС ----------
-    midLayer(bedCount) {
-        const k = gdPal(), S = gdS();
-        const W = this.layerW(bedCount, 0.28);
-        const rng = gdRng(23);
-        const parts = [];
-
-        // Холмы ЗА линией горизонта: они выступают в небо и потому рисуются
-        // до земли.
-        for (let i = 0; i < 8; i++) {
-            const cx = -220 + i * ((W + 440) / 7);
-            const rx = 170 + rng() * 150, ry = 44 + rng() * 50;
-            parts.push(`<ellipse cx="${cx.toFixed(0)}" cy="${this.SKY_H}" rx="${rx.toFixed(0)}" ry="${ry.toFixed(0)}"
-                                 fill="${k.turf[700]}" opacity="0.42"/>`);
-        }
-
-        // Полоса леса на самом горизонте: ряд тёмных крон, из-за которых
-        // дальний план перестаёт быть пустым скатом.
-        for (let i = 0; i < 34; i++) {
-            const tx = -200 + i * ((W + 400) / 33);
-            const th = 14 + rng() * 16;
-            parts.push(`<ellipse cx="${tx.toFixed(0)}" cy="${(this.SKY_H - th * 0.4).toFixed(0)}"
-                                 rx="${(th * 0.8).toFixed(0)}" ry="${th.toFixed(0)}"
-                                 fill="${k.turf[700]}" opacity="0.6"/>`);
-        }
-
-        // ЗЕМЛЯ. Она в этом слое, а не в переднем: сплошная заливка из
-        // переднего закрыла бы собой небо и лес, а собственного движения у
-        // однотонного поля не видно.
-        parts.push(`<rect x="-500" y="${this.SKY_H}" width="${(W + 1000).toFixed(0)}"
-                          height="${this.SOIL_Y - this.SKY_H + 900}" fill="${k.turf[500]}"/>`);
-        parts.push(`<path d="M-500 ${this.SKY_H} H${(W + 500).toFixed(0)}"
-                          stroke="${k.turf[700]}" stroke-width="${S.structure}"/>`);
-
-        // Дальние поля: широкие пологие полосы другого оттенка сразу за
-        // горизонтом. Они и читаются как «поля», а не как пятна на газоне.
-        for (let i = 0; i < 9; i++) {
-            const fx = -180 + i * ((W + 360) / 8.5);
-            const fw = 150 + rng() * 190;
-            const fy = this.SKY_H + 12 + rng() * 34;
-            parts.push(`<ellipse cx="${fx.toFixed(0)}" cy="${fy.toFixed(0)}"
-                                 rx="${(fw / 2).toFixed(0)}" ry="${(16 + rng() * 14).toFixed(0)}"
-                                 fill="${k.turf[300]}" opacity="0.3"/>`);
-        }
-        return parts.join('');
-    },
-
-    // ---------- БЛИЖНИЙ ФОН: ТО, ЧТО СТОИТ ЗА ГРЯДКАМИ ----------
-    // Деревья, кусты, цветы и колодец. Стоят ВЫШЕ грядок по экрану (то есть
-    // дальше) и рисуются до них, поэтому грядка всегда закрывает собой то,
-    // что за ней.
-    nearLayer(bedCount) {
-        const k = gdPal(), ink = gdInk(), S = gdS();
-        const W = this.layerW(bedCount, 0.55);
-        const rng = gdRng(41);
-        const parts = [];
-        // Линия, на которой всё стоит. Выше грядок почти на сотню единиц, и
-        // это не «подальше для красоты»: ровно над грядкой висит значок её
-        // просьбы (какой инструмент она ждёт), и куст на той же высоте
-        // превращал его в кашу. Фон обязан уступать тому, с чем работают.
-        const BASE = this.SOIL_Y - 104;
-
-        // Изгородь во всю длину: она связывает разрозненные предметы в один
-        // участок. Без неё деревья выглядят случайно расставленными.
-        parts.push(`<path d="M-200 ${BASE - 6} H${(W + 200).toFixed(0)}"
-                          stroke="${k.wood[500]}" stroke-width="5" opacity="0.85"/>`);
-        for (let x = -180; x < W + 200; x += 62) {
-            parts.push(`<rect x="${x.toFixed(0)}" y="${(BASE - 26).toFixed(0)}" width="7" height="30" rx="3"
-                              fill="${k.wood[500]}" opacity="0.85"/>`);
-        }
-
-        // Предметы по кругу: дерево, куст, куст с цветами, колодец. Порядок
-        // повторяется, но размер и наклон у каждого свои — ряд одинаковых
-        // деревьев читается обоями, а не садом.
-        const kinds = ['tree', 'bush', 'flowers', 'tree', 'well', 'bush'];
-        // Шаг крупный: частый ряд предметов на дальнем плане читается
-        // забором из кустов, а не садом.
-        for (let i = 0; i < Math.ceil((W + 300) / 186); i++) {
-            const x = -120 + i * 186 + rng() * 46;
-            const kind = kinds[i % kinds.length];
-            const sc = 0.8 + rng() * 0.45;
-            parts.push(`<g transform="translate(${x.toFixed(0)} ${BASE}) scale(${sc.toFixed(2)})">
-                ${this.backdropThing(kind, rng)}</g>`);
-        }
-        return parts.join('');
-    },
-
-    // Один предмет ближнего фона. Рисуется от своей ПОДОШВЫ (0,0 — там, где
-    // он стоит на земле): иначе каждый предмет пришлось бы сажать на линию
-    // вручную, и они разъехались бы по высоте.
-    backdropThing(kind, rng) {
-        const k = gdPal(), ink = gdInk(), S = gdS();
-        const line = `stroke="${ink}" stroke-width="${S.detail}" stroke-linejoin="round"`;
-
-        if (kind === 'tree') {
-            const h = 96 + rng() * 34;
-            const r = 34 + rng() * 12;
-            return `<g>
-                <path d="M-5 0 V${(-h * 0.55).toFixed(0)} q0 -6 5 -6 q5 0 5 6 V0 Z" fill="${k.wood[700]}"/>
-                <ellipse cx="0" cy="${(-h * 0.72).toFixed(0)}" rx="${r.toFixed(0)}" ry="${(r * 0.92).toFixed(0)}"
-                         fill="${k.turf[700]}" ${line}/>
-                <ellipse cx="${(-r * 0.55).toFixed(0)}" cy="${(-h * 0.6).toFixed(0)}" rx="${(r * 0.62).toFixed(0)}" ry="${(r * 0.56).toFixed(0)}"
-                         fill="${k.turf[500]}"/>
-                <ellipse cx="${(r * 0.5).toFixed(0)}" cy="${(-h * 0.84).toFixed(0)}" rx="${(r * 0.5).toFixed(0)}" ry="${(r * 0.46).toFixed(0)}"
-                         fill="${k.turf[500]}" opacity="0.8"/>
-            </g>`;
-        }
-        if (kind === 'bush') {
-            const r = 24 + rng() * 10;
-            return `<g>
-                <ellipse cx="0" cy="${(-r * 0.7).toFixed(0)}" rx="${(r * 1.3).toFixed(0)}" ry="${r.toFixed(0)}"
-                         fill="${k.turf[700]}" ${line}/>
-                <ellipse cx="${(-r * 0.5).toFixed(0)}" cy="${(-r * 0.85).toFixed(0)}" rx="${(r * 0.7).toFixed(0)}" ry="${(r * 0.6).toFixed(0)}"
-                         fill="${k.turf[500]}"/>
-            </g>`;
-        }
-        if (kind === 'flowers') {
-            const out = [`<ellipse cx="0" cy="-12" rx="30" ry="14" fill="${k.turf[700]}" opacity="0.9"/>`];
-            const tint = [k.coin[300], k.shard[300], k.sky[100]];
-            for (let i = 0; i < 7; i++) {
-                const fx = -26 + i * 9 + rng() * 4;
-                const fy = -18 - rng() * 16;
-                out.push(`<path d="M${fx.toFixed(0)} -8 V${fy.toFixed(0)}" stroke="${k.turf[500]}" stroke-width="2"/>
-                          <circle cx="${fx.toFixed(0)}" cy="${fy.toFixed(0)}" r="4"
-                                  fill="${tint[i % tint.length]}" ${line}/>`);
-            }
-            return `<g>${out.join('')}</g>`;
-        }
-        // Колодец: единственный рукотворный предмет фона. Он и делает поле
-        // садом — по нему видно, что здесь кто-то живёт.
-        return `<g>
-            <path d="M-24 0 H24 V-30 H-24 Z" fill="${k.iron[500]}" ${line}/>
-            <path d="M-24 -30 H24" stroke="${k.iron[700]}" stroke-width="4"/>
-            <path d="M-18 -30 V-58 M18 -30 V-58" stroke="${k.wood[700]}" stroke-width="5"/>
-            <path d="M-30 -58 L0 -76 L30 -58 Z" fill="${k.wood[500]}" ${line}/>
-        </g>`;
+        return { front: this.frontLayer(bedCount) };
     },
 
     // ---------- ПЕРЕДНИЙ ПЛАН ----------
     // Всё, с чем работает палец. Координаты этого слоя и есть координаты
     // сцены: доля хода камеры у него ровно единица.
     frontLayer(bedCount) {
-        const k = gdPal(), S = gdS();
-        const W = this.sceneW(bedCount);
-        const rng = gdRng(7);
+        const k = gdPal();
         const parts = [];
 
         parts.push(`
@@ -345,20 +285,21 @@ const GARDEN_ART = {
                     0 0 1 0 0
                     0 0 0 26 -11"/>
             </filter>
+            <!-- Тонкая «гуашь» — для душа из розы лейки: струи там втрое
+                 тоньше, и под крупным размытием они таяли целиком. -->
+            <filter id="gd-goo-fine" x="-25%" y="-15%" width="150%" height="130%">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="1.8" result="b"/>
+                <feColorMatrix in="b" type="matrix" values="
+                    1 0 0 0 0
+                    0 1 0 0 0
+                    0 0 1 0 0
+                    0 0 0 20 -7"/>
+            </filter>
         </defs>`);
 
-        // Трава переднего плана: без неё нижняя треть экрана — плоская
-        // заливка, и участок не читается как земля, по которой ходят.
-        // Здесь же она и держит ощущение хода: у травинок есть приметы, и
-        // именно по ним видно, что передний слой едет быстрее дальних.
-        for (let i = 0; i < 170; i++) {
-            const gx = -180 + rng() * (W + 360);
-            const gy = this.SOIL_Y + 40 + rng() * 190;
-            const gh = 8 + rng() * 14;
-            parts.push(`<path d="M${gx.toFixed(0)} ${gy.toFixed(0)} q${(rng() * 8 - 4).toFixed(0)} ${(-gh * 0.7).toFixed(0)} ${(rng() * 10 - 5).toFixed(0)} ${(-gh).toFixed(0)}"
-                    fill="none" stroke="${k.turf[700]}" stroke-width="${S.detail}" stroke-linecap="round" opacity="0.55"/>`);
-        }
-
+        // Трава переднего плана теперь — газон в печёном холсте (плитка,
+        // GardenBackdrop.lawnTile): у него есть приметы, по которым видно ход
+        // слоя, а svg больше не держит сотни травинок, перерисовываясь.
         for (let i = 0; i < bedCount; i++) {
             parts.push(`<g id="gd-bed-${i}" class="gd-bed" data-bed="${i}"></g>`);
         }

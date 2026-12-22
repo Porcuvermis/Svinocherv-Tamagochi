@@ -40,7 +40,14 @@ const harness = require('./harness');
   const say = console.log;
   const check = (ok, text) => { say((ok ? '  ✓ ' : '  ✗ ') + text); if (!ok) bad++; };
   const tapMid = async (sel) => {
-    const b = await page.locator(sel).boundingBox();
+    // Узел, найденный за миг до перерисовки (строки магазина, полка сада,
+    // пока она была), отдаёт пустую рамку, и тест падал «нет узла» через
+    // раз под нагрузкой. Повтор — по новому узлу.
+    let b = null;
+    for (let k = 0; k < 4 && !b; k++) {
+      b = await page.locator(sel).boundingBox({ timeout: 3000 }).catch(() => null);
+      if (!b) await page.waitForTimeout(120);
+    }
     if (!b) { check(false, 'нет узла ' + sel); return false; }
     await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
     await page.waitForTimeout(350);
@@ -57,15 +64,11 @@ const harness = require('./harness');
   await page.waitForTimeout(1200);
   await page.screenshot({ path: out + '1-shelf.png' });
 
-  // ---------- 1. КОРЗИНА ОТКРЫВАЕТ МАГАЗИН, А НЕ БЕРЁТСЯ В РУКУ ----------
-  // Она стоит в одном ряду с инструментами, и общий обработчик полки норовит
-  // утащить её в руку вместо открытия.
-  await tapMid('.gd-tool[data-kind="shop"]');
-  const opened = await page.evaluate(() => ({
-    open: SlothShop.open, inHand: !!document.querySelector('.gd-dragging')
-  }));
-  check(opened.open, 'тап по корзине открыл магазин');
-  check(!opened.inHand, 'и НЕ взял её в руку');
+  // ---------- 1. КНОПКА С КОРЗИНОЙ ОТКРЫВАЕТ МАГАЗИН ----------
+  // Внизу экрана, на месте бывшей полки инструментов.
+  await tapMid('#gd-fg-shop .gd-shop-btn');
+  const opened = await page.evaluate(() => ({ open: SlothShop.open }));
+  check(opened.open, 'тап по кнопке с корзиной открыл магазин');
   await page.screenshot({ path: out + '2-tools.png' });
 
   // ---------- 2. СТУПЕНЬ ДВИГАЕТ ЧИСЛО ИГРЫ ----------

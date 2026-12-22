@@ -419,9 +419,19 @@ Object.assign(LocalBackend, {
 
         if (res.ok) {
             res.fill = this.gardenFill(action);
+            // Опыт: сколько раз действие удалось. По нему подсказка жеста
+            // решает, показывать ли её сразу или только зависшему.
+            const L = GameState.data.garden.learn || (GameState.data.garden.learn = {});
+            L[action] = Math.min(99, (L[action] || 0) + 1);
             GameState.save();
         }
         return res;
+    },
+
+    // Сколько раз действие в саду удалось (для подсказки жеста).
+    gardenLearned(action) {
+        const L = (GameState.data.garden || {}).learn;
+        return (L && L[action]) || 0;
     },
 
     // Положить в кладовую — ту самую, из которой берёт кухня. Потолок на

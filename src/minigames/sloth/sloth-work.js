@@ -4,17 +4,23 @@
 // объект, `this` в методах — он же. Подключается сразу после sloth.js.
 Object.assign(SlothMinigame, {
 
-    // ---------- ВВОД ----------    // ---------- ВВОД ----------
+    // ---------- ВВОД ----------
     onDown(e) {
         if (this.locked) return;
+        // Подсказка жеста гаснет от любого касания (sloth-coach.js).
+        this.coachTouch();
         const t = e.target;
 
         // ---- стрелки перехода ----
         // Первыми: они лежат поверх всего и перекрывают края соседних
         // грядок, а дело у них своё.
+        // Работают и посреди работы: она остаётся на своей грядке
+        // (leaveWork). Раньше стрелки молчали, пока работа не доделана, и
+        // сад превращался в очередь из одной грядки.
         const arrow = t.closest ? t.closest('.gd-arrow') : null;
-        if (arrow && !this.work) {
+        if (arrow) {
             e.preventDefault();
+            if (this.sackOpen) this.closeSack();
             this.step(+arrow.dataset.dir);
             return;
         }
@@ -24,13 +30,15 @@ Object.assign(SlothMinigame, {
             const cell = t.closest ? t.closest('.gd-sack-cell') : null;
             if (cell) {
                 e.preventDefault();
-                const key = cell.dataset.key;
-                // Пустая ячейка не тянется: семечки этого вида нет, и рука
-                // должна это чувствовать, а не узнавать после броска. Купить
-                // её можно в магазине — мешок только выдаёт.
+                // Пустая ячейка не выбирается: семечки этого вида нет, и
+                // палец должен это чувствовать. Купить её можно в магазине —
+                // мешок только выдаёт.
                 if (cell.dataset.state !== 'have') { this.refuseSack(cell); return; }
+                // Семечко сразу в лунке — дальше игрок приминает землю.
+                // Работа встаёт ДО закрытия мешка: закрывается он в мешочек
+                // перевыбора, а тот появляется вместе с работой.
+                this.startWork(this.sackBed, 'sow', { species: cell.dataset.key });
                 this.closeSack();
-                this.startDrag(e, 'seed', key, GARDEN_ART.seedItem(key));
                 return;
             }
             // Нажатие мимо мешка — закрыть. Крестика у него нет и не будет:
@@ -39,77 +47,90 @@ Object.assign(SlothMinigame, {
             return;
         }
 
-        const tool = t.closest ? t.closest('.gd-tool') : null;
-        // ---- мешок на полке: открывается ТАПОМ ----
-        // Было удержание — и это оказалось неверно: удержанием в саду больше
-        // ничего не делается, и единственный предмет с особым правилом
-        // ощущается сломанным, а не особенным. Жест должен быть тем же, каким
-        // игрок трогает всё остальное.
-        if (tool && tool.dataset.kind === 'sack' && !this.work) {
-            e.preventDefault();
-            this.openSack();
-            return;
-        }
-
         // ---- магазин ----
-        // Корзину нельзя взять в руку: это не инструмент, а дверь.
-        if (tool && tool.dataset.kind === 'shop' && !this.work) {
+        if (t.closest && t.closest('.gd-shop-btn')) {
             e.preventDefault();
             if (typeof SlothShop !== 'undefined') SlothShop.show();
-            return;
-        }
-
-        if (tool && !this.work) {
-            e.preventDefault();
-            this.startDrag(e, tool.dataset.kind, tool.dataset.key, tool.innerHTML);
             return;
         }
 
         const bed = t.closest ? t.closest('.gd-bed') : null;
         const bedIdx = bed ? +bed.dataset.bed : -1;
 
-        // Идёт ручная работа — палец продолжает её. Нажатие мимо этой грядки
-        // работу отменяет: иначе из неё нет выхода, кроме как доделать.
-        if (this.work) {
-            if (bedIdx === this.work.i || this.workZone(e)) { this.strokeStart(e); return; }
-            this.cancelWork();
+        // Мешок под кольцом прикопа — передумал с семечком. Срабатывает
+        // только ТАП без движения (onUp): кнопка висит прямо над грядкой,
+        // там же, где водят пальцем, и мазок, начатый на ней, — это прикоп.
+        // Первая версия открывала мешок по нажатию, и прикоп, начатый с
+        // кнопки, вместо работы вываливал мешок.
+        if (this.work && t.closest && t.closest('.gd-repick')) {
+            e.preventDefault();
+            const p = this.toStage(e);
+            this.repickPress = { x: p.x, y: p.y, path: 0, at: performance.now(), done: this.work.done };
+            this.strokeStart(e);
             return;
         }
 
-        // Что делают РУКАМИ: разбирают завал на новой грядке и срывают спелый
-        // плод. Инструмента для этого нет и не будет — рука уже есть у
-        // каждого, а лишний предмет на полке пришлось бы объяснять.
-        if (bedIdx >= 0) {
-            const state = Backend.gardenBed(bedIdx);
-            if (state && state.stage === 'locked') { this.startWork(bedIdx, 'clear'); this.strokeStart(e); return; }
-            if (state && state.stage === 'ripe') { this.startWork(bedIdx, 'harvest'); this.strokeStart(e); return; }
+        // Идёт ручная работа — палец продолжает её. Нажатие мимо грядки
+        // работу больше не отменяет: она держится, пока её не доделают,
+        // даже если уйти к соседней грядке. Раньше промах отменял — и
+        // вместе с ним пропадал набранный прогресс; выход из работы теперь
+        // один, через крестик в три нажатия. Полив — исключение: налитое
+        // уходит в землю (cancelWork).
+        if (this.work) {
+            if (bedIdx === this.work.i || this.workZone(e)) {
+                if (this.work.action === 'water') this.pourHold(true);
+                else this.strokeStart(e);
+                return;
+            }
+            if (this.work.action === 'water') this.cancelWork();
+            return;
         }
+
+        // Нажали на грядку или на значок над ней — делаем то, что она просит.
+        if (bedIdx >= 0) { e.preventDefault(); this.answer(bedIdx, e); }
 
         // Свободной панорамы нет: всё остальное — просто промах мимо
         // грядки, и он ничего не делает. Переезд к соседней грядке живёт на
         // стрелках (проверяются в самом начале onDown).
     },
 
-    // Предмет в руке. Один вход на всё, что можно взять: инструмент с полки и
-    // семечку из мешка — иначе у них разъезжаются масштаб, слой и правила.
-    startDrag(e, kind, key, art) {
-        const p = this.toStage(e);
-        const NS = 'http://www.w3.org/2000/svg';
-        const ghost = document.createElementNS(NS, 'g');
-        ghost.setAttribute('class', 'gd-tool gd-dragging');
-        ghost.innerHTML = art;
-        // Предмет под пальцем обязан быть крупнее самого пальца, иначе не
-        // видно, что именно держишь.
-        ghost.setAttribute('transform',
-            `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${this.DRAG_SCALE})`);
-        this.fgEl.appendChild(ghost);
-        this.drag = {
-            kind: 'tool', node: ghost, tool: kind, key: key || '',
-            x: p.x, y: p.y,
-            pourBed: -1,        // над какой грядкой льём прямо сейчас
-            pourAcc: 0          // сколько миллисекунд уже налито
+    // Ответ на просьбу грядки: нужный инструмент встаёт над ней в рабочее
+    // положение — ровно то, что раньше происходило, когда его дотаскивали с
+    // полки. Тот же палец сразу может работать: нажатие и есть начало
+    // первого движения (как у руки на завале и спелом плоде).
+    //   завал    — рука (если жетона хватает, иначе вздрогнет кошелёк);
+    //   пусто    — лопата;     лунка  — мешок для этой грядки;
+    //   посеяно  — лейка, льёт, пока палец держат;
+    //   сорняки  — грабли;     спелое — рука;
+    //   растёт   — растереть какашку, если она есть.
+    answer(i, e) {
+        const bed = Backend.gardenBed(i);
+        if (!bed) return;
+        // Нажатие запоминается: значок, ушедший сразу после него, лопается
+        // (renderBadge), а сменившийся сам по себе — нет.
+        this.badgeTap = { i, at: performance.now() };
+        const go = (action, opts) => {
+            this.startWork(i, action, opts);
+            if (this.work && this.work.action !== 'water') this.strokeStart(e);
         };
-        if (kind === 'can') this.startPour();
+        switch (bed.stage) {
+            case 'locked':
+                if (!Backend.gardenCan(i, 'clear')) {
+                    this.refuse(i);
+                    this.flashLack(Backend.gardenBedCost().currency);
+                    return;
+                }
+                go('clear'); return;
+            case 'empty': go('dig'); return;
+            case 'dug': this.openSack(i); return;
+            case 'sown': this.startWork(i, 'water'); this.pourHold(true); return;
+            case 'weedy': go('weed'); return;
+            case 'ripe': go('harvest'); return;
+            case 'growing':
+                if (GameState.currency('dung') > 0 && Backend.gardenCan(i, 'fertilize')) { go('fertilize'); return; }
+                this.refuse(i); return;
+            default: this.refuse(i);
+        }
     },
 
     // Пустая ячейка отвечает движением: сказать «семечек нет» нечем.
@@ -120,70 +141,44 @@ Object.assign(SlothMinigame, {
     },
 
     onMove(e) {
-        if (this.stroke) { this.strokeMove(e); return; }
-        if (!this.drag) return;
-        const d = this.drag;
-        const p = this.toStage(e);
-        d.x = p.x; d.y = p.y;
-        // Грядка под пальцем подсвечивается: до того, как игрок отпустил,
-        // должно быть видно, куда попадёт инструмент.
-        const i = this.bedUnder(e, d.tool === 'can');
-        const ok = i >= 0 && this.allowed(d, i);
-        Array.from(document.querySelectorAll('.gd-bed')).forEach((g, n) => {
-            g.classList.toggle('gd-target', n === i && ok);
-        });
-
-        // Лейка — единственный инструмент, который не «срабатывает», а
-        // РАБОТАЕТ: её держат над грядкой, пока льётся вода. Наклон здесь же:
-        // предмет обязан выглядеть льющим, пока из него льёт.
-        if (d.tool === 'can') {
-            if (ok && i !== d.pourBed) { d.pourBed = i; d.pourAcc = 0; }
-            if (!ok) { d.pourBed = -1; d.pourAcc = 0; }
+        // Тап — это мало ПРОЙДЕННОГО пути, а не мало смещения: палец,
+        // елозящий на месте, не уходит далеко, но это работа, а не нажатие.
+        if (this.repickPress) {
+            const p = this.toStage(e), q = this.repickPress;
+            q.path += Math.hypot(p.x - q.x, p.y - q.y);
+            q.x = p.x; q.y = p.y;
+            if (q.path > this.TAP_SLOP) this.repickPress = null;
         }
-        const tilt = (d.tool === 'can' && d.pourBed >= 0) ? GARDEN_ART.CAN_TILT : 0;
-        d.node.setAttribute('transform',
-            `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${tilt}) scale(${this.DRAG_SCALE})`);
+        if (this.stroke) this.strokeMove(e);
     },
 
-    onUp(e) {
-        if (this.stroke) { this.stroke = null; return; }
-        const d = this.drag;
-        this.drag = null;
-        if (!d) return;
-        Array.from(document.querySelectorAll('.gd-bed')).forEach(g => g.classList.remove('gd-target'));
-        d.node.remove();
+    TAP_SLOP: 12,           // экранных единиц пути: больше — уже мазок, а не тап
+    TAP_MS: 400,            // дольше — удержание, а не тап
 
-        const i = this.bedUnder(e, d.tool === 'can');
-        if (i < 0 || !this.allowed(d, i)) return;
-        // Лейка при отпускании НЕ срабатывает: она уже отработала, пока её
-        // держали. Не долил — вода ушла в землю впустую, и это честно: иначе
-        // «поднести и отпустить» было бы быстрее, чем полить.
-        if (d.tool === 'can') return;
-        // Остальные инструменты донести до грядки — это только НАЧАЛО работы.
-        // Лопата втыкается в землю, грабли ложатся зубьями — и дальше игрок
-        // работает ими сам.
-        this.startWork(i, this.actionOf(d), d.key ? { species: d.key } : null);
+    // Отпустили палец: движение кончилось, лейка перестаёт лить. Работа при
+    // этом остаётся — следующее нажатие продолжит её с того же места.
+    onUp() {
+        // Касание кончилось — взвести подсказку: промах, простой (sloth-coach.js).
+        this.coachUntouch();
+        const q = this.repickPress;
+        this.repickPress = null;
+        if (q && performance.now() - q.at < this.TAP_MS
+              && this.work && this.work.action === 'sow' && this.work.done === q.done) {
+            const i = this.work.i, from = this.needPoint(i);
+            this.stroke = null;
+            this.cancelWork();
+            this.openSack(i, from);
+            return;
+        }
+        this.stroke = null;
+        if (this.work && this.work.action === 'water') this.pourHold(false);
+        if (this.work && this.work.action === 'harvest') this.harvestRelease(this.work);
     },
 
-    // Какое действие соответствует инструменту. Таблица одна и здесь: если
-    // действие некуда положить в неё, значит инструмента для него нет.
-    actionOf(d) {
-        return { spade: 'dig', seed: 'sow', can: 'water', rake: 'weed', dung: 'fertilize' }[d.tool];
-    },
-
-    // Можно ли этим по этой грядке. Проверяется ДО отпускания, чтобы подсветка
-    // не обещала того, чего не будет. Таблица «что на какой стадии» живёт в
-    // Backend в единственном экземпляре: вторая копия здесь разъехалась бы с
-    // ней молча.
-    allowed(d, i) {
-        return Backend.gardenCan(i, this.actionOf(d), d.key ? { species: d.key } : null);
-    },
-
-    // Какая грядка под пальцем. `tall` — зона на всю высоту НАД грядкой:
-    // это зона ПОЛИВА. Лейку нельзя держать там же, где лежит грядка, — она
-    // закрывает собой ровно то, что поливает, и струе неоткуда падать. Ровно
-    // та же правка, что понадобилась наливу в кастрюлю на кухне: зона тянется
-    // до верха экрана, и вода летит сверху вниз, как ей и положено.
+    // Какая грядка под пальцем. `tall` — зона на всю высоту НАД грядкой: в
+    // ней продолжают работу. Палец, который дёргает лопату или держит
+    // лейку, ходит выше короба, и требовать попадать в сам короб — значит
+    // отменять работу на каждом втором движении.
     bedUnder(e, tall) {
         const p = this.toScene(e);
         for (let i = 0; i < this.beds; i++) {
@@ -196,8 +191,8 @@ Object.assign(SlothMinigame, {
     },
 
     // ---------- РУЧНАЯ РАБОТА ----------
-    // Ни одно действие в саду не срабатывает от того, что предмет донесли до
-    // грядки. Инструмент встаёт в рабочее положение, и дальше игрок РАБОТАЕТ
+    // Ни одно действие в саду не срабатывает от нажатия на значок.
+    // Инструмент встаёт в рабочее положение, и дальше игрок РАБОТАЕТ
     // им сам: дёргает лопату, приминает землю ладонью, водит граблями. Ровно
     // тот же приём, что нож на кухне, и по той же причине — сад про возню
     // руками, а мгновенное срабатывание превращает его в список кнопок.
@@ -210,7 +205,9 @@ Object.assign(SlothMinigame, {
     // Отмена — нажатие мимо грядки. Без выхода работа была бы ловушкой:
     // передумал, а деться некуда.
     startWork(i, action, opts) {
-        const cfg = GARDEN.work[action];
+        // Полив — тоже работа, но мерится не движениями, а налитым:
+        // done/need — миллисекунды струи (GARDEN.CAN_TIERS).
+        const cfg = action === 'water' ? { pour: true } : GARDEN.work[action];
         if (!cfg) { this.act(i, action, opts); return; }      // действие без возни
         // Проверяем ДО того, как инструмент встанет в позицию: разгребать
         // завал, за который нечем заплатить, игрок не должен.
@@ -220,13 +217,99 @@ Object.assign(SlothMinigame, {
             i, action, opts: opts || null, cfg,
             // Сколько движений нужно, решает Backend по ступени инструмента:
             // прокачка сокращает работу, и экрану об этом знать нечего.
-            need: Backend.gardenWorkNeed(action), done: 0, swing: 0
+            need: action === 'water' ? Backend.gardenPourMs() : Backend.gardenWorkNeed(action),
+            done: 0, swing: 0,
+            // Фаза пальца (0 — инструмент поднят, 1 — вогнан) и копание:
+            // лежит ли ком на штыке, сколько комьев долетело до кучи.
+            phase: 0.12, loaded: false, landed: 0
         };
+        // Прикапывание начинается у кучи с комом в перчатке: первое же
+        // естественное движение — влево, к яме — уже что-то переносит.
+        // Начни перчатка пустой, первый ход влево ушёл бы вхолостую.
+        const sow = action === 'sow';
+        if (sow) Object.assign(this.work, { phase: 1, loaded: true, scoops: 1, dumps: 0, lift: 0, lean: 14, seedIn: false });
+        // Прополка: грабли встают в глубине грядки над сорняком, который
+        // выдерут первым (выдираются с последнего — так их снимает weeds()).
+        // Сорняки — те же, что нарисованы: тот же сид, что у грядки.
+        // Удобрение: перчатка ждёт сбоку, чтобы было видно, как шлёпается
+        // какашка (над ней перчатка закрывала и падение, и растение);
+        // первое естественное движение — влево, в какашку. Пока она падает
+        // (частица), слой работы её не рисует.
+        const fert = action === 'fertilize';
+        if (fert) Object.assign(this.work, { phase: 0.9, lean: 0, smL: null, smR: null, dropped: false, trk: 0 });
+        // Расчистка: перчатка встаёт на первый предмет завала (sloth-clear.js).
+        if (action === 'clear') this.clearInit(this.work);
+        if (action === 'weed') {
+            const bed = Backend.gardenBed(i) || {};
+            const wseed = (bed.seed || (i + 1) * 17) + 91, spots = GARDEN_ART.weedSpots(wseed, 6);
+            const tx = this.rakeTarget(spots, 0);
+            Object.assign(this.work, { phase: 0, lift: 0, lean: 0, rx: tx, tx, wseed, spots,
+                                       ripped: 0, flung: 0, pulls: 0, caught: [], marks: [], trail: null, trk: 0 });
+        }
         this.stroke = null;
+        this.renderWork(true);
+        this.render();
+        // Какое движение ждёт инструмент — покажет призрачная рука (sloth-coach.js).
+        this.coachArm('start');
+        if (fert) {
+            const w = this.work, D = GARDEN_ART.DUNG, bx = GARDEN_ART.bedX(i), y = GARDEN_ART.SOIL_Y + D.y;
+            const alive = () => (this.work === w || (this.parked || {})[w.i] === w);
+            GardenDigFx.plop(bx, D.x, y, GARDEN_ART.dungArt(), () => {
+                w.dropped = true;
+                w.smL = w.smR = D.x;
+                if (this.work === w) this.renderWork();
+                GardenDigFx.aura(bx, D.x, y, alive, () => Math.max(0, 1 - w.done / w.need));
+            });
+        }
+        if (sow) {
+            const w = this.work;
+            GardenDigFx.seed(GARDEN_ART.bedX(i), -1, GARDEN_ART.SOIL_Y + GARDEN_ART.HOLE_Y + 1.4,
+                GARDEN_ART.seedColor(opts && opts.species), () => {
+                    w.seedIn = true;
+                    if (typeof Haptics !== 'undefined') Haptics.tick();
+                    if (this.work === w || (this.parked || {})[w.i] === w) this.render();
+                });
+        }
+    },
+
+    // ---------- РАБОТА НА НЕСКОЛЬКИХ ГРЯДКАХ ----------
+    // Ушёл к другой грядке посреди работы — работа остаётся на своей
+    // грядке (parked): инструмент в земле, кольцо висит, вернулся —
+    // продолжаешь с того же движения. Полив не остаётся: налитое уходит в
+    // землю, как при любом уходе от лейки.
+    leaveWork(to) {
+        const w = this.work;
+        this.parked = this.parked || {};
+        if (w && w.i !== to) {
+            if (w.action === 'water') this.cancelWork();
+            else {
+                this.parked[w.i] = w;
+                w.swing = 0;
+                this.work = null;
+                this.stroke = null;
+            }
+        }
+        const back = this.parked[to];
+        if (back) {
+            delete this.parked[to];
+            // Пока игрок был у соседей, грядка могла уйти дальше (растущая
+            // поспела) или кончиться плата: такую работу не продолжаем.
+            if (Backend.gardenCan(to, back.action, back.opts)) this.work = back;
+        }
+        this.renderParked();
         this.renderWork(true);
         this.render();
     },
 
+    // Есть ли работа, которую бросают недоделанной: идущая или оставленная.
+    // Полив не в счёт — у него нет кольца и нечего «бросить».
+    hasPendingWork() {
+        if (this.work && this.work.action !== 'water') return true;
+        return !!this.parked && Object.keys(this.parked).length > 0;
+    },
+
+    // Не долил и ушёл — вода ушла в землю впустую: полив начнётся заново.
+    // Иначе «полить по капле за десять заходов» было бы тем же поливом.
     cancelWork() {
         if (!this.work) return;
         this.work = null;
@@ -265,12 +348,27 @@ Object.assign(SlothMinigame, {
         if (!d) return;
         st.last = now;
         const dir = d > 0 ? 1 : -1;
+        // Фаза — НЕПРЕРЫВНОЕ положение инструмента: копит сдвиг пальца,
+        // полный размах (cfg.min) проводит её от края до края. Размах
+        // (swing) обнуляется на каждом развороте, и поза, посчитанная от
+        // него, прыгала из глубины в середину ровно в миг зачёта.
+        w.phase = Math.max(0, Math.min(1, (w.phase == null ? 0.12 : w.phase) + d / w.cfg.min));
+        if (w.action === 'sow') this.sowMove(w, d, dir);
+        if (w.action === 'weed' && w.spots) this.rakeMove(w, d, dir);
+        if (w.action === 'fertilize' && w.smL !== undefined) this.fertMove(w, d, dir);
 
         // Рывок (сбор) — единственное движение без возврата: плод срывают в
         // одну сторону, и ждать, пока рука вернётся, незачем.
         if (w.cfg.dir) {
-            if (dir !== w.cfg.dir) { st.run = 0; st.dir = dir; this.showSwing(0); return; }
+            if (dir !== w.cfg.dir) {
+                st.run = 0; st.dir = dir;
+                if (w.action === 'harvest') this.harvestMove(w, 0);
+                this.showSwing(0); return;
+            }
             st.run += Math.abs(d);
+            // Сбор: растение тянется за кулаком на долю пройденного
+            // (sloth-harvest.js).
+            if (w.action === 'harvest') this.harvestMove(w, Math.min(1, st.run / w.cfg.min));
             this.showSwing(Math.min(1, st.run / w.cfg.min) * dir);
             if (st.run >= w.cfg.min) { st.run = 0; this.countStroke(); }
             return;
@@ -283,7 +381,7 @@ Object.assign(SlothMinigame, {
             const earned = st.run >= w.cfg.min;
             st.dir = dir;
             st.run = Math.abs(d);
-            if (earned) { this.countStroke(); return; }
+            if (earned) { this.countStroke(-dir); return; }
         } else {
             st.run += Math.abs(d);
         }
@@ -300,10 +398,16 @@ Object.assign(SlothMinigame, {
         this.renderWork();
     },
 
-    countStroke() {
+    // dir — какое движение зачтено: 1 — вниз (по экрану), −1 — вверх.
+    countStroke(dir) {
         const w = this.work;
         w.done++;
         w.swing = 0;
+        if (w.action === 'dig') this.digBeat(w, dir);
+        if (w.action === 'sow') this.sowBeat(w, dir);
+        if (w.action === 'weed' && w.spots) this.rakeBeat(w, dir);
+        if (w.action === 'fertilize' && w.smL !== undefined) this.fertBeat(w, dir);
+        if (w.action === 'clear' && w.items) this.clearBeat(w, dir);
         // Грядка меняется от КАЖДОГО засчитанного движения: камень отлетел,
         // лунка глубже, сорняк выдран. Перерисовывается она только здесь —
         // собирать шесть грядок заново на каждый кадр незачем.
@@ -312,10 +416,81 @@ Object.assign(SlothMinigame, {
         if (w.done >= w.need) this.finishWork();
     },
 
+    // Такт копания. Вниз — удар: штык вошёл, из среза крошки и пыль, лопата
+    // дрожит, на штыке ком. Вверх — бросок: ком слетает в кучу, и куча
+    // прирастает в миг его приземления (landed), а не в миг зачёта.
+    digBeat(w, dir) {
+        const bx = GARDEN_ART.bedX(w.i), f = w.done / w.need;
+        if (dir > 0) {
+            const pose = GARDEN_ART.digPose(1, f, false);
+            w.loaded = true;
+            const L = this.workLayers();
+            GardenDigFx.thrust(bx, pose.ex, pose.ey, L && L.act);
+            if (typeof Haptics !== 'undefined') Haptics.impact('light');
+            return;
+        }
+        if (dir < 0 && w.loaded) {
+            const pose = GARDEN_ART.digPose(w.phase, f, true);
+            const from = GARDEN_ART.digPoint(pose, 0, GARDEN_ART.SPADE.scoop.y);
+            const tosses = Math.max(1, w.need / 2), H = GARDEN_ART.HEAP.length;
+            const slot = Math.min(H - 1, Math.max(0, Math.round(H * Math.min(1, (w.landed + 1) / tosses)) - 1));
+            w.loaded = false;
+            GardenDigFx.toss(bx, from, GARDEN_ART.heapSlot(slot), () => {
+                w.landed++;
+                if (this.work === w) this.render();
+            });
+        }
+    },
+
     finishWork() {
         const w = this.work;
         this.work = null;
         this.stroke = null;
+        // Сбор: рывок — растение с корнями в кулаке (sloth-harvest.js).
+        if (w.action === 'harvest') this.harvestSnap(w);
+        // Расчистка: перчатка отряхивается и уходит (sloth-clear.js).
+        if (w.action === 'clear' && w.items) this.clearFinish(w);
+        // Лопата не пропадает, а выдёргивается из земли и тает; из ямы —
+        // последний клуб земли. Обрыв на полудвижении читался «отняли».
+        if (w.action === 'dig') {
+            const bx = GARDEN_ART.bedX(w.i), pose = GARDEN_ART.digPose(w.phase, 1, w.loaded);
+            GardenDigFx.exit(bx, GARDEN_ART.digTool(Math.min(w.phase, 0.3), 1, w.loaded));
+            GardenDigFx.dust(bx + pose.ex, pose.ey, 5, 1.3);
+        }
+        // Прополка кончается: грабли поднимаются и уходят, висящее на
+        // зубьях улетает, куча выполотого тает — грядка стала чистой.
+        if (w.action === 'weed' && w.spots) {
+            const bx = GARDEN_ART.bedX(w.i), pose = GARDEN_ART.rakePose(w);
+            GardenDigFx.exit(bx, GARDEN_ART.rakeTool(Object.assign({}, w, { lift: 1, trail: null, caught: [] })));
+            w.caught.forEach((idx, j) => GardenDigFx.fly(bx, GARDEN_ART.rakePoint(pose, -4 + j * 8, GARDEN_ART.RAKE.snag),
+                GARDEN_ART.weedPileSlot(w.flung + j), `<g transform="scale(0.62)">${GARDEN_ART.weedTorn(w.wseed, idx, w.spots[idx])}</g>`, null, { arc: 34, life: 340 }));
+            GardenDigFx.fade(bx, GARDEN_ART.weedPile(w.wseed, w.spots, [5, 4, 3, 2, 1, 0], w.flung) + GARDEN_ART.rakeMarks(w.marks), 520);
+            GardenDigFx.dust(bx + pose.x, pose.yS, 4, 1.2);
+            if (typeof Haptics !== 'undefined') Haptics.impact('medium');
+        }
+        // Удобрение кончается: перчатка уходит, мазок впитывается в землю,
+        // искорки фонтаном в растение, оно подпрыгивает сильнее; мухи
+        // улетают сами — их работа кончилась.
+        if (w.action === 'fertilize' && w.smL !== undefined) {
+            const bx = GARDEN_ART.bedX(w.i), y = GARDEN_ART.SOIL_Y + GARDEN_ART.DUNG.yS;
+            GardenDigFx.exit(bx, GARDEN_ART.fertTool(w, 'glove'));
+            GardenDigFx.fade(bx, GARDEN_ART.fertTool(w, 'base'), 700);
+            for (let j = 0; j < 9; j++) {
+                const sx = (w.smL == null ? 0 : w.smL) + Math.random() * ((w.smR || 0) - (w.smL || 0));
+                GardenDigFx.spark(bx + sx, y - 1, bx + (Math.random() - 0.5) * 14, GARDEN_ART.SOIL_Y - 34 - Math.random() * 30, j * 45);
+            }
+            GardenDigFx.bounce(`#gd-bed-${w.i} .gd-plant`, GARDEN_ART.SOIL_Y - 18, 0.1);
+            if (typeof Haptics !== 'undefined') Haptics.impact('medium');
+        }
+        // Прикапывание кончается хлопком по бугорку: перчатка уходит вверх,
+        // из-под неё крошки и пыль, отдача чуть сильнее обычной.
+        if (w.action === 'sow') {
+            const bx = GARDEN_ART.bedX(w.i), y = GARDEN_ART.SOIL_Y + GARDEN_ART.HOLE_Y;
+            GardenDigFx.exit(bx, GARDEN_ART.sowTool(Object.assign({}, w, { loaded: false, lift: 0.4 })));
+            GardenDigFx.crumbs(bx, y - 2, 9, { up: 0.9, spread: 28 });
+            GardenDigFx.dust(bx, y, 4, 1.2);
+            if (typeof Haptics !== 'undefined') Haptics.impact('medium');
+        }
         this.renderWork();
         this.act(w.i, w.action, w.opts);
     },
@@ -327,19 +502,41 @@ Object.assign(SlothMinigame, {
     // Собери это одним узлом — и либо анимация сотрёт позицию грядки
     // (docs/traps.md, п. 2), либо она будет запускаться заново на каждом
     // кадре, потому что узел пересоздаётся.
-    renderWork(rebuild) {
+    //
+    // Оставленные работы — отдельная группа (renderParked): она меняется,
+    // только когда игрок уходит или возвращается, а не на каждое движение.
+    workLayers() {
         const layer = document.getElementById('gd-work');
-        if (!layer) return;
+        if (!layer) return null;
+        if (!layer.querySelector('.gd-work-act')) {
+            layer.innerHTML = '<g class="gd-work-park"></g><g class="gd-work-act"></g><g class="gd-work-fx"></g>';
+        }
+        return { park: layer.querySelector('.gd-work-park'), act: layer.querySelector('.gd-work-act') };
+    },
+
+    renderWork(rebuild) {
+        const L = this.workLayers();
+        if (!L) return;
         const w = this.work;
-        if (!w) { layer.innerHTML = ''; return; }
-        const art = GARDEN_ART.workTool(w.action, w.swing, w.done / w.need);
-        const inner = layer.querySelector('.gd-work-in');
+        this.renderCan();
+        if (!w || w.action === 'water') { L.act.innerHTML = ''; return; }
+        const art = GARDEN_ART.workTool(w.action, w.swing, w.done / w.need, w);
+        const inner = L.act.querySelector('.gd-work-in');
         if (rebuild || !inner) {
-            layer.innerHTML = `<g transform="translate(${GARDEN_ART.bedX(w.i)} 0)">`
+            L.act.innerHTML = `<g transform="translate(${GARDEN_ART.bedX(w.i)} 0)">`
                 + `<g class="gd-work-in">${art}</g></g>`;
             return;
         }
         inner.innerHTML = art;
+    },
+
+    // Инструменты, оставленные в земле соседних грядок: видно, проезжая
+    // мимо, что там не доделано.
+    renderParked() {
+        const L = this.workLayers();
+        if (!L) return;
+        L.park.innerHTML = Object.values(this.parked || {}).map(w =>
+            `<g transform="translate(${GARDEN_ART.bedX(w.i)} 0)">${GARDEN_ART.workTool(w.action, 0, w.done / w.need, w)}</g>`).join('');
     },
 
     // ---------- ДЕЙСТВИЕ ----------
@@ -358,7 +555,6 @@ Object.assign(SlothMinigame, {
             this.locked = false;
             GameState.save();
             this.render();
-            if (res.grown) this.flyToPantry(i);
             // Что нашлось в земле — показывается ПРЕДМЕТОМ над грядкой.
             // Число в кошельке игрок не связывает с ямкой, которую только что
             // выкопал, а связь «копнул — нашёл» и есть весь смысл находок.
@@ -392,7 +588,16 @@ Object.assign(SlothMinigame, {
     },
 
     // Отказ, сказанный движением: написать «сюда нельзя» нечем.
-    refuse(i) { this.bump(i, 'gd-no'); },
+    // Отказ вздрагивает и грядкой, и значком: значок теперь в своём слоте
+    // рядом с грядкой (sloth.js, renderBadge), а нажимали именно его.
+    refuse(i) {
+        this.bump(i, 'gd-no');
+        const slot = document.querySelector(`#gd-bed-${i} > .gd-slot`);
+        if (!slot) return;
+        slot.classList.remove('gd-shake');
+        void slot.getBoundingClientRect();
+        slot.classList.add('gd-shake');
+    },
 
     // Любая анимация грядки вешается на ВЛОЖЕННУЮ группу. На внешней записана
     // позиция грядки в сцене (`transform="translate(x 0)"`), и CSS-анимация,
@@ -408,89 +613,7 @@ Object.assign(SlothMinigame, {
         inner.classList.add(cls);
     },
 
-    // ---------- ПОЛИВ ----------
-    // Полив — не мгновенное «сработало», а работа: лейку подносят к грядке и
-    // ДЕРЖАТ, пока в неё льётся вода. Ровно как налив на кухне, и той же
-    // струёй (src/core/liquid-stream.js) — второй физики жидкости в игре быть
-    // не должно.
-    //
-    // Из этого следует главное для баланса: время полива — единственное
-    // ускорение в саду, которое игрок ВИДИТ. Часы роста он не ждёт, он
-    // уходит; а секунды с лейкой в руке стоит прямо сейчас. Поэтому ранние
-    // ступени лейки сокращают именно их (GARDEN.CAN_TIERS).
-    startPour() {
-        if (this.pourRaf) return;
-        let last = performance.now();
-        const step = (now) => {
-            const dt = Math.min(0.05, (now - last) / 1000);
-            last = now;
-            const live = this.pourTick(dt);
-            // Цикл живёт, пока держат лейку ИЛИ пока летит вода: струя не
-            // может пропасть в воздухе посреди падения (та же причина, что на
-            // кухне).
-            if ((this.drag && this.drag.tool === 'can') || live > 0) {
-                this.pourRaf = requestAnimationFrame(step);
-            } else {
-                this.pourRaf = 0;
-                LiquidStream.clear(this.stream);
-                if (this.wetEl) this.wetEl.innerHTML = '';
-            }
-        };
-        this.pourRaf = requestAnimationFrame(step);
-    },
-
-    pourTick(dt) {
-        const d = this.drag;
-        const pouring = d && d.tool === 'can' && d.pourBed >= 0 && !this.locked;
-
-        if (!pouring) {
-            if (this.wetEl) this.wetEl.innerHTML = '';
-            return LiquidStream.tick(this.stream, dt, null, null);
-        }
-
-        const need = Backend.gardenPourMs();
-        d.pourAcc += dt * 1000;
-        const frac = Math.min(1, d.pourAcc / need);
-
-        // Куда льём: земля грядки в координатах ЭКРАНА. По вертикали сцена и
-        // экран совпадают, по горизонтали разъезжаются ровно на камеру.
-        const to = this.toStagePoint(GARDEN_ART.bedX(d.pourBed), GARDEN_ART.SOIL_Y - 10);
-        const from = this.spoutPoint(d);
-        LiquidStream.tick(this.stream, dt, from, to);
-
-        // Лужа растёт вместе с налитым: сколько вылито, столько и мокрого.
-        // Это и есть шкала полива — без цифр и без подписи.
-        this.wetEl.innerHTML = `<g transform="translate(${to.x.toFixed(1)} ${(to.y + 8).toFixed(1)})">`
-            + GARDEN_ART.puddle(frac) + `</g>`;
-
-        if (d.pourAcc >= need) {
-            // Долил. Управление отбирается, лейка возвращается на полку — так
-            // же, как сосуд на кухне встаёт на место, когда кастрюля полна.
-            const bed = d.pourBed;
-            d.node.remove();
-            this.drag = null;
-            this.act(bed, 'water');
-        }
-        return this.stream.live;
-    },
-
-    // Носик лейки в координатах экрана. Считается из ЕЁ ЖЕ рисунка
-    // (GARDEN_ART.CAN_SPOUT/CAN_AXIS), повёрнутого и увеличенного так же, как
-    // сам предмет в руке: подобранная на глаз точка совпала бы с носиком
-    // ровно при одном угле наклона, а он меняется.
-    spoutPoint(d) {
-        const a = GARDEN_ART.CAN_TILT * Math.PI / 180;
-        const cos = Math.cos(a), sin = Math.sin(a), k = this.DRAG_SCALE;
-        const SP = GARDEN_ART.CAN_SPOUT, AX = GARDEN_ART.CAN_AXIS;
-        return {
-            x: d.x + (SP.x * cos - SP.y * sin) * k,
-            y: d.y + (SP.x * sin + SP.y * cos) * k,
-            // Куда смотрит носик: направление его оси, повёрнутое вместе с
-            // лейкой. Вода выходит ПО НЕМУ и только потом заворачивает вниз.
-            dx: AX.x * cos - AX.y * sin,
-            dy: AX.x * sin + AX.y * cos
-        };
-    },
+    // Полив — sloth-pour.js.
 
     // Находка всплывает над грядкой и тает. Живёт в слое сцены грядки, чтобы
     // уехать вместе с участком, если игрок в этот момент ведёт панораму.
@@ -529,7 +652,14 @@ Object.assign(SlothMinigame, {
         setTimeout(() => node.remove(), 1100);
     },
 
-    // Собранный плод улетает вниз — туда, где кладовая. Связь «сад кормит
-    // кухню» показывается движением, а не объяснением.
-    flyToPantry(i) { this.bump(i, 'gd-harvest'); },
 });
+
+// Запуск — здесь, а не в sloth.js: этот файл подключается последним, и к
+// этому моменту все методы уже на объекте. Сразу при загрузке, а не при
+// первом входе: колесо грехов входит в игру через покров (MgVeil.enter), а
+// он берёт шкурку у окна — окна до init() нет, и первый вход шёл бы без
+// листопада, а рамка не успевала бы нарисоваться в простое.
+if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { if (!SlothMinigame.screenElement) SlothMinigame.init(); });
+    else if (!SlothMinigame.screenElement) SlothMinigame.init();
+}

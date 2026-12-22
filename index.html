@@ -457,21 +457,19 @@
          разметки у грядок и инструментов нет и быть не должно, иначе картинка
          окажется размазана между двумя файлами. -->
     <div id="sloth-game" class="minigame-screen" data-sin="sloth">
+        <!-- ФОН САДА: небо, дали, ближний план и газон — холсты, печённые
+             один раз при открытии (src/minigames/sloth/garden-backdrop.js).
+             Лежат ПОД svg участка и двигаются css-трансформацией: секундная
+             перерисовка грядок их не трогает. -->
+        <div id="gd-back" class="gd-back"></div>
         <svg id="gd-svg" class="gd-svg" viewBox="0 0 390 844"
              preserveAspectRatio="xMidYMid slice">
-            <!-- ЧЕТЫРЕ СЛОЯ ГЛУБИНЫ. Каждый едет за камерой со своей долей
-                 её хода: дальнее смещается меньше ближнего, и из этого
-                 получается глубина (GARDEN_ART.LAYERS).
-
-                 Порядок = глубина: небо, дальние поля и лес, ближний фон с
-                 деревьями и колодцем, и только потом сам участок.
-
-                 #gd-cam — передний слой, и доля хода у него РОВНО единица:
-                 в его координатах считается всё, что трогает палец
-                 (SlothMinigame.toScene). Остальные три — только картинка. -->
-            <g id="gd-sky"></g>
-            <g id="gd-mid"></g>
-            <g id="gd-near"></g>
+            <!-- Общие градиенты сада: один раз на документ. Копия предмета в
+                 руке (innerHTML) ссылается на них и не плодит id. -->
+            <defs id="gd-defs"></defs>
+            <!-- ПЕРЕДНИЙ СЛОЙ. Доля хода камеры у него РОВНО единица: в его
+                 координатах считается всё, что трогает палец
+                 (SlothMinigame.toScene). Дальние слои — холсты в #gd-back. -->
             <g id="gd-cam"></g>
             <!-- Передний план: инструменты в координатах ЭКРАНА. Их держат
                  перед собой, поэтому они не уезжают вместе с грядками. -->
@@ -1028,12 +1026,33 @@
 <script src="src/minigames/wrath/wrath.js?v=__BUILD__"></script>
 <script src="src/minigames/sloth/plant-model.js?v=__BUILD__"></script>
 <script src="src/minigames/sloth/garden-art.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/garden-backdrop.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/garden-backdrop-near.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/garden-backdrop-worm.js?v=__BUILD__"></script>
 <script src="src/minigames/sloth/garden-art-bed.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/garden-art-plant.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/garden-clouds.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/garden-clouds-veil.js?v=__BUILD__"></script>
 <script src="src/minigames/sloth/garden-art-ui.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/garden-badge.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/garden-coach.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/garden-sack.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/garden-dig.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/garden-sow.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/garden-rake.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/garden-dung.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/garden-can.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/garden-harvest.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/garden-clear.js?v=__BUILD__"></script>
 <script src="src/minigames/sloth/sloth-shop.js?v=__BUILD__"></script>
 <script src="src/minigames/sloth/garden-debug.js?v=__BUILD__"></script>
 <script src="src/minigames/sloth/sloth.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/sloth-pour.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/sloth-harvest.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/sloth-clear.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/sloth-coach.js?v=__BUILD__"></script>
 <script src="src/minigames/sloth/sloth-work.js?v=__BUILD__"></script>
+<script src="src/minigames/sloth/sloth-beats.js?v=__BUILD__"></script>
 <!-- Запечённая графика ванной: сгенерирована из 3д-моделей
      (tools/bake-3d.js), в рантайме это обычный SVG. -->
 <script src="src/minigames/lust/bath-baked.js?v=__BUILD__"></script>

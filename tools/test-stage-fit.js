@@ -87,11 +87,10 @@ const harness = require('./harness');
   const MARGIN = 8;
 
   say('');
-  say('======== Б. ПОЛКА САДА ВНУТРИ ВИДИМОЙ ОБЛАСТИ ========');
-  // Какашка появляется на полке только когда она есть — иначе самый нижний
-  // предмет ряда в проверку не попадёт вовсе.
+  say('======== Б. КНОПКА МАГАЗИНА САДА ВНУТРИ ВИДИМОЙ ОБЛАСТИ ========');
+  // Раньше здесь стояла полка с инструментами; теперь — одна кнопка
+  // магазина на её месте, с тем же запасом до нижней кромки.
   await page.evaluate(() => {
-    Backend.grantCurrency('dung', 3);
     GameManager.handleSinAction('sloth');
   });
   await page.waitForTimeout(1300);
@@ -107,18 +106,20 @@ const harness = require('./harness');
     };
     const band = [sceneY(r.top), sceneY(r.bottom)];
     const items = [];
-    document.querySelectorAll('#gd-fg-tools .gd-tool').forEach(g => {
+    // Рисунок кнопки, а не её невидимый круг под палец: срезать можно
+    // запас под палец, но не саму кнопку.
+    document.querySelectorAll('#gd-fg-shop .gd-shop-in').forEach(g => {
       const bb = g.getBBox();
-      const m = g.transform.baseVal.consolidate();
+      const m = document.getElementById('gd-fg-shop').transform.baseVal.consolidate();
       const dy = m ? m.matrix.f : 0;
-      items.push({ kind: g.dataset.kind, top: bb.y + dy, bottom: bb.y + bb.height + dy });
+      items.push({ kind: 'магазин', top: bb.y + dy, bottom: bb.y + bb.height + dy });
     });
     return { band, items };
   });
 
   say(`  видимая полоса сцены: ${shelf.band[0].toFixed(1)} … ${shelf.band[1].toFixed(1)} ` +
       `(из 0 … 844 — срезано по ${shelf.band[0].toFixed(0)} сверху и снизу)`);
-  check(shelf.items.length > 0, `предметов на полке: ${shelf.items.length}`);
+  check(shelf.items.length === 1, `кнопок магазина: ${shelf.items.length}`);
   shelf.items.forEach(it => {
     const gap = shelf.band[1] - it.bottom;
     check(gap >= MARGIN,

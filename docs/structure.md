@@ -157,8 +157,10 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
   подвижного), pride-fx (эффекты выхода), pride-store (ячейки, список, окно
   покупок); рисунок — отдельными объектами: PRIDE_ART (перспектива дорожки),
   PRIDE_RUN (рисунок дорожки под свет, pride-run.js; силуэты толпы — pride-run-crowd.js; машина — pride-run-car.js, колёса/проём/дверь — pride-run-car-parts.js), PRIDE_ROOM (гримёрка, pride-room.js),
-  PRIDE_UI (вид интерфейса гримёрки, pride-ui-art.js); sloth/ — sloth-work, garden-art-bed,
-  garden-art-ui; kitchen-art-food; bath-art-wash; envy/ — envy-play;
+  PRIDE_UI (вид интерфейса гримёрки, pride-ui-art.js);
+  sloth/ — sloth-work, sloth-pour (полив), sloth-harvest (сбор), sloth-clear (расчистка), sloth-coach (подсказка жеста), sloth-beats (такты прикопа, прополки, удобрения), garden-art-bed, garden-art-plant,
+  garden-art-ui, garden-badge (значок над грядкой), garden-coach (рука-подсказка), garden-sack (открытый мешок), garden-dig (лопата и копание), garden-sow (перчатка и прикапывание), garden-rake (грабли и прополка), garden-dung (удобрение), garden-can (лейка), garden-harvest (сбор урожая), garden-clear (завал), garden-backdrop-near, garden-backdrop-worm (червь в гамаке),
+  garden-clouds-veil; kitchen-art-food; bath-art-wash; envy/ — envy-play;
   wrath/ — wrath-rogue-screens; core — worm-studio-panel;
   greed/ аппарат: GreedJunk (greed-junk) — +lever, +parts, +top, +top-lamps,
   +top-door, +light, +logo, +reel, +wc (монетоприёмник лёжа, стикер,
@@ -186,7 +188,9 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
                         (небо, дальние поля, ближний фон, сами грядки), камера
                         ездит только по грядкам — стрелками, без панорамы;
                         растение выводится из вида и сида (plant-model.js);
-                        магазин — sloth-shop.js, отдельный экран за корзиной
+                        магазин — sloth-shop.js, отдельный экран за корзиной;
+                        окно в облаках — garden-clouds.js (рамка) и
+                        garden-clouds-veil.js (переход, docs/plan/33)
   lust/                 ванная: окно в пене — lust-foam.js (рамка) и
                         lust-foam-veil.js (переход гроздьями), готовность к
                         показу — lust-loading.js (docs/plan/25);
