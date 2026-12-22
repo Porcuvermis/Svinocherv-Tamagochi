@@ -145,7 +145,9 @@ Object.assign(KitchenRoomPaint, {
             const a = Math.PI * i / 8;
             pts.push([T.x, y + T.h * 0.85 + Math.sin(a) * 0.05, T.z - 0.06 + Math.cos(a) * 0.06 - 0.0]);
         }
-        pts.push([T.x, y + T.h * 0.62, T.z - 0.12]);
+        // Головка-лейка (последний отрезок вниз) в игре живая: её вытягивают
+        // на шланге. В выпечке под игрой гусак кончается изливом.
+        if (!this.opts.game) pts.push([T.x, y + T.h * 0.62, T.z - 0.12]);
         const c = this.ctx, th = this.rz(0.024, T.z);
         const stroke = (col, w, dy) => {
             c.strokeStyle = col; c.lineWidth = w;
@@ -159,32 +161,57 @@ Object.assign(KitchenRoomPaint, {
         this.knob([T.x + 0.06, y + 0.03, T.z], 0.018);
     },
 
+    // Головка крана: хромовый цилиндр от излива вниз. В спрайт — вокруг
+    // точки излива (KITCHEN_ROOM.slots().hose).
+    tapHead() {
+        const R = this.R, T = R.TAP, y = R.COUNTER.h + R.COUNTER.top + 0.002, M = PALETTE.kitchenScene.steel, C = this.C;
+        const a = [T.x, y + T.h * 0.85, T.z - 0.12], b = [T.x, y + T.h * 0.6, T.z - 0.12];
+        const c = this.ctx, th = this.rz(0.03, T.z), A = this.P(a), B = this.P(b);
+        const seg = (col, w, dx) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(A.x + dx, A.y); c.lineTo(B.x + dx, B.y); c.stroke(); };
+        seg(this.A(C.shadow, 0.3), th * 1.15, th * 0.35);
+        seg(M[500], th, 0);
+        seg(M[100], th * 0.3, -th * 0.22);
+        c.fillStyle = M[700]; c.beginPath(); c.ellipse(B.x, B.y, th * 0.5, th * 0.18, 0, 0, 7); c.fill();
+    },
+
     // Бутыли: стекло с жидкостью, бумажная этикетка без букв, пробка.
+    // Цвет жидкости — из PALETTE.kitchenScene: тот же источник у струи и у
+    // уровня в кастрюле, иначе налитое из красной бутыли окажется другим.
+    LIQUIDS: ['broth', 'milk', 'wine'],
     bottlesPaint() {
-        const R = this.R, B = R.BOTTLE, y = R.COUNTER.h + R.COUNTER.top, C = this.C, K = PALETTE.kitchen;
-        const liquids = [K.wine, K.broth, K.milk];
-        R.BOTTLES.forEach((b, i) => {
-            const L = liquids[i % liquids.length], body = B.h * 0.68;
-            this.soft(this.ellipse(this.top(y), b.x + 0.01, b.z - 0.01, B.r * 1.3, B.r * 1.1, 16), this.A(C.shadow, 0.5), 6);
-            this.cylPath(b.x, y, b.z, B.r, body);
-            this.ctx.fillStyle = this.cylGrad(b.x, y + body / 2, b.z, B.r, [[0, this.mix(L[500], C.shadow, 0.45)], [0.35, L[500]], [0.55, L[300]], [0.8, L[500]], [1, this.mix(L[500], C.shadow, 0.5)]]);
-            this.ctx.fill();
-            this.ctx.strokeStyle = this.A(C.shadow, 0.45); this.ctx.lineWidth = this.lw(this.rz(0.004, b.z)); this.ctx.stroke();
-            // плечи и горлышко
-            this.cylPath(b.x, y + body, b.z, B.r * 0.42, B.h * 0.28);
-            this.ctx.fillStyle = this.cylGrad(b.x, y + body, b.z, B.r * 0.42, [[0, this.mix(L[500], C.shadow, 0.4)], [0.5, L[300]], [1, this.mix(L[500], C.shadow, 0.45)]]);
-            this.ctx.fill();
-            this.cylPath(b.x, y + B.h * 0.94, b.z, B.r * 0.46, B.h * 0.08);
-            this.ctx.fillStyle = C.top.edge; this.ctx.fill();
-            // этикетка
-            this.cylPath(b.x, y + body * 0.3, b.z, B.r * 1.01, body * 0.32);
-            this.ctx.fillStyle = this.cylGrad(b.x, y + body * 0.45, b.z, B.r, [[0, C.frame.lo], [0.45, C.frame.hi], [1, C.frame.lo]]);
-            this.ctx.fill();
-            // блик стекла
-            const A = this.P([b.x - B.r * 0.45, y + body * 0.9, b.z - B.r]), Z = this.P([b.x - B.r * 0.45, y + body * 0.08, b.z - B.r]);
-            this.ctx.strokeStyle = this.A(C.frame.hi, 0.6); this.ctx.lineWidth = this.rz(0.007, b.z);
-            this.ctx.beginPath(); this.ctx.moveTo(A.x, A.y); this.ctx.lineTo(Z.x, Z.y); this.ctx.stroke();
-        });
+        this.R.BOTTLES.forEach((b, i) => this.bottlePaint(b, this.LIQUIDS[i % this.LIQUIDS.length], false));
+    },
+
+    // empty — пустая: стекло без жидкости, только блики и этикетка.
+    bottlePaint(b, key, empty) {
+        const R = this.R, B = R.BOTTLE, y = R.COUNTER.h + R.COUNTER.top, C = this.C;
+        const S = PALETTE.kitchenScene[key] || PALETTE.kitchenScene.broth;
+        const glass = C.fridge.inside;
+        const L = empty ? { 500: this.mix(glass, C.fridge.lo, 0.3), 300: glass } : { 500: S[500], 300: S.hi };
+        const body = B.h * 0.68;
+        this.soft(this.ellipse(this.top(y), b.x + 0.01, b.z - 0.01, B.r * 1.3, B.r * 1.1, 16), this.A(C.shadow, 0.5), 6);
+        this.ctx.save();
+        if (empty) this.ctx.globalAlpha = 0.55;
+        this.cylPath(b.x, y, b.z, B.r, body);
+        this.ctx.fillStyle = this.cylGrad(b.x, y + body / 2, b.z, B.r, [[0, this.mix(L[500], C.shadow, 0.45)], [0.35, L[500]], [0.55, L[300]], [0.8, L[500]], [1, this.mix(L[500], C.shadow, 0.5)]]);
+        this.ctx.fill();
+        this.ctx.restore();
+        this.cylPath(b.x, y, b.z, B.r, body);
+        this.ctx.strokeStyle = this.A(C.shadow, 0.45); this.ctx.lineWidth = this.lw(this.rz(0.004, b.z)); this.ctx.stroke();
+        // плечи и горлышко
+        this.cylPath(b.x, y + body, b.z, B.r * 0.42, B.h * 0.28);
+        this.ctx.fillStyle = this.cylGrad(b.x, y + body, b.z, B.r * 0.42, [[0, this.mix(L[500], C.shadow, 0.4)], [0.5, L[300]], [1, this.mix(L[500], C.shadow, 0.45)]]);
+        this.ctx.fill();
+        this.cylPath(b.x, y + B.h * 0.94, b.z, B.r * 0.46, B.h * 0.08);
+        this.ctx.fillStyle = S.cap || C.top.edge; this.ctx.fill();
+        // этикетка
+        this.cylPath(b.x, y + body * 0.3, b.z, B.r * 1.01, body * 0.32);
+        this.ctx.fillStyle = this.cylGrad(b.x, y + body * 0.45, b.z, B.r, [[0, C.frame.lo], [0.45, C.frame.hi], [1, C.frame.lo]]);
+        this.ctx.fill();
+        // блик стекла
+        const A = this.P([b.x - B.r * 0.45, y + body * 0.9, b.z - B.r]), Z = this.P([b.x - B.r * 0.45, y + body * 0.08, b.z - B.r]);
+        this.ctx.strokeStyle = this.A(C.frame.hi, 0.6); this.ctx.lineWidth = this.rz(0.007, b.z);
+        this.ctx.beginPath(); this.ctx.moveTo(A.x, A.y); this.ctx.lineTo(Z.x, Z.y); this.ctx.stroke();
     },
 
     // Холодильник — в kitchen-room-paint-fridge.js.
@@ -413,13 +440,19 @@ Object.assign(KitchenRoomPaint, {
         this.fill(this.quad(Fe, T.x0, T.h, T.x1, y), this.lin([0, y, T.z0], [0, T.h, T.z0], [[0, C.table[500]], [1, C.table.edge]]));
         this.line([T.x0, y, T.z0], [T.x1, y, T.z0], C.table.hi, 1.3);
         this.edge([[T.x0, T.h, T.z0], [T.x1, T.h, T.z0], [T.x1, y, T.z0], [T.x1, y, T.z1], [T.x0, y, T.z1], [T.x0, y, T.z0]], T.z0, 0.45);
-        // Доска для нарезки (в игре — живая, здесь для этюда).
-        const by = y + B.h, Bt = this.top(by), Bf = this.front(B.z0);
-        this.soft(this.quad(Tp, B.x0 + 0.01, B.z0 - 0.015, B.x1 + 0.02, B.z1 - 0.01), this.A(C.shadow, 0.45), 8);
+        // Доска: в игре живая (спрайт), в этюде — на столе.
+        if (!this.opts.game) this.boardPaint(B, y);
+    },
+
+    // Разделочная доска на поверхности высоты y: торец, верх с волокнами,
+    // светлая кромка. box — x0/x1/z0/z1 доски; shadow:false — без тени
+    // (доска в руках висит в воздухе).
+    boardPaint(B, y, shadow) {
+        const C = this.C, by = y + this.R.BOARD.h, Bt = this.top(by), Bf = this.front(B.z0), Tp = this.top(y);
+        if (shadow !== false) this.soft(this.quad(Tp, B.x0 + 0.01, B.z0 - 0.015, B.x1 + 0.02, B.z1 - 0.01), this.A(C.shadow, 0.45), 8);
         this.fill(this.quad(Bf, B.x0 + 0.01, y, B.x1 - 0.01, by), this.lin([0, by, B.z0], [0, y, B.z0], [[0, C.board[500]], [1, C.board.edge]]));
         this.fill(this.rr(Bt, B.x0, B.z0, B.x1, B.z1, 0.02, 4), this.lin([B.x0, by, 0], [B.x1, by, 0], [[0, C.board[500]], [0.5, C.board.hi], [1, C.board[500]]]));
         this.edge(this.rr(Bt, B.x0, B.z0, B.x1, B.z1, 0.02, 4), B.z0, 0.35, 0.004);
-        this.ctx.strokeStyle = this.A(C.board.edge, 0.35); this.ctx.lineWidth = this.lw(0.5);
         for (let g = 0; g < 6; g++) {
             const zz = B.z0 + 0.03 + g * (B.z1 - B.z0 - 0.06) / 5;
             this.line([B.x0 + 0.03, by, zz], [B.x1 - 0.03, by, zz + 0.004], C.board.edge, 0.5, 0.3);

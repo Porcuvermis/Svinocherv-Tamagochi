@@ -13,18 +13,28 @@ Object.assign(GluttonyMinigame, {
         this.phase = 'fridge';
         this.setCamera('fridge');
         this.el('kt-fridge').classList.add('open');
+        // Двери — живой слой выпечки: открываются, пока едет камера.
+        // Продукты появляются, когда двери уже разошлись: на полпути дверь
+        // ещё закрывает полки, и продукт висел бы поверх неё.
+        this.doors(1);
         // Доска въезжает снизу-справа ПОСЛЕ открытия: сначала игрок видит,
         // что холодильник открылся, и только потом — куда класть.
         setTimeout(() => {
             this.moveTo(this.el('kt-board'), KITCHEN_ART.FG.board.fridge);
         }, 260);
-        setTimeout(() => this.fillShelves(), 220);
+        setTimeout(() => { if (this.phase === 'fridge') this.fillShelves(); }, 360);
         this.touched();
     },
 
     // Закрыть можно тапом по открытой дверце — так же, как открывали.
+    // Двери холодильника (KitchenRoomLayer): 0 — закрыты, 1 — открыты.
+    doors(to) {
+        if (typeof KitchenRoomLayer !== 'undefined') KitchenRoomLayer.doors(to);
+    },
+
     closeFridge() {
         this.el('kt-fridge').classList.remove('open');
+        this.doors(0);
         this.moveTo(this.el('kt-board'), KITCHEN_ART.FG.board.hidden);
         Array.from(this.el('kt-loose').children).forEach(n => {
             if (n.dataset.where === 'fridge') n.remove();
@@ -178,6 +188,7 @@ Object.assign(GluttonyMinigame, {
     goToChop() {
         this.phase = 'chop';
         this.el('kt-fridge').classList.remove('open');
+        this.doors(0);
         Array.from(this.el('kt-loose').children).forEach(n => n.remove());
         // Доска уезжает вниз, камера переезжает к столу, и та же доска
         // въезжает уже там: движение непрерывно, сцена не «прыгает».
@@ -315,6 +326,8 @@ Object.assign(GluttonyMinigame, {
         const pantry = (GameState.data && GameState.data.pantry) || {};
         const spots = KITCHEN_ART.SLOTS.bottles;
         let i = 0;
+        // Бутыль — спрайт со СВОЕГО места (KITCHEN_ART.bottle(key, empty, i)):
+        // рисунок знает, где стоит бутыль, — перспектива у каждой своя.
         Object.keys(KITCHEN.liquids).forEach(key => {
             if (KITCHEN.liquids[key].tap) return;   // вода — это кран, не бутыль
             const spot = spots[i] || spots[0];
@@ -322,7 +335,8 @@ Object.assign(GluttonyMinigame, {
             const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
             g.setAttribute('class', 'kt-bottle');
             g.dataset.key = key;
-            g.innerHTML = KITCHEN_ART.bottle(key, empty);
+            g.innerHTML = KITCHEN_ART.bottle(key, empty, i);
+            g.dataset.i = String(i);
             if (empty) g.dataset.empty = '1';
             g.dataset.home = JSON.stringify(spot);
             g.dataset.scale = String(spot.s);
@@ -456,10 +470,9 @@ Object.assign(GluttonyMinigame, {
     updatePotLevel() {
         const fill = this.el('kt-pot-fill');
         if (!fill) return;
-        const F = KITCHEN_ART.POT_FILL;
-        const h = Math.min(F.max, ((this.pourLevel || 0) + this.inPot.length * 22) * F.max / 140);
-        fill.setAttribute('height', h.toFixed(1));
-        fill.setAttribute('y', (F.bottom - h).toFixed(1));
+        // Поверхность в горловине на своей высоте (KITCHEN_ART.potSurface).
+        const level = Math.min(1, ((this.pourLevel || 0) + this.inPot.length * 22) / 140);
+        fill.setAttribute('d', KITCHEN_ART.potSurface(level));
     },
 
     dropInPot(entry) {

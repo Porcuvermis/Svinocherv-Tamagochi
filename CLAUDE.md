@@ -106,7 +106,7 @@
 | Зависть: рамка из глаз, переход, индикаторы делений, новое поле — договорённости и порядок работ | `docs/plan/26-envy-eyes.md` |
 | Похоть: ванная, магазин, хвост, шкала-жетон | `docs/plan/21-lust-bath.md`, `lust/lust-shop.js`, `lust/lust-shot.js` |
 | Тщеславие: дорожка, гримёрка, ячейки наряда, окно покупок | `docs/plan/17-pride.md` (разд. 8, 11); рисунок гримёрки — `pride/pride-room.js`, свет — `pride-room-lit.js`; дорожки — `pride-run.js`, толпа — `pride-run-crowd.js`, машина — `pride-run-car.js` (+`-parts`), на экране — `pride-run-lit.js`, эффекты — `pride-fx.js` |
-| Кухня: предметы, проверки, магазин | `docs/kitchen-objects.md`, `docs/kitchen-checks.md`, `gluttony/kitchen-shop.js` |
+| Кухня: каркас, рисунок, проверки, магазин | `gluttony/kitchen-room.js` (каркас и камера), `docs/kitchen-checks.md`, `gluttony/kitchen-shop.js` |
 | Кухня: доводка игры до уровня сада — список и что сделано | `docs/plan/35-gluttony-polish.md` |
 | Лень: грядки, камера, зум, магазин | `docs/plan/19-sloth-garden.md`, `sloth/sloth-shop.js` |
 | Лень: вид сада, фон-холсты, червь в гамаке, шкурка из облаков | `docs/plan/33-sloth-redraw.md` |

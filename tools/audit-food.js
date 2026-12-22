@@ -28,7 +28,7 @@ const fs = require('fs');
   const page = await browser.newPage({ viewport: { width: 900, height: 900 } });
   const errors = [];
   page.on('pageerror', e => errors.push('PAGEERROR: ' + e.message));
-  await page.goto('http://127.0.0.1:8777/tools/audit-kitchen.html');
+  await page.goto('http://127.0.0.1:8777/tools/audit-food.html');
   await page.waitForTimeout(300);
 
   // Фоны — ровно те, на которых продукт оказывается в игре.

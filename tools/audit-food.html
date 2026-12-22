@@ -1,8 +1,8 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Аудит кухни</title>
-<!-- Голая площадка для аудита (tools/audit-kitchen.js): ни стилей, ни игры,
-     только палитра и предметы. Фон ЯДОВИТО-РОЗОВЫЙ и нигде в палитре не
+<title>Аудит продуктов</title>
+<!-- Голая площадка для аудита (tools/audit-food.js): ни стилей, ни игры,
+     только палитра и продукты. Фон ЯДОВИТО-РОЗОВЫЙ и нигде в палитре не
      встречается — по нему и находятся дыры: всё, что просвечивает розовым
      внутри собранной сцены, значит не нарисовано. -->
 <style>
@@ -12,9 +12,13 @@
 <svg id="stage" xmlns="http://www.w3.org/2000/svg"></svg>
 <script src="../src/core/palette.js"></script>
 <script src="../src/config/kitchen.js"></script>
-<script src="../src/minigames/gluttony/kitchen-objects.js"></script>
-<script src="../src/minigames/gluttony/kitchen-counter.js"></script>
-<script src="../src/minigames/gluttony/kitchen-table.js"></script>
+<!-- Разметка игры (KITCHEN_ART) считается от каркаса кухни, поэтому он
+     и его художник нужны даже голой площадке. -->
+<script src="../src/minigames/gluttony/kitchen-room.js"></script>
+<script src="../src/minigames/gluttony/kitchen-room-paint.js"></script>
+<script src="../src/minigames/gluttony/kitchen-room-paint-items.js"></script>
+<script src="../src/minigames/gluttony/kitchen-room-paint-fridge.js"></script>
+<script src="../src/minigames/gluttony/kitchen-room-sprites.js"></script>
 <script src="../src/minigames/gluttony/kitchen-art.js"></script>
 <script src="../src/minigames/gluttony/kitchen-art-food.js"></script>
 <script>

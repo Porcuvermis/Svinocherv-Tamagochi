@@ -75,7 +75,6 @@
 ```bash
 NODE_PATH=/opt/node22/lib/node_modules node tools/test-scaled-canvas.js  # палец при масштабе ≠ 1
 NODE_PATH=/opt/node22/lib/node_modules node tools/test-telegram.js       # холст внутри Telegram
-NODE_PATH=/opt/node22/lib/node_modules node tools/check-perspective.js   # сходятся ли грани
 ```
 
 ---

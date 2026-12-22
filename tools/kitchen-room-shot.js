@@ -1,5 +1,7 @@
-// Кадры новой кухни (рисунок kitchen-room-paint.js): общий вид и все кадры
-// камеры, как их видно через 🐞 → «новая кухня»; время выпечки кадра.
+// Кадры кухни в самой игре: общий вид и все кадры камеры (выпечка
+// KitchenRoomLayer + живое svg), двери холодильника открыты и на полпути;
+// время выпечки кадра и худший кадр живого слоя. Плюс снимок посреди
+// переезда камеры — видно, не съезжает ли svg с выпечки.
 //   NODE_PATH=/opt/node22/lib/node_modules node tools/kitchen-room-shot.js /tmp/kr-
 //   python3 tools/sheet.py /tmp/kr-      → лист кадров
 const { chromium } = require('playwright');
@@ -16,23 +18,34 @@ const harness = require('./harness');
   await page.goto('http://127.0.0.1:8777/index.html');
   await page.waitForTimeout(2300);
   await page.evaluate(() => { GameManager.handleSinAction('gluttony'); });
-  await page.waitForTimeout(900);
-  await page.evaluate(() => KitchenRoomPreview.open(KitchenDebug.host || document.getElementById('gluttony-game')));
-  const names = await page.evaluate(() => KitchenRoomPreview.ORDER);
+  await page.waitForTimeout(1200);
+  const names = ['overview', 'fridge', 'chop', 'stove', 'pot'];
   for (let i = 0; i < names.length; i++) {
-    if (i) await page.evaluate(() => KitchenRoomPreview.next());
-    await page.waitForTimeout(names[i] === 'fridge' ? 1800 : 1100);
-    console.log(names[i].padEnd(9), 'печь', await page.evaluate(() => KitchenRoomPreview.lastBakeMs), 'мс');
+    await page.evaluate((n) => {
+      const g = GluttonyMinigame;
+      if (n === 'fridge') { g.setCamera('fridge'); g.doors(1); }
+      else { g.doors(0); g.setCamera(n); }
+      // На кадрах плиты и кастрюли видно огонь, пар и уровень.
+      g.setOpacity('kt-flame', n === 'stove' || n === 'pot' ? 1 : 0);
+      g.setOpacity('kt-steam', n === 'pot' ? 1 : 0);
+      g.setAttr('kt-pot-fill', { d: n === 'pot' ? KITCHEN_ART.potSurface(0.7) : '' });
+    }, names[i]);
+    await page.waitForTimeout(1100);
     await page.screenshot({ path: `${out}${i}-${names[i]}.png` });
+    console.log(names[i].padEnd(9), 'печь', await page.evaluate(() => KitchenRoomLayer.lastBakeMs), 'мс');
   }
-  console.log('живой слой (двери), худший кадр:', await page.evaluate(() => KitchenRoomPreview.lastLiveMs), 'мс');
-  // Двери на полпути — проверка, что поворот не рвёт плиту двери.
-  await page.evaluate(() => { const p = KitchenRoomPreview; p.cur = p.view('fridge'); p.door = 0.45; p.drawLive();
-    KitchenRoomPaint.render(p.cv[0], p.cur); p.cv[0].style.opacity = '1'; p.cv[1].style.opacity = '0'; });
-  await page.waitForTimeout(200);
-  await page.screenshot({ path: `${out}9-door-half.png` });
-  const f = await page.evaluate(() => KITCHEN_ROOM.focus());
-  for (const k in f) console.log(k.padEnd(9), Object.values(f[k]).map(v => Math.round(v)).join(' '));
+  console.log('живой слой (двери), худший кадр:', await page.evaluate(() => KitchenRoomLayer.lastLiveMs), 'мс');
+  // Двери на полпути — поворот не рвёт плиту двери.
+  await page.evaluate(() => { GluttonyMinigame.setCamera('fridge', true); KitchenRoomLayer.door = 0.45; KitchenRoomLayer.drawLive(); });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${out}5-door-half.png` });
+  // Середина переезда: общий вид → кастрюля.
+  await page.evaluate(() => { KitchenRoomLayer.door = 0; KitchenRoomLayer.drawLive(); GluttonyMinigame.setCamera('overview', true); });
+  await page.waitForTimeout(800);
+  await page.evaluate(() => GluttonyMinigame.setCamera('stove'));
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${out}6-mid-move.png` });
+  await page.waitForTimeout(900);
   console.log(errors.length ? errors.join('\n') : 'ошибок нет');
   await browser.close();
 })();

@@ -13,7 +13,7 @@
 | **правила стиля** | `docs/art-direction.md` |
 | **материалы и свет шейдером** | `docs/materials.md`, `src/core/materials.js` |
 | твёрдый предмет в перспективе (3д → SVG) | `docs/bake-3d.md`, `tools/bake-3d.js` |
-| склад предметов кухни | `docs/kitchen-objects.md`, `src/minigames/gluttony/kitchen-objects.js` |
+| кухня: каркас и рисунок | `src/minigames/gluttony/kitchen-room.js`, `kitchen-room-paint*.js`, план 35 разд. 0 |
 | запечённая ванная | `src/minigames/lust/bath-baked.js` (генерируется, правятся модели в `tools/`) |
 | фоны гнева | `src/minigames/wrath/wrath-backdrop.js` |
 
@@ -69,9 +69,7 @@
 ## 4. Как проверить
 
 ```bash
-NODE_PATH=/opt/node22/lib/node_modules node tools/check-perspective.js   # сходятся ли грани, один ли горизонт
 NODE_PATH=/opt/node22/lib/node_modules node tools/audit-food.js          # продукты: объём, контур, силуэт
-NODE_PATH=/opt/node22/lib/node_modules node tools/audit-kitchen.js       # предметы кухни по одному
 NODE_PATH=/opt/node22/lib/node_modules node tools/audit-bath.js          # запечённые предметы крупно
 NODE_PATH=/opt/node22/lib/node_modules node tools/zoom-kitchen.js        # лупа на кусок сцены
 ```

@@ -321,10 +321,12 @@ Object.assign(KITCHEN_ART, {
     },
 
     // ---------- БУТЫЛЬ ----------
-    // Рисует склад: бутыль — такой же предмет кухни, как кастрюля, и правится
-    // там же, в мастерской.
-    bottle(key, empty) {
-        return KITCHEN_OBJECTS.liquidBottle.draw({ key, empty });
+    // Спрайт того же художника, что вся кухня (KitchenRoomSprites): бутыль i
+    // со своего места, вокруг её середины. Зона захвата шире стекла — палец
+    // толще горлышка.
+    bottle(key, empty, i) {
+        const SP = KitchenRoomSprites, n = i || 0;
+        return SP.image(SP.bottle(n, key, empty), SP.bottleAt(n)) + ktGrab(16, 40, 0);
     },
 
     // ---------- КАРТИНКИ ДЛЯ ВИТРИНЫ МАГАЗИНА ----------
@@ -332,10 +334,8 @@ Object.assign(KITCHEN_ART, {
     // (docs/traps.md, п. 83): иначе игрок покупает «какой-то значок», а не
     // нож, который лежит у него на столе.
     //
-    // Отдельных спрайтов под витрину поэтому нет ни одного — предмет со
-    // склада вставляется в свой же габарит как viewBox. Ровно та «одна
-    // строка вместо пересчёта», ради которой склад и разбирали по предметам
-    // (комментарий в начале kitchen-objects.js).
+    // Отдельных картинок под витрину поэтому нет ни одной — рисунок с кухни
+    // вставляется в свой же габарит как viewBox.
     shopTile(box, markup, pad) {
         const m = pad == null ? 12 : pad;
         return `<svg viewBox="${box.x - m} ${box.y - m} ${box.w + m * 2} ${box.h + m * 2}"
@@ -343,46 +343,35 @@ Object.assign(KITCHEN_ART, {
                      style="width:100%;height:100%;display:block">${markup}</svg>`;
     },
 
-    // Утварь. Холодильник — ШКАФ ЦЕЛИКОМ, хотя он вдвое выше плитки: по
-    // одной дверце он не опознаётся вовсе (пробовали — вышла белая створка
-    // неизвестно от чего), а по двум дверям с ручками опознаётся сразу,
-    // даже став узким.
+    // Утварь — тем же рисунком, каким она стоит на кухне: кастрюля и
+    // холодильник — спрайты художника кухни, нож — нож из рук игрока.
+    // Холодильник — ШКАФ ЦЕЛИКОМ: по одной дверце он не опознаётся.
     shopGearArt(key) {
-        const O = KITCHEN_OBJECTS;
-        if (key === 'knife') return this.shopTile(O.knife.box, O.knife.draw(), 16);
-        if (key === 'pot')   return this.shopTile(O.pot.box, O.pot.draw(), 10);
-        if (key === 'fridge') {
-            return this.shopTile({ x: 0, y: 125, w: 305, h: 835 },
-                O.fridgeBody.draw() + O.fridgeDoorTop.draw() + O.fridgeDoorBottom.draw()
-                + O.fridgeHandleTop.draw() + O.fridgeHandleBottom.draw(), 20);
-        }
+        const SP = KitchenRoomSprites;
+        const sprite = (sp, pad) => this.shopTile(sp, SP.image(sp), pad);
+        if (key === 'knife') return this.shopTile({ x: -196, y: -24, w: 284, h: 44 },
+            `<g transform="rotate(0)">${this.knifeArt('shop')}</g>`, 8);
+        if (key === 'pot')   return sprite(SP.pot(), 2);
+        if (key === 'fridge') return sprite(SP.fridge(), 4);
         return '';
     },
 
     // Продукты и жидкости. Продукт нарисован вокруг своего нуля, бутыль —
-    // тоже, поэтому габарит у витрины общий и симметричный.
+    // спрайт со своей рамкой.
     shopFoodArt(key, seed) {
         if (KITCHEN.liquids[key]) {
-            const b = KITCHEN_OBJECTS.liquidBottle.box
-                   || { x: -32, y: -60, w: 64, h: 120 };
-            return this.shopTile(b, this.bottle(key), 8);
+            const SP = KitchenRoomSprites, sp = SP.bottle(1, key, false);
+            return this.shopTile(sp, SP.image(sp), 2);
         }
         return this.shopTile({ x: -56, y: -62, w: 112, h: 118 },
                              this.ingredient(key, seed || 1), 6);
     },
 
-    // Доска, поставленная на столешницу у мойки: маленькая, без интерактива.
+    // Доска, поставленная на столешницу у мойки: та же доска (спрайт),
+    // относительно своего гнезда.
     boardRest() {
-        const b = ktScene().board;
-        // Та же доска, что в переднем плане, только маленькая и в
-        // перспективе столешницы: кучки нарезанного лежат НА НЕЙ, а не на
-        // голой столешнице. Без доски они выглядели рассыпанными в мойку.
-        return `<g>
-            <path d="M-84 -4 L38 -38 L86 -8 L-36 28 Z" fill="${b.hi}"/>
-            <path d="M-79 -2 L38 -33 L78 -9 L-33 24 Z" fill="none"
-                  stroke="${b.line}" stroke-width="1.6" opacity="0.7"/>
-            <path d="M-36 28 L86 -8 L86 2 L-36 38 Z" fill="${b.shadow}"/>
-        </g>`;
+        const SP = KitchenRoomSprites;
+        return SP.image(SP.boardRest(), this.SLOTS.boardRest);
     },
 
     // Кастрюля, которую держат над червём на кормёжке. Отдельный svg со своим

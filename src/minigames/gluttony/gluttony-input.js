@@ -199,7 +199,7 @@ Object.assign(GluttonyMinigame, {
             this.el('kt-nozzle').setAttribute('transform',
                 `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) ` +
                 `scale(${H.zoom}) translate(${-H.pivot.x} ${-H.pivot.y})`);
-            // Шланг ПРОВИСАЕТ, и провис большой: точка изгиба уходит на 130
+            // Шланг ПРОВИСАЕТ, и провис большой: точка изгиба уходит на 70
             // ниже конца. Слабый провис давал ровную нитку через всю кухню —
             // читалось бельевой верёвкой, а не шлангом. Провисая, шланг
             // ложится на столешницу и уходит ЗА бутыли (они нарисованы
@@ -207,8 +207,8 @@ Object.assign(GluttonyMinigame, {
             const A = H.anchor;
             this.el('kt-hose-line').setAttribute('d',
                 `M${A.x} ${A.y} Q${(A.x + (p.x - A.x) * 0.35).toFixed(1)} ` +
-                `${(Math.max(A.y, p.y) + 130).toFixed(1)} ` +
-                `${p.x.toFixed(1)} ${(p.y - 30).toFixed(1)}`);
+                `${(Math.max(A.y, p.y) + 70).toFixed(1)} ` +
+                `${p.x.toFixed(1)} ${(p.y - (H.pivot.y - H.anchor.y) * H.zoom).toFixed(1)}`);
         } else {
             // Бутыль над кастрюлей опрокидывается: держать её стоймя и при
             // этом лить — значит лить из закрытой пробки.
@@ -285,9 +285,10 @@ Object.assign(GluttonyMinigame, {
             const p = this.toScene(e);
             const entry = this.piles.find(x => x.el === d.node);
             if (entry && this.overPot(p)) { this.dropInPot(entry); return; }
-            const i = this.piles.indexOf(entry);
+            // Мимо кастрюли — кучка возвращается в своё гнездо на доске.
+            const i = Math.max(0, this.piles.indexOf(entry));
             const S = KITCHEN_ART.SLOTS;
-            this.moveTo(d.node, { x: S.boardRest.x - 40 + Math.max(0, i) * 40, y: S.boardRest.y - 20 }, 0, d.scale);
+            this.moveTo(d.node, S.piles[i] || S.boardRest, 0, d.scale);
         }
     },
 

@@ -64,24 +64,22 @@
     pointer-events: none;
 }
 
-/* ---------- ХОЛОДИЛЬНИК ---------- */
-/* Дверцы поворачиваются вокруг своего левого края — как настоящие. Ось
-   задана в единицах сцены (там же, где нарисована петля), поэтому при любом
-   наезде камеры дверца открывается правильно. */
-#gluttony-game .kt-door {
-    transition: transform 0.5s cubic-bezier(0.3, 0.8, 0.3, 1);
-    transform-box: view-box;
+/* ---------- ВЫПЕЧКА КУХНИ ПОД SVG ---------- */
+/* Неподвижная кухня — холсты под svg (kitchen-room-layer.js). .kt-bg-cam
+   получает ту же трансформацию и ТОТ ЖЕ переход, что #kt-cam: обе едут по
+   одной кривой, и точка сцены на холсте и в svg совпадают в каждом кадре.
+   Начало трансформации — ноль, как у svg-группы. background: none —
+   глобальное «canvas { background }» из style.css красит прозрачный холст
+   сплошным (ловушки 174, 181). */
+#gluttony-game #kt-bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+#gluttony-game .kt-bg-fit { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform-origin: 0 0; }
+#gluttony-game .kt-bg-cam {
+    position: absolute; left: 0; top: 0; width: 0; height: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+    transition: transform 0.62s cubic-bezier(0.32, 0.72, 0.2, 1);
 }
-
-/* Ось — левый край дверной плиты (x=47 в координатах склада предметов), по
-   середине высоты каждой двери. Число взято из KITCHEN_OBJECTS.fridgeGeom.L:
-   подвинется картинка холодильника — подвинется и ось, и это единственное
-   место, где связь придётся поправить руками. */
-#gluttony-game #kt-door-freezer { transform-origin: 47px 350px; }
-#gluttony-game #kt-door-main    { transform-origin: 47px 700px; }
-
-#gluttony-game #kt-fridge.open #kt-door-freezer { transform: rotateY(0deg) scaleX(-0.18) translateX(0px); }
-#gluttony-game #kt-fridge.open #kt-door-main    { transform: scaleX(-0.18); }
+#gluttony-game .kt-bg-cam canvas { position: absolute; background: none; z-index: auto; }
 
 /* ---------- ПЕРЕДНИЙ ПЛАН ----------
    Доска и нож не подчиняются камере: они ближе неё. Едут своим переходом —
@@ -92,11 +90,12 @@
 }
 
 /* Короткий толчок доски в такт удару ножа: без него надрез не чувствуется. */
-#gluttony-game #kt-board.kt-cut { animation: kt-cut 0.16s ease-out; }
+/* На внутренней группе: позицию доски держит внешняя, и толчок её не сбивает. */
+#gluttony-game #kt-board.kt-cut #kt-board-body { animation: kt-cut 0.16s ease-out; }
 
 @keyframes kt-cut {
-    0%, 100% { transform: translate(195px, 620px); }
-    50%      { transform: translate(195px, 626px); }
+    0%, 100% { transform: translate(0, 0); }
+    50%      { transform: translate(0, 6px); }
 }
 
 #gluttony-game #kt-knife { transition: opacity 0.3s ease, transform 0.45s cubic-bezier(0.3, 0.75, 0.25, 1); }
@@ -142,7 +141,7 @@
 }
 
 /* ---------- КАСТРЮЛЯ, ОГОНЬ, ПАР ---------- */
-#gluttony-game #kt-pot-fill { transition: height 0.5s ease, y 0.5s ease, fill 0.4s ease; }
+#gluttony-game #kt-pot-fill { transition: fill 0.4s ease; }
 #gluttony-game #kt-flame, #gluttony-game #kt-steam, #gluttony-game #kt-spoon {
     transition: opacity 0.5s ease;
 }
@@ -642,20 +641,3 @@
 }
 #gluttony-game .bf-step i { font-style: normal; font-size: 14px; }
 #gluttony-game .bf-step b.next { color: var(--bf-ink); font-size: 20px; }
-
-/* Каркас новой кухни (kitchen-room-block.js) — накрывает игру, пока смотришь. */
-#gluttony-game #kt-room-preview {
-    position: absolute;
-    inset: 0;
-    z-index: 19;
-    -webkit-tap-highlight-color: transparent;
-}
-#gluttony-game #kt-room-preview { overflow: hidden; }
-#gluttony-game .kt-room-inner { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform-origin: 0 0; }
-/* background: none — глобальное «canvas { background: тёмный }» из style.css
-   красило прозрачный живой слой (двери) в сплошную заливку поверх выпечки. */
-#gluttony-game .kt-room-inner canvas {
-    position: absolute; left: 0; top: 0; width: 390px; height: 844px;
-    background: none;
-    transform-origin: 0 0; will-change: transform;
-}

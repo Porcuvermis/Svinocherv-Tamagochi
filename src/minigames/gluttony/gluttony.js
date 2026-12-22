@@ -168,6 +168,9 @@ const GluttonyMinigame = {
         this.winOverlay = document.getElementById('glut-win-overlay');
         this.resultEl = document.getElementById('kt-result');
 
+        // Неподвижная кухня — выпечкой ПОД svg (kitchen-room-layer.js): в svg
+        // остаётся только живое.
+        if (typeof KitchenRoomLayer !== 'undefined') KitchenRoomLayer.mount(this.svgEl.parentNode, this.svgEl);
         this.camEl.innerHTML = KITCHEN_ART.scene();
         this.fgEl.innerHTML = KITCHEN_ART.foreground();
 
@@ -242,7 +245,7 @@ const GluttonyMinigame = {
         this.el('kt-loose').innerHTML = '';
         this.el('kt-board-items').innerHTML = '';
         this.el('kt-fridge').classList.remove('open');
-        this.setAttr('kt-pot-fill', { height: 0, y: KITCHEN_ART.POT_FILL.bottom });
+        this.setAttr('kt-pot-fill', { d: '' });
         this.el('kt-pot').removeAttribute('transform');
         this.el('kt-pot').classList.remove('kt-dragging', 'kt-target');
         this.setOpacity('kt-flame', 0);
@@ -258,6 +261,7 @@ const GluttonyMinigame = {
         this.setOpacity('kt-table-set', 1);
         this.placePhone();
         this.buildBottles();
+        if (typeof KitchenRoomLayer !== 'undefined') KitchenRoomLayer.start();
         this.setCamera('overview', true);
         if (typeof KitchenDebug !== 'undefined') KitchenDebug.render();
         this.touched();
@@ -365,6 +369,9 @@ const GluttonyMinigame = {
         // (см. toScene), а не по матрице узла — матрица во время переезда
         // интерполируется, и вычитать из неё что-либо бессмысленно.
         this.cam = { s, tx, ty };
+        // Выпечка кухни едет тем же переходом. Печётся ДО того, как тронется
+        // svg: иначе svg замирает на время выпечки, а кухня под ним уезжает.
+        if (typeof KitchenRoomLayer !== 'undefined') KitchenRoomLayer.go(name, this.cam, instant);
         if (instant) this.camEl.style.transition = 'none';
         this.camEl.setAttribute('transform', `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${s.toFixed(4)})`);
         if (instant) {
