@@ -19,53 +19,69 @@
 //     набегающей дугой.
 //
 // ---------- КОГДА ----------
-// Новичку — сразу, как инструмент встал; кто делал это раз — чуть погодя;
-// кто делал дважды и больше — только если завис (опыт считает Backend по
-// удачным действиям, gardenLearned). После касания без единого засчитанного
-// движения (тыкнул, повёл не туда, не дотянул) — почти сразу: это и есть
-// момент «не понял». После частичной работы — при простое. Любое касание
-// гасит подсказку мгновенно. Показ повторяется, пока не тронут, — сначала
-// чаще, потом реже.
+// Почти сразу, как инструмент встал (четверть секунды; опытному — чуть
+// позже, опыт считает Backend по удачным действиям, gardenLearned). После
+// касания без засчитанного движения — тут же. После частичной работы — при
+// короткой паузе. Гаснет подсказка только от засчитанного движения: значит,
+// понял. Показ повторяется — сначала чаще, потом реже.
+//
+// Было иначе, и это не работало: первый показ ждал секунды (новичку 0,35 с,
+// но уже со второго раза — 1,3 и 5,5 с), а ЛЮБОЕ касание гасило показ и
+// заново заводило ожидание. Никто столько не ждёт: человек начинает тыкать
+// по экрану, каждый тычок сбрасывал таймер, и подсказка не появлялась
+// вовсе — он так и тыкал. Теперь касание таймер не трогает, а идущий показ
+// не гасит: пока палец на экране, рука-призрак продолжает показывать, только
+// инструмент не водит (им водит палец).
 Object.assign(SlothMinigame, {
     COACH: {
         amp: 1.3,             // показанный размах — доля cfg.min (запас на неточность)
         ampPull: 1.15,        // то же у рывка
         appear: 240, press: 150, run: 440, dwell: 90, runs: 4, release: 220,
         pull: 620, top: 200, hold: 1500,
-        gap: 900, gapLong: 2600, longAfter: 3,     // пауза между показами, со скольких — длинная
+        gap: 600, gapLong: 1800, longAfter: 3,     // пауза между показами, со скольких — длинная
         // Задержки показа по опыту: [ни разу, один раз, два и больше].
-        start: [350, 1300, 5500],
-        miss: [280, 280, 900],
-        idle: [2600, 3600, 7000]
+        start: [250, 300, 450],
+        miss: [150, 150, 200],
+        idle: [900, 1100, 1600]
     },
 
-    // Взвести показ. why — start / miss / idle / back.
-    coachArm(why) {
-        clearTimeout(this.coachTimer);
+    // Взвести показ. why — start / miss / idle. Уже взведённый или идущий
+    // показ НЕ откладывается (keep): тычки по экрану не должны отодвигать
+    // подсказку — тем, кто тычет, она нужнее всех.
+    coachArm(why, keep) {
         const w = this.work;
         if (!w) return;
+        if (keep && (this.coachTimer || this.coach)) return;
+        clearTimeout(this.coachTimer);
         const n = Math.min(2, Backend.gardenLearned ? Backend.gardenLearned(w.action) : 0);
         const C = this.COACH, list = why === 'miss' ? C.miss : why === 'idle' ? C.idle : C.start;
+        this.coachArmDone = w.done;
         this.coachTimer = setTimeout(() => this.coachStart(), list[n]);
     },
 
-    // Палец лёг: подсказка гаснет, запоминаем, с чем касание началось.
+    // Палец лёг. Показ не гаснет и таймер не сбрасывается; инструмент
+    // возвращается пальцу — рука-призрак его больше не водит.
     coachTouch() {
-        this.coachStop();
         this.coachDown = true;
         this.coachT = { w: this.work, done0: this.work ? this.work.done : 0 };
+        const c = this.coach;
+        if (c && this.work === c.w && c.plan.kind !== 'hold') {
+            this.renderWork();
+            if (c.w.action === 'harvest') this.harvestApply(c.w);
+        }
     },
 
-    // Палец поднят: касание без засчитанного движения — промах, показать
-    // почти сразу; касание, которое и начало работу (нажали значок), — как
-    // старт; иначе — ждать простоя.
+    // Палец поднят: показ идёт — пусть идёт; нет — взвести. Касание без
+    // засчитанного движения — промах: показать тут же, и уже взведённое не
+    // откладывать. Касание с работой — пауза считается от отпускания.
     coachUntouch() {
         const t = this.coachT, w = this.work;
         this.coachT = null;
         this.coachDown = false;
-        if (!w) return;
-        if (!t || t.w !== w) { this.coachArm('start'); return; }
-        this.coachArm(w.done === t.done0 ? 'miss' : 'idle');
+        if (!w || this.coach) return;
+        const miss = !t || t.w !== w || w.done === t.done0;
+        if (miss) this.coachArm('miss', true);
+        else this.coachArm('idle');
     },
 
     coachStop() {
@@ -91,6 +107,9 @@ Object.assign(SlothMinigame, {
         if (!L && make !== false) {
             L = document.createElementNS('http://www.w3.org/2000/svg', 'g');
             L.setAttribute('class', 'gd-work-hint');
+            // Касания идут сквозь подсказку: она поверх грядки, а палец
+            // должен попадать в инструмент и значки под ней.
+            L.setAttribute('pointer-events', 'none');
             host.appendChild(L);
         }
         return L;
@@ -147,17 +166,21 @@ Object.assign(SlothMinigame, {
     coachStart() {
         this.coachTimer = 0;
         const w = this.work;
-        // Палец на экране — не показывать: подсказка — для того, кто завис,
-        // а не для того, кто делает.
-        if (!w || this.coachDown || this.locked || this.sackOpen || w.i !== this.bed || this.coach) return;
+        if (!w || this.locked || this.sackOpen || w.i !== this.bed || this.coach) return;
+        // Пока ждали, работа пошла (засчитываются движения) или льётся
+        // вода — человек делает, а не завис: отложить до паузы.
+        if (w.done !== this.coachArmDone || (w.action === 'water' && w.holding)) { this.coachArm('idle'); return; }
         const plan = this.coachPlan(w);
         const segs = this.coachSegs(plan);
         this.coach = { w, plan, segs, total: segs.reduce((a, s) => a + s.ms, 0), t0: performance.now(), cycles: 0,
-                       gap: this.COACH.gap, phase0: w.phase == null ? 0.5 : w.phase, raf: 0 };
+                       gap: this.COACH.gap, phase0: w.phase == null ? 0.5 : w.phase, raf: 0, done0: w.done };
         const step = (now) => {
             const c = this.coach;
             if (!c) return;
-            if (this.work !== c.w || this.stroke) { this.coachStop(); return; }
+            if (this.work !== c.w) { this.coachStop(); return; }
+            // Засчитанное движение — понял: показ гаснет, следующий — после
+            // паузы.
+            if (c.w.done !== c.done0) { this.coachStop(); this.coachArm('idle'); return; }
             this.coachFrame(c, now);
             c.raf = requestAnimationFrame(step);
         };
@@ -181,7 +204,7 @@ Object.assign(SlothMinigame, {
         L.setAttribute('transform', `translate(${G.bedX(w.i)} 0)`);
         if (!seg) {
             // Пауза между показами: пусто, инструмент в настоящей позе.
-            if (c.shown) { L.innerHTML = ''; c.shown = false; this.renderWork(); if (w.action === 'harvest') this.harvestApply(w); }
+            if (c.shown) { L.innerHTML = ''; c.shown = false; if (!this.coachDown) { this.renderWork(); if (w.action === 'harvest') this.harvestApply(w); } }
             return;
         }
         const q = Math.max(0, Math.min(1, (t - acc) / seg.ms));
@@ -200,8 +223,9 @@ Object.assign(SlothMinigame, {
         const pressAt = c.segs[0].ms;
         const rq = (t - pressAt) / 380;
 
-        // ---- инструмент в такт руке ----
-        if (plan.kind !== 'hold') {
+        // ---- инструмент в такт руке ---- (пока палец на экране — им
+        // водит палец, рука-призрак только показывает)
+        if (plan.kind !== 'hold' && !this.coachDown) {
             const cfg = w.cfg, v = Object.assign({}, w);
             if (plan.kind === 'swipe') {
                 const p0 = plan.axis === 'y' ? c.segs[0].at.y : c.segs[0].at.x;
