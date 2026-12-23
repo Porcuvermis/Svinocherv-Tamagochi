@@ -359,35 +359,7 @@ const KitchenRoomPaint = {
         c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.stroke();
     },
 
-    // ---------- КАФЕЛЬ ----------
-    // Квадратная плитка с глазурью: у каждой свой лёгкий перелив и блик в
-    // верхнем углу; верхний ряд — бирюзовый поясок в цвет фасадов.
-    apron() {
-        const R = this.R, A = R.APRON, C = this.C, z1 = R.ROOM.z1, x1 = R.ROOM.x1;
-        const back = this.front(z1 - 0.001), Rt = this.side(x1 - 0.001);
-        const t = A.tile, g = 0.005, r = this.rng(57);
-        const tiles = (F, a0, a1) => {
-            this.fill(this.quad(F, a0, A.y0, a1, A.y1), C.tile.grout);
-            const rows = Math.ceil((A.y1 - A.y0) / t);
-            for (let j = 0; j < rows; j++) {
-                const b0 = A.y0 + j * t, b1 = Math.min(b0 + t, A.y1);
-                const accent = j === rows - 1;
-                for (let a = a0; a < a1; a += t) {
-                    const aa = Math.min(a + t, a1);
-                    const base = accent ? C.tile.accent : this.mix(C.tile[500], C.tile.lo, r() * 0.35);
-                    const hi = accent ? this.mix(C.tile.accent, C.tile.hi, 0.45) : C.tile.hi;
-                    this.fill(this.quad(F, a + g, b0 + g, aa - g, b1 - g), this.lin(F(a, b1), F(aa, b0), [[0, hi], [0.55, base], [1, base]]));
-                    // блик глазури
-                    this.fill(this.quad(F, a + g * 2, b1 - g - t * 0.18, a + g * 2 + t * 0.3, b1 - g * 2), this.A(C.tile.hi, 0.5));
-                }
-            }
-        };
-        tiles(back, R.BACK.x0, x1);
-        tiles(Rt, R.WING.z0, z1);
-        // Тень под навесными шкафами и в углу.
-        this.ao(back, R.BACK.x0, A.y1 - 0.25, x1, A.y1, 'b1', 0.12);
-        this.ao(Rt, z1 - 0.3, A.y0, z1, A.y1, 'a1', 0.16);
-    },
+    // Кафель — kitchen-room-paint-apron.js (кладка руками, с историей).
 
     // ---------- ОКНО ----------
     windowPaint() {
