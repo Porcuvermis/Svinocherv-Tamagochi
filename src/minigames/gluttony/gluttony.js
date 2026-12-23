@@ -159,7 +159,7 @@ const GluttonyMinigame = {
         this.stageFeed = document.getElementById('glut-stage-feed');
         this.feedSceneEl = this.stageFeed ? this.stageFeed.querySelector('.glut-feed-scene') : null;
         this.pourLayer = document.getElementById('glut-pour-layer');
-        this.gaugeBar = document.getElementById('glut-gauge-bar');
+        if (typeof KitchenGauge !== 'undefined') KitchenGauge.build(this.screenElement.querySelector('.glut-gauge-wrap'));
         this.winOverlay = document.getElementById('glut-win-overlay');
         this.resultEl = document.getElementById('kt-result');
 
@@ -254,6 +254,7 @@ const GluttonyMinigame = {
         // Пятна супа на черве — до выхода с кухни (решение игрока), и
         // ни минутой дольше: новый заход — чистый червь.
         this.stainsReset();
+        if (typeof KitchenGauge !== 'undefined') KitchenGauge.reset();
         this.setOpacity('kt-pot', 1);
         if (this.winOverlay) this.winOverlay.classList.remove('show', 'fade-out');
 

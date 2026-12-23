@@ -194,6 +194,13 @@ Object.assign(GluttonyMinigame, {
             console.error(err);
         }
 
+        // Шкала въезжает сверху, когда камера встала: на старте переезда
+        // она появлялась сразу, посреди едущей кухни.
+        if (typeof KitchenGauge !== 'undefined') {
+            KitchenGauge.reset();
+            KitchenGauge.colors(this.soupTint || this.feedSoupC(), this.inPot.map(k => KitchenCutPaint.side(k)));
+            KitchenGauge.show(true);
+        }
         this.updateFeedUI();
         if (!this.feedRafId) this.feedRafId = requestAnimationFrame((t) => this.feedTick(t));
     },
@@ -363,7 +370,7 @@ Object.assign(GluttonyMinigame, {
 
     updateFeedUI() {
         const t = this.feedProgress / 100;
-        if (this.gaugeBar) this.gaugeBar.style.width = `${this.feedProgress}%`;
+        if (typeof KitchenGauge !== 'undefined') KitchenGauge.set(t);
         // Живот раздувается прямо на общей модельке персонажа через
         // "горячий" канал рендерера — без пересборки SVG на каждый кадр.
         if (this.wormHandle) this.wormHandle.setLivePose({ bellyScale: 1 + t * 0.9 });
