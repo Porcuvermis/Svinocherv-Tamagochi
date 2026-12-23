@@ -372,60 +372,7 @@ Object.assign(KitchenRoomPaint, {
         });
     },
 
-    // ---------- СТОЛ ----------
-    tableShadow() {
-        const T = this.R.TABLE, C = this.C, F = this.top(0);
-        this.soft(this.quad(F, T.x0 + 0.06, T.z0 - 0.02, T.x1 - 0.04, T.z1 + 0.02), this.A(C.shadow, 0.42), 36);
-        const leg = T.leg, i = 0.05;
-        [[T.x0 + i, T.z0 + i], [T.x1 - i - leg, T.z0 + i], [T.x0 + i, T.z1 - i - leg], [T.x1 - i - leg, T.z1 - i - leg]].forEach(([x, z]) => {
-            this.soft(this.ellipse(F, x + leg / 2, z + leg / 2, leg, leg * 0.9, 14), this.A(C.shadow, 0.55), 6);
-        });
-    },
-
-    tablePaint() {
-        const R = this.R, T = R.TABLE, B = R.BOARD, C = this.C;
-        const leg = T.leg, i = 0.05, ap = 0.11;
-        const legBox = (x, z) => {
-            const F = this.front(z);
-            this.fill(this.quad(F, x, 0, x + leg, T.h), this.lin([x, 0, z], [x + leg, 0, z], [[0, C.table.lo], [0.35, C.table[500]], [1, C.table.leg]]));
-            this.edge(this.quad(F, x, 0, x + leg, T.h), z, 0.4);
-            if (R.CAM.x > x + leg) this.fill(this.quad(this.side(x + leg), z, 0, z + leg, T.h), C.table.leg);
-            if (R.CAM.x < x) this.fill(this.quad(this.side(x), z, 0, z + leg, T.h), C.table.leg);
-            this.ao(F, x, 0, x + leg, 0.12, 'b0', 0.3);
-        };
-        [[T.x0 + i, T.z1 - i - leg], [T.x1 - i - leg, T.z1 - i - leg]].forEach(p => legBox(p[0], p[1]));
-        // Царга под столешницей.
-        const Fz = this.front(T.z0 + i);
-        this.fill(this.quad(Fz, T.x0 + i, T.h - ap, T.x1 - i, T.h), this.lin([0, T.h, 0], [0, T.h - ap, 0], [[0, C.table.edge], [1, C.table.lo]]));
-        [[T.x0 + i, T.z0 + i], [T.x1 - i - leg, T.z0 + i]].forEach(p => legBox(p[0], p[1]));
-        // Столешница из трёх досок.
-        const y = T.h + T.top, Tp = this.top(y), r = this.rng(121);
-        const boards = 3;
-        for (let k = 0; k < boards; k++) {
-            const za = T.z0 + (T.z1 - T.z0) * k / boards, zb = T.z0 + (T.z1 - T.z0) * (k + 1) / boards;
-            const tone = this.mix(C.table[500], C.table.hi, 0.15 + r() * 0.4);
-            this.fill(this.quad(Tp, T.x0, za, T.x1, zb), tone);
-            this.ctx.strokeStyle = this.A(C.table.edge, 0.3); this.ctx.lineWidth = this.lw(0.6);
-            for (let g = 0; g < 4; g++) {
-                const zz = za + (zb - za) * (0.2 + g * 0.2), ph = r() * 6;
-                this.ctx.beginPath();
-                for (let t = 0; t <= 14; t++) {
-                    const xx = T.x0 + (T.x1 - T.x0) * t / 14, q = this.P([xx, y, zz + Math.sin(ph + xx * 9) * 0.006]);
-                    if (t) this.ctx.lineTo(q.x, q.y); else this.ctx.moveTo(q.x, q.y);
-                }
-                this.ctx.stroke();
-            }
-            if (k) this.line([T.x0, y, za], [T.x1, y, za], C.table.edge, 0.9, 0.6);
-        }
-        this.grain(this.quad(Tp, T.x0, T.z0, T.x1, T.z1), 0.06);
-        const Fe = this.front(T.z0);
-        this.fill(this.quad(Fe, T.x0, T.h, T.x1, y), this.lin([0, y, T.z0], [0, T.h, T.z0], [[0, C.table[500]], [1, C.table.edge]]));
-        this.line([T.x0, y, T.z0], [T.x1, y, T.z0], C.table.hi, 1.3);
-        this.edge([[T.x0, T.h, T.z0], [T.x1, T.h, T.z0], [T.x1, y, T.z0], [T.x1, y, T.z1], [T.x0, y, T.z1], [T.x0, y, T.z0]], T.z0, 0.45);
-        // Доска: в игре живая (спрайт), в этюде — на столе.
-        if (!this.opts.game) this.boardPaint(B, y);
-    },
-
+    // Стол — kitchen-room-paint-table.js.
     // Доска — kitchen-room-paint-board.js.
 
     // ---------- ЛАМПА ----------
@@ -475,8 +422,7 @@ Object.assign(KitchenRoomPaint, {
         const g = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, rr);
         g.addColorStop(0, this.A(C.glow, 0.45)); g.addColorStop(0.3, this.A(C.glow, 0.14)); g.addColorStop(1, this.A(C.glow, 0));
         c.fillStyle = g; c.beginPath(); c.arc(q.x, q.y, rr, 0, 7); c.fill();
-        // Пол под столом и перед ним — тёплый отсвет.
-        this.fill(this.ellipse(this.top(0.001), tc[0], tc[2] - 0.2, 1.1, 0.7, 40), this.rad([tc[0], 0, tc[2] - 0.2], this.rz(1.1, tc[2]), [[0, this.A(C.glow, 0.16)], [1, this.A(C.glow, 0)]]));
+        // Тёплый отсвет на полу у стола — в tableShadow(), под тенями.
         c.globalCompositeOperation = 'source-over';
     }
 });

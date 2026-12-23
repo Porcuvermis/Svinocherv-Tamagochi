@@ -200,7 +200,7 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
                         атмосфера (docs/traps.md, п. 86)
   gluttony/             кухня (план 35, разд. 0): kitchen-room.js — каркас в
                         метрах и одна камера, из него кадры и места действий;
-                        kitchen-room-paint.js (+ -items, -fridge) — рисунок
+                        kitchen-room-paint.js (+ -items, -fridge, -table) — рисунок
                         поверх каркаса; kitchen-room-layer.js — выпечка под
                         svg, едет вместе с камерой, двери холодильника живым
                         слоем; kitchen-room-fx.js — дымка и блики
