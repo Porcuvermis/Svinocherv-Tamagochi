@@ -154,7 +154,7 @@ Object.assign(GluttonyMinigame, {
         ghost.dataset.seed = entry.el.dataset.seed;
         ghost.innerHTML = KITCHEN_ART.ingredient(entry.key);
         this.fgEl.appendChild(ghost);
-        const grab = +(entry.el.dataset.scale || 0.62) * this.GRAB_ZOOM;
+        const grab = +(entry.el.dataset.scale || this.BOARD_ITEM) * this.GRAB_ZOOM;
         this.moveTo(ghost, this.toStage(e), 0, grab);
         entry.el.style.opacity = '0';
         this.drag = { kind: 'unboard', node: ghost, entry, grab };

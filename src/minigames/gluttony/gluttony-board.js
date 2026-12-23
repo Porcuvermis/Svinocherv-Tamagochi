@@ -198,7 +198,7 @@ Object.assign(GluttonyMinigame, {
         // у кучки нарезанного (тени нет) — вся кучка.
         let hy = 0;
         if (body) {
-            const u = 1 / (+(n.dataset.scale || 0.62) * KITCHEN_ART.ITEM);
+            const u = 1 / (+(n.dataset.scale || this.BOARD_ITEM) * KITCHEN_ART.ITEM);
             body.style.transform = st.h ? `translateY(${(st.h * u).toFixed(1)}px)` : '';
         } else hy = st.h;
         st.wrote = `translate(${(B.x + st.ox).toFixed(1)} ${(B.y + st.oy + hy).toFixed(1)})${B.rest}`;

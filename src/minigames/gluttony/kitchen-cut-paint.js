@@ -317,7 +317,7 @@ const KitchenCutPaint = {
     // на доске, и читается сгребённой, а не новой вещью.
     // Начало координат — середина основания горки. keys — 'pork' или
     // 'pork+tomato' (смешанная горка).
-    HEAP: { x: -72, y: -60, w: 144, h: 76 },
+    HEAP: { x: -76, y: -70, w: 152, h: 86 },
     // Кусочек для горки — с тенью, запечённой один раз. Тень холста на
     // каждом из шестидесяти кусков стоила 40–60 мс на горку (размытие —
     // дорогая операция), запечённая — пара миллисекунд.
@@ -342,7 +342,10 @@ const KitchenCutPaint = {
     heapCanvas(keys, v) {
         const ks = String(keys).split('+'), F = this.FP(), In = this.In(), K = this.K, B = this.HEAP;
         const { c, g } = this.canvas(B), rng = KitchenRoomPaint.rng(91 + v * 17);
-        const W = 52, H = 42, pr = 6, CB = this.CHUNK_S;
+        // Купол выше прежнего (42 → 52): плоская горка на доске читалась
+        // лепёшкой, «супер крошечной» (игрок). Шире не стала — на доске
+        // соседние горки слипались бы.
+        const W = 56, H = 52, pr = 6, CB = this.CHUNK_S;
         // Тень горки на доске: шире основания, сдвинута от окна.
         const sh = g.createRadialGradient(0, 0, 0, 0, 0, W + 12);
         sh.addColorStop(0, this.A(In.shadow, 0.55)); sh.addColorStop(0.55, this.A(In.shadow, 0.25)); sh.addColorStop(1, this.A(In.shadow, 0));

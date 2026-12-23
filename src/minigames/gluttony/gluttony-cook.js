@@ -169,9 +169,9 @@ Object.assign(GluttonyMinigame, {
         const slot = F.slots[this.onBoard.length] || F.slots[0];
         const bp = F.board.fridge;
         const from = at ? { x: at.x - bp.x, y: at.y - bp.y } : slot;
-        const g = this.spawnItem(key, from, 0.62, this.el('kt-board-items'));
+        const g = this.spawnItem(key, from, this.BOARD_ITEM, this.el('kt-board-items'));
         g.classList.add('kt-plop');
-        if (at) requestAnimationFrame(() => requestAnimationFrame(() => this.moveTo(g, slot, 0, 0.62)));
+        if (at) requestAnimationFrame(() => requestAnimationFrame(() => this.moveTo(g, slot, 0, this.BOARD_ITEM)));
         setTimeout(() => g.classList.remove('kt-plop'), 650);
         g.dataset.where = 'board';
         g.dataset.type = KITCHEN.ingredients[key].type;
@@ -199,7 +199,7 @@ Object.assign(GluttonyMinigame, {
         entry.el.remove();
         if (entry.ghost) this.unfrost(entry.ghost, entry.key);
         // Остальные подвигаются в свои гнёзда: дырки в ряду читаются потерей.
-        this.onBoard.forEach((o, n) => this.moveTo(o.el, KITCHEN_ART.FG.slots[n], 0, 0.62));
+        this.onBoard.forEach((o, n) => this.moveTo(o.el, KITCHEN_ART.FG.slots[n], 0, this.BOARD_ITEM));
         this.touched();
     },
 

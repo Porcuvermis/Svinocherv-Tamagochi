@@ -13,7 +13,7 @@ Object.assign(GluttonyMinigame, {
     POT_MOVE_MS: 640,
     // Горка на доске вдоль — крупнее, чем при нарезке: доска здесь мельче
     // и дальше, а горку берут пальцем.
-    HEAP_LONG: 0.82,
+    HEAP_LONG: 1.12,
     // Кастрюля на место: 'stove' | 'sink'. ms — длительность переезда,
     // 0 — сразу, без него — обычный переход #kt-pot.
     potTo(name, ms) {
@@ -60,7 +60,7 @@ Object.assign(GluttonyMinigame, {
         this.el('kt-board-long').style.display = on ? '' : 'none';
         this.el('kt-board-turn').style.display = on ? 'none' : '';
         this.onBoard.forEach((o, i) => {
-            if (!on) { this.moveTo(o.el, F.slots[i] || F.slots[0], 0, 0.62); return; }
+            if (!on) { this.moveTo(o.el, F.slots[i] || F.slots[0], 0, this.BOARD_ITEM); return; }
             const p = L.at(n > 1 ? 1 - i / (n - 1) : 0.5);
             this.moveTo(o.el, p, 0, this.HEAP_LONG * p.k);
         });
