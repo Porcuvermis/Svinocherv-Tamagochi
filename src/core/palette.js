@@ -394,6 +394,12 @@ const PALETTE = {
         glass:   { 500: '#2a2d31', hi: '#5b636b', lo: '#17191c' },
         oven:    { 500: '#3c3a37', hi: '#6a6660', lo: '#24231f' },
         sky:     { top: '#a9d6e8', 500: '#cfe9ee', low: '#eef6ec', leaf: '#8fbf7d', leafLo: '#6a9d62', leafHi: '#bfe0a6' },
+        // Вид из окна: облака, дымка дальних холмов, крыши соседей, ветка
+        // яблони у стекла. Дальнее — ближе к цвету неба (воздушная перспектива).
+        view:    { cloud: '#ffffff', cloudLo: '#d6e5ee', cloudSh: '#b9cfdc', hillFar: '#b7d2d6', hillMid: '#9cc1ad',
+                   tree: '#7fae76', treeLo: '#5d8b58', treeHi: '#b5d99a', meadow: '#a8cf8a',
+                   roof: '#b9654a', roofLo: '#8e4a36', house: '#f3ead8', smoke: '#eef2f2',
+                   bark: '#6e5038', barkHi: '#9a7656', apple: '#c8453a', appleHi: '#f08a5e', bird: '#4f5d66' },
         frame:   { hi: '#ffffff', 500: '#f1ede4', lo: '#cfc6b5' },
         shade:   { hi: '#f2c45a', 500: '#e0a83a', lo: '#b57f22', inside: '#fff3d6' },
         plant:   { hi: '#a9d48a', 500: '#73a95a', lo: '#4c7e3e', pot: '#c96f4a', potLo: '#9e5236' },

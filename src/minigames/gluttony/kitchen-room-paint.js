@@ -361,62 +361,7 @@ const KitchenRoomPaint = {
 
     // Кафель — kitchen-room-paint-apron.js (кладка руками, с историей).
 
-    // ---------- ОКНО ----------
-    windowPaint() {
-        const R = this.R, W = R.WINDOW, C = this.C, z = R.ROOM.z1 - 0.002;
-        const F = this.front(z), f = W.frame, mx = (W.x0 + W.x1) / 2;
-        // Свет из окна на стене вокруг — до рамы, чтобы рама легла сверху.
-        this.soft(this.quad(F, W.x0 - 0.05, W.y0 - 0.05, W.x1 + 0.05, W.y1 + 0.05), this.A(C.sun, 0.55), 60);
-        // За стеклом — сад: небо и мягкие кроны в дымке. Глубины нет —
-        // плоская картинка за стеклом, как и должна быть даль.
-        const g0 = [W.x0 + f, W.y0 + f], g1 = [W.x1 - f, W.y1 - f];
-        const glass = this.quad(F, g0[0], g0[1], g1[0], g1[1]);
-        this.fill(glass, this.lin(F(0, g1[1]), F(0, g0[1]), [[0, C.sky.top], [0.6, C.sky[500]], [1, C.sky.low]]));
-        this.ctx.save();
-        this.path(glass); this.ctx.clip();
-        const r = this.rng(77);
-        for (let i = 0; i < 14; i++) {
-            const a = g0[0] + (g1[0] - g0[0]) * r(), b = W.y0 + 0.12 + r() * 0.22, rr = 0.08 + r() * 0.1;
-            const tone = this.mix(C.sky.leafLo, C.sky.leafHi, r() * 0.8);
-            this.fill(this.ellipse(F, a, b, rr * 1.2, rr, 18), this.A(tone, 0.85));
-        }
-        this.fill(this.quad(F, g0[0], g0[1], g1[0], g0[1] + 0.1), this.A(C.sky.leaf, 0.9));
-        // Блики на стекле — две косые полосы.
-        this.fill([F(g0[0] + 0.1, g1[1]), F(g0[0] + 0.22, g1[1]), F(g0[0] + 0.02, g0[1] + 0.25), F(g0[0] - 0.1, g0[1] + 0.25)], this.A(C.frame.hi, 0.28));
-        this.fill([F(g0[0] + 0.28, g1[1]), F(g0[0] + 0.32, g1[1]), F(g0[0] + 0.12, g0[1] + 0.25), F(g0[0] + 0.08, g0[1] + 0.25)], this.A(C.frame.hi, 0.22));
-        this.ctx.restore();
-        // Рама: внешний короб, переплёт, тень внутрь от верхней планки.
-        const frameRing = (a0, b0, a1, b1, th, col) => {
-            this.fill(this.quad(F, a0, b1 - th, a1, b1), col.hi);
-            this.fill(this.quad(F, a0, b0, a1, b0 + th), col.lo);
-            this.fill(this.quad(F, a0, b0, a0 + th, b1), col[500]);
-            this.fill(this.quad(F, a1 - th, b0, a1, b1), col[500]);
-        };
-        frameRing(W.x0, W.y0, W.x1, W.y1, f, C.frame);
-        this.fill(this.quad(F, mx - f / 3, W.y0 + f, mx + f / 3, W.y1 - f), C.frame[500]);
-        this.fill(this.quad(F, mx - f / 3, W.y0 + f, mx - f / 6, W.y1 - f), C.frame.hi);
-        this.ao(F, g0[0], g1[1] - 0.12, g1[0], g1[1], 'b1', 0.22);
-        // Подоконник.
-        const sy = W.y0, sF = this.front(z - 0.09), sT = this.top(sy);
-        this.fill(this.quad(sT, W.x0 - 0.05, z - 0.09, W.x1 + 0.05, z), C.frame.hi);
-        this.fill(this.quad(sF, W.x0 - 0.05, sy - 0.035, W.x1 + 0.05, sy), this.lin([0, sy, z - 0.09], [0, sy - 0.035, z - 0.09], [[0, C.frame[500]], [1, C.frame.lo]]));
-        this.plant(W.x0 + 0.14, z - 0.05, sy);
-    },
-
-    // Горшок с базиликом на подоконнике — единственная «жизнь» на задней
-    // стене; кухня без растения читается выставочным образцом.
-    plant(x, z, y) {
-        const C = this.C, F = this.front(z), r = this.rng(91);
-        const h = 0.09, rt = 0.05, rb = 0.038;
-        this.fill([F(x - rb, y), F(x + rb, y), F(x + rt, y + h), F(x - rt, y + h)], this.lin(F(x - rt, y), F(x + rt, y), [[0, C.plant.potLo], [0.35, C.plant.pot], [1, C.plant.potLo]]));
-        this.fill(this.quad(F, x - rt - 0.006, y + h - 0.018, x + rt + 0.006, y + h), C.plant.pot);
-        for (let i = 0; i < 16; i++) {
-            const a = (r() - 0.5) * 2.4, len = 0.06 + r() * 0.09;
-            const bx = x + Math.sin(a) * len, by = y + h + Math.cos(a) * len * 0.9;
-            const tone = this.mix(C.plant.lo, C.plant.hi, r());
-            this.fill(this.ellipse(F, bx, by, 0.022, 0.014, 12), tone);
-        }
-    }
+    // Окно, подоконник, базилик — kitchen-room-paint-window.js.
 };
 
 if (typeof window !== 'undefined') window.KitchenRoomPaint = KitchenRoomPaint;
