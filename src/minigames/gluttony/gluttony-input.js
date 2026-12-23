@@ -87,7 +87,13 @@ Object.assign(GluttonyMinigame, {
         const pantry = (GameState.data && GameState.data.pantry) || {};
         if (!KITCHEN.ingredients[key].infinite && !(pantry[key] > 0)) { this.shake(node); return; }
         e.preventDefault();
+        // Пищеблок вмёрз в полку — его сначала отрывают (gluttony-ice.js).
+        if (KITCHEN.ingredients[key].type === 'block') { this.startUnstick(e, node, key); return; }
+        this.liftFromShelf(this.toStage(e), node, key);
+    },
 
+    // p — точка стейджа под пальцем.
+    liftFromShelf(p, node, key) {
         // В руке — копия на переднем плане: она подпрыгивает и растёт под
         // пальцем от размера на полке до GRAB_ZOOM (.kt-dragging .kt-body),
         // тень остаётся внизу — продукт поднят, а не приклеен к пальцу.
@@ -98,7 +104,7 @@ Object.assign(GluttonyMinigame, {
         ghost.innerHTML = KITCHEN_ART.ingredient(key);
         this.fgEl.appendChild(ghost);
         const grab = +(node.dataset.scale || KITCHEN_ART.SHELF_SCALE) * this.GRAB_ZOOM;
-        this.moveTo(ghost, this.toStage(e), 0, grab);
+        this.moveTo(ghost, p, 0, grab);
         this.frost(node, key);
         this.drag = { kind: 'shelf', node: ghost, key, source: node, grab };
     },
@@ -183,6 +189,8 @@ Object.assign(GluttonyMinigame, {
             return;
         }
 
+        if (d.kind === 'unstick') { this.strain(d, this.toStage(e)); return; }
+
         if (d.kind === 'shelf' || d.kind === 'unboard') {
             this.moveTo(d.node, this.toStage(e), 0, d.grab);
             return;
@@ -257,6 +265,7 @@ Object.assign(GluttonyMinigame, {
 
         if (d.kind === 'knife') { this.knifeArmed = false; return; }
         if (d.kind === 'stir') return;
+        if (d.kind === 'unstick') { this.unstrain(d); return; }
 
         if (d.kind === 'shelf') {
             const p = this.toStage(e);

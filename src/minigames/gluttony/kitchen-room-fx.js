@@ -163,6 +163,24 @@ const KitchenRoomFx = {
         });
     },
 
+    // Пищеблок оторвали от полки морозилки: из-под него выдыхает холод —
+    // клубы от подошвы в стороны и к игроку, оседая (холодное тяжелее), и
+    // переваливают через порог морозилки на раму. Белое на белой морозилке
+    // не видно — клуб читается там, где сползает на раму и нижний отсек.
+    // Клубы лежат под svg, кирпича в этот миг на полке уже нет — он в руке.
+    exhale() {
+        if (!this.group) return;
+        const G = this.geo(), R = G.R, F = R.FRIDGE, y = R.SHELVES.freezer;
+        const x = (F.x0 + F.x1) / 2, z = G.zf + KITCHEN_ART.SOLE_Z;
+        const rng = KitchenRoomPaint.rng(Math.floor(performance.now()) % 983 + 1);
+        for (let i = 0; i < 6; i++) {
+            const off = (i - 2.5) * 0.045;
+            this.puff({ from: [x + off, y + 0.02, z], to: [x + off * 3 + (rng() - 0.5) * 0.05, y - 0.3 - rng() * 0.08, z - 0.3 - rng() * 0.12],
+                w: 0.22, h: 0.1, s0: 0.45, s1: 2.2, ms: 1300 + rng() * 500, delay: rng() * 80,
+                peak: 0.95, v: i, rot: (rng() - 0.5) * 20 });
+        }
+    },
+
     // Дверь пошла закрываться: всё тает и убирается.
     close() {
         const g = this.group;

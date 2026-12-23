@@ -107,6 +107,9 @@
 #gluttony-game .kt-item.kt-return { transition: transform 0.32s cubic-bezier(0.45, 0, 0.3, 1); }
 #gluttony-game .kt-item.kt-return .kt-body,
 #gluttony-game .kt-item.kt-return .kt-shade { animation: none; }
+/* Пищеблок тянут, а он вмёрз: тело следует за пальцем инлайн-стилем
+   (GluttonyMinigame.strain), без перехода — иначе отстаёт от пальца. */
+#gluttony-game .kt-item.kt-strain .kt-body { transition: none; animation: none; }
 /* Вернулся на полку — садится с отскоком, иней под ним растаял. */
 #gluttony-game .kt-item.kt-land .kt-body { animation: kt-land 0.4s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
 @keyframes kt-land {

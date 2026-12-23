@@ -109,7 +109,7 @@ Object.assign(GluttonyMinigame, {
             });
         });
 
-        frozen.forEach(key => put(key, S.freezer, KITCHEN_ART.SHELF_SCALE));
+        frozen.forEach(key => put(key, S.freezer, KITCHEN_ART.FREEZER_SCALE));
     },
 
     // Цифра рядом с продуктом — это ОСТАТОК В КЛАДОВОЙ. У пищеблока остатка

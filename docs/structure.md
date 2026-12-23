@@ -154,7 +154,7 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
   продолжение `Object.assign(X, {…})`), карта —
   tools/outline.js. Новый метод кладётся в продолжение своей темы.
   lust/ — lust-wash, lust-tail, lust-finale; gluttony/ — gluttony-cook,
-  gluttony-input, gluttony-feed, kitchen-counter, kitchen-table;
+  gluttony-input, gluttony-ice (пищеблок отрывают от полки), gluttony-feed;
   pride/ — pride-show, pride-room-lit (свет гримёрки, куски для смены
   декораций), pride-run-lit (дорожка на экране: задник, спрайты, кадр
   подвижного), pride-fx (эффекты выхода), pride-store (ячейки, список, окно

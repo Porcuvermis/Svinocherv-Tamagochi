@@ -496,25 +496,115 @@ const KitchenFoodPaint = {
     },
 
     // ---------- ПИЩЕБЛОК ----------
-    // Брикет прессованной еды: три грани, крошки на гранях. Иней и лёд —
-    // пункт 1.3 плана 35.
+    // Ледяной кирпич: брикет прессованной еды вморожен в лёд, лёд в инее
+    // (план 35, п. 1.3). Брикет виден сквозь лёд мутно и холоднее — так и
+    // понятно, что внутри еда, а не камень. Лёд — те же три грани, что у
+    // брикета, но шире; на верхней грани шуба инея свисает за ребро, в
+    // углах передней грани иней гуще, внутри — пузырьки и трещины.
+    // Грани: front, top, side — по передней грани [x0, x1, y0, y1] и
+    // уводу верха (dx, dy).
+    faces(x0, x1, y0, y1, dx, dy) {
+        return {
+            front: new Path2D(`M${x0} ${y0} H${x1} V${y1} H${x0} Z`),
+            top: new Path2D(`M${x0} ${y0} L${x0 + dx} ${y0 + dy} H${x1 + dx} L${x1} ${y0} Z`),
+            side: new Path2D(`M${x1} ${y0} L${x1 + dx} ${y0 + dy} V${y1 + dy} L${x1} ${y1} Z`)
+        };
+    },
+
     block(g) {
-        const Bk = this.F().block, C = this.C();
-        const top = new Path2D('M-42 -4 L-24 -20 H48 L30 -4 Z');
-        const front = new Path2D('M-42 -4 H30 V34 H-42 Z');
-        const side = new Path2D('M30 -4 L48 -20 V18 L30 34 Z');
-        g.fillStyle = this.lin(g, 0, -4, 0, 34, [[0, Bk[3]], [1, Bk[2]]]); g.fill(front);
-        g.fillStyle = this.lin(g, -30, -20, 30, -4, [[0, Bk[5]], [1, Bk[4]]]); g.fill(top);
-        g.fillStyle = this.lin(g, 30, 0, 48, 0, [[0, Bk[2]], [1, Bk[1]]]); g.fill(side);
-        [front, top, side].forEach((p, i) => {
-            this.dots(g, p, 70, i === 1 ? Bk[2] : Bk[0], 0.4, 1.3, 0.55, 21 + i, [-44, -22, 94, 58]);
-            this.dots(g, p, 30, Bk[5], 0.4, 1.0, 0.5, 31 + i, [-44, -22, 94, 58]);
+        const Bk = this.F().block, C = this.C(), In = PALETTE.kitchenScene.inside;
+        const I = this.faces(-46, 30, -6, 36, 19, -17);   // лёд
+        const K = this.faces(-37, 21, 2, 29, 15, -13);    // брикет внутри
+        const all = new Path2D(); [I.front, I.top, I.side].forEach(p => all.addPath(p));
+
+        // Тело льда: холодная толща, к низу и в боковой грани темнее.
+        g.fillStyle = this.lin(g, 0, -6, 0, 36, [[0, this.mix(C.cool, In.shelfEdge, 0.25)], [1, this.mix(C.cool, In.shelfEdge, 0.55)]]);
+        g.fill(I.front);
+        g.fillStyle = this.lin(g, 30, 0, 49, 0, [[0, this.mix(C.cool, In.shelfEdge, 0.7)], [1, this.mix(C.cool, In.shadow, 0.75)]]);
+        g.fill(I.side);
+        g.fillStyle = this.lin(g, -30, -23, 30, -6, [[0, C.frame.hi], [1, C.cool]]);
+        g.fill(I.top);
+
+        // Брикет сквозь лёд: свои цвета, но приглушены и охлаждены.
+        g.save(); g.globalAlpha = 0.78;
+        g.fillStyle = this.lin(g, 0, 2, 0, 29, [[0, Bk[3]], [1, Bk[1]]]); g.fill(K.front);
+        g.fillStyle = this.lin(g, -24, -11, 30, 2, [[0, Bk[5]], [1, Bk[3]]]); g.fill(K.top);
+        g.fillStyle = this.lin(g, 21, 0, 36, 0, [[0, Bk[2]], [1, Bk[0]]]); g.fill(K.side);
+        [K.front, K.top, K.side].forEach((p, i) => {
+            this.dots(g, p, 50, i === 1 ? Bk[2] : Bk[0], 0.4, 1.2, 0.55, 21 + i, [-38, -12, 76, 42]);
+            this.dots(g, p, 20, Bk[5], 0.4, 0.9, 0.5, 31 + i, [-38, -12, 76, 42]);
         });
-        this.rim(g, front, Bk[0], 4, 0.3);
-        // Светлая кромка по ребру верх–перед.
-        g.strokeStyle = this.A(C.frame.hi, 0.55); g.lineWidth = 1.2;
-        g.beginPath(); g.moveTo(-41, -4); g.lineTo(30, -4); g.lineTo(47, -19); g.stroke();
-        [front, top, side].forEach(p => this.line(g, p));
+        g.restore();
+        // Толща льда перед брикетом: молочная пелена, гуще к краям граней.
+        g.save(); g.clip(all);
+        g.fillStyle = this.lin(g, 0, -6, 0, 36, [[0, this.A(C.frame.hi, 0.42)], [0.5, this.A(C.cool, 0.22)], [1, this.A(C.cool, 0.4)]]);
+        g.fill(I.front);
+        g.fillStyle = this.A(C.cool, 0.3); g.fill(I.side);
+        g.restore();
+        this.rim(g, I.front, C.frame.hi, 6, 0.55);
+        this.rim(g, I.side, C.cool, 5, 0.5);
+
+        // Пузырьки и трещины во льду.
+        const r = KitchenRoomPaint.rng(53);
+        g.save(); g.clip(all);
+        for (let i = 0; i < 16; i++) {
+            const x = -42 + r() * 88, y = -14 + r() * 48, rr = 0.6 + r() * 1.6;
+            g.fillStyle = this.A(C.frame.hi, 0.7); g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill();
+            g.strokeStyle = this.A(In.shelfEdge, 0.45); g.lineWidth = 0.5;
+            g.beginPath(); g.arc(x + rr * 0.2, y + rr * 0.2, rr, 0.2, 2.2); g.stroke();
+        }
+        g.strokeStyle = this.A(C.frame.hi, 0.75); g.lineWidth = 0.8;
+        [[[-30, 36], [-26, 24], [-20, 20], [-21, 12]], [[18, -6], [14, 4], [19, 10]], [[30, 18], [37, 8], [44, 6]]].forEach(cr => {
+            g.beginPath(); g.moveTo(cr[0][0], cr[0][1]);
+            cr.slice(1).forEach(q => g.lineTo(q[0], q[1])); g.stroke();
+        });
+        g.restore();
+
+        // Косые отсветы по передней грани — как на стекле полок.
+        g.save(); g.clip(I.front);
+        [[-30, 9, 0.5], [-10, 5, 0.32]].forEach(([x, w, a]) => {
+            g.fillStyle = this.A(C.frame.hi, a);
+            g.beginPath(); g.moveTo(x, -6); g.lineTo(x + w, -6); g.lineTo(x + w - 22, 36); g.lineTo(x - 22, 36); g.closePath(); g.fill();
+        });
+        g.restore();
+
+        // Иней: в углах передней грани и шубой по верху, свисая за ребро.
+        g.save(); g.clip(all);
+        [[-46, 36, 22], [30, 36, 18], [-46, -6, 16], [49, -23, 16]].forEach(([x, y, rr]) => {
+            const gr = g.createRadialGradient(x, y, 0, x, y, rr);
+            gr.addColorStop(0, this.A(C.frame.hi, 0.9)); gr.addColorStop(1, this.A(C.frame.hi, 0));
+            g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+        });
+        g.restore();
+        const crust = [];
+        for (let i = 0; i <= 20; i++) {
+            const t = i / 20, x = -46 + 76 * t;
+            crust.push([x, -6 + 2.2 + Math.sin(t * 17) * 1.4 + r() * 1.8]);
+        }
+        const shuba = new Path2D();
+        shuba.moveTo(-46, -6); shuba.lineTo(-46 + 19, -23); shuba.lineTo(30 + 19, -23); shuba.lineTo(30 + 19, -23 + 4);
+        shuba.lineTo(30 + 2, -6 + 3);
+        for (let i = crust.length - 1; i >= 0; i--) shuba.lineTo(crust[i][0], crust[i][1]);
+        shuba.closePath();
+        g.fillStyle = this.lin(g, 0, -23, 0, -2, [[0, C.frame.hi], [1, In.frost]]);
+        g.fill(shuba);
+        this.dots(g, shuba, 60, In.shelfEdge, 0.3, 0.9, 0.35, 61, [-46, -24, 96, 22]);
+        this.dots(g, all, 70, C.frame.hi, 0.3, 1.0, 0.9, 62, [-46, -24, 96, 62]);
+        // Кристаллы — крошечные звёздочки по инею.
+        g.strokeStyle = this.A(C.frame.hi, 0.95); g.lineWidth = 0.7;
+        [[-20, -15], [8, -18], [34, -14], [-40, 30], [41, 3]].forEach(([x, y]) => {
+            for (let k = 0; k < 3; k++) {
+                const a = k * Math.PI / 3;
+                g.beginPath(); g.moveTo(x - Math.cos(a) * 2.6, y - Math.sin(a) * 2.6); g.lineTo(x + Math.cos(a) * 2.6, y + Math.sin(a) * 2.6); g.stroke();
+            }
+        });
+        // Рёбра: светлое по верху, контур холодный, а не тёплый — это лёд.
+        g.strokeStyle = this.A(C.frame.hi, 0.9); g.lineWidth = 1.3;
+        g.beginPath(); g.moveTo(-45, -6); g.lineTo(30, -6); g.lineTo(48, -22); g.stroke();
+        // Контур плотнее, чем у остальных: светлый лёд стоит на белой
+        // морозилке, и с контуром 0.5 кирпич там терялся.
+        g.strokeStyle = this.A(In.shadow, 0.8); g.lineWidth = 1.4;
+        [I.front, I.top, I.side].forEach(p => g.stroke(p));
     }
 };
 
