@@ -10,18 +10,9 @@ Object.assign(KitchenRoomPaint, {
         const pts = [];
         for (let i = 0; i < 32; i++) {
             const a = 2 * Math.PI * i / 32;
-            pts.push(this.P([cx + r * Math.cos(a), y0, cz + r * Math.sin(a)]));
-            pts.push(this.P([cx + r * Math.cos(a), y0 + h, cz + r * Math.sin(a)]));
+            pts.push([cx + r * Math.cos(a), y0, cz + r * Math.sin(a)], [cx + r * Math.cos(a), y0 + h, cz + r * Math.sin(a)]);
         }
-        pts.sort((a, b) => a.x - b.x || a.y - b.y);
-        const cr = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
-        const lo = [], up = [];
-        pts.forEach(p => { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); });
-        pts.slice().reverse().forEach(p => { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); });
-        const h2 = lo.slice(0, -1).concat(up.slice(0, -1)), c = this.ctx;
-        c.beginPath();
-        h2.forEach((p, i) => { if (i) c.lineTo(p.x, p.y); else c.moveTo(p.x, p.y); });
-        c.closePath();
+        this.hullPath(pts);
     },
 
     // Градиент поперёк цилиндра — от левого края силуэта к правому.
@@ -452,71 +443,7 @@ Object.assign(KitchenRoomPaint, {
         if (!this.opts.game) this.boardPaint(B, y);
     },
 
-    // Разделочная доска на поверхности высоты y: торец, верх с волокнами,
-    // светлая кромка. box — x0/x1/z0/z1 доски; shadow:false — без тени
-    // (доска в руках висит в воздухе).
-    boardPaint(B, y, shadow) {
-        const C = this.C, by = y + this.R.BOARD.h, Bt = this.top(by), Bf = this.front(B.z0), Tp = this.top(y);
-        if (shadow !== false) this.soft(this.quad(Tp, B.x0 + 0.01, B.z0 - 0.015, B.x1 + 0.02, B.z1 - 0.01), this.A(C.shadow, 0.45), 8);
-        this.fill(this.quad(Bf, B.x0 + 0.01, y, B.x1 - 0.01, by), this.lin([0, by, B.z0], [0, y, B.z0], [[0, C.board[500]], [1, C.board.edge]]));
-        this.fill(this.rr(Bt, B.x0, B.z0, B.x1, B.z1, 0.02, 4), this.lin([B.x0, by, 0], [B.x1, by, 0], [[0, C.board[500]], [0.5, C.board.hi], [1, C.board[500]]]));
-        this.edge(this.rr(Bt, B.x0, B.z0, B.x1, B.z1, 0.02, 4), B.z0, 0.35, 0.004);
-        for (let g = 0; g < 6; g++) {
-            const zz = B.z0 + 0.03 + g * (B.z1 - B.z0 - 0.06) / 5;
-            this.line([B.x0 + 0.03, by, zz], [B.x1 - 0.03, by, zz + 0.004], C.board.edge, 0.5, 0.3);
-        }
-        this.line([B.x0 + 0.02, by, B.z0], [B.x1 - 0.02, by, B.z0], C.board.hi, 1);
-        this.boardHandle(B, y, by, shadow === false);
-    },
-
-    // Доска ВДОЛЬ — у раковины её держат длинной стороной от себя (план 35,
-    // п. 9). Тот же рисунок, повёрнутый на четверть: волокна вдоль z, прорезь
-    // ручки — у ближнего торца (за него и держат); видны ближний торец и
-    // левая кромка — камера левее. Повёрнутая картинка доски из нарезки не
-    // годилась: та снята почти вскользь, и на боку читалась стоящей дверью.
-    boardLongPaint(B, y) {
-        const C = this.C, by = y + this.R.BOARD.h, Bt = this.top(by);
-        const face = [[0, C.board[500]], [1, C.board.edge]];
-        if (this.R.CAM.x < B.x0) this.fill(this.quad(this.side(B.x0), B.z0 + 0.01, y, B.z1 - 0.01, by), this.lin([B.x0, by, B.z0], [B.x0, y, B.z0], face));
-        this.fill(this.quad(this.front(B.z0), B.x0 + 0.01, y, B.x1 - 0.01, by), this.lin([0, by, B.z0], [0, y, B.z0], face));
-        const top = this.rr(Bt, B.x0, B.z0, B.x1, B.z1, 0.02, 4);
-        this.fill(top, this.lin([B.x0, by, 0], [B.x1, by, 0], [[0, C.board[500]], [0.5, C.board.hi], [1, C.board[500]]]));
-        this.edge(top, B.z0, 0.35, 0.004);
-        for (let g = 0; g < 5; g++) {
-            const xx = B.x0 + 0.03 + g * (B.x1 - B.x0 - 0.06) / 4;
-            this.line([xx, by, B.z0 + 0.03], [xx + 0.004, by, B.z1 - 0.03], C.board.edge, 0.5, 0.3);
-        }
-        this.line([B.x0 + 0.02, by, B.z0], [B.x1 - 0.02, by, B.z0], C.board.hi, 1);
-        const xc = (B.x0 + B.x1) / 2;
-        this.boardHandle(B, y, by, true, { x0: xc - 0.075, x1: xc + 0.075, z0: B.z0 + 0.036, z1: B.z0 + 0.066 });
-    },
-
-    // Ручка — сквозная прорезь у правого торца (план 35, п. 2.4): за неё
-    // доску и таскают, и игрок должен видеть, за что браться. Камера левее
-    // и выше, поэтому видны дальняя и правая стенки прорези — торцевое
-    // дерево, к низу темнее; в просвет — тень под доской. Доска в руках
-    // висит в воздухе: просвет у неё вырезан насквозь (там видна кухня).
-    // slot — своя прорезь {x0, x1, z0, z1} (у доски вдоль она поперёк торца).
-    boardHandle(B, y, by, air, slot) {
-        const C = this.C, c = this.ctx, zc = (B.z0 + B.z1) / 2;
-        const S = slot || { x0: B.x1 - 0.066, x1: B.x1 - 0.036, z0: zc - 0.075, z1: zc + 0.075 };
-        const hx0 = S.x0, hx1 = S.x1, hz0 = S.z0, hz1 = S.z1;
-        const hole = this.rr(this.top(by), hx0, hz0, hx1, hz1, 0.015, 6);
-        const through = this.rr(this.top(y), hx0, hz0, hx1, hz1, 0.015, 6);
-        this.fill(hole, this.lin([0, by, hz1], [0, y, hz1], [[0, C.board.edge], [1, this.mix(C.board.edge, C.shadow, 0.55)]]));
-        c.save();
-        this.path(hole); c.clip();
-        if (air) {
-            c.globalCompositeOperation = 'destination-out';
-            this.fill(through, C.shadow);
-        } else {
-            this.fill(through, this.A(C.shadow, 0.8));
-        }
-        c.restore();
-        this.edge(hole, hz0, 0.55, 0.003);
-        // Ближняя кромка прорези — светлая нитка: срез по живому дереву.
-        this.line([hx0 + 0.013, by, hz0], [hx1 - 0.013, by, hz0], C.board.hi, 1.3, 0.95);
-    },
+    // Доска — kitchen-room-paint-board.js.
 
     // ---------- ЛАМПА ----------
     lampPaint() {

@@ -116,6 +116,20 @@ const KitchenRoomPaint = {
         c.closePath();
     },
     fill(pts, style) { this.path(pts); this.ctx.fillStyle = style; this.ctx.fill(); },
+    // Выпуклая оболочка точек объёма на экране — силуэт тела (цилиндр,
+    // брусок) одним контуром.
+    hullPath(pts3) {
+        const pts = pts3.map(p => this.P(p));
+        pts.sort((a, b) => a.x - b.x || a.y - b.y);
+        const cr = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+        const lo = [], up = [];
+        pts.forEach(p => { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); });
+        pts.slice().reverse().forEach(p => { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); });
+        const h = lo.slice(0, -1).concat(up.slice(0, -1)), c = this.ctx;
+        c.beginPath();
+        h.forEach((p, i) => { if (i) c.lineTo(p.x, p.y); else c.moveTo(p.x, p.y); });
+        c.closePath();
+    },
     // Тонкий тёплый контур — «рисованность», как у сада. Толщина в МЕТРАХ
     // (через камеру), а не в пикселях: общий вид и крупный план пекутся
     // отдельно, и экранная толщина скакала бы при подмене холста.

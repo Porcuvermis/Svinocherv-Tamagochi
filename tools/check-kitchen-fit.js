@@ -30,9 +30,10 @@ const scope = eval(
     load('src/minigames/gluttony/kitchen-room.js') + '\n' +
     load('src/minigames/gluttony/kitchen-room-paint.js') + '\n' +
     load('src/minigames/gluttony/kitchen-room-paint-fridge.js') + '\n' +
+    load('src/minigames/gluttony/kitchen-room-paint-board.js') + '\n' +
     load('src/minigames/gluttony/kitchen-room-sprites.js') + '\n' +
     load('src/minigames/gluttony/kitchen-art.js') + '\n' +
-    '({ ART: KITCHEN_ART, R: KITCHEN_ROOM, CFG: KITCHEN, SP: KitchenRoomSprites })');
+    '({ ART: KITCHEN_ART, R: KITCHEN_ROOM, CFG: KITCHEN, SP: KitchenRoomSprites, P: KitchenRoomPaint })');
 const ART = scope.ART, R = scope.R;
 
 let bad = 0, total = 0;
@@ -163,6 +164,31 @@ head('6. ДОСЯГАЕМОСТЬ');
     ok('кастрюля в своём кадре — в полэкрана', pw2 > 190, `${f1(pw2)}`);
 }
 
+// Выпуклая оболочка, точка внутри, правая кромка многоугольника на высоте y.
+function hull(pts) {
+    pts = pts.slice().sort((a, b) => a.x - b.x || a.y - b.y);
+    const cr = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x), lo = [], up = [];
+    pts.forEach(p => { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); });
+    pts.slice().reverse().forEach(p => { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); });
+    return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+function inPoly(poly, p) {
+    let r = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const a = poly[i], b = poly[j];
+        if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) r = !r;
+    }
+    return r;
+}
+function rightAt(poly, y) {
+    let x = -Infinity;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const a = poly[i], b = poly[j];
+        if ((a.y > y) !== (b.y > y)) x = Math.max(x, a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y));
+    }
+    return x === -Infinity ? null : x;
+}
+
 head('7. РАКОВИНА');
 {
     // Доска вдоль прилетает и закрывает колонку крана и бутылей: ими больше
@@ -189,6 +215,20 @@ head('7. РАКОВИНА');
     const right = Math.max(at.x + L.nr.x, at.x + L.fr.x);
     ok('доска не заходит на кастрюлю', right < rim.x - half - 8, `край доски ${f1(right)}, кастрюля с ${f1(rim.x - half)}`);
     [0, 0.5, 1].forEach(t => { const p = A(L.at(t)); ok(`горка (t=${t}) на экране`, onScreen(p, 30), `${f1(p.x)}, ${f1(p.y)}`); });
+    // Мойка из-под доски: либо закрыта, либо видна явно. Уголок её белого
+    // борта в пару пикселей у угла доски читался выщербиной в самой доске.
+    // Доска здесь — весь силуэт бруска (верх, стенки, скруглённые углы), а
+    // не один верх: уголок торчал как раз рядом со стенкой.
+    const LB = scope.SP.LONG, PB = scope.P, s = ART.BOARD_LONG_S;
+    const sil = hull(PB.plan(LB.x0, LB.z0, LB.x1, LB.z1, PB.BOARD_R).flatMap(([x, z]) => [LB.y, LB.y + R.BOARD.h].map(yy => {
+        const p = R.project(x, yy, z); return { x: at.x + (p.x - L.c.x) * s, y: at.y + (p.y - L.c.y) * s };
+    })));
+    const S = R.SINK, sy = R.COUNTER.h + R.COUNTER.top, sr = 0.035, rimPts = [];
+    [[S.x1 - sr, S.z0 + sr, -Math.PI / 2], [S.x1 - sr, S.z1 - sr, 0]].forEach(([cx, cz, a0]) => {
+        for (let i = 0; i <= 12; i++) { const a = a0 + Math.PI / 2 * i / 12; rimPts.push(st.at(R.project(cx + sr * Math.cos(a), sy, cz + sr * Math.sin(a)))); }
+    });
+    const out = Math.max(0, ...rimPts.filter(p => !inPoly(sil, p) && rightAt(sil, p.y) != null).map(p => p.x - rightAt(sil, p.y)));
+    ok('мойка из-под доски не торчит уголком', out === 0 || out > 28, `торчит на ${f1(out)}`);
 }
 
 console.log(`\n${bad ? 'ПЛОХО' : 'ВСЁ СОШЛОСЬ'}: ${total - bad}/${total}`);

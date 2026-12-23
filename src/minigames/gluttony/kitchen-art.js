@@ -204,7 +204,7 @@ const KITCHEN_ART = {
             // (sinkFrom), уходит за левый край (sinkAway).
             board: { hidden: { x: 470, y: 1080 }, fridge: { x: at.x, y: 772 },
                      chop: { x: at.x, y: at.y }, away: { x: at.x, y: -220 },
-                     sinkFrom: { x: -200, y: 1150 }, sink: { x: 84, y: 382 }, sinkAway: { x: -280, y: 420 } },
+                     sinkFrom: { x: -200, y: 1150 }, sink: { x: 84, y: 356 }, sinkAway: { x: -280, y: 420 } },
             shape: sh,
             // Гнёзда под продукты на доске: три вдоль её средней линии,
             // левее середины — правый край занят ручкой-прорезью.

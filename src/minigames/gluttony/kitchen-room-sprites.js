@@ -132,11 +132,12 @@ const KitchenRoomSprites = {
     LONG: { x0: -0.5, x1: -0.2, z0: 0.95, z1: 1.45, y: 0.45 },
     boardLong(s) {
         return this.memo('board-long-' + s, () => {
-            const R = KITCHEN_ROOM, L = this.LONG, g = this.longShape(s);
-            const pts = R.corners(L.x0, L.x1, L.y, L.y + R.BOARD.h, L.z0, L.z1);
+            const R = KITCHEN_ROOM, L = this.LONG, g = this.longShape(s), sh = KitchenRoomPaint.BOARD_SHADOW;
+            // В кадр спрайта входит и тень под доской (с запасом на размытие).
+            const pts = R.corners(L.x0, L.x1 + sh.dx, L.y - sh.dy, L.y + R.BOARD.h, L.z0, L.z1);
             // Плотность 2 на масштаб, а не 3, как у доски нарезки: дерево без
             // мелочей, а упаковка холста в png вдвое дороже.
-            const sp = this.shot(this.rectOf(pts, 4), p => p.boardLongPaint(L, L.y), 2 * s);
+            const sp = this.shot(this.rectOf(pts, 18), p => p.boardLongPaint(L, L.y), 2 * s);
             return Object.assign({ svg: this.image(sp, g.c, s) }, g);
         });
     },
