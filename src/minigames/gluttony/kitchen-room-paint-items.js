@@ -145,73 +145,7 @@ Object.assign(KitchenRoomPaint, {
         this.worktop(Wg.x0, Wg.x1, Wg.z0, R.BACK.z0, true, true);
     },
 
-    // Духовка фасадом к комнате: панель с ручками-кнопками, стекло с
-    // отражением, хромовая штанга, на ней полотенце.
-    ovenPaint() {
-        const R = this.R, St = R.STOVE, K = R.COUNTER, C = this.C, M = PALETTE.kitchenScene.steel;
-        const x = R.WING.x0 - 0.003, S = this.side(x);
-        const a0 = St.z0 + 0.005, a1 = St.z1 - 0.005;
-        this.fill(this.rr(S, a0, K.plinth + 0.01, a1, K.h, 0.012, 3), this.lin([x, K.h, 0], [x, K.plinth, 0], [[0, C.oven.hi], [0.15, C.oven[500]], [1, C.oven.lo]]));
-        // Панель управления.
-        this.fill(this.quad(S, a0 + 0.01, 0.74, a1 - 0.01, 0.84), this.lin([x, 0.84, 0], [x, 0.74, 0], [[0, M[300]], [1, M[500]]]));
-        for (let i = 0; i < 4; i++) {
-            const za = a0 + 0.07 + i * (a1 - a0 - 0.14) / 3;
-            const q = this.P([x, 0.79, za]), rr = this.rz(0.018, za), c = this.ctx;
-            const g = c.createRadialGradient(q.x - rr * 0.3, q.y - rr * 0.3, 0, q.x, q.y, rr);
-            g.addColorStop(0, M[100]); g.addColorStop(1, M[700]);
-            c.fillStyle = g; c.beginPath(); c.arc(q.x, q.y, rr, 0, 7); c.fill();
-        }
-        // Стекло.
-        const gl = this.rr(S, a0 + 0.06, 0.2, a1 - 0.06, 0.6, 0.03, 4);
-        this.fill(gl, this.lin([x, 0.6, 0], [x, 0.2, 0], [[0, C.glass.hi], [0.3, C.glass[500]], [1, C.glass.lo]]));
-        this.fill([S(a0 + 0.12, 0.58), S(a0 + 0.2, 0.58), S(a0 + 0.12, 0.22), S(a0 + 0.06, 0.26)], this.A(C.frame.hi, 0.12));
-        // Штанга и полотенце.
-        const ha = this.P([x - 0.03, 0.68, a0 + 0.05]), hb = this.P([x - 0.03, 0.68, a1 - 0.05]), c = this.ctx;
-        const th = this.rz(0.018, (a0 + a1) / 2);
-        // Стойки штанги к дверце: без них штанга висела в воздухе и в
-        // перспективе торчала за край духовки «кривой палкой».
-        c.lineCap = 'round';
-        [a0 + 0.05, a1 - 0.05].forEach(z => {
-            const p = this.P([x, 0.68, z]), q = this.P([x - 0.03, 0.68, z]), w = this.rz(0.012, z);
-            c.strokeStyle = M[700]; c.lineWidth = w;
-            c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke();
-            c.strokeStyle = M[300]; c.lineWidth = w * 0.4;
-            c.beginPath(); c.moveTo(p.x, p.y - w * 0.2); c.lineTo(q.x, q.y - w * 0.2); c.stroke();
-        });
-        c.strokeStyle = this.A(C.shadow, 0.3); c.lineWidth = th * 1.2;
-        c.beginPath(); c.moveTo(ha.x, ha.y + th); c.lineTo(hb.x, hb.y + th); c.stroke();
-        c.strokeStyle = M[300]; c.lineWidth = th;
-        c.beginPath(); c.moveTo(ha.x, ha.y); c.lineTo(hb.x, hb.y); c.stroke();
-        c.strokeStyle = M[100]; c.lineWidth = th * 0.3;
-        c.beginPath(); c.moveTo(ha.x, ha.y - th * 0.25); c.lineTo(hb.x, hb.y - th * 0.25); c.stroke();
-        const T = this.side(x - 0.035), ta = (a0 + a1) / 2 - 0.08, tb = ta + 0.13;
-        const towel = [T(ta, 0.69), T(tb, 0.69), T(tb + 0.01, 0.36), T(ta + 0.005, 0.34)];
-        this.soft(towel, this.A(C.shadow, 0.4), 8);
-        this.fill(towel, this.lin(T(ta, 0.5), T(tb, 0.5), [[0, C.frame.lo], [0.4, C.frame.hi], [1, C.frame[500]]]));
-        [0.6, 0.45].forEach(b => this.fill([T(ta, b), T(tb + 0.005, b), T(tb + 0.006, b - 0.025), T(ta + 0.002, b - 0.025)], this.A(C.cab[500], 0.85)));
-        this.fill(this.quad(T, ta, 0.66, tb, 0.69), this.A(C.frame.lo, 0.8));
-    },
-
-    cooktopPaint() {
-        const R = this.R, Wg = R.WING, St = R.STOVE, K = R.COUNTER, C = this.C, P = R.POT;
-        const y = K.h + K.top + 0.002, T = this.top(y);
-        const x0 = Wg.x0 + 0.06, x1 = Wg.x1 - 0.05, z0 = St.z0 + 0.03, z1 = St.z1 - 0.03;
-        this.fill(this.rr(T, x0, z0, x1, z1, 0.025, 4), this.lin([x0, y, 0], [x1, y, 0], [[0, C.glass.hi], [0.25, C.glass[500]], [1, C.glass.lo]]));
-        // Отражение окна в чёрном стекле — косая светлая полоса.
-        this.fill([T(x0 + 0.04, z1 - 0.02), T(x0 + 0.16, z1 - 0.02), T(x0 + 0.08, z0 + 0.02), T(x0 + 0.02, z0 + 0.02)], this.A(C.cool, 0.12));
-        const ring = (cx, cz, r) => {
-            [1, 0.62].forEach(t => {
-                this.path(this.ellipse(T, cx, cz, r * t, r * t, 28));
-                this.ctx.strokeStyle = this.A(C.glass.hi, 0.55); this.ctx.lineWidth = this.lw(this.rz(0.004, cz)); this.ctx.stroke();
-            });
-        };
-        // Кольцо под кастрюлей — «прямо перед камерой», как сама кастрюля и
-        // накал: иначе их овалы расходятся.
-        this.round(P, () => ring(P.x, P.z, 0.11));
-        ring(x0 + 0.08, z0 + 0.07, 0.06);
-        ring(x0 + 0.08, z1 - 0.07, 0.06);
-        this.line([x0, y, z0], [x1, y, z0], C.glass.hi, 1, 0.6);
-    },
+    // Духовка и варочная панель — kitchen-room-paint-stove.js.
 
     // Вытяжка — kitchen-room-paint-hood.js.
 
