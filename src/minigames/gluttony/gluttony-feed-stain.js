@@ -86,9 +86,13 @@ Object.assign(GluttonyMinigame, {
         }
         if (!layer || !shape) return null;
         const C = this.stainColors();
+        // Прозрачность — fill-opacity (наследуется детям), а не opacity:
+        // opacity группы в WebKit — отдельный буфер на каждую перерисовку, а
+        // червь под наездом 1.87× перерисовывается каждый кадр крупно. В
+        // каждом слое по одному пути на часть, сливать перекрытия незачем.
         const mk = (op, fill) => {
             const e = document.createElementNS(NS, 'g');
-            e.setAttribute('opacity', op);
+            e.setAttribute('fill-opacity', op);
             if (fill) e.setAttribute('fill', fill);
             g.appendChild(e);
             return e;
@@ -213,8 +217,8 @@ Object.assign(GluttonyMinigame, {
         h.bodyG.setAttribute('fill', `url(#${gid})`);
         const fx = mk('g', h.fxG);
         let html = '';
-        cp.bits.forEach(b => { html += `<rect fill="${b.c}" opacity="0.9"/>`; });
-        cp.glints.forEach((g, i) => { html += `<ellipse fill="${C.spec}" opacity="${i ? 0.5 : 0.75}"/>`; });
+        cp.bits.forEach(b => { html += `<rect fill="${b.c}" fill-opacity="0.9"/>`; });
+        cp.glints.forEach((g, i) => { html += `<ellipse fill="${C.spec}" fill-opacity="${i ? 0.5 : 0.75}"/>`; });
         fx.innerHTML = html;
         cp.els = { wet: mk('path', h.wetG), body: mk('path', h.bodyG), flow: mk('path', h.flowG), fx };
         cp.drawnK = -1;
@@ -388,7 +392,7 @@ Object.assign(GluttonyMinigame, {
                       E(bb.x + bb.width * 0.76, bb.y + bb.height * 0.66, bb.width * 0.17, bb.height * 0.12)
                     : E(bb.x + bb.width / 2, bb.y + bb.height / 2, bb.width * 0.55, bb.height * 0.55));
             }
-            h.blushG.setAttribute('opacity', (v * (part === 'head' ? 0.8 : 0.45)).toFixed(2));
+            h.blushG.setAttribute('fill-opacity', (v * (part === 'head' ? 0.8 : 0.45)).toFixed(2));
         }
     }
 });

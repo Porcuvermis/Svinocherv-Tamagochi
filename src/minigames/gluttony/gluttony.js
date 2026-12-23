@@ -208,6 +208,10 @@ const GluttonyMinigame = {
         this.stopPour();
         this.stopWormWalk();
         this.stainsReset();
+        // Холсты фона и потока — в ноль: в других играх кухня не должна
+        // держать два десятка мегабайт (вылеты по памяти, план 23, разд. 0).
+        if (typeof KitchenRoomLayer !== 'undefined') KitchenRoomLayer.release();
+        if (this.feedGush) { this.feedGush.cv.width = 0; this.feedGush.cv.height = 0; }
         clearTimeout(this._hintTimer);
         this.screenElement.classList.remove('active');
         if (this.winOverlay) this.winOverlay.classList.remove('show', 'fade-out');

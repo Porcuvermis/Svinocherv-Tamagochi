@@ -62,7 +62,11 @@ const KitchenRoomLayer = {
         this.fitEl.style.transform = `translate(${((W - 390 * s) / 2).toFixed(2)}px, ${((H - 844 * s) / 2).toFixed(2)}px) scale(${s.toFixed(5)})`;
         // Пиксели экрана на единицу стейджа — со всеми масштабами предков.
         const r = this.fitEl.getBoundingClientRect();
-        const px = Math.min(3, Math.max(1, (r.width || 390) / 390 * (window.devicePixelRatio || 1)));
+        // Не гуще двух точек на пиксель: фон — мягкая живопись, разницы с
+        // тремя на глаз нет, а холст во весь экран на айфоне (3×) — 12 МБ
+        // против 5, и таких до трёх. Кормёжка в конце вылетала по памяти:
+        // экран моргал чёрным, пропадал фон, потом всё (план 23, разд. 0).
+        const px = Math.min(2, Math.max(1, (r.width || 390) / 390 * (window.devicePixelRatio || 1)));
         const changed = Math.abs(px - (this.px || 0)) > 0.05;
         this.px = px;
         return changed;
@@ -90,6 +94,7 @@ const KitchenRoomLayer = {
         this.liveOn = false;
         this.live.style.display = 'none';
         this.pair.forEach(c => { c.style.display = 'none'; c.view = null; });
+        this.base.style.display = '';
         this.bakeBase();
     },
 
@@ -125,6 +130,9 @@ const KitchenRoomLayer = {
     // Переезд камеры. Вызывается ДО того, как svg получит новую трансформацию.
     go(name, cam, instant) {
         if (!this.el) return;
+        // Общий вид нужен на весь переезд: в середине пути в кадр попадает
+        // то, чего нет ни в одном крупном плане.
+        this.base.style.display = '';
         const view = this.viewOf(cam);
         this.cur = { name, view };
         clearTimeout(this._t);
@@ -159,10 +167,29 @@ const KitchenRoomLayer = {
     toTop() { this.keep = null; },
     settle() {
         this.moving = false;
+        // Спрятанный холст память не отдаёт — только перестаёт рисоваться.
+        // Ненужный крупный план — в ноль, следующий переезд его перепечёт.
         this.pair.forEach(c => {
-            if (c !== this.keep) { c.style.display = 'none'; c.view = null; }
+            if (c !== this.keep) { c.style.display = 'none'; c.view = null; c.width = 0; c.height = 0; }
         });
+        // Крупный план закрывает экран целиком — общий вид под ним только
+        // занимает слой. Холст общего вида не трогаем: перепекать его на
+        // каждом переезде дорого.
+        if (this.keep) this.base.style.display = 'none';
         this.hideLive();
+    },
+
+    // Выход с кухни: холсты в ноль, чтобы фон кухни не держал память, пока
+    // игрок в других играх. Вход (start) печёт общий вид заново.
+    release() {
+        if (!this.el) return;
+        clearTimeout(this._t);
+        cancelAnimationFrame(this._raf);
+        [this.base, ...this.pair, this.live].forEach(c => { c.width = 0; c.height = 0; c.view = null; });
+        this.pair.forEach(c => { c.style.display = 'none'; });
+        this.live.style.display = 'none';
+        this.liveOn = false;
+        this.keep = null;
     },
 
     // Живой слой не нужен, когда двери закрыты, камера стоит и стоит не у
