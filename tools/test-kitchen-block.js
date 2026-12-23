@@ -48,6 +48,9 @@ const harness = require('./harness');
   await page.mouse.move(k0.x,k0.y); await page.mouse.down();
   for (let i=0;i<30;i++){ const p=await atStage(kn.x-60, kn.y+(i%2?-110:110)); await page.mouse.move(p.x,p.y,{steps:3}); await page.waitForTimeout(40); }
   await page.mouse.up();
+  // Финал нарезки (план 35, п. 2.7): нож сгребает горки и ложится на стол,
+  // ввод отобран до конца — ждать, а не тянуть доску сразу.
+  await page.waitForFunction(() => GluttonyMinigame.chops >= GluttonyMinigame.CHOPS_TOTAL && !GluttonyMinigame.locked, null, { timeout: 5000 }).catch(() => {});
   console.log('надрезов: ' + await page.evaluate(() => GluttonyMinigame.chops));
   await page.waitForTimeout(600);
   await dragPts(await atStage(345,620), await atStage(345,460), 14);

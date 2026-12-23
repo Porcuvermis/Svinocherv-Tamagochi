@@ -24,7 +24,6 @@
 // Имена с префиксом: скрипты подключаются без модулей, в одну общую область.
 const ktPal = () => PALETTE.kitchen;
 const ktScene = () => PALETTE.kitchenScene;
-const ktFood = () => PALETTE.kitchenScene.food;
 // ktInk() и ktStroke() отсюда УБРАНЫ вместе с последними обводками на
 // кухне: продукты были единственным, что ими рисовалось. Оставленные
 // «на всякий случай», они бы вернули обводку при первой же правке — а
@@ -50,18 +49,6 @@ function ktSoft(rx, ry, cy) {
     <ellipse class="kt-shade" cx="0" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#${g})"/>`;
 }
 
-// Детерминированный шум: форма кучки выводится из сида, а не хранится.
-function ktRng(seed) {
-    let h = (seed >>> 0) ^ 0x9e3779b9;
-    return function () {
-        h = (h + 0x6D2B79F5) >>> 0;
-        let t = h;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
-
 // Невидимая зона захвата. Прозрачная заливка (не `none`: `none` событий не
 // ловит) делает захват честным по габаритам.
 //
@@ -71,50 +58,6 @@ function ktRng(seed) {
 function ktGrab(rx, ry, cy, cx) {
     return `<ellipse cx="${cx || 0}" cy="${cy || 0}" rx="${rx}" ry="${ry}"
                      fill="#000" fill-opacity="0" pointer-events="all"/>`;
-}
-
-// Кучка кусков из НЕСКОЛЬКИХ рамп сразу. Ближние (нижние) рисуются
-// последними и перекрывают дальние — так плоский набор пятен читается горкой.
-//
-// Кусок рисуется ДВАЖДЫ: сначала тёмная изнанка со сдвигом вправо-вниз,
-// поверх — светлая лицевая грань. Это замена обводке, которой у кучки была
-// чернильная рамка на каждом кусочке: без неё соседние куски одного цвета
-// слипались в кашу, а с ней кучка выглядела наклейкой поверх кухни.
-function ktPile(n, r, ramps, seed, opts) {
-    const o = opts || {};
-    const rng = ktRng(seed);
-    const spreadX = o.spreadX || 46;
-    const spreadY = o.spreadY || 20;
-    const parts = [];
-    for (let i = 0; i < n; i++) {
-        const a = rng() * Math.PI * 2;
-        const d = Math.sqrt(rng());
-        parts.push({
-            x: Math.cos(a) * d * spreadX,
-            y: Math.sin(a) * d * spreadY,
-            r: r * (0.72 + rng() * 0.56),
-            rot: (rng() * 60 - 30).toFixed(1),
-            ramp: ramps[Math.floor(rng() * ramps.length)],
-            light: rng()
-        });
-    }
-    parts.sort((a, b) => a.y - b.y);
-    return parts.map(p => {
-        // Шесть ступеней вместо трёх: у кучки из одного продукта соседние
-        // куски обязаны отличаться, иначе она читается одним пятном.
-        const i = p.light > 0.78 ? 5 : p.light > 0.58 ? 4 : p.light > 0.38 ? 3
-                                     : p.light > 0.18 ? 2 : 1;
-        const face = p.ramp[i], back = p.ramp[Math.max(0, i - 3)];
-        const box = (dx, dy, fill) =>
-            `<rect x="${(p.x - p.r + dx).toFixed(1)}" y="${(p.y - p.r * 0.72 + dy).toFixed(1)}"
-                width="${(p.r * 2).toFixed(1)}" height="${(p.r * 1.44).toFixed(1)}"
-                rx="${(p.r * 0.42).toFixed(1)}"
-                transform="rotate(${p.rot} ${p.x.toFixed(1)} ${p.y.toFixed(1)})"
-                fill="${fill}"/>`;
-        // Кусок — не круг: скруглённый прямоугольник со случайным поворотом
-        // читается «отрезанным», а круг — «шариком».
-        return box(p.r * 0.16, p.r * 0.2, back) + box(0, 0, face);
-    }).join('');
 }
 
 // ---------- SVG-ГРАДИЕНТЫ ПРОДУКТОВ ----------
@@ -554,5 +497,4 @@ KITCHEN_ART.layout();
 
 if (typeof window !== 'undefined') {
     window.KITCHEN_ART = KITCHEN_ART;
-    window.ktRng = ktRng;
 }

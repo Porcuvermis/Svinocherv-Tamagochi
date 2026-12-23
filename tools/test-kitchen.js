@@ -155,6 +155,9 @@ const harness = require('./harness');
     await page.waitForTimeout(50);
   }
   await page.mouse.up();
+  // Финал нарезки (план 35, п. 2.7): нож сгребает горки и ложится на стол,
+  // ввод отобран до конца — ждать, а не тянуть доску сразу.
+  await page.waitForFunction(() => GluttonyMinigame.chops >= GluttonyMinigame.CHOPS_TOTAL && !GluttonyMinigame.locked, null, { timeout: 5000 }).catch(() => {});
   say('надрезов: ' + await page.evaluate(() => GluttonyMinigame.chops) +
       '   нож: ' + await page.evaluate(() => {
         const k = document.getElementById('kt-knife');

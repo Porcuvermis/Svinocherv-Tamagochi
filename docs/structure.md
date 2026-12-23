@@ -156,7 +156,8 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
   lust/ — lust-wash, lust-tail, lust-finale; gluttony/ — gluttony-cook,
   gluttony-input, gluttony-ice (пищеблок отрывают от полки), gluttony-board
   (доска с инерцией, продукты на ней съезжают), gluttony-cut (нарезка:
-  ломтики, кусочки, брызги; рисунок срезов — kitchen-cut-paint.js),
+  ломтики, кусочки, брызги, финал — горки; рисунок срезов и горок —
+  kitchen-cut-paint.js),
   gluttony-feed;
   pride/ — pride-show, pride-room-lit (свет гримёрки, куски для смены
   декораций), pride-run-lit (дорожка на экране: задник, спрайты, кадр

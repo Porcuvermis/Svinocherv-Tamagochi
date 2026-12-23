@@ -250,8 +250,114 @@ Object.assign(GluttonyMinigame, {
     },
 
     // Вид без переходов — для debug «нарезано» и для возврата в игру.
+    // Нарезано до конца — значит, и сгребено: так кончается каждый забег.
     renderCut(n) {
         this.cutSetup();
         this.cutView(n);
+        if (n >= this.CHOPS_TOTAL) this.onBoard.forEach((o, i) => o.cut && this.cutHeapView(o, i));
+    },
+
+    // ================= ФИНАЛ НАРЕЗКИ (п. 2.7) =================
+    // Нож ложится плашмя, заходит за кучки и проходит по доске к ближнему
+    // краю — нарезанное сгребается, у каждого продукта своя горка. Потом нож
+    // отходит на стол (parkKnife). Горки по одной на продукт, а не общая:
+    // у плиты их кидают в кастрюлю по одной (spawnPiles), и там лежат они
+    // же — та же картинка (KITCHEN_ART.chopped).
+    //
+    // Шаги ножа: [мс, сдвиг x, сдвиг y, угол от нижнего]. Таймеры решают,
+    // ЧТО случилось (горка, нож на столе); кадры только рисуют позу — если
+    // кадры встанут (вкладка в фоне), финал всё равно дойдёт до конца.
+    CUT_SWEEP: [[0, 0, 0, 3], [170, 6, -26, 5], [540, 0, 14, 0], [700, -4, 10, 16]],
+    CUT_GATHER_AT: 230,
+    cutFinale() {
+        const knife = this.el('kt-knife');
+        if (!knife || this.phase !== 'chop') return;
+        const FG = KITCHEN_ART.FG.knife, K = this.CUT_SWEEP, D = this.KNIFE_DOWN, t0 = performance.now();
+        const a0 = (this.knifeAngle != null ? this.knifeAngle : D) - D;
+        K[0] = [0, 0, 0, a0];
+        knife.classList.add('kt-done');
+        knife.setAttribute('pointer-events', 'none');
+        // Нож ставится кадр в кадр: свой переход по transform догонял бы
+        // каждую позу и размазал проход.
+        knife.style.transition = 'opacity 0.3s ease';
+        const ease = t => t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
+        const end = K[K.length - 1][0];
+        const frame = () => {
+            if (this.sweepT0 !== t0) return;
+            const t = Math.min(end, performance.now() - t0);
+            let i = 0;
+            while (i < K.length - 2 && t > K[i + 1][0]) i++;
+            const A = K[i], B = K[i + 1], u = ease(Math.max(0, Math.min(1, (t - A[0]) / (B[0] - A[0]))));
+            const L = j => A[j] + (B[j] - A[j]) * u;
+            this.moveTo(knife, { x: FG.x + L(1), y: FG.y + L(2) }, 0);
+            this.poseKnife(D + L(3));
+            if (t < end) requestAnimationFrame(frame);
+        };
+        this.sweepT0 = t0;
+        requestAnimationFrame(frame);
+        setTimeout(() => { if (this.sweepT0 === t0) this.cutGather(); }, this.CUT_GATHER_AT);
+        setTimeout(() => {
+            if (this.sweepT0 !== t0 || this.phase !== 'chop') return;
+            this.sweepT0 = null;
+            knife.style.transition = '';
+            this.parkKnife();
+        }, end + 20);
+    },
+
+    // Где ляжет горка продукта: посреди нарезанного, у переднего края
+    // кучки — туда её подталкивает нож.
+    cutHeapAt(o) {
+        const c = o.cut, xs = this.cutPieces(o, this.CHOPS_TOTAL - this.cutHalf()).map(p => p.x);
+        const x = xs.length ? (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2 : (c.P.xL + c.P.xR) / 2;
+        return { x, y: KITCHEN_ART.FOOD_SOLE + 8 };
+    },
+    cutHeapHTML(o, i) {
+        const h = this.cutHeapAt(o);
+        return `<g class="kt-cut-heap">${KitchenCutPaint.image('heap', o.key, i % 3,
+            `translate(${h.x.toFixed(1)} ${h.y.toFixed(1)})`)}</g>`;
+    },
+    cutHeapView(o, i) {
+        o.cut.bits.innerHTML = this.cutHeapHTML(o, i);
+        o.cut.heaped = true;
+    },
+
+    // Кусочки едут к горке: задние раньше (нож идёт от дальнего края),
+    // по пути сжимаются и тают; горка вырастает из-под них с осадкой.
+    cutGather() {
+        this.onBoard.forEach((o, i) => {
+            const c = o.cut;
+            if (!c || c.heaped) return;
+            const h = this.cutHeapAt(o), nodes = Array.from(c.bits.querySelectorAll('[data-id]'));
+            const at = nodes.map(n => {
+                const m = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(n.firstElementChild.getAttribute('transform') || '');
+                return m ? [+m[1], +m[2]] : [h.x, h.y];
+            });
+            const ys = at.map(p => p[1]), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+            nodes.forEach((n, j) => {
+                if (!n.animate) return;
+                const [x, y] = at[j], k = (y - y0) / ((y1 - y0) || 1);
+                const tx = h.x + (x - h.x) * 0.25, ty = h.y - 12 - (y1 - y) * 0.1;
+                n.animate([
+                    { transform: 'translate(0px, 0px)', opacity: 1 },
+                    { transform: `translate(${((tx - x) * 0.8).toFixed(1)}px, ${((ty - y) * 0.8).toFixed(1)}px)`, opacity: 1, offset: 0.7 },
+                    { transform: `translate(${(tx - x).toFixed(1)}px, ${(ty - y).toFixed(1)}px) scale(0.8)`, opacity: 0 }
+                ], { duration: 280, delay: k * 150, easing: 'ease-in', fill: 'forwards' });
+            });
+            const wrap = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            wrap.innerHTML = this.cutHeapHTML(o, i);
+            const heap = wrap.firstElementChild;
+            c.bits.insertBefore(heap, c.bits.firstChild);
+            if (heap.animate) {
+                heap.style.transformBox = 'fill-box'; heap.style.transformOrigin = '50% 85%';
+                heap.animate([
+                    { transform: 'scale(1.2, 0.45)', opacity: 0 },
+                    { transform: 'scale(0.94, 1.08)', opacity: 1, offset: 0.6 },
+                    { transform: 'scale(1.02, 0.97)', opacity: 1, offset: 0.82 },
+                    { transform: 'scale(1)', opacity: 1 }
+                ], { duration: 380, delay: 140, easing: 'ease-out', fill: 'backwards' });
+            }
+        });
+        if (typeof Haptics !== 'undefined') setTimeout(() => Haptics.impact('soft'), 300);
+        setTimeout(() => this.onBoard.forEach((o, i) => o.cut && !o.cut.heaped && this.cutHeapView(o, i)), 540);
     }
 });

@@ -320,7 +320,13 @@ Object.assign(GluttonyMinigame, {
         this.cutSetup();
         this.cutView(this.chops, this.chops - 1);
         if (typeof Haptics !== 'undefined') Haptics.impact(this.chops <= this.cutHalf() ? 'medium' : 'light');
-        if (this.chops >= this.CHOPS_TOTAL) this.parkKnife();
+        // Последний удар: ввод отобран сразу, а нож ещё сгребает нарезанное
+        // в горки (cutFinale, п. 2.7) и только потом ложится на стол.
+        if (this.chops >= this.CHOPS_TOTAL) {
+            this.locked = true;
+            this.drag = null;
+            setTimeout(() => this.cutFinale(), 320);
+        }
     },
 
     // Нож отработал: сам ложится на стол рядом с доской. Пока он едет, ввод
@@ -332,7 +338,9 @@ Object.assign(GluttonyMinigame, {
         this.drag = null;
         knife.classList.add('kt-done');
         knife.setAttribute('pointer-events', 'none');
-        this.setKnifeAngle(this.KNIFE_UP);
+        // Несут почти плашмя: поднятый на полный угол, нож по пути на стол
+        // перечёркивал доску по диагонали.
+        this.setKnifeAngle(this.KNIFE_DOWN + 22);
         this.moveTo(knife, KITCHEN_ART.FG.knifeRest, 0);
         setTimeout(() => {
             // Нож ложится плашмя: он больше не инструмент, а предмет на столе.
@@ -371,7 +379,8 @@ Object.assign(GluttonyMinigame, {
             // значит уронить левую кучку мимо доски.
             const spot = S.piles[i] || S.piles[S.piles.length - 1];
             const g = this.spawnItem(o.key, spot, S.pileScale, this.el('kt-loose'));
-            g.innerHTML = KITCHEN_ART.chopped([o.key], 2, 31 + i);
+            // Та же горка, что сгребли на доске (cutHeapHTML, вариант i % 3).
+            g.innerHTML = KITCHEN_ART.chopped([o.key], 2, i);
             g.dataset.where = 'pile';
             return { key: o.key, el: g };
         });

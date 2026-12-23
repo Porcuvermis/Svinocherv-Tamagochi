@@ -42,7 +42,7 @@ const KitchenCutPaint = {
     // Разметка картинки: tf — transform, в единицах продукта.
     image(kind, key, v, tf) {
         const B = this[kind.toUpperCase()], id = kind + ':' + key + ':' + (v || 0);
-        const href = this.url(id, () => this[kind + 'Canvas'](key, v || 0));
+        const href = this.url(id, () => kind === 'chunk' ? this.chunkRaw(key, v || 0) : this[kind + 'Canvas'](key, v || 0));
         return `<image href="${href}" x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}"`
             + (tf ? ` transform="${tf}"` : '') + '/>';
     },
@@ -307,14 +307,111 @@ const KitchenCutPaint = {
         return c;
     },
 
+    // ---------- ГОРКА ----------
+    // Финал нарезки (п. 2.7): нож сгрёб кусочки в горку. Горка — те же
+    // кусочки (chunk), уложенные куполом: верхние и задние раньше, нижние
+    // передние поверх, под каждым — тень холста (щели между кусками тёмные).
+    // Купол целиком темнеет книзу и вправо, сверху-слева тёплый свет и
+    // мокрые блики на верхних кусках. Кусочки поверх ровного купола, а не
+    // купол с нарисованной фактурой: так горка из тех же кусков, что лежали
+    // на доске, и читается сгребённой, а не новой вещью.
+    // Начало координат — середина основания горки. keys — 'pork' или
+    // 'pork+tomato' (смешанная горка).
+    HEAP: { x: -72, y: -60, w: 144, h: 76 },
+    // Кусочек для горки — с тенью, запечённой один раз. Тень холста на
+    // каждом из шестидесяти кусков стоила 40–60 мс на горку (размытие —
+    // дорогая операция), запечённая — пара миллисекунд.
+    CHUNK_S: { x: -18, y: -16, w: 36, h: 36 },
+    // Холст кусочка держим: из него же печётся горка, а рисовать кусочек
+    // заново — до 20 мс на продукт (у зелени — листья).
+    chunkRaw(key, v) {
+        const id = key + ':' + v;
+        this.raw = this.raw || {};
+        return this.raw[id] || (this.raw[id] = this.chunkCanvas(key, v));
+    },
+    chunkC(key, v) {
+        const id = key + ':' + v;
+        this.chunkCache = this.chunkCache || {};
+        if (this.chunkCache[id]) return this.chunkCache[id];
+        const B = this.CHUNK, K = this.K, { c, g } = this.canvas(this.CHUNK_S);
+        g.shadowColor = this.A(this.In().shadow, 0.55); g.shadowBlur = 4 * K;
+        g.shadowOffsetX = 1.2 * K; g.shadowOffsetY = 2.5 * K;
+        g.drawImage(this.chunkRaw(key, v), B.x, B.y, B.w, B.h);
+        return (this.chunkCache[id] = c);
+    },
+    heapCanvas(keys, v) {
+        const ks = String(keys).split('+'), F = this.FP(), In = this.In(), K = this.K, B = this.HEAP;
+        const { c, g } = this.canvas(B), rng = KitchenRoomPaint.rng(91 + v * 17);
+        const W = 52, H = 42, pr = 6, CB = this.CHUNK_S;
+        // Тень горки на доске: шире основания, сдвинута от окна.
+        const sh = g.createRadialGradient(0, 0, 0, 0, 0, W + 12);
+        sh.addColorStop(0, this.A(In.shadow, 0.55)); sh.addColorStop(0.55, this.A(In.shadow, 0.25)); sh.addColorStop(1, this.A(In.shadow, 0));
+        g.save(); g.translate(5, 2); g.scale(1, 0.24); g.fillStyle = sh; g.beginPath(); g.arc(0, 0, W + 12, 0, 7); g.fill(); g.restore();
+        const top = u => -H * Math.pow(Math.max(0, 1 - u * u), 0.7);
+        // Тело горки — тёмная мякоть под кусками: щели между ними читаются
+        // глубиной, а не доской. Первая версия без тела, кусками вразброс,
+        // вышла пустой аркой — плотным был только гребень.
+        // Тело уже кусков со всех сторон: торчащее из-под них, оно читалось
+        // плоской подставкой с углами.
+        const body = new Path2D();
+        for (let i = 0; i <= 24; i++) {
+            const u = -0.9 + i * 0.075, y = Math.min(-pr * 0.6, top(u) + pr * 1.5);
+            if (i) body.lineTo(u * W, y); else body.moveTo(u * W, y);
+        }
+        body.quadraticCurveTo(0, -pr * 0.2, -0.9 * W, -pr * 0.6); body.closePath();
+        const dark = this.mix(this.side(ks[0]), In.shadow, 0.3);
+        // Куски — рядами с разбежкой и дрожью: ряд через 4 единицы, кусок
+        // через 7.5 — купол закрыт сплошь с одним слоем, без россыпи дыр.
+        const pts = [];
+        for (let y = -H + pr * 0.7, row = 0; y < -pr * 0.3; y += 4.3, row++) {
+            for (let x = -W + (row % 2 ? 4 : 0); x <= W; x += 8) {
+                const px = x + (rng() - 0.5) * 3, py = y + (rng() - 0.5) * 2.4;
+                if (py < top(px / W) + pr * 0.6) continue;
+                pts.push({ x: px, y: py });
+            }
+        }
+        pts.forEach(p => { p.k = ks[Math.floor(rng() * ks.length)]; p.v = Math.floor(rng() * 3); p.s = pr * (0.8 + rng() * 0.45) / 10; p.r = (rng() - 0.5) * 1.4; });
+        pts.sort((a, b) => a.y - b.y);
+        const L = this.canvas(B), lg = L.g;
+        lg.fillStyle = dark; lg.fill(body);
+        const piece = (cx, p) => {
+            cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.scale(p.s, p.s);
+            cx.drawImage(this.chunkC(p.k, p.v), CB.x, CB.y, CB.w, CB.h); cx.restore();
+        };
+        pts.forEach(p => piece(lg, p));
+        // Свет купола — только по кускам (source-atop).
+        lg.globalCompositeOperation = 'source-atop';
+        const dk = lg.createRadialGradient(-W * 0.4, -H * 1.05, 2, -W * 0.18, -H * 0.5, W * 1.1);
+        dk.addColorStop(0, this.A(In.shadow, 0)); dk.addColorStop(0.45, this.A(In.shadow, 0.08)); dk.addColorStop(1, this.A(In.shadow, 0.58));
+        lg.fillStyle = dk; lg.fillRect(B.x, B.y, B.w, B.h);
+        const ao = lg.createLinearGradient(0, -9, 0, 5);
+        ao.addColorStop(0, this.A(In.shadow, 0)); ao.addColorStop(1, this.A(In.shadow, 0.4));
+        lg.fillStyle = ao; lg.fillRect(B.x, B.y, B.w, B.h);
+        const lt = lg.createRadialGradient(-W * 0.28, -H * 0.85, 0, -W * 0.28, -H * 0.85, W * 0.7);
+        lt.addColorStop(0, this.A(this.F().spec, 0.42)); lt.addColorStop(1, this.A(this.F().spec, 0));
+        lg.fillStyle = lt; lg.fillRect(B.x, B.y, B.w, B.h);
+        g.drawImage(L.c, B.x, B.y, B.w, B.h);
+        // Мокрые блики — на верхних кусках со стороны окна.
+        const wet = ks[0] === 'herb' ? 0.5 : ks[0] === 'block' ? 0.95 : 0.8;
+        pts.filter(p => p.x < W * 0.4 && p.y < top(p.x / W) + pr * 2.4).slice(0, 9).forEach((p, i) =>
+            F.spec(g, p.x - 1.5, p.y - 2.2, 2 + (i % 3) * 0.5, 0.9, -0.5, wet * (i < 5 ? 1 : 0.6)));
+        // Отбившиеся крошки у подножия.
+        [[-1.04, 0.5], [0.3, 5], [1.06, 1.5]].forEach((q, i) =>
+            piece(g, { x: q[0] * W + (rng() - 0.5) * 4, y: q[1] + rng() * 1.5, s: 0.3 + rng() * 0.1, r: rng() * 6, k: ks[i % ks.length], v: i % 3 }));
+        return c;
+    },
+
     // Прогрев: картинки срезов того, что лежит на доске, — пока камера едет
     // к столу, чтобы первый удар не ждал рисования.
+    // Срезы — сразу (первый удар вот-вот), горки — по одной за тик: горка
+    // стоит 20–50 мс, три подряд — заметная заминка ножа под пальцем.
     warm(keys) {
         keys.forEach(k => {
             this.profile(k);
             this.image('end', k); this.image('slice', k, 0); this.image('slice', k, 1);
             [0, 1, 2].forEach(v => this.image('chunk', k, v));
         });
+        keys.forEach((k, i) => setTimeout(() => this.image('heap', k, i % 3), 250 + i * 120));
     }
 };
 

@@ -40,15 +40,6 @@ Object.assign(KITCHEN_ART, {
     // Голая картинка без тени и захвата — для чужих экранов (сундук гнева).
     ingredientRaw(key) { return KitchenFoodPaint.image(key); },
 
-    ramp(key) {
-        const F = ktFood();
-        return {
-            pork: F.meat, rib: F.meat, potato: F.potato, carrot: F.carrot,
-            tomato: F.tomato, berry: F.berry, herb: F.herb, pepper: F.pepper,
-            block: F.block
-        }[key] || F.potato;
-    },
-
     // ---------- СИЛУЭТ ----------
     // Взятый продукт не исчезает с полки: на стекле остаётся его отпечаток в
     // инее (KitchenFoodPaint.ghostCanvas). Видно, что именно взяли и что его
@@ -58,16 +49,14 @@ Object.assign(KITCHEN_ART, {
     },
 
     // ---------- НАРЕЗАННОЕ ----------
-    // Кучка из НЕСКОЛЬКИХ типов сразу: мясо красное, овощи жёлтые, зелень
-    // зелёная — и по цвету видно, из чего блюдо.
+    // Горка нарезанного — та же, что нож сгрёб на доске (KitchenCutPaint,
+    // heap): у плиты лежат именно те горки, а не новые кучки. Несколько
+    // продуктов — смешанная горка. Вариант — seed % 3. Основание горки —
+    // на подошве продуктов.
     chopped(keys, stage, seed) {
-        const ramps = keys.map(key => this.ramp(key));
-        const grab = ktGrab(96, 54);
         if (stage <= 0) return '';
-        const body = stage === 1
-            ? grab + ktPile(4 + keys.length * 3, 16, ramps, seed, { spreadX: 78, spreadY: 26 })
-            : grab + ktPile(10 + keys.length * 7, 9, ramps, seed + 7, { spreadX: 86, spreadY: 30 });
-        return `<g transform="scale(${this.ITEM})">${body}</g>`;
+        return `<g transform="scale(${this.ITEM})">${ktGrab(96, 54)}`
+            + KitchenCutPaint.image('heap', keys.join('+'), (seed || 0) % 3, `translate(0 ${this.FOOD_SOLE + 8})`) + '</g>';
     },
 
     // ---------- БУТЫЛЬ ----------
