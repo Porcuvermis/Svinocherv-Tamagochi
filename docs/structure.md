@@ -155,7 +155,9 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
   tools/outline.js. Новый метод кладётся в продолжение своей темы.
   lust/ — lust-wash, lust-tail, lust-finale; gluttony/ — gluttony-cook,
   gluttony-input, gluttony-ice (пищеблок отрывают от полки), gluttony-board
-  (доска с инерцией, продукты на ней съезжают), gluttony-feed;
+  (доска с инерцией, продукты на ней съезжают), gluttony-cut (нарезка:
+  ломтики, кусочки, брызги; рисунок срезов — kitchen-cut-paint.js),
+  gluttony-feed;
   pride/ — pride-show, pride-room-lit (свет гримёрки, куски для смены
   декораций), pride-run-lit (дорожка на экране: задник, спрайты, кадр
   подвижного), pride-fx (эффекты выхода), pride-store (ячейки, список, окно

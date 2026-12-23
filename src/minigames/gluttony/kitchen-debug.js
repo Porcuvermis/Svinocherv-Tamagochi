@@ -135,7 +135,7 @@ const KitchenDebug = {
         if (act === 'chopped') {
             if (g.phase !== 'chop') return;
             g.chops = g.CHOPS_TOTAL;
-            g.renderChopped(2);
+            g.renderCut(g.CHOPS_TOTAL);
             g.parkKnife();
             return;
         }

@@ -249,6 +249,8 @@ Object.assign(GluttonyMinigame, {
             this.moveTo(this.el('kt-knife'), KITCHEN_ART.FG.knife);
             this.setKnifeAngle(this.KNIFE_UP);
             this.touched();
+            // Срезы рисуются, пока доска въезжает: первый удар не ждёт холста.
+            setTimeout(() => KitchenCutPaint.warm(this.onBoard.map(o => o.key)), 60);
         }, 520);
     },
 
@@ -313,10 +315,11 @@ Object.assign(GluttonyMinigame, {
         void this.el('kt-board').getBoundingClientRect();
         this.el('kt-board').classList.add('kt-cut');
 
-        // Половина взмахов — крупные куски, вторая половина — мелкие.
-        const stage = this.chops >= this.CHOPS_TOTAL ? 2
-            : (this.chops >= this.CHOPS_TOTAL / 2 ? 1 : 0);
-        if (stage > 0) this.renderChopped(stage);
+        // Первая половина взмахов — ломтики, вторая — кусочки мельчают
+        // (gluttony-cut.js).
+        this.cutSetup();
+        this.cutView(this.chops, this.chops - 1);
+        if (typeof Haptics !== 'undefined') Haptics.impact(this.chops <= this.cutHalf() ? 'medium' : 'light');
         if (this.chops >= this.CHOPS_TOTAL) this.parkKnife();
     },
 
@@ -337,21 +340,6 @@ Object.assign(GluttonyMinigame, {
             this.locked = false;
             this.touched();
         }, 520);
-    },
-
-    // Все ингредиенты режутся ВМЕСТЕ и в одну кучу: цвет кусков берётся из
-    // типов, которые лежат на доске, поэтому по куче видно состав блюда.
-    renderChopped(stage) {
-        const items = this.el('kt-board-items');
-        const keys = this.onBoard.map(o => o.key);
-        items.innerHTML = '';
-        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-        g.setAttribute('class', 'kt-item');
-        g.dataset.where = 'chopped';
-        g.innerHTML = KITCHEN_ART.chopped(keys, stage, 17);
-        this.moveTo(g, { x: 0, y: -4 }, 0, 0.7);
-        g.dataset.scale = '0.7';
-        items.appendChild(g);
     },
 
     // ================= ПЛИТА =================
