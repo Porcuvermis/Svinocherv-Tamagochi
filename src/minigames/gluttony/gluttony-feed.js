@@ -5,24 +5,24 @@
 Object.assign(GluttonyMinigame, {
 
     // ================= КОРМЁЖКА =================
-    // Кухня НЕ прячется и своего кадра у кормёжки нет. Отдельная сцена
-    // читалась как переход в другую игру, а отдельный кадр показывал пустой
-    // пол — кухни в нём почти не оставалось. Камера отъезжает на ОБЩИЙ ВИД,
-    // кастрюля с плиты исчезает (её понесли вниз), справа приходит червь.
+    // Кухня НЕ прячется: отдельная сцена читалась как переход в другую игру.
+    // Но и не общий план (план 35, п. 13, решение игрока): камера наезжает к
+    // столу — кадр «по пояс», FOCUS.feed, — кастрюля с плиты исчезает (её
+    // понесли), справа приползает червь, рука вносит кастрюлю.
     goToFeed() {
         this.phase = 'feed';
         this.setOpacity('kt-pot', 0);
         this.setOpacity('kt-flame', 0);
         this.setOpacity('kt-bubbles', 0);
         this.setOpacity('kt-spoon', 0);
+        this.setOpacity('kt-steam', 0);
         this.setOpacity('kt-hint', 0);
-        this.setCamera('overview');
+        this.showPhone(false);
+        this.setCamera('feed');
         if (this.stageFeed) this.stageFeed.classList.add('active');
         this.ensureFeedMarkup();
-        if (this.tiltBucket) this.tiltBucket.style.opacity = '0';
-        // Раскладка считается от точки НА КУХНЕ (центр коврика), поэтому её
-        // нельзя считать посреди переезда камеры: коврик ещё не там, где
-        // будет, и червь приходил в угол экрана, а кастрюля висела за краем.
+        // Раскладка считается от точки НА КУХНЕ, поэтому её нельзя считать
+        // посреди переезда камеры: червь пришёл бы в угол экрана.
         // 680 мс — чуть больше перехода #kt-cam (0.62 с).
         setTimeout(() => this.setupFeedStage(), 680);
     },
@@ -70,50 +70,31 @@ Object.assign(GluttonyMinigame, {
             opacity: '0'
         });
 
-        // Кастрюлю рисует kitchen-art (KITCHEN_ART.potHeld), а не css-градиент:
-        // кормёжка идёт на самой кухне, и серый прямоугольник посреди
-        // нарисованной от руки сцены выглядел деталью из другой игры.
-        // Здесь только раскладка: где висит, за что берут, вокруг чего
-        // наклоняется (ось — верхний край, как у настоящей кастрюли в руках).
+        // Кастрюля, поток, брызги и пар — один холст (kitchen-gush.js,
+        // kitchen-held-paint.js) над червём: носик и струя обязаны быть одним
+        // кадром. #glut-tilt-bucket остался прозрачной мишенью над кастрюлей:
+        // держать можно где угодно, но палец, нажавший на саму кастрюлю,
+        // должен попасть — так и прогоны жмут.
         this.tiltBucket = document.getElementById('glut-tilt-bucket');
         if (this.tiltBucket) {
             this.tiltBucket.textContent = '';
             Object.assign(this.tiltBucket.style, {
-                position: 'absolute',
-                width: '30%',
-                maxWidth: '120px',
-                fontSize: '0',
-                transformOrigin: 'top center',
-                touchAction: 'none',
-                cursor: 'grab',
-                zIndex: '5'
-            });
-
-            this.potEl = document.getElementById('glut-pot-body');
-            if (!this.potEl) {
-                this.potEl = document.createElement('div');
-                this.potEl.id = 'glut-pot-body';
-                this.tiltBucket.appendChild(this.potEl);
-            }
-            Object.assign(this.potEl.style, {
-                position: 'relative',
-                width: '100%',
-                // Ровно как viewBox кастрюли: при совпадении пропорций svg
-                // ложится в блок без полей, и доли из SPOUT — это честные
-                // координаты носика, а не «примерно там».
-                aspectRatio: '200 / 224',
-                boxSizing: 'border-box'
+                position: 'absolute', width: '44%', height: '17%', left: '4%', top: '16%',
+                touchAction: 'none', zIndex: '6', transform: 'none', opacity: '1'
             });
         }
-
-        this.buildFeedStream();
-
-        // Обработчик наклона вешается здесь же: в прежнем init() он висел на
-        // разметке, которой больше нет, а кастрюля всё равно собирается тут.
-        if (this.tiltBucket && !this.tiltBucket._feedBound) {
-            this.tiltBucket._feedBound = true;
-            this.tiltBucket.addEventListener('pointerdown', (e) => this.startFeedDrag(e));
+        if (this.pourLayer && !this.feedCanvas) {
+            this.pourLayer.innerHTML = '';
+            this.feedCanvas = document.createElement('canvas');
+            this.feedCanvas.id = 'glut-gush';
+            // Прозрачный фон — общим правилом кухни в kitchen.css (ловушка 181).
+            Object.assign(this.feedCanvas.style, { position: 'absolute', left: '0', top: '0', pointerEvents: 'none' });
+            this.pourLayer.appendChild(this.feedCanvas);
+            this.feedGush = SoupGush.make(this.feedCanvas, {
+                onHit: (kind, x, y, mass, c) => this.feedOnHit(kind, x, y, mass, c)
+            });
         }
+        this.bindFeedHold();
 
         this.feedMarkupReady = true;
 
@@ -123,7 +104,7 @@ Object.assign(GluttonyMinigame, {
         if (!this._feedResizeHandlerBound) {
             this._feedResizeHandlerBound = true;
             window.addEventListener('resize', () => {
-                if (this.stageFeed && this.stageFeed.classList.contains('active')) this.layoutFeedStage();
+                if (this.stageFeed && this.stageFeed.classList.contains('active')) { this.feedFit(); this.layoutFeedStage(); }
             });
         }
     },
@@ -131,20 +112,16 @@ Object.assign(GluttonyMinigame, {
     setupFeedStage() {
         this.feedProgress = 0;
         this.feedFinished = false;
-        this.feedDragging = false;
-        this.feedDy = 0;
-        this.feedAngle = 0;
-        this.feedTargetAngle = 0;
         this.ensureFeedMarkup();
-        if (this.tiltBucket) {
-            this.tiltBucket.style.transform = 'rotate(0deg)';
+        this.feedPourReset();
+        this.feedFit();
+        // Цвет варева — тот же, что сварили: куски дали супу свой тон
+        // (soupTint, gluttony-stir.js), и те же куски плывут в потоке.
+        if (this.feedGush) {
+            SoupGush.clear(this.feedGush);
+            SoupGush.colors(this.feedGush, this.soupTint || this.feedSoupC(),
+                            this.inPot.map(k => KitchenCutPaint.side(k)));
         }
-        // Цвет варева — тот же, что налили в кастрюлю на плите: блюдо
-        // доехало до червя тем же, каким его готовили.
-        if (this.potEl) this.potEl.innerHTML = KITCHEN_ART.potHeld(this.liquid);
-        // Струя того же цвета, что варево в кастрюле: это одна и та же еда.
-        this.streamClear(this.feedStream);
-        this.streamColor(this.feedStream, this.liquid);
 
         // Персонаж — общая моделька игрока, не своя отрисовка. Монтируем
         // (один раз за сессию) именно здесь, когда .glut-stage-feed уже
@@ -198,7 +175,10 @@ Object.assign(GluttonyMinigame, {
             // нейтральной кривизне (mouthCurve:0) — убран по фидбеку: не
             // должно быть отдельного "состояния рта" для мини-игры, только
             // общая модель + живое открытие.
-            this.wormHandle.setLivePose({ bellyScale: 1, mouthOpenness: 0 });
+            this.wormHandle.setLivePose({ bellyScale: 1, mouthOpenness: 0, mouthFill: 0, cheekPuff: 0,
+                                          eyelidLevel: null, eyeSmile: null, browRaise: null, earTilt: null,
+                                          headTilt: 0, gazeX: null, gazeY: null });
+            this.stainMount();
             // Раскладка (позиция персонажа + кастрюли над его головой)
             // требует реальных, уже отрисованных габаритов SVG — сегменты
             // напольной цепи получают свои transform только в первом тике
@@ -217,122 +197,84 @@ Object.assign(GluttonyMinigame, {
         if (!this.feedRafId) this.feedRafId = requestAnimationFrame((t) => this.feedTick(t));
     },
 
-    // Раскладка кормёжки. Считается не числами «на глаз», а по РЕАЛЬНО
-    // измеренному силуэту уже отрисованного персонажа — единственный способ,
-    // который переживёт взросление: тело станет другим, раскладка
-    // пересчитается сама.
+    // ---------- НАЕЗД ----------
+    // Червя рендерер рисует в его собственном размере, и в кадре «по пояс» он
+    // остался бы мелким, как на общем плане. Поэтому слой червя увеличен
+    // css-масштабом ровно во столько, во сколько камера приблизила кухню
+    // (feedZoom), вокруг точки, где он стоит (feedPivot): точка стояния не
+    // сдвигается, червь растёт из неё и рядом со столом остаётся того же
+    // роста, что на общем плане. Кастрюля и поток живут в пикселях сцены,
+    // без масштаба: холст чёткий, а не растянутый.
     //
-    // Точка стояния берётся из СЦЕНЫ (центр коврика), а не из долей экрана:
-    // червя кормят в конкретном месте кухни, и если коврик в картинке
-    // подвинут, кормёжка переезжает следом без правки кода.
+    // Точку меряем при снятом масштабе и относительно сцены кормёжки (она не
+    // увеличена): SvgSpace.toLocal масштаб родителя не учитывает.
+    feedFit() {
+        const el = this.wormStageEl, sc = this.feedSceneEl;
+        if (!el || !sc || !this.cam) return;
+        el.style.transform = 'none';
+        const st = this.sceneToStage(this.feedSpot());
+        const F = SvgSpace.toLocal(this.svgEl, st.x, st.y, sc);
+        const o = KITCHEN_ART.FOCUS.overview, s0 = Math.min(390 / o.w, 844 / o.h);
+        this.feedZoom = this.cam.s / s0;
+        this.feedPivot = F;
+        el.style.transformOrigin = `${F.x.toFixed(1)}px ${F.y.toFixed(1)}px`;
+        el.style.transform = `scale(${this.feedZoom.toFixed(4)})`;
+        if (this.feedGush) {
+            const r = sc.getBoundingClientRect(), k = r.width / (sc.clientWidth || r.width) || 1;
+            SoupGush.resize(this.feedGush, sc.clientWidth, sc.clientHeight, k * (window.devicePixelRatio || 1));
+        }
+        // Кастрюля — по росту червя в кадре: голова крупнее — и кастрюля.
+        if (this.fp) this.fp.potS = Math.max(0.8, Math.min(1.25, this.feedZoom / 1.75));
+    },
+
+    // Раскладка кормёжки — по РЕАЛЬНО измеренному силуэту уже отрисованного
+    // персонажа: тело станет другим при взрослении — раскладка пересчитается
+    // сама. Низ силуэта встаёт на точку стояния из СЦЕНЫ (у стола), хвост
+    // уходит вправо за кадр.
     //
     // ВАЖНО про единицы. getBoundingClientRect отдаёт ВЬЮПОРТНЫЕ пиксели, а
-    // весь холст ещё и отмасштабирован (--stage-scale). Раскладка же живёт в
-    // css-пикселях слоя персонажа — на это и делится k. Без деления на
-    // телефоне персонаж уезжал тем сильнее, чем мельче окно.
+    // весь холст отмасштабирован (--stage-scale) и слой червя ещё и увеличен
+    // наездом. Раскладка живёт в css-пикселях слоя персонажа — на это и
+    // делится k (в нём оба масштаба).
     layoutFeedStage() {
-        if (!this.wormHandle || !this.wormStageEl || !this.tiltBucket) return;
-
+        if (!this.wormHandle || !this.wormStageEl || !this.feedPivot) return;
         const host = this.wormStageEl;
         const hostRect = host.getBoundingClientRect();
         if (hostRect.width < 1 || hostRect.height < 1) return;
         const k = (hostRect.width / (host.clientWidth || hostRect.width)) || 1;
-        const W = host.clientWidth || hostRect.width;
-        const H = host.clientHeight || hostRect.height;
-
         const headEl = this.wormHandle.svgRoot.querySelector('[data-part="head"]');
-        // Габарит мерим по группе .worm-root (тот <g>, что реально содержит
-        // персонажа), а не по svgRoot: внешний <svg> растянут на весь слой, и
-        // его прямоугольник — это размер контейнера, а не силуэта.
+        // Габарит — по группе .worm-root (сам персонаж), а не по svgRoot:
+        // внешний <svg> растянут на весь слой.
         const bodyGroup = this.wormHandle.svgRoot.querySelector('.worm-root');
         if (!headEl || !bodyGroup) return;
         const bodyRect = bodyGroup.getBoundingClientRect();
         const headRect = headEl.getBoundingClientRect();
         if (bodyRect.width < 1 || bodyRect.height < 1 || headRect.width < 1) return;
-
-        const headCenterX = headRect.left + headRect.width / 2;
-        const headCenterY = headRect.top + headRect.height / 2;
-
-        // Сколько персонаж занимает в каждую сторону от центра головы: хвост
-        // тянется в одну сторону намного дальше, поэтому отступы разные.
-        const upExtent    = (headCenterY - bodyRect.top) / k;
-        const downExtent  = (bodyRect.bottom - headCenterY) / k;
-        const leftExtent  = (headCenterX - bodyRect.left) / k;
-        const rightExtent = (bodyRect.right - headCenterX) / k;
-
-        const potRect = this.tiltBucket.getBoundingClientRect();
-        const potWidth  = potRect.width  ? potRect.width  / k : W * 0.3;
-        const potHeight = potRect.height ? potRect.height / k : potWidth / 0.9;
-
-        const MARGIN = 10;   // отступ от краёв
-        const POT_GAP = 6;   // зазор между дном кастрюли и макушкой
-
-        const spot = this.sceneToWorm(this.feedSpot());
-
-        // По горизонтали центрируем над ковриком ВЕСЬ силуэт, а не голову: у
-        // неё разные «плечи» из-за хвоста.
-        let x = spot.x + (leftExtent - rightExtent) / 2;
-        x = Math.min(Math.max(x, MARGIN + leftExtent), W - MARGIN - rightExtent);
-
-        // По вертикали тело низом встаёт на коврик, но обязательно так, чтобы
-        // сверху осталось место под кастрюлю.
-        let y = spot.y - downExtent;
-        const minY = MARGIN + potHeight + POT_GAP + upExtent;
-        const maxY = H - MARGIN - downExtent;
-        y = (minY <= maxY) ? Math.min(Math.max(y, minY), maxY) : minY;
-
-        // Смещение «начало координат персонажа → центр головы». Меряется
-        // здесь один раз, дальше позиция ставится арифметикой: во время
-        // прихода червя это происходит каждый кадр, и замер в кадре был бы
-        // лишней раскладкой браузера.
+        const hx = headRect.left + headRect.width / 2, hy = headRect.top + headRect.height / 2;
+        const downExtent = (bodyRect.bottom - hy) / k;
+        const leftExtent = (hx - bodyRect.left) / k;
+        const F = this.feedPivot;
+        // Голова — на точке стояния по горизонтали, чуть левее: тело и хвост
+        // лежат вправо, морда смотрит на кастрюлю слева.
+        const x = F.x - leftExtent * 0.15;
+        const y = F.y - downExtent;
+        // Смещение «начало координат персонажа → центр головы» меряется
+        // один раз: дальше позиция ставится арифметикой каждый кадр.
         const pos = this.wormHandle.getPosition();
         this.wormHeadOffset = {
-            x: (headCenterX - hostRect.left) / k - pos.x,
-            y: (headCenterY - hostRect.top) / k - pos.y
+            x: (hx - hostRect.left) / k - pos.x,
+            y: (hy - hostRect.top) / k - pos.y
         };
-
-        // Кастрюля целится в РОТ, а не в центр головы: с поворотом головы рот
-        // уезжает вбок на полтора десятка пикселей, и еда лилась бы мимо.
-        const mouthEl = this.wormHandle.svgRoot.querySelector('[data-anchor="mouth"]');
-        let mouthOffsetX = 0, mouthOffsetY = upExtent * 0.15;
-        if (mouthEl) {
-            const mouthRect = mouthEl.getBoundingClientRect();
-            if (mouthRect.width > 0) {
-                mouthOffsetX = ((mouthRect.left + mouthRect.width / 2) - headCenterX) / k;
-                mouthOffsetY = ((mouthRect.top + mouthRect.height / 2) - headCenterY) / k;
-            }
-        }
-        this.feedMouth = { dx: mouthOffsetX, dy: mouthOffsetY };
-        // Над ртом висит НЕ центр кастрюли, а её НОСИК: держат кастрюлю сбоку
-        // и опрокидывают к морде — так и наливают в жизни. Раньше центр стоял
-        // над ртом, и струя из левого края лилась мимо, левее морды.
-        this.feedPot = {
-            w: potWidth,
-            h: potHeight,
-            dx: mouthOffsetX - this.SPOUT.x * potWidth,
-            dy: -upExtent - POT_GAP - potHeight
-        };
-
-        // Слой струи считает в тех же css-пикселях, что и вся раскладка.
-        if (this.pourSvg) this.pourSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-
         this.feedHead = { x, y };
-        // Пока червь ползёт — не дёргаем его на место, только обновляем цель.
         if (this.wormWalk) this.wormWalk.to = this.feedHead;
         else this.setWormHead(x, y);
-        this.placePot();
+        if (this.fp && this.fp.ready) this.feedMeasure(true);
     },
 
     setWormHead(x, y) {
         const o = this.wormHeadOffset;
         if (!this.wormHandle || !o) return;
         this.wormHandle.setPosition(x - o.x, y - o.y);
-    },
-
-    placePot() {
-        if (!this.tiltBucket || !this.feedHead || !this.feedPot) return;
-        this.tiltBucket.style.left = `${(this.feedHead.x + this.feedPot.dx).toFixed(1)}px`;
-        this.tiltBucket.style.top  = `${(this.feedHead.y + this.feedPot.dy).toFixed(1)}px`;
     },
 
     // ---------- ЧЕРВЬ ПРИХОДИТ САМ ----------
@@ -347,12 +289,13 @@ Object.assign(GluttonyMinigame, {
         if (!this.feedHead || !this.wormStageEl) return;
         this.stopWormWalk();
         const W = this.wormStageEl.clientWidth || 390;
+        // Из-за правого края кадра: слой увеличен, так что в его пикселях
+        // до края ближе, чем кажется.
         this.wormWalk = {
-            from: { x: this.feedHead.x + W * 0.95, y: this.feedHead.y + 24 },
+            from: { x: this.feedHead.x + W * 0.62, y: this.feedHead.y + 14 },
             to: this.feedHead,
             at: null
         };
-        if (this.tiltBucket) this.tiltBucket.style.opacity = '0';
         this.setWormHead(this.wormWalk.from.x, this.wormWalk.from.y);
         // Показываем ТОЛЬКО когда червь уже поставлен за край экрана.
         if (this.wormStageEl) this.wormStageEl.style.opacity = '1';
@@ -374,8 +317,11 @@ Object.assign(GluttonyMinigame, {
             this.wormWalk = null;
             this.wormWalkRaf = null;
             this.setWormHead(w.to.x, w.to.y);
-            this.placePot();
-            if (this.tiltBucket) this.tiltBucket.style.opacity = '1';
+            // Червь на месте — рука вносит кастрюлю, можно держать палец.
+            // Палец ловит весь слой: держать можно где угодно (как полив в
+            // саду), а до прихода червя слой сквозной — жать там нечего.
+            if (this.fp) { this.fp.ready = true; this.feedMeasure(true); }
+            if (this.stageFeed) this.stageFeed.style.pointerEvents = 'auto';
             return;
         }
         this.wormWalkRaf = requestAnimationFrame(x => this.wormWalkTick(x));
@@ -395,76 +341,7 @@ Object.assign(GluttonyMinigame, {
         this.feedLastTick = null;
     },
 
-    startFeedDrag(e) {
-        if (this.feedFinished) return;
-        this.feedDragging = true;
-        this.feedStartY = e.clientY;
-        try { this.tiltBucket.setPointerCapture(e.pointerId); } catch (err) {}
-
-        const onMove = (ev) => {
-            if (!this.feedDragging) return;
-            const dy = Math.min(this.MAX_DY, Math.max(0, ev.clientY - this.feedStartY));
-            this.feedDy = dy;
-            // Только ЦЕЛЬ — сам наклон кастрюли и открытие рта плавно едут
-            // к ней каждый кадр в feedTick() одним и тем же значением угла,
-            // чтобы кастрюля и рот не могли разъехаться между собой.
-            this.feedTargetAngle = (dy / this.MAX_DY) * this.MAX_ANGLE;
-        };
-        const onUp = () => {
-            this.feedDragging = false;
-            this.feedDy = 0;
-            this.feedTargetAngle = 0;
-            this.tiltBucket.removeEventListener('pointermove', onMove);
-            this.tiltBucket.removeEventListener('pointerup', onUp);
-            this.tiltBucket.removeEventListener('pointercancel', onUp);
-        };
-
-        this.tiltBucket.addEventListener('pointermove', onMove);
-        this.tiltBucket.addEventListener('pointerup', onUp);
-        this.tiltBucket.addEventListener('pointercancel', onUp);
-    },
-
-    feedTick(now) {
-        if (!this.feedLastTick) this.feedLastTick = now;
-        // Потолок на шаг: свернули вкладку или браузер задержал кадр — без
-        // ограничения вся струя разом перескакивает в рот и пропадает.
-        const dt = Math.min(0.05, (now - this.feedLastTick) / 1000);
-        this.feedLastTick = now;
-
-        // Плавно подводим текущий угол наклона кастрюли к целевому —
-        // экспоненциальное сглаживание, не зависящее от частоты кадров
-        // (dt-корректное). Быстро (доходит за ~150-200мс), но без единого
-        // резкого скачка — и это же значение сразу двигает рот персонажа.
-        const smoothing = Math.min(1, 1 - Math.pow(0.0005, dt));
-        this.feedAngle += (this.feedTargetAngle - this.feedAngle) * smoothing;
-        if (Math.abs(this.feedTargetAngle - this.feedAngle) < 0.05) this.feedAngle = this.feedTargetAngle;
-
-        if (this.tiltBucket) {
-            this.tiltBucket.style.transform = `rotate(${this.feedAngle.toFixed(1)}deg)`;
-        }
-        if (this.wormHandle) {
-            // Наклон ведра 0° → рот закрыт (0), наклон MAX_ANGLE → рот
-            // открыт полностью (1) — прямое пропорциональное соответствие,
-            // как и просили: "ведро наклонено полностью = рот открыт
-            // полностью", в любой промежуточный момент тоже верно.
-            const openness = Math.max(0, Math.min(1, this.feedAngle / this.MAX_ANGLE));
-            this.wormHandle.setLivePose({ mouthOpenness: openness });
-        }
-
-        const pouring = !this.feedFinished && this.feedDragging &&
-                        this.feedAngle >= this.POUR_THRESHOLD_ANGLE;
-        if (pouring) {
-            this.feedProgress = Math.min(100, this.feedProgress + this.FEED_RATE_PER_SEC * dt);
-            this.updateFeedUI();
-            if (this.feedProgress >= 100) this.finishFeeding();
-        }
-        // Струя живёт каждый кадр, а не только пока льют: перестали лить —
-        // новые шарики не выходят, но вылетевшие доезжают до рта.
-        this.streamTick(this.feedStream, dt,
-                        pouring ? this.spoutPoint() : null, this.mouthPoint());
-
-        this.feedRafId = requestAnimationFrame((t) => this.feedTick(t));
-    },
+    // Палец, наклон, поток и реакция червя — gluttony-feed-pour.js.
 
     // ================= СТРУЯ =================
     // ---------- СТРУЯ ----------
@@ -481,65 +358,6 @@ Object.assign(GluttonyMinigame, {
     streamColor(st, key) {
         const L = KITCHEN_ART.liquid(key);
         LiquidStream.color(st, L[500], L.hi);
-    },
-
-    // ---------- СТРУЯ КОРМЁЖКИ ----------
-    buildFeedStream() {
-        if (!this.pourLayer) return;
-        if (this.feedStream && this.feedStream.layer.isConnected) return;
-        this.pourLayer.innerHTML =
-            `<svg id="glut-pour-svg" preserveAspectRatio="none"
-                  style="position:absolute;inset:0;width:100%;height:100%">
-                <defs>
-                    <filter id="glut-goo" x="-25%" y="-15%" width="150%" height="130%">
-                        <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="b"/>
-                        <feColorMatrix in="b" type="matrix" values="
-                            1 0 0 0 0
-                            0 1 0 0 0
-                            0 0 1 0 0
-                            0 0 0 26 -11"/>
-                    </filter>
-                </defs>
-                <g id="glut-pour-blobs" filter="url(#glut-goo)"></g>
-            </svg>`;
-        this.pourSvg = document.getElementById('glut-pour-svg');
-        this.feedStream = this.makeStream(document.getElementById('glut-pour-blobs'), {
-            pool: this.BLOB_POOL, r: this.BLOB_R, emitMs: this.POUR_EMIT_MS,
-            base: this.STREAM_BASE, acc: this.STREAM_ACC, bow: this.STREAM_BOW,
-            ref: this.FEED_STREAM_REF
-        });
-    },
-
-    // Носик — правый край горловины, повёрнутый вместе с кастрюлей вокруг её
-    // верхней кромки (transform-origin: top center). Считается формулой, а не
-    // замером: замер прямоугольника каждый кадр — лишняя раскладка страницы.
-    spoutPoint() {
-        const P = this.feedPot, H = this.feedHead;
-        if (!P || !H) return null;
-        const bx = H.x + P.dx, by = H.y + P.dy;
-        const cx = bx + P.w / 2;                        // ось поворота
-        const lx = bx + P.w * this.SPOUT.x - cx;
-        const ly = P.h * this.SPOUT.y;
-        const a = this.feedAngle * Math.PI / 180;       // тот же знак, что в transform
-        const cos = Math.cos(a), sin = Math.sin(a);
-        return {
-            x: cx + lx * cos - ly * sin,
-            y: by + lx * sin + ly * cos,
-            // Куда льётся: направление «наружу из горловины», повёрнутое
-            // вместе с кастрюлей. Пока кастрюля стоит — вбок, опрокинули —
-            // вниз. Отсюда и берётся начало струи.
-            dx: cos - 0.35 * sin,
-            dy: sin + 0.35 * cos
-        };
-    },
-
-    // Целимся чуть ГЛУБЖЕ рта: шарик убывает на последней десятой пути, и
-    // если конец кривой — ровно край рта, струя видимо обрывается, не
-    // доставая до него. Пусть последние шарики гаснут уже внутри.
-    mouthPoint() {
-        const H = this.feedHead, M = this.feedMouth;
-        if (!H || !M) return null;
-        return { x: H.x + M.dx, y: H.y + M.dy + 14 };
     },
 
     updateFeedUI() {

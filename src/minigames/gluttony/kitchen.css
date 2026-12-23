@@ -158,6 +158,9 @@
     transition: transform 0.62s cubic-bezier(0.32, 0.72, 0.2, 1);
 }
 #gluttony-game .kt-bg-cam canvas { position: absolute; background: none; z-index: auto; }
+/* Любой холст кухни — прозрачный. Поштучно наступали четыре раза (ловушка
+   181), последний — холст потока кормёжки: весь кадр стоял тёмным. */
+#gluttony-game canvas { background: none; }
 /* Дымка и блики холодильника (kitchen-room-fx.js): анимируются только
    transform и opacity — на видеокарте. */
 #gluttony-game .kt-bg-fx, #gluttony-game .kt-bg-fx div {

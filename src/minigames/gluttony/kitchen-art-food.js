@@ -123,33 +123,4 @@ Object.assign(KITCHEN_ART, {
         return this.shopTile({ x: -56, y: -62, w: 112, h: 118 },
                              this.ingredient(key, seed || 1), 6);
     },
-
-    // Кастрюля, которую держат над червём на кормёжке. Отдельный svg со своим
-    // viewBox, потому что живёт в вёрстке (её наклоняют поворотом обёртки),
-    // а не в сцене. Рисуется теми же рампами, что кастрюля на плите: одна и
-    // та же вещь не может быть в кадре из двух разных наборов.
-    potHeld(liquid) {
-        const st = ktScene().steel;
-        const soup = this.liquid(liquid || 'broth');
-        const ramp = [[0, st[500]], [0.08, st[100]], [0.15, st[300]], [0.3, st.spec],
-                      [0.46, st[300]], [0.66, st[500]], [1, st[700]]]
-            .map(s => `<stop offset="${s[0]}" stop-color="${s[1]}"/>`).join('');
-        return `<svg viewBox="0 0 200 224" preserveAspectRatio="xMidYMid meet"
-                     style="width:100%;height:100%;display:block;overflow:visible">
-            <defs>
-                <linearGradient id="kt-held-body" gradientUnits="userSpaceOnUse"
-                                x1="26" y1="0" x2="174" y2="0">${ramp}</linearGradient>
-            </defs>
-            <path d="M26 76 q-34 26 -6 62" fill="none" stroke="${st[900]}"
-                  stroke-width="11" stroke-linecap="round"/>
-            <path d="M174 76 q34 26 6 62" fill="none" stroke="${st[900]}"
-                  stroke-width="11" stroke-linecap="round"/>
-            <path d="M26 46 H174 V70 Q100 92 26 70 Z" fill="url(#kt-held-body)"/>
-            <path d="M26 68 Q100 90 174 68 L162 190 Q100 212 38 190 Z"
-                  fill="url(#kt-held-body)"/>
-            <ellipse cx="100" cy="46" rx="74" ry="15" fill="${st[900]}"/>
-            <ellipse cx="100" cy="48" rx="64" ry="12" fill="${soup[500]}"/>
-            <ellipse cx="80" cy="46" rx="22" ry="5" fill="${soup.hi}" opacity="0.75"/>
-        </svg>`;
-    },
 });

@@ -41,32 +41,15 @@ const GluttonyMinigame = {
     camEl: null,
     fgEl: null,
 
-    // ---------- НАСТРОЙКИ КОРМЛЕНИЯ (не менялись) ----------
-    MAX_DY: 90,
-    MAX_ANGLE: 55,
-    POUR_THRESHOLD_ANGLE: 28,
-    // Вдвое быстрее прежнего: наклонять кастрюлю семь секунд было долго —
-    // жест давно понят, а держать его приходилось «просто так».
-    FEED_RATE_PER_SEC: 28,
+    // ---------- КОРМЛЕНИЕ ----------
+    // Сколько процентов сытости в секунду полного потока. Наклонять кастрюлю
+    // семь секунд было долго — жест давно понят. Теперь палец просто держат,
+    // а смотрят на то, как червя окатывает: чуть дольше прежних трёх с
+    // половиной секунд, чтобы сценку успели разглядеть.
+    FEED_RATE_PER_SEC: 24,
 
-    // ---------- СТРУЯ ИЗ КАСТРЮЛИ ----------
-    // Отдельные капли-«точки» не читались едой вообще. Струя собрана из
-    // шариков, которые сливаются в одну текучую массу фильтром-«гуашью»
-    // (размытие + резкий порог по альфе) — сами шарики не видны, видна
-    // густая жидкость.
-    // Носик — ПРАВЫЙ край горловины, а кастрюлю держат СЛЕВА от рыла и
-    // опрокидывают вправо, к морде. Пробовали наоборот (носик слева,
-    // опрокидывание влево) — при наклоне носик уезжает к оси поворота, то
-    // есть вправо, и струя шла ровно через морду: по глазам и лбу. Здесь
-    // наклон уводит носик ОТ лица, и еда падает перед рылом.
-    SPOUT: { x: 174 / 200, y: 48 / 224 },
-    POUR_EMIT_MS: 18,      // шаг выпуска: реже — и струя рвётся на бусины
-    BLOB_POOL: 48,
-    BLOB_R: 9,
-    STREAM_BASE: 1.6,      // доля пути в секунду у носика
-    STREAM_ACC: 2.2,       // и насколько быстрее у рта: жидкость ПАДАЕТ
-    STREAM_BOW: 0.45,      // насколько струя выгибается по ходу вытекания
-    FEED_STREAM_REF: 190,  // «обычная» длина струи в рот, от неё считается скорость
+    // Струя на кормёжке — kitchen-gush.js: прежняя, из шариков под фильтром-
+    // «гуашью», была плоской («на жидкость не похожа» — игрок).
 
     // ---------- ЧИСЛА, КОТОРЫЕ ДВИГАЕТ КУПЛЕННАЯ УТВАРЬ ----------
     // Взмахов на полную нарезку и качелей ложкой. Значения тут НЕ стоят:
@@ -130,6 +113,9 @@ const GluttonyMinigame = {
     POT_BLOB_POOL: 90,
     POT_EMIT_MS: 9,
     POT_STREAM_REF: 240,
+    // Доля пути в секунду у горлышка. Осталась от общей с кормёжкой струи
+    // (кормёжка теперь на своём SoupGush); без неё налив считал NaN.
+    STREAM_BASE: 1.6,
     // Разгон у длинной струи слабее, чем у короткой: у неё и без того есть
     // куда разогнаться, а на прежнем разгоне хвост растягивался быстрее, чем
     // выходили новые шарики, и струя рвалась у самой кастрюли.
@@ -148,11 +134,6 @@ const GluttonyMinigame = {
     potAt: 'stove',        // где кастрюля: 'stove' | 'sink' (gluttony-sink.js)
     boardIn: false,        // доска с горками прилетела к раковине
 
-    feedDragging: false,
-    feedStartY: 0,
-    feedDy: 0,
-    feedAngle: 0,
-    feedTargetAngle: 0,
     feedProgress: 0,
     feedFinished: false,
     feedRafId: null,
@@ -226,6 +207,7 @@ const GluttonyMinigame = {
         this.stopFeedTick();
         this.stopPour();
         this.stopWormWalk();
+        this.stainsReset();
         clearTimeout(this._hintTimer);
         this.screenElement.classList.remove('active');
         if (this.winOverlay) this.winOverlay.classList.remove('show', 'fade-out');
@@ -254,13 +236,17 @@ const GluttonyMinigame = {
         this.feedFinished = false;
         this.feedProgress = 0;
 
-        if (this.stageFeed) this.stageFeed.classList.remove('active');
+        if (this.stageFeed) { this.stageFeed.classList.remove('active'); this.stageFeed.style.pointerEvents = ''; }
         if (this.svgEl) this.svgEl.style.display = '';
         this.stopWormWalk();
         if (this.wormStageEl) this.wormStageEl.style.opacity = '0';
-        this.streamClear(this.feedStream);
+        if (this.feedGush) { SoupGush.clear(this.feedGush); SoupGush.begin(this.feedGush); }
+        this.fp = null;
+        if (this.wormStageEl) this.wormStageEl.style.transform = '';
+        // Пятна супа на черве — до выхода с кухни (решение игрока), и
+        // ни минутой дольше: новый заход — чистый червь.
+        this.stainsReset();
         this.setOpacity('kt-pot', 1);
-        if (this.tiltBucket) this.tiltBucket.style.opacity = '';
         if (this.winOverlay) this.winOverlay.classList.remove('show', 'fade-out');
 
         this.el('kt-loose').innerHTML = '';
