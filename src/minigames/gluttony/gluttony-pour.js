@@ -318,9 +318,11 @@ Object.assign(GluttonyMinigame, {
         clip.dataset.k = key;
         if (f >= 1) { clip.setAttribute('d', 'M-999 -999 H999 V999 H-999 Z'); return; }
         if (f <= 0) { clip.setAttribute('d', 'M0 0 Z'); return; }
-        const G = KitchenRoomSprites.bottleGeo(+g.dataset.i), len = G.bottom - G.capLow;
+        // Мерило — от дна до уровня полной бутыли (налита в горло), а не до
+        // пробки: иначе первые проценты налива уровень стоял бы на месте.
+        const G = KitchenRoomSprites.bottleGeo(+g.dataset.i), len = G.bottom - G.liqTop;
         const a = Math.abs(tilt), w = Math.max(0, Math.min(1, (a - 70) / 40)), sw = w * w * (3 - 2 * w);
-        const qy = (G.bottom - f * len) * (1 - sw) + (G.capLow + f * len) * sw;
+        const qy = (G.bottom - f * len) * (1 - sw) + (G.liqTop + f * len) * sw;
         const t = tilt * Math.PI / 180, c = Math.cos(t), s = Math.sin(t), B = 999;
         // l — вдоль горизонта, n — вниз по миру (в координатах бутыли).
         const lx = c, ly = -s, nx = s, ny = c;

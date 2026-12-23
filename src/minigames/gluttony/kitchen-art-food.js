@@ -75,7 +75,9 @@ Object.assign(KITCHEN_ART, {
         const SP = KitchenRoomSprites, n = i || 0, at = SP.bottleAt(n);
         const fill = empty ? '' : `<g class="kt-bfill" clip-path="url(#kt-bclip-${n})">${SP.image(SP.bottle(n, key, false, 'body'), at)}</g>
             <clipPath id="kt-bclip-${n}"><path d="M-999 -999 H999 V999 H-999 Z"/></clipPath>`;
-        return `<g class="kt-bbody">
+        // Тень на подоконнике — отдельно от стекла: бутыль берут в руку, а
+        // тень с ней не летает, гаснет (kitchen.css, .kt-bshadow).
+        return `<g class="kt-bshadow">${SP.image(SP.bottle(n, key, false, 'shadow'), at)}</g><g class="kt-bbody">
             <g class="kt-bglass">${empty ? SP.image(SP.bottle(n, key, true, 'body'), at) : ''}</g>
             ${fill}
             <g class="kt-cork">${SP.image(SP.bottle(n, key, false, 'cap'), at)}</g>

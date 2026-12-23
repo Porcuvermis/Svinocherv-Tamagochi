@@ -23,80 +23,87 @@ Object.assign(KitchenRoomPaint, {
         return g;
     },
 
+    // Ручка-кнопка: латунь на розетке, тень вниз-вправо (свет сверху),
+    // искра блика.
     knob(p3, r) {
         const c = this.ctx, q = this.P(p3), rr = this.rz(r || 0.016, p3[2]), B = this.C.brass;
-        c.fillStyle = this.A(this.C.shadow, 0.35);
-        c.beginPath(); c.arc(q.x + rr * 0.25, q.y + rr * 0.35, rr * 1.05, 0, Math.PI * 2); c.fill();
+        c.fillStyle = this.A(this.C.shadow, 0.3);
+        c.beginPath(); c.arc(q.x + rr * 0.3, q.y + rr * 0.5, rr * 1.15, 0, Math.PI * 2); c.fill();
+        c.fillStyle = B.lo;
+        c.beginPath(); c.arc(q.x, q.y + rr * 0.08, rr * 1.12, 0, Math.PI * 2); c.fill();
         const g = c.createRadialGradient(q.x - rr * 0.35, q.y - rr * 0.4, rr * 0.1, q.x, q.y, rr);
-        g.addColorStop(0, B.hi); g.addColorStop(0.6, B[500]); g.addColorStop(1, B.lo);
+        g.addColorStop(0, B.hi); g.addColorStop(0.55, B[500]); g.addColorStop(1, B.lo);
         c.fillStyle = g;
         c.beginPath(); c.arc(q.x, q.y, rr, 0, Math.PI * 2); c.fill();
+        c.fillStyle = this.A(this.C.frame.hi, 0.85);
+        c.beginPath(); c.arc(q.x - rr * 0.38, q.y - rr * 0.42, rr * 0.2, 0, Math.PI * 2); c.fill();
     },
 
-    // Дверца в рамке-филёнке: рама, утопленная панель (тень под верхней
-    // планкой, свет на нижней), латунная ручка.
+    // Фасад-«шейкер»: накладная рамка и утопленная филёнка. Объём держат
+    // ФАСКИ, а не контур: свет сверху (лампа и потолок), поэтому у филёнки
+    // верхняя фаска в тени (смотрит вниз), нижняя светлая, боковые —
+    // полутон; у самого фасада светлая верхняя кромка и тёмная нижняя.
+    // Между фасадами — щель, в ней темнота корпуса (её кладёт вызывающий).
     door(F, a0, b0, a1, b1, col, knobAt) {
-        const g = 0.005, outer = this.rr(F, a0 + g, b0 + g, a1 - g, b1 - g, 0.012, 3);
-        this.fill(outer, this.lin(F(a0, b1), F(a0, b0), [[0, col.hi], [0.45, col[500]], [1, col.lo]]));
-        this.edge(outer, F(a0, b0)[2], 0.3, 0.004);
-        const m = Math.min(0.05, (a1 - a0) * 0.2, (b1 - b0) * 0.22);
+        const g = 0.0045, zm = F((a0 + a1) / 2, (b0 + b1) / 2)[2];
+        const A0 = a0 + g, B0 = b0 + g, A1 = a1 - g, B1 = b1 - g;
+        const outer = this.rr(F, A0, B0, A1, B1, 0.005, 3);
+        this.fill(outer, this.lin(F(A0, B1), F(A0, B0), [[0, col.hi], [0.35, col[500]], [1, this.mix(col[500], col.lo, 0.6)]]));
+        // Сатиновая краска: мягкий отлив по диагонали от света.
+        this.fill(outer, this.lin(F(A0, B1), F(A1, B0), [[0, this.A(col.hi, 0.35)], [0.45, this.A(col.hi, 0)], [1, this.A(col.deep, 0.12)]]));
+        const m = Math.min(0.055, (a1 - a0) * 0.2, (b1 - b0) * 0.22), bw = Math.min(0.011, m * 0.3);
         const ia0 = a0 + m, ib0 = b0 + m, ia1 = a1 - m, ib1 = b1 - m;
-        if (ia1 - ia0 > 0.03 && ib1 - ib0 > 0.03) {
-            this.fill(this.quad(F, ia0, ib0, ia1, ib1), this.lin(F(ia0, ib1), F(ia0, ib0), [[0, col.lo], [0.25, col[500]], [1, col[500]]]));
-            this.fill(this.quad(F, ia0, ib1 - 0.012, ia1, ib1), this.A(col.deep, 0.55));
-            this.fill(this.quad(F, ia0, ib0, ia1, ib0 + 0.008), this.A(col.hi, 0.75));
-            this.fill(this.quad(F, ia0, ib0, ia0 + 0.008, ib1), this.A(col.deep, 0.25));
-            this.fill(this.quad(F, ia1 - 0.007, ib0, ia1, ib1), this.A(col.hi, 0.4));
+        // Узкая вставка (добор у торца, у плиты) — глухая планка, не
+        // дверца: филёнка в 10 см читалась игрушечной дверкой.
+        if (a1 - a0 >= 0.15 && ib1 - ib0 > 0.03) {
+            // Филёнка: под верхней планкой — тень, книзу светлеет.
+            this.fill(this.quad(F, ia0, ib0, ia1, ib1), this.lin(F(ia0, ib1), F(ia0, ib0), [[0, col.lo], [0.3, col[500]], [1, this.mix(col[500], col.hi, 0.25)]]));
+            // Фаски между рамкой и филёнкой — четыре трапеции своего света.
+            const P4 = (p) => p.map(([u, v]) => F(u, v));
+            this.fill(P4([[ia0, ib1], [ia1, ib1], [ia1 - bw, ib1 - bw], [ia0 + bw, ib1 - bw]]), this.mix(col.lo, col.deep, 0.5));
+            this.fill(P4([[ia0, ib0], [ia1, ib0], [ia1 - bw, ib0 + bw], [ia0 + bw, ib0 + bw]]), this.mix(col[500], col.hi, 0.7));
+            this.fill(P4([[ia0, ib0], [ia0, ib1], [ia0 + bw, ib1 - bw], [ia0 + bw, ib0 + bw]]), this.mix(col.lo, col[500], 0.3));
+            this.fill(P4([[ia1, ib0], [ia1, ib1], [ia1 - bw, ib1 - bw], [ia1 - bw, ib0 + bw]]), this.mix(col[500], col.hi, 0.35));
+            // Стыки планок со стойками — волосяные швы рамки.
+            [ia0, ia1].forEach(u => {
+                this.line(F(u, ib1), F(u, B1), col.lo, this.rz(0.0012, zm), 0.55);
+                this.line(F(u, B0), F(u, ib0), col.lo, this.rz(0.0012, zm), 0.55);
+            });
         }
-        if (knobAt) this.knob(F(knobAt[0], knobAt[1]));
+        // Кромки фасада: свет по верху, тень по низу и с теневого бока.
+        this.line(F(A0 + 0.004, B1 - 0.0015), F(A1 - 0.004, B1 - 0.0015), col.hi, this.rz(0.0022, zm), 0.9);
+        this.line(F(A0 + 0.004, B0 + 0.0015), F(A1 - 0.004, B0 + 0.0015), col.deep, this.rz(0.0022, zm), 0.6);
+        this.line(F(A1 - 0.0015, B0 + 0.004), F(A1 - 0.0015, B1 - 0.004), col.deep, this.rz(0.0016, zm), 0.35);
+        this.edge(outer, zm, 0.28, 0.003);
+        // Кнопка — посередине стойки рамки, с той стороны, куда её
+        // поставили. Числами «4 см от края» она садилась то на стойку, то на
+        // фаску филёнки — у соседних дверей по-разному, и ряд ручек «гулял».
+        if (knobAt) {
+            const u = knobAt[0] > (a0 + a1) / 2 ? A1 - (m - g) / 2 : A0 + (m - g) / 2;
+            this.knob(F(u, knobAt[1]));
+        }
     },
 
     drawer(F, a0, b0, a1, b1, col) {
         this.door(F, a0, b0, a1, b1, col, null);
-        // Ручка-скоба поперёк ящика.
+        // Ручка-скоба поперёк ящика: на двух ножках, тень на фасаде ниже —
+        // скоба стоит над фасадом, а не нарисована на нём.
         const am = (a0 + a1) / 2, bm = (b0 + b1) / 2, w = Math.min(0.07, (a1 - a0) * 0.25);
-        const A = this.P(F(am - w, bm)), B = this.P(F(am + w, bm)), c = this.ctx;
-        const th = this.rz(0.012, F(am, bm)[2]);
+        const A = this.P(F(am - w, bm)), B = this.P(F(am + w, bm)), c = this.ctx, Br = this.C.brass;
+        const th = this.rz(0.011, F(am, bm)[2]);
         c.lineCap = 'round';
-        c.strokeStyle = this.A(this.C.shadow, 0.35); c.lineWidth = th * 1.2;
-        c.beginPath(); c.moveTo(A.x, A.y + th * 0.6); c.lineTo(B.x, B.y + th * 0.6); c.stroke();
-        c.strokeStyle = this.C.brass[500]; c.lineWidth = th;
+        c.strokeStyle = this.A(this.C.shadow, 0.28); c.lineWidth = th * 1.1;
+        c.beginPath(); c.moveTo(A.x + th * 0.4, A.y + th * 1.1); c.lineTo(B.x + th * 0.4, B.y + th * 1.1); c.stroke();
+        [A, B].forEach(p => { c.fillStyle = Br.lo; c.beginPath(); c.arc(p.x, p.y + th * 0.25, th * 0.62, 0, 7); c.fill(); });
+        c.strokeStyle = Br.lo; c.lineWidth = th;
         c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.stroke();
-        c.strokeStyle = this.C.brass.hi; c.lineWidth = th * 0.35;
-        c.beginPath(); c.moveTo(A.x, A.y - th * 0.2); c.lineTo(B.x, B.y - th * 0.2); c.stroke();
+        c.strokeStyle = Br[500]; c.lineWidth = th * 0.72;
+        c.beginPath(); c.moveTo(A.x, A.y - th * 0.08); c.lineTo(B.x, B.y - th * 0.08); c.stroke();
+        c.strokeStyle = Br.hi; c.lineWidth = th * 0.28;
+        c.beginPath(); c.moveTo(A.x + th * 0.5, A.y - th * 0.22); c.lineTo(B.x - th * 0.5, B.y - th * 0.22); c.stroke();
     },
 
-    // Столешница: торец с бликом по верхней кромке, верх с волокнами.
-    worktop(x0, x1, z0, z1, lipFront, lipSide) {
-        const R = this.R, C = this.C, K = R.COUNTER, y0 = K.h, y1 = K.h + K.top;
-        const T = this.top(y1), r = this.rng(Math.round(x0 * 100 + z0 * 10) + 300);
-        const xs = x0 - (lipSide ? K.lip : 0), zs = z0 - (lipFront ? K.lip : 0);
-        this.fill(this.quad(T, xs, zs, x1, z1), this.lin([xs, y1, z1], [xs, y1, zs], [[0, C.top.lo], [0.5, C.top[500]], [1, C.top.hi]]));
-        this.ctx.strokeStyle = this.A(C.top.edge, 0.35);
-        this.ctx.lineWidth = this.lw(0.5);
-        for (let i = 0; i < 9; i++) {
-            const zz = zs + (z1 - zs) * (i + 0.5) / 9 + (r() - 0.5) * 0.02;
-            const A = this.P([xs, y1, zz]), B = this.P([x1, y1, zz + (r() - 0.5) * 0.03]);
-            this.ctx.beginPath(); this.ctx.moveTo(A.x, A.y); this.ctx.lineTo(B.x, B.y); this.ctx.stroke();
-        }
-        this.grain(this.quad(T, xs, zs, x1, z1), 0.07);
-        this.ao(T, xs, z1 - 0.12, x1, z1, 'b1', 0.25);
-        if (lipFront) {
-            const F = this.front(zs);
-            this.fill(this.quad(F, xs, y0, x1, y1), this.lin([0, y1, zs], [0, y0, zs], [[0, C.top[500]], [1, C.top.edge]]));
-            this.line([xs, y1, zs], [x1, y1, zs], C.top.hi, 1.2);
-            this.edge(this.quad(F, xs, y0, x1, y1), zs, 0.4);
-            // Тень под свесом столешницы на фасадах.
-            this.ao(this.front(zs + K.lip + 0.001), xs, y0 - 0.09, x1, y0, 'b1', 0.4);
-        }
-        if (lipSide && this.facing([xs, y1, (zs + z1) / 2], [-1, 0, 0])) {
-            const S = this.side(xs);
-            this.fill(this.quad(S, zs, y0, z1, y1), this.lin([xs, y1, 0], [xs, y0, 0], [[0, C.top.hi], [1, C.top.lo]]));
-            this.line([xs, y1, zs], [xs, y1, z1], C.top.hi, 1.2);
-            this.edge(this.quad(S, zs, y0, z1, y1), (zs + z1) / 2, 0.4);
-            this.ao(this.side(xs + K.lip + 0.001), zs, y0 - 0.09, z1, y0, 'b1', 0.4);
-        }
-    },
+    // Столешница, мойка, бутыли — kitchen-room-paint-sink.js.
 
     // ---------- ГАРНИТУР У ЗАДНЕЙ СТЕНЫ ----------
     backRun() {
@@ -119,76 +126,6 @@ Object.assign(KitchenRoomPaint, {
         // Дневной свет из окна на столешнице.
         const W = R.WINDOW, y = K.h + K.top + 0.001;
         this.soft(this.quad(this.top(y), W.x0 + 0.05, B.z0 + 0.05, W.x1 - 0.05, B.z1 - 0.05), this.A(C.sun, 0.35), 26);
-    },
-
-    sinkPaint() {
-        const R = this.R, S = R.SINK, K = R.COUNTER, M = PALETTE.kitchenScene.steel;
-        const y = K.h + K.top + 0.002, F = this.top(y);
-        this.fill(this.rr(F, S.x0, S.z0, S.x1, S.z1, 0.035, 4), this.lin([0, y, S.z0], [0, y, S.z1], [[0, M[100]], [1, M[300]]]));
-        const m = 0.03;
-        this.fill(this.rr(F, S.x0 + m, S.z0 + m, S.x1 - m, S.z1 - m, 0.03, 4), this.lin([0, y, S.z0 + m], [0, y, S.z1 - m], [[0, M[700]], [0.6, M[500]], [1, M[300]]]));
-        // Дальняя внутренняя стенка видна и освещена окном.
-        this.fill(this.quad(F, S.x0 + m + 0.02, S.z1 - m - 0.06, S.x1 - m - 0.02, S.z1 - m), this.A(M[100], 0.45));
-        this.fill(this.ellipse(F, (S.x0 + S.x1) / 2, (S.z0 + S.z1) / 2 + 0.02, 0.018, 0.018, 14), M[900]);
-        // Смеситель — kitchen-room-paint-tap.js.
-        this.tapPaint();
-    },
-
-    // Бутыли: стекло с жидкостью, бумажная этикетка без букв, пробка.
-    // Цвет жидкости — из PALETTE.kitchenScene: тот же источник у струи и у
-    // уровня в кастрюле, иначе налитое из красной бутыли окажется другим.
-    LIQUIDS: ['broth', 'milk', 'wine'],
-    bottlesPaint() {
-        this.R.BOTTLES.forEach((b, i) => this.bottlePaint(b, this.LIQUIDS[i % this.LIQUIDS.length], false));
-    },
-
-    // empty — пустая: стекло без жидкости, только блики и этикетка.
-    // part: 'body' — без пробки, 'cap' — только пробка (у бутыли в игре
-    // пробка откидывается отдельно, план 35, п. 10); без part — целиком
-    // (витрина магазина).
-    bottlePaint(b, key, empty, part) {
-        // Бутыль — тоже круглая, «прямо перед камерой».
-        this.round(b, () => {
-            const R = this.R, B = R.BOTTLE, y = b.y == null ? R.COUNTER.h + R.COUNTER.top : b.y, C = this.C;
-            const S = PALETTE.kitchenScene[key] || PALETTE.kitchenScene.broth;
-            const glass = C.fridge.inside;
-            const L = empty ? { 500: this.mix(glass, C.fridge.lo, 0.3), 300: glass } : { 500: S[500], 300: S.hi };
-            const body = B.h * 0.68;
-            if (part === 'cap') { this.bottleCapPaint(b, y, S); return; }
-            this.soft(this.ellipse(this.top(y), b.x + 0.01, b.z - 0.01, B.r * 1.3, B.r * 1.1, 16), this.A(C.shadow, 0.5), 6);
-            this.ctx.save();
-            if (empty) this.ctx.globalAlpha = 0.55;
-            this.cylPath(b.x, y, b.z, B.r, body);
-            this.ctx.fillStyle = this.cylGrad(b.x, y + body / 2, b.z, B.r, [[0, this.mix(L[500], C.shadow, 0.45)], [0.35, L[500]], [0.55, L[300]], [0.8, L[500]], [1, this.mix(L[500], C.shadow, 0.5)]]);
-            this.ctx.fill();
-            this.ctx.restore();
-            this.cylPath(b.x, y, b.z, B.r, body);
-            this.ctx.strokeStyle = this.A(C.shadow, 0.45); this.ctx.lineWidth = this.lw(this.rz(0.004, b.z)); this.ctx.stroke();
-            // плечи и горлышко
-            this.cylPath(b.x, y + body, b.z, B.r * 0.42, B.h * 0.28);
-            this.ctx.fillStyle = this.cylGrad(b.x, y + body, b.z, B.r * 0.42, [[0, this.mix(L[500], C.shadow, 0.4)], [0.5, L[300]], [1, this.mix(L[500], C.shadow, 0.45)]]);
-            this.ctx.fill();
-            if (part !== 'body') this.bottleCapPaint(b, y, S);
-            // этикетка
-            this.cylPath(b.x, y + body * 0.3, b.z, B.r * 1.01, body * 0.32);
-            this.ctx.fillStyle = this.cylGrad(b.x, y + body * 0.45, b.z, B.r, [[0, C.frame.lo], [0.45, C.frame.hi], [1, C.frame.lo]]);
-            this.ctx.fill();
-            // блик стекла
-            const A = this.P([b.x - B.r * 0.45, y + body * 0.9, b.z - B.r]), Z = this.P([b.x - B.r * 0.45, y + body * 0.08, b.z - B.r]);
-            this.ctx.strokeStyle = this.A(C.frame.hi, 0.6); this.ctx.lineWidth = this.rz(0.007, b.z);
-            this.ctx.beginPath(); this.ctx.moveTo(A.x, A.y); this.ctx.lineTo(Z.x, Z.y); this.ctx.stroke();
-        });
-    },
-
-    // Пробка: шляпка на горлышке, светлее сверху — читается крышкой, а не
-    // продолжением горлышка.
-    bottleCapPaint(b, y, S) {
-        const B = this.R.BOTTLE, C = this.C, cap = S.cap || C.top.edge;
-        this.cylPath(b.x, y + B.h * 0.94, b.z, B.r * 0.46, B.h * 0.08);
-        this.ctx.fillStyle = this.cylGrad(b.x, y + B.h * 0.98, b.z, B.r * 0.46, [[0, this.mix(cap, C.shadow, 0.35)], [0.4, cap], [0.6, this.mix(cap, C.frame.hi, 0.35)], [1, this.mix(cap, C.shadow, 0.4)]]);
-        this.ctx.fill();
-        this.cylPath(b.x, y + B.h * 0.94, b.z, B.r * 0.46, B.h * 0.08);
-        this.ctx.strokeStyle = this.A(C.shadow, 0.5); this.ctx.lineWidth = this.lw(this.rz(0.003, b.z)); this.ctx.stroke();
     },
 
     // Холодильник — в kitchen-room-paint-fridge.js.
@@ -231,6 +168,16 @@ Object.assign(KitchenRoomPaint, {
         // Штанга и полотенце.
         const ha = this.P([x - 0.03, 0.68, a0 + 0.05]), hb = this.P([x - 0.03, 0.68, a1 - 0.05]), c = this.ctx;
         const th = this.rz(0.018, (a0 + a1) / 2);
+        // Стойки штанги к дверце: без них штанга висела в воздухе и в
+        // перспективе торчала за край духовки «кривой палкой».
+        c.lineCap = 'round';
+        [a0 + 0.05, a1 - 0.05].forEach(z => {
+            const p = this.P([x, 0.68, z]), q = this.P([x - 0.03, 0.68, z]), w = this.rz(0.012, z);
+            c.strokeStyle = M[700]; c.lineWidth = w;
+            c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke();
+            c.strokeStyle = M[300]; c.lineWidth = w * 0.4;
+            c.beginPath(); c.moveTo(p.x, p.y - w * 0.2); c.lineTo(q.x, q.y - w * 0.2); c.stroke();
+        });
         c.strokeStyle = this.A(C.shadow, 0.3); c.lineWidth = th * 1.2;
         c.beginPath(); c.moveTo(ha.x, ha.y + th); c.lineTo(hb.x, hb.y + th); c.stroke();
         c.strokeStyle = M[300]; c.lineWidth = th;
@@ -290,10 +237,14 @@ Object.assign(KitchenRoomPaint, {
     uppers(far) {
         const R = this.R, U = R.UPPER, x1 = R.ROOM.x1, z1 = R.ROOM.z1, C = this.C;
         if (far) {
-            const F = this.front(z1 - U.depth);
+            const zf = z1 - U.depth, F = this.front(zf);
             this.soft(this.quad(this.front(z1 - 0.002), U.back.x0 + 0.02, U.y0 - 0.05, U.back.x1 + 0.06, U.y1 - 0.05), this.A(C.shadow, 0.3), 16);
-            this.door(F, U.back.x0, U.y0, U.back.x1, U.y1, C.upper, [U.back.x1 - 0.04, U.y0 + 0.06]);
-            this.jars(U.back.x0, U.back.x1, U.y1, z1 - U.depth / 2);
+            // Банки у переднего края крыши: из глубины их съедал карниз
+            // (смотрим снизу) — оставались пеньки.
+            this.jars(U.back.x0, U.back.x1, U.y1, zf + 0.07);
+            this.fill(this.quad(F, U.back.x0, U.y0, U.back.x1, U.y1), C.upper.deep);
+            this.door(F, U.back.x0, U.y0, U.back.x1, U.y1, C.upper, [U.back.x1, U.y0 + 0.1]);
+            this.upperTrim((u, v, d) => [u, v, zf - d], U.back.x0, U.back.x1, zf);
         }
         U.wing.forEach(w => {
             if ((w.z0 > R.HOOD.z0) !== !!far) return;
@@ -301,12 +252,38 @@ Object.assign(KitchenRoomPaint, {
             this.soft(this.quad(this.side(x1 - 0.002), w.z0, U.y0 - 0.06, w.z1, U.y1 - 0.04), this.A(C.shadow, 0.28), 16);
             if (R.CAM.z < w.z0) this.fill(this.quad(this.front(w.z0), x1 - U.depth, U.y0, x1, U.y1), this.lin([x1 - U.depth, 0, w.z0], [x1, 0, w.z0], [[0, C.upper.lo], [1, C.upper.deep]]));
             this.fill(this.quad(S, w.z0, U.y0, w.z1, U.y1), C.upper.deep);
+            // Кнопка у ближнего к камере края каждой дверцы. Парой «к
+            // середине» кнопки соседних дверей на этом ракурсе (фасад почти
+            // вдоль взгляда) сливались в одну двойную шишку.
             const n = Math.max(1, Math.round((w.z1 - w.z0) / 0.34));
             for (let i = 0; i < n; i++) {
                 const a0 = w.z0 + (w.z1 - w.z0) * i / n, a1 = w.z0 + (w.z1 - w.z0) * (i + 1) / n;
-                this.door(S, a0, U.y0, a1, U.y1, C.upper, [i % 2 ? a0 + 0.04 : a1 - 0.04, U.y0 + 0.06]);
+                this.door(S, a0, U.y0, a1, U.y1, C.upper, [a0, U.y0 + 0.1]);
             }
+            const xs = x1 - U.depth;
+            // Карниз и планка на фасаде и на ближнем торце сходятся в
+            // одной точке угла (xs − d, z0 − d): с лишним заходом за угол
+            // планки торчали друг из-под друга ступенькой.
+            if (R.CAM.z < w.z0) this.upperTrim((u, v, d) => [u, v, w.z0 - d], xs, x1, w.z0);
+            this.upperTrim((u, v, d) => [xs - d, v, u], w.z0, w.z1, w.z0);
         });
+    },
+    // Карниз сверху и планка снизу у навесного шкафа: без них шкаф —
+    // коробка на стене. P(u, v, d): u — вдоль фасада, v — высота, d — на
+    // сколько выступает к камере.
+    upperTrim(P, u0, u1, z) {
+        const U = this.R.UPPER, C = this.C.upper, ya = U.y1 - 0.004, yb = U.y1 + 0.03, d = 0.014;
+        const q = (va, vb, dd) => [P(u0 - dd, va, dd), P(u1 + dd, va, dd), P(u1 + dd, vb, dd), P(u0 - dd, vb, dd)];
+        // тень карниза на фасаде
+        this.fill([P(u0, ya - 0.05, 0), P(u1, ya - 0.05, 0), P(u1, ya, 0), P(u0, ya, 0)], this.lin(P(u0, ya, 0), P(u0, ya - 0.05, 0), [[0, this.A(this.C.shadow, 0.3)], [1, this.A(this.C.shadow, 0)]]));
+        this.fill(q(ya, yb, d), this.lin(P(u0, yb, d), P(u0, ya, d), [[0, C.hi], [0.3, C[500]], [0.62, C.lo], [0.7, C.hi], [1, C.lo]]));
+        this.line(P(u0 - d, yb - 0.002, d), P(u1 + d, yb - 0.002, d), C.hi, this.rz(0.002, z), 0.9);
+        this.line(P(u0 - d, ya + 0.002, d), P(u1 + d, ya + 0.002, d), C.deep, this.rz(0.002, z), 0.7);
+        this.edge(q(ya, yb, d), z, 0.3, 0.003);
+        // планка снизу
+        const y0 = U.y0 - 0.016, y1 = U.y0 + 0.002, e = 0.006;
+        this.fill(q(y0, y1, e), this.lin(P(u0, y1, e), P(u0, y0, e), [[0, C.hi], [0.4, C[500]], [1, C.deep]]));
+        this.edge(q(y0, y1, e), z, 0.3, 0.003);
     },
     uppersFar() { this.uppers(true); },
     uppersNear() { this.uppers(false); },
@@ -411,13 +388,22 @@ Object.assign(KitchenRoomPaint, {
         c.globalCompositeOperation = 'screen';
         // Лучи из окна: два размытых клина от стекла вниз к камере. Дёшево
         // (две мягкие фигуры), а комната сразу получает воздух.
-        const W = R.WINDOW, zw = R.ROOM.z1;
+        // Кончаются на столешнице, у её кромки: доходя до высоты стола в
+        // метре от стены, они ложились поверх фасадов нижних шкафов светлым
+        // пятном с волнистым краем — «воздух» читался грязью на дверцах.
+        const W = R.WINDOW, zw = R.ROOM.z1, yk = R.COUNTER.h + R.COUNTER.top, zk = R.BACK.z0 + 0.04;
         [[0.08, 0.38, 0.16], [0.5, 0.72, 0.12]].forEach(([a, b, al]) => {
             const xa = W.x0 + (W.x1 - W.x0) * a, xb = W.x0 + (W.x1 - W.x0) * b;
-            this.soft([[xa, W.y1 - 0.1, zw], [xb, W.y1 - 0.1, zw], [xb + 0.25, 0.9, zw - 1.3], [xa + 0.05, 0.9, zw - 1.3]], this.A(C.sun, al), 30);
+            this.soft([[xa, W.y1 - 0.1, zw], [xb, W.y1 - 0.1, zw], [xb + 0.1, yk, zk], [xa + 0.02, yk, zk]], this.A(C.sun, al), 30);
         });
+        // Отсвет лампы на столе — только по столешнице: эллипс шире стола,
+        // и за его краем, в воздухе на высоте стола, он ложился поверх
+        // нижних шкафов светлым пятном с круглым краем.
         const tc = [(T.x0 + T.x1) / 2, T.h + T.top, (T.z0 + T.z1) / 2];
+        c.save();
+        this.path(this.quad(this.top(tc[1]), T.x0, T.z0, T.x1, T.z1)); c.clip();
         this.fill(this.ellipse(this.top(tc[1] + 0.001), tc[0], tc[2], 0.75, 0.55, 40), this.rad(tc, this.rz(0.75, tc[2]), [[0, this.A(C.glow, 0.32)], [0.6, this.A(C.glow, 0.1)], [1, this.A(C.glow, 0)]]));
+        c.restore();
         const q = this.P([L.x, L.y, L.z]), rr = this.rz(0.7, L.z);
         const g = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, rr);
         g.addColorStop(0, this.A(C.glow, 0.45)); g.addColorStop(0.3, this.A(C.glow, 0.14)); g.addColorStop(1, this.A(C.glow, 0));

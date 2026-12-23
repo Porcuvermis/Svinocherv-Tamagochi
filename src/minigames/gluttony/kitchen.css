@@ -38,6 +38,11 @@
     cursor: grabbing;
 }
 
+/* Тень бутыли на подоконнике: взяли — гаснет сразу (в руке тени на
+   подоконнике нет), вернули — проявляется, когда бутыль уже долетела. */
+#gluttony-game .kt-bshadow { transition: opacity 0.2s ease 0.38s; }
+#gluttony-game .kt-bottle.kt-dragging .kt-bshadow { opacity: 0; transition: opacity 0.1s ease; }
+
 /* Нечего взять — вещь коротко дёргается. Это отказ, сказанный движением:
    написать «не хватает» нечем (инвариант 9). */
 #gluttony-game .kt-item.kt-lack {

@@ -12,10 +12,15 @@ Object.assign(KitchenRoomPaint, {
     // Свет на экране — слева сверху: окно слева спереди.
     TAP_LIGHT: [-0.6, -0.8],
 
+    // Хром — зеркало: кроме света и тени в нём отражается комната. Небо
+    // окна холодит блик, тёплый кафель ложится полосой на теневой бок, а у
+    // самого края — отсвет столешницы. Без отражений хром читался серым
+    // пластиком.
     CHROME_BANDS() {
-        const H = PALETTE.kitchenScene.chrome;
-        return [[0, H[900]], [0.08, H[700]], [0.2, H[300]], [0.3, H[100]], [0.4, H[300]],
-                [0.62, H[500]], [0.84, H[700]], [0.94, H[900]], [1, H[700]]];
+        const H = PALETTE.kitchenScene.chrome, C = this.C;
+        const sky = this.mix(H[300], C.sky.top, 0.35), tile = this.mix(H[500], C.tile.lo, 0.45);
+        return [[0, H[900]], [0.07, H[700]], [0.17, sky], [0.27, H[100]], [0.36, H[300]],
+                [0.5, H[500]], [0.64, tile], [0.8, H[700]], [0.92, H[900]], [1, this.mix(H[700], C.top[500], 0.4)]];
     },
 
     tapPaint() {
@@ -24,14 +29,30 @@ Object.assign(KitchenRoomPaint, {
         // тень уходит вправо и вниз и размыта. Без неё кран висел наклейкой.
         this.tubeShadow(G.axis.map(p => [p[0] + 0.04, p[1] - 0.035, R.BACK.z1 - 0.001]), T.r, 0.32, 5);
         this.soft(this.ellipse(this.top(y0), T.x + 0.012, T.z - 0.004, 0.046, 0.03, 20), this.A(C.shadow, 0.45), 5);
+        // Известковые следы высохших капель вокруг розетки — кухней
+        // пользуются.
+        const rnd = this.rng(41);
+        for (let i = 0; i < 6; i++) {
+            const a = -Math.PI * (0.1 + rnd() * 0.8), d = 0.045 + rnd() * 0.03;
+            const x = T.x + Math.cos(a) * d, z = T.z + Math.sin(a) * d * 0.7, r = 0.003 + rnd() * 0.004;
+            const ring = this.ellipse(this.top(y0 + 0.0005), x, z, r, r * 0.8, 12);
+            this.path(ring);
+            this.ctx.strokeStyle = this.A(C.frame.hi, 0.35); this.ctx.lineWidth = this.lw(this.rz(0.0009, z)); this.ctx.stroke();
+        }
         // розетка и корпус
         this.chromeCyl(T.x, y0, T.z, T.bodyR * 1.55, 0.007);
         this.chromeCyl(T.x, y0 + 0.007, T.z, T.bodyR, T.body - 0.007);
+        // Шов картриджа: верх корпуса — отдельная крышка, к ней и крепится
+        // рычаг.
+        const ys = y0 + T.body * 0.62, H = PALETTE.kitchenScene.chrome;
+        this.line([T.x - T.bodyR, ys, T.z], [T.x + T.bodyR, ys, T.z], H[900], this.rz(0.0014, T.z), 0.7);
+        this.line([T.x - T.bodyR, ys - 0.0015, T.z], [T.x + T.bodyR, ys - 0.0015, T.z], H[100], this.rz(0.001, T.z), 0.7);
         // Рычаг — справа от корпуса, чуть вверх: так он виден целиком и не
-        // спорит с изливом.
-        const ly = y0 + T.body * 0.7;
-        this.tube([[T.x + T.bodyR * 0.5, ly, T.z - 0.004], [T.x + T.bodyR + 0.026, ly + 0.01, T.z - 0.006],
-                   [T.x + T.bodyR + 0.046, ly + 0.02, T.z - 0.006]], 0.0056, T.z);
+        // спорит с изливом. Втулка толще, дальше — плоская лопатка.
+        const ly = y0 + T.body * 0.74;
+        this.tube([[T.x + T.bodyR * 0.4, ly, T.z - 0.004], [T.x + T.bodyR + 0.009, ly + 0.002, T.z - 0.005]], 0.0078, T.z);
+        this.tube([[T.x + T.bodyR + 0.006, ly + 0.002, T.z - 0.005], [T.x + T.bodyR + 0.028, ly + 0.01, T.z - 0.006],
+                   [T.x + T.bodyR + 0.05, ly + 0.021, T.z - 0.006]], 0.0048, T.z);
         // муфта, из которой растёт излив
         this.chromeCyl(T.x, y0 + T.body, T.z, T.r * 1.4, 0.01);
         this.tube(G.axis, T.r, T.z);
@@ -141,8 +162,9 @@ Object.assign(KitchenRoomPaint, {
         line(0, H[900], w);
         line(0.06, H[700], w * 0.8);
         line(-0.62, this.A(H[300], 0.6), w * 0.09);     // отражённый свет у теневого края
+        line(-0.34, this.A(this.mix(H[500], this.C.tile.lo, 0.5), 0.55), w * 0.16);   // кафель
         line(0.12, H[500], w * 0.54);
-        line(0.2, H[300], w * 0.32);
+        line(0.2, this.mix(H[300], this.C.sky.top, 0.35), w * 0.32);              // небо окна
         line(0.25, H[100], w * 0.13);
     },
 

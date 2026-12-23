@@ -220,11 +220,29 @@ const KitchenRoomPaint = {
 
     // Затенение у стыка (угол комнаты, низ шкафа): полоса от ребра внутрь
     // плоскости, сходящая на нет.
+    // Градиент идёт ПОПЕРЁК ребра, от которого тень, — по нормали к нему
+    // на экране, и гаснет до того, как дойдёт до дальнего края полосы.
+    // Раньше он шёл вдоль нижней кромки полосы: на стене в перспективе это
+    // наклонная линия, полосы равной тени ложились косо к ребру, и у
+    // дальнего края полосы оставалась ступенька тени с жёстким краем —
+    // вертикальная «грязная» полоса на стене и кафеле у плиты.
     ao(F, a0, b0, a1, b1, along, alpha) {
         const pts = this.quad(F, a0, b0, a1, b1);
-        const from = along === 'a0' ? [F(a0, b0), F(a1, b0)] : along === 'a1' ? [F(a1, b0), F(a0, b0)]
-            : along === 'b0' ? [F(a0, b0), F(a0, b1)] : [F(a0, b1), F(a0, b0)];
-        this.fill(pts, this.lin(from[0], from[1], [[0, this.A(this.C.shadow, alpha)], [1, this.A(this.C.shadow, 0)]]));
+        const P = (u, v) => this.P(F(u, v));
+        const e = along === 'a0' ? [P(a0, b0), P(a0, b1), P(a1, b0), P(a1, b1)]
+            : along === 'a1' ? [P(a1, b0), P(a1, b1), P(a0, b0), P(a0, b1)]
+            : along === 'b0' ? [P(a0, b0), P(a1, b0), P(a0, b1), P(a1, b1)]
+            : [P(a0, b1), P(a1, b1), P(a0, b0), P(a1, b0)];
+        const m = { x: (e[0].x + e[1].x) / 2, y: (e[0].y + e[1].y) / 2 };
+        let nx = e[0].y - e[1].y, ny = e[1].x - e[0].x;
+        const len = Math.hypot(nx, ny) || 1;
+        nx /= len; ny /= len;
+        const d2 = (e[2].x - m.x) * nx + (e[2].y - m.y) * ny, d3 = (e[3].x - m.x) * nx + (e[3].y - m.y) * ny;
+        const s = d2 + d3 < 0 ? -1 : 1, d = Math.max(1e-3, Math.min(d2 * s, d3 * s));
+        const g = this.ctx.createLinearGradient(m.x, m.y, m.x + nx * s * d, m.y + ny * s * d);
+        g.addColorStop(0, this.A(this.C.shadow, alpha));
+        g.addColorStop(1, this.A(this.C.shadow, 0));
+        this.fill(pts, g);
     },
 
     // Зерно: мелкий шум поверх больших плоскостей — «бумага» под рисунком.

@@ -97,6 +97,8 @@ const KitchenRoomSprites = {
             const R = KITCHEN_ROOM, b = R.BOTTLES[i], B = R.BOTTLE, y = b.y;
             const pts = part === 'cap'
                 ? R.corners(b.x - B.r * 0.5, b.x + B.r * 0.5, y + B.h * 0.93, y + B.h * 1.03, b.z - B.r * 0.5, b.z + B.r * 0.5)
+                : part === 'shadow'
+                ? R.corners(b.x - B.r * 1.8, b.x + B.r * 1.8, y, y + 0.002, b.z - B.r * 1.8, b.z + B.r)
                 : R.corners(b.x - B.r * 1.4, b.x + B.r * 1.4, y, y + B.h, b.z - B.r * 1.2, b.z + B.r);
             // Вдвое плотнее: бутыль в руке вырастает вдвое (GRAB_ZOOM).
             return this.shot(this.rectOf(pts, part === 'cap' ? 2 : 6, b), p => p.bottlePaint(b, key, empty, part), this.K * 2);
@@ -109,6 +111,7 @@ const KitchenRoomSprites = {
         const R = KITCHEN_ROOM, b = R.BOTTLES[i], B = R.BOTTLE, o = this.bottleAt(i);
         const q = (x, y) => { const p = R.projectRound(x, y, b.z, b.x, b.z); return { x: p.x - o.x, y: p.y - o.y }; };
         return { bottom: q(b.x, b.y).y, capLow: q(b.x, b.y + B.h * 0.94).y,
+                 liqTop: q(b.x, b.y + B.h * KitchenRoomPaint.BOTTLE_LIQ).y,
                  hingeR: q(b.x + B.r * 0.44, b.y + B.h * 0.95), hingeL: q(b.x - B.r * 0.44, b.y + B.h * 0.95) };
     },
 
