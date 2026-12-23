@@ -58,6 +58,16 @@ const LiquidStream = {
             // грядкой. Поэтому число вынесено в настройку, а не осталось
             // константой внутри цикла.
             taper: cfg.taper == null ? 0.22 : cfg.taper,
+            // Блик — по желанию сцены: тонкая светлая нитка вдоль струи с
+            // освещённого бока (свет слева сверху). Одна линия через шарики
+            // по порядку, а не кружок на каждый: кружки даже под своим
+            // фильтром внизу струи (где шарики мельче и реже) шли бусами.
+            glint: cfg.glint || null,
+            // Неровность струи: разброс шариков вбок и по размеру (доли r).
+            // Толстой струе она к лицу, тонкую превращала в волнистую
+            // колбаску — у неё шум того же размера, что и она сама.
+            jitter: cfg.jitter == null ? 0.28 : cfg.jitter,
+            sizeVar: cfg.sizeVar == null ? 0.45 : cfg.sizeVar,
             emitAcc: 0,
             live: 0,
             blobs: []
@@ -69,7 +79,15 @@ const LiquidStream = {
             const c = document.createElementNS(NS, 'circle');
             c.setAttribute('r', '0');
             layer.appendChild(c);
-            st.blobs.push({ el: c, alive: false, t: 0, size: 1, off: 0 });
+            st.blobs.push({ el: c, alive: false, t: 0, size: 1, off: 0, gx: 0, gy: 0 });
+        }
+        if (st.glint) {
+            st.gpath = document.createElementNS(NS, 'path');
+            st.gpath.setAttribute('fill', 'none');
+            st.gpath.setAttribute('stroke-linecap', 'round');
+            st.gpath.setAttribute('stroke-linejoin', 'round');
+            st.gpath.setAttribute('stroke-width', (st.r * st.glint.k * 2).toFixed(1));
+            st.glint.layer.appendChild(st.gpath);
         }
         return st;
     },
@@ -81,8 +99,8 @@ const LiquidStream = {
         const dn = Math.hypot(from.dx, from.dy) || 1;
         b.alive = true;
         b.t = 0;
-        b.size = 0.8 + Math.random() * 0.45;
-        b.off = (Math.random() * 2 - 1) * st.r * 0.28;   // струя не идеально ровная
+        b.size = 1.02 - st.sizeVar / 2 + Math.random() * st.sizeVar;
+        b.off = (Math.random() * 2 - 1) * st.r * st.jitter;   // струя не идеально ровная
         b.x0 = from.x; b.y0 = from.y;
         b.x2 = to.x;   b.y2 = to.y;
         // Скорость — от ДЛИНЫ пути, а не доля пути в секунду. С долей шарик
@@ -144,22 +162,56 @@ const LiquidStream = {
             b.el.setAttribute('cx', x.toFixed(1));
             b.el.setAttribute('cy', y.toFixed(1));
             b.el.setAttribute('r', (st.r * b.size * k).toFixed(1));
+            if (st.glint) {
+                // Касательная кривой → нормаль к освещённому (левому) боку.
+                let tx = 2 * u * (b.x1 - b.x0) + 2 * b.t * (b.x2 - b.x1);
+                let ty = 2 * u * (b.y1 - b.y0) + 2 * b.t * (b.y2 - b.y1);
+                const tl = Math.hypot(tx, ty) || 1;
+                let nx = -ty / tl, ny = tx / tl;
+                if (nx > 0) { nx = -nx; ny = -ny; }
+                const rr = st.r * b.size * k * st.glint.off;
+                b.gx = x + nx * rr;
+                b.gy = y + ny * rr;
+            }
         }
+        if (st.glint) this.glintPath(st);
         return st.live;
+    },
+
+    // Нитка блика — по шарикам от носика к цели (по t). Разрыв там, где
+    // шарики далеко друг от друга: струю перекрыли и открыли снова, и между
+    // двумя кусками линии быть не должно. Последний кусок (уход в цель)
+    // блика не несёт — там шарики тают.
+    glintPath(st) {
+        const pts = st.blobs.filter(b => b.alive && b.t < 0.94).sort((a, b) => a.t - b.t);
+        const gap = st.r * 3.2;
+        let d = '', px = 0, py = 0;
+        for (let i = 0; i < pts.length; i++) {
+            const b = pts[i];
+            if (!d || Math.hypot(b.gx - px, b.gy - py) > gap) {
+                d += `M${b.gx.toFixed(1)} ${b.gy.toFixed(1)}`;
+            } else {
+                d += `L${b.gx.toFixed(1)} ${b.gy.toFixed(1)}`;
+            }
+            px = b.gx; py = b.gy;
+        }
+        st.gpath.setAttribute('d', d);
     },
 
     clear(st) {
         if (!st) return;
         st.blobs.forEach(b => { b.alive = false; b.el.setAttribute('r', '0'); });
+        if (st.gpath) st.gpath.setAttribute('d', '');
         st.live = 0;
         st.emitAcc = 0;
     },
 
     // Цвет задаётся ЗНАЧЕНИЕМ, а не ключом жидкости: ядро не знает ни про
     // бульон кухни, ни про воду сада — про них знают они сами.
-    color(st, value) {
+    color(st, value, glint) {
         if (!st) return;
         st.layer.setAttribute('fill', value);
+        if (st.gpath && glint) st.gpath.setAttribute('stroke', glint);
     }
 };
 

@@ -146,89 +146,19 @@ Object.assign(GARDEN_ART, {
 // ---------- БРЫЗГИ ----------
 // Мелкие капли у насадки, отскоки там, где вода бьёт в землю, круги на
 // мокром и капель с розы, когда отпустили. Экранные координаты (как струя
-// и лейка), свой слой поверх струи. Узлы заведены один раз и
-// переиспользуются, как шарики струи: полсотни узлов в секунду создавать и
-// удалять — работа для сборщика мусора ровно там, где нужен ровный кадр.
+// и лейка), свой слой поверх струи. Само устройство брызг общее с кухней —
+// src/core/liquid-spray.js; здесь только слой, цвет и сплюснутость круга
+// по земле грядки.
 const CanSpray = {
-    drops: [],
-    rings: [],
-    layer: null,
-
+    sp: null,
     init(layer) {
-        this.layer = layer;
-        this.drops = [];
-        this.rings = [];
-        if (!layer) return;
-        const k = gdPal(), NS = 'http://www.w3.org/2000/svg';
-        for (let i = 0; i < 56; i++) {
-            const el = document.createElementNS(NS, 'circle');
-            el.setAttribute('r', '0');
-            el.setAttribute('fill', k.water[300]);
-            layer.appendChild(el);
-            this.drops.push({ el, alive: false });
-        }
-        for (let i = 0; i < 10; i++) {
-            const el = document.createElementNS(NS, 'ellipse');
-            el.setAttribute('rx', '0');
-            el.setAttribute('fill', 'none');
-            el.setAttribute('stroke', k.water[300]);
-            el.setAttribute('stroke-width', '1.2');
-            layer.appendChild(el);
-            this.rings.push({ el, alive: false });
-        }
+        this.sp = LiquidSpray.make(layer, { color: gdPal().water[300], drops: 56, rings: 10,
+                                            gravity: 760, ringMs: 500, ringRx: [2, 15], flat: 0.33 });
     },
-
-    // Капля: x, y, скорость, радиус, земля (где пропадает); ring — оставить
-    // круг, упав.
-    drop(x, y, vx, vy, r, ground, ring) {
-        const d = this.drops.find(p => !p.alive);
-        if (!d) return;
-        Object.assign(d, { alive: true, x, y, vx, vy, r, ground, ring: !!ring });
-    },
-
-    ring(x, y, s) {
-        const g = this.rings.find(p => !p.alive);
-        if (!g) return;
-        Object.assign(g, { alive: true, x, y, t: 0, s: s || 1 });
-    },
-
-    tick(dt) {
-        let live = 0;
-        this.drops.forEach(d => {
-            if (!d.alive) return;
-            d.vy += 760 * dt;
-            d.x += d.vx * dt;
-            d.y += d.vy * dt;
-            if (d.y >= d.ground && d.vy > 0) {
-                d.alive = false;
-                d.el.setAttribute('r', '0');
-                if (d.ring) this.ring(d.x, d.ground, 0.6);
-                return;
-            }
-            live++;
-            d.el.setAttribute('cx', d.x.toFixed(1));
-            d.el.setAttribute('cy', d.y.toFixed(1));
-            d.el.setAttribute('r', d.r.toFixed(1));
-        });
-        this.rings.forEach(g => {
-            if (!g.alive) return;
-            g.t += dt / 0.5;
-            if (g.t >= 1) { g.alive = false; g.el.setAttribute('rx', '0'); g.el.setAttribute('ry', '0'); return; }
-            live++;
-            const e = 1 - Math.pow(1 - g.t, 2);
-            g.el.setAttribute('cx', g.x.toFixed(1));
-            g.el.setAttribute('cy', g.y.toFixed(1));
-            g.el.setAttribute('rx', ((2 + 13 * e) * g.s).toFixed(1));
-            g.el.setAttribute('ry', ((0.8 + 4.2 * e) * g.s).toFixed(1));
-            g.el.setAttribute('opacity', (0.85 * (1 - g.t)).toFixed(2));
-        });
-        return live;
-    },
-
-    clear() {
-        this.drops.forEach(d => { d.alive = false; d.el.setAttribute('r', '0'); });
-        this.rings.forEach(g => { g.alive = false; g.el.setAttribute('rx', '0'); g.el.setAttribute('ry', '0'); });
-    }
+    drop(x, y, vx, vy, r, ground, ring) { LiquidSpray.drop(this.sp, x, y, vx, vy, r, ground, ring); },
+    ring(x, y, s) { LiquidSpray.ring(this.sp, x, y, s); },
+    tick(dt) { return LiquidSpray.tick(this.sp, dt); },
+    clear() { LiquidSpray.clear(this.sp); }
 };
 if (typeof window !== 'undefined') window.CanSpray = CanSpray;
 

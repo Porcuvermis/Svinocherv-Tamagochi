@@ -479,7 +479,8 @@ Object.assign(GluttonyMinigame, {
     // Цвет — единственное, что у кухни своё: ключ жидкости знает она, а не
     // ядро.
     streamColor(st, key) {
-        LiquidStream.color(st, KITCHEN_ART.liquid(key)[500]);
+        const L = KITCHEN_ART.liquid(key);
+        LiquidStream.color(st, L[500], L.hi);
     },
 
     // ---------- СТРУЯ КОРМЁЖКИ ----------

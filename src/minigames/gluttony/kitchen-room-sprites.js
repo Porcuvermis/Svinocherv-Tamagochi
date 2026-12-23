@@ -90,13 +90,26 @@ const KitchenRoomSprites = {
         return R.project(b.x, b.y + B.h / 2, b.z);
     },
 
-    bottle(i, key, empty) {
-        return this.memo(`bottle-${i}-${key}-${empty ? 1 : 0}`, () => {
+    // part — см. KitchenRoomPaint.bottlePaint: в игре бутыль собирается из
+    // стекла (пустая), жидкости (полная, обрезанная уровнем) и пробки.
+    bottle(i, key, empty, part) {
+        return this.memo(`bottle-${i}-${key}-${empty ? 1 : 0}-${part || 'all'}`, () => {
             const R = KITCHEN_ROOM, b = R.BOTTLES[i], B = R.BOTTLE, y = b.y;
-            const pts = R.corners(b.x - B.r * 1.4, b.x + B.r * 1.4, y, y + B.h, b.z - B.r * 1.2, b.z + B.r);
+            const pts = part === 'cap'
+                ? R.corners(b.x - B.r * 0.5, b.x + B.r * 0.5, y + B.h * 0.93, y + B.h * 1.03, b.z - B.r * 0.5, b.z + B.r * 0.5)
+                : R.corners(b.x - B.r * 1.4, b.x + B.r * 1.4, y, y + B.h, b.z - B.r * 1.2, b.z + B.r);
             // Вдвое плотнее: бутыль в руке вырастает вдвое (GRAB_ZOOM).
-            return this.shot(this.rectOf(pts, 6, b), p => p.bottlePaint(b, key, empty), this.K * 2);
+            return this.shot(this.rectOf(pts, part === 'cap' ? 2 : 6, b), p => p.bottlePaint(b, key, empty, part), this.K * 2);
         });
+    },
+    // Устройство бутыли в её собственных координатах (начало — середина,
+    // как у bottleAt): дно, низ пробки, петли пробки у левого и правого края
+    // горлышка (петля — на том боку, что сверху у наклонённой бутыли).
+    bottleGeo(i) {
+        const R = KITCHEN_ROOM, b = R.BOTTLES[i], B = R.BOTTLE, o = this.bottleAt(i);
+        const q = (x, y) => { const p = R.projectRound(x, y, b.z, b.x, b.z); return { x: p.x - o.x, y: p.y - o.y }; };
+        return { bottom: q(b.x, b.y).y, capLow: q(b.x, b.y + B.h * 0.94).y,
+                 hingeR: q(b.x + B.r * 0.44, b.y + B.h * 0.95), hingeL: q(b.x - B.r * 0.44, b.y + B.h * 0.95) };
     },
 
     // ---------- ДОСКА ----------

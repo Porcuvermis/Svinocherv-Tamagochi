@@ -105,7 +105,10 @@ const GluttonyMinigame = {
     // неподвижно — не наполнялась вовсе.
     POUR_FULL: 60,           // уровень, при котором жидкость засчитана
     POUR_RATE_PER_SEC: 32,   // ≈1.9 с на полную кастрюлю
-    POUR_TILT: -118,         // на сколько опрокидывается бутыль над кастрюлей
+    // На сколько опрокидывается бутыль над кастрюлей. Вправо — к кастрюле:
+    // бутыли слева, кастрюля справа, и бутыль, поднесённая к кастрюле, но
+    // клонящаяся прочь от неё, выглядела странно (замечание игрока).
+    POUR_TILT: 118,
     // Струя в кастрюлю живёт в координатах СЦЕНЫ, поэтому и шарики крупнее, и
     // путь длиннее: единица сцены мельче экранной примерно вдвое.
 
@@ -114,11 +117,14 @@ const GluttonyMinigame = {
     // иначе игрок не видит, что именно держит. Не растут только доска и
     // кастрюля — они и так во весь экран, и увеличивать там нечего.
     GRAB_ZOOM: 2,
-    POT_BLOB_R: 15,
+    // Струя толщиной с горлышко (п. 10): прежняя (r 15) была втрое толще
+    // бутыли и читалась колбасой, а не струёй. Тонкая при прежней частоте
+    // рвалась бы на бусины — шарики выходят чаще, и пул под это больше.
+    POT_BLOB_R: 4.6,
     // Пул с запасом: лить можно хоть от потолка, а чем длиннее путь, тем
     // больше шариков одновременно в воздухе.
-    POT_BLOB_POOL: 64,
-    POT_EMIT_MS: 18,
+    POT_BLOB_POOL: 90,
+    POT_EMIT_MS: 9,
     POT_STREAM_REF: 240,
     // Разгон у длинной струи слабее, чем у короткой: у неё и без того есть
     // куда разогнаться, а на прежнем разгоне хвост растягивался быстрее, чем
@@ -183,8 +189,13 @@ const GluttonyMinigame = {
         // Пул шариков заводится ПОСЛЕ отрисовки сцены: до неё слоя ещё нет.
         this.potStream = this.makeStream(this.el('kt-pour-blobs'), {
             pool: this.POT_BLOB_POOL, r: this.POT_BLOB_R, emitMs: this.POT_EMIT_MS,
-            base: this.STREAM_BASE, acc: this.POT_STREAM_ACC, bow: this.STREAM_BOW,
-            ref: this.POT_STREAM_REF
+            base: this.STREAM_BASE, acc: this.POT_STREAM_ACC,
+            ref: this.POT_STREAM_REF,
+            // Струя из горлышка ровная и почти без дуги: жидкость из
+            // опрокинутой бутыли выходит медленно и сразу падает.
+            bow: 0.22, jitter: 0.08, sizeVar: 0.16,
+            // Блик — тонкая светлая нитка с освещённого бока (п. 10).
+            glint: { layer: this.el('kt-pour-glint'), k: 0.2, off: 0.42 }
         });
 
         if (typeof KitchenShop !== 'undefined') KitchenShop.init(this);
@@ -230,7 +241,7 @@ const GluttonyMinigame = {
         this.knifeArmed = false;
         this.liquid = null;
         this.pourLevel = 0;
-        this.stopPour();
+        this.clearPour();
         this.inPot = [];
         this.boardIn = false;
         this.stirSwings = 0;
@@ -243,7 +254,6 @@ const GluttonyMinigame = {
         this.stopWormWalk();
         if (this.wormStageEl) this.wormStageEl.style.opacity = '0';
         this.streamClear(this.feedStream);
-        this.streamClear(this.potStream);
         this.setOpacity('kt-pot', 1);
         if (this.tiltBucket) this.tiltBucket.style.opacity = '';
         if (this.winOverlay) this.winOverlay.classList.remove('show', 'fade-out');
@@ -252,6 +262,8 @@ const GluttonyMinigame = {
         this.el('kt-board-items').innerHTML = '';
         this.el('kt-fridge').classList.remove('open');
         this.setAttr('kt-pot-fill', { d: '' });
+        this.setAttr('kt-pot-men', { d: '' });
+        this.setAttr('kt-pot-glint', { opacity: 0 });
         this.potTo('stove', 0);
         this.el('kt-pot').classList.remove('kt-dragging', 'kt-target');
         this.setOpacity('kt-flame', 0);

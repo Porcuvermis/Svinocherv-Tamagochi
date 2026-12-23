@@ -63,9 +63,27 @@ Object.assign(KITCHEN_ART, {
     // Спрайт того же художника, что вся кухня (KitchenRoomSprites): бутыль i
     // со своего места, вокруг её середины. Зона захвата шире стекла — палец
     // толще горлышка.
+    //
+    // Бутыль собрана из трёх слоёв (план 35, п. 10): стекло (пустая
+    // бутыль), жидкость (полная, обрезанная горизонтом уровня — он идёт по
+    // миру, а не по наклонённой бутыли) и пробка, которая откидывается на
+    // петле. Стекло у полной бутыли печётся, только когда её взяли
+    // (bottleGlass): до налива его всё равно не видно. Отклик на касание
+    // (kt-pop) — на внутренней группе: css-анимация transform на самой
+    // бутыли стёрла бы её место (traps, п. 2).
     bottle(key, empty, i) {
-        const SP = KitchenRoomSprites, n = i || 0;
-        return SP.image(SP.bottle(n, key, empty), SP.bottleAt(n)) + ktGrab(16, 40, 0);
+        const SP = KitchenRoomSprites, n = i || 0, at = SP.bottleAt(n);
+        const fill = empty ? '' : `<g class="kt-bfill" clip-path="url(#kt-bclip-${n})">${SP.image(SP.bottle(n, key, false, 'body'), at)}</g>
+            <clipPath id="kt-bclip-${n}"><path d="M-999 -999 H999 V999 H-999 Z"/></clipPath>`;
+        return `<g class="kt-bbody">
+            <g class="kt-bglass">${empty ? SP.image(SP.bottle(n, key, true, 'body'), at) : ''}</g>
+            ${fill}
+            <g class="kt-cork">${SP.image(SP.bottle(n, key, false, 'cap'), at)}</g>
+        </g>` + ktGrab(16, 40, 0);
+    },
+    bottleGlass(key, i) {
+        const SP = KitchenRoomSprites;
+        return SP.image(SP.bottle(i, key, true, 'body'), SP.bottleAt(i));
     },
 
     // ---------- КАРТИНКИ ДЛЯ ВИТРИНЫ МАГАЗИНА ----------

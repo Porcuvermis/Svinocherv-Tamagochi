@@ -273,18 +273,48 @@ const KITCHEN_ART = {
     // дальней стенки» до «чуть ниже обода». Выше обода не поднимается —
     // дойдя до него, жидкость закрывала обод, и кастрюля читалась стаканом.
     POT_SHOW: { from: 0.05, to: 0.012 },   // метров ниже обода: пусто → полно
+    // Высота поверхности в метрах при уровне level.
+    potLevelY(level) {
+        const R = KITCHEN_ROOM, P = R.POT, rim = R.COUNTER.h + R.COUNTER.top + 0.004 + P.h, S = this.POT_SHOW;
+        return rim - S.from + Math.max(0, Math.min(1, level || 0)) * (S.from - S.to);
+    },
     potSurface(level) {
         if (!(level > 0)) return '';
-        const R = KITCHEN_ROOM, P = R.POT, rim = R.COUNTER.h + R.COUNTER.top + 0.004 + P.h, S = this.POT_SHOW;
-        return this.ring(rim - S.from + Math.min(1, level) * (S.from - S.to), P.r * 0.93);
+        return this.ring(this.potLevelY(level), KITCHEN_ROOM.POT.r * 0.93);
+    },
+    // Куда бьёт струя — точка на поверхности ближе к дальней стенке: её видно
+    // и при низком уровне (ближнюю часть поверхности закрывает передняя
+    // стенка). Пока струя целилась в середину обода, она обрывалась над
+    // жидкостью, и брызгам было не от чего отскакивать.
+    //
+    // lx — где по горизонтали горлышко (в координатах рисунка кастрюли):
+    // жидкость падает под него, а не загибается к середине. Край поверхности
+    // не берётся — там струя упиралась бы в стенку.
+    potImpact(level, lx) {
+        const R = KITCHEN_ROOM, P = R.POT, r = P.r * 0.93;
+        const q = R.projectRound(P.x - r * 0.1, this.potLevelY(level), P.z + r * 0.32, P.x, P.z);
+        const box = lx == null ? null : this.potSurfaceBox(level);
+        if (!box) return q;
+        const x = Math.max(box.x - box.rx * 0.62, Math.min(box.x + box.rx * 0.62, lx));
+        const u = (x - box.x) / box.rx;
+        return { x, y: box.y - box.ry * 0.42 * Math.sqrt(Math.max(0, 1 - u * u)) };
+    },
+    // Точка рисунка кастрюли (координаты у плиты) → сцена там, где кастрюля
+    // стоит сейчас, и обратно.
+    potToScene(name, q) {
+        const o = this.POT_BASE, p = this.potPlace(name);
+        return { x: p.x + (q.x - o.x) * p.k, y: p.y + (q.y - o.y) * p.k };
+    },
+    sceneToPot(name, q) {
+        const o = this.POT_BASE, p = this.potPlace(name);
+        return { x: o.x + (q.x - p.x) / p.k, y: o.y + (q.y - p.y) / p.k };
     },
 
     // Та же поверхность рамкой: середина и полуоси на экране сцены — по ней
     // раскладываются пузырьки (gluttony-stove.js).
     potSurfaceBox(level) {
         if (!(level > 0)) return null;
-        const R = KITCHEN_ROOM, P = R.POT, rim = R.COUNTER.h + R.COUNTER.top + 0.004 + P.h, S = this.POT_SHOW;
-        const y = rim - S.from + Math.min(1, level) * (S.from - S.to), r = P.r * 0.93;
+        const R = KITCHEN_ROOM, P = R.POT, y = this.potLevelY(level), r = P.r * 0.93;
         const pp = (x, z) => R.projectRound(x, y, z, P.x, P.z);
         const c = pp(P.x, P.z), a = pp(P.x + r, P.z), f = pp(P.x, P.z + r), n = pp(P.x, P.z - r);
         return { x: c.x, y: (f.y + n.y) / 2, rx: a.x - c.x, ry: (n.y - f.y) / 2 };
@@ -315,14 +345,22 @@ const KITCHEN_ART = {
             <!-- «Гуашь»: размытие плюс резкий порог по альфе — шарики струи
                  сливаются в одну текучую массу. -->
             <filter id="kt-goo" x="-25%" y="-15%" width="150%" height="130%">
-                <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="b"/>
+                <feGaussianBlur in="SourceGraphic" stdDeviation="2.4" result="b"/>
                 <feColorMatrix in="b" type="matrix" values="
                     1 0 0 0 0
                     0 1 0 0 0
                     0 0 1 0 0
-                    0 0 0 26 -11"/>
+                    0 0 0 22 -8"/>
             </filter>
             <clipPath id="kt-pot-clip"><path d="${this.potRim()}"/></clipPath>
+            <!-- Поверхность в кастрюле: дальний край светлее — в нём
+                 отражается окно, ближний уходит в глубину. Цвета ставит
+                 налив (GluttonyMinigame.liquidColors). -->
+            <linearGradient id="kt-fill-g" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="${s.broth.hi}"/>
+                <stop offset="0.5" stop-color="${s.broth[500]}"/>
+                <stop offset="1" stop-color="${s.broth.lo}"/>
+            </linearGradient>
             <radialGradient id="kt-bub-g">
                 <stop offset="0" stop-color="${ktScene().food.spec}" stop-opacity="0"/>
                 <stop offset="0.68" stop-color="${ktScene().food.spec}" stop-opacity="0.14"/>
@@ -359,7 +397,15 @@ const KITCHEN_ART = {
             ${SP.image(pot)}
             <g id="kt-pot-heat">${SP.image(SP.potHeat())}</g>
             <g clip-path="url(#kt-pot-clip)">
-                <path id="kt-pot-fill" d="" fill="${s.broth[500]}" opacity="0.9"/>
+                <path id="kt-pot-fill" d="" fill="url(#kt-fill-g)" opacity="0.95"/>
+                <!-- Блик окна на поверхности и мениск: жидкость чуть
+                     взбирается по стенке, и у дальнего края светлая кромка
+                     (п. 10). Ближнюю часть кромки закрывает передняя стенка. -->
+                <ellipse id="kt-pot-glint" rx="0" ry="0" fill="${s.broth.hi}" opacity="0"/>
+                <path id="kt-pot-men" d="" fill="none" stroke="${s.broth.hi}" stroke-width="1.6" opacity="0.85"/>
+                <!-- Круги — отражение окна в ряби: светлые, а не цвета
+                     жидкости, иначе тонули в светлой дальней части. -->
+                <g id="kt-pot-rings" fill="none" opacity="0.5"></g>
                 <g id="kt-bubbles" opacity="0"></g>
             </g>
             <g id="kt-steam" opacity="0" transform="translate(${m.x.toFixed(1)} ${m.y.toFixed(1)}) scale(${k})">
@@ -374,6 +420,10 @@ const KITCHEN_ART = {
         <!-- Струя целится в горловину и стоит ПОСЛЕ кастрюли: спрятанная за
              стенку, она обрывалась на кромке и читалась «льётся мимо». -->
         <g id="kt-pour-blobs" filter="url(#kt-goo)"></g>
+        <g id="kt-pour-glint" opacity="0.6"></g>
+        <!-- Брызги над кастрюлей: летят выше обода, поэтому вне её обрезки;
+             круги от них расходятся в самой кастрюле (#kt-pot-rings). -->
+        <g id="kt-pour-spray"></g>
 
         <!-- Кран: гусак в выпечке, головку вытягивают на шланге. Пока она на
              месте, шланг — незаметный огрызок, и кран выглядит целым. -->

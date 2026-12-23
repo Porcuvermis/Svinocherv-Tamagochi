@@ -174,7 +174,10 @@ Object.assign(KitchenRoomPaint, {
     },
 
     // empty — пустая: стекло без жидкости, только блики и этикетка.
-    bottlePaint(b, key, empty) {
+    // part: 'body' — без пробки, 'cap' — только пробка (у бутыли в игре
+    // пробка откидывается отдельно, план 35, п. 10); без part — целиком
+    // (витрина магазина).
+    bottlePaint(b, key, empty, part) {
         // Бутыль — тоже круглая, «прямо перед камерой».
         this.round(b, () => {
             const R = this.R, B = R.BOTTLE, y = b.y == null ? R.COUNTER.h + R.COUNTER.top : b.y, C = this.C;
@@ -182,6 +185,7 @@ Object.assign(KitchenRoomPaint, {
             const glass = C.fridge.inside;
             const L = empty ? { 500: this.mix(glass, C.fridge.lo, 0.3), 300: glass } : { 500: S[500], 300: S.hi };
             const body = B.h * 0.68;
+            if (part === 'cap') { this.bottleCapPaint(b, y, S); return; }
             this.soft(this.ellipse(this.top(y), b.x + 0.01, b.z - 0.01, B.r * 1.3, B.r * 1.1, 16), this.A(C.shadow, 0.5), 6);
             this.ctx.save();
             if (empty) this.ctx.globalAlpha = 0.55;
@@ -195,8 +199,7 @@ Object.assign(KitchenRoomPaint, {
             this.cylPath(b.x, y + body, b.z, B.r * 0.42, B.h * 0.28);
             this.ctx.fillStyle = this.cylGrad(b.x, y + body, b.z, B.r * 0.42, [[0, this.mix(L[500], C.shadow, 0.4)], [0.5, L[300]], [1, this.mix(L[500], C.shadow, 0.45)]]);
             this.ctx.fill();
-            this.cylPath(b.x, y + B.h * 0.94, b.z, B.r * 0.46, B.h * 0.08);
-            this.ctx.fillStyle = S.cap || C.top.edge; this.ctx.fill();
+            if (part !== 'body') this.bottleCapPaint(b, y, S);
             // этикетка
             this.cylPath(b.x, y + body * 0.3, b.z, B.r * 1.01, body * 0.32);
             this.ctx.fillStyle = this.cylGrad(b.x, y + body * 0.45, b.z, B.r, [[0, C.frame.lo], [0.45, C.frame.hi], [1, C.frame.lo]]);
@@ -206,6 +209,17 @@ Object.assign(KitchenRoomPaint, {
             this.ctx.strokeStyle = this.A(C.frame.hi, 0.6); this.ctx.lineWidth = this.rz(0.007, b.z);
             this.ctx.beginPath(); this.ctx.moveTo(A.x, A.y); this.ctx.lineTo(Z.x, Z.y); this.ctx.stroke();
         });
+    },
+
+    // Пробка: шляпка на горлышке, светлее сверху — читается крышкой, а не
+    // продолжением горлышка.
+    bottleCapPaint(b, y, S) {
+        const B = this.R.BOTTLE, C = this.C, cap = S.cap || C.top.edge;
+        this.cylPath(b.x, y + B.h * 0.94, b.z, B.r * 0.46, B.h * 0.08);
+        this.ctx.fillStyle = this.cylGrad(b.x, y + B.h * 0.98, b.z, B.r * 0.46, [[0, this.mix(cap, C.shadow, 0.35)], [0.4, cap], [0.6, this.mix(cap, C.frame.hi, 0.35)], [1, this.mix(cap, C.shadow, 0.4)]]);
+        this.ctx.fill();
+        this.cylPath(b.x, y + B.h * 0.94, b.z, B.r * 0.46, B.h * 0.08);
+        this.ctx.strokeStyle = this.A(C.shadow, 0.5); this.ctx.lineWidth = this.lw(this.rz(0.003, b.z)); this.ctx.stroke();
     },
 
     // Холодильник — в kitchen-room-paint-fridge.js.

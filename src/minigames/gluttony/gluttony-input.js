@@ -62,7 +62,14 @@ Object.assign(GluttonyMinigame, {
         if (this.phase === 'sink') {
             if (!this.liquid) {
                 if (inId('kt-hose')) { this.startDrag(e, this.el('kt-hose'), 'hose'); return; }
-                if (bottle && !bottle.dataset.empty) { this.pop(bottle); this.startDrag(e, bottle, 'bottle'); return; }
+                if (bottle && !bottle.dataset.empty) {
+                    // Отклик — на внутренней группе: место бутыли держит её
+                    // transform, css-анимация на ней его стёрла бы.
+                    this.pop(bottle.querySelector('.kt-bbody'));
+                    this.bottleGlass(bottle);
+                    this.startDrag(e, bottle, 'bottle');
+                    return;
+                }
                 if (bottle) this.shake(bottle);
                 return;
             }
@@ -248,23 +255,11 @@ Object.assign(GluttonyMinigame, {
                 `M${A.x} ${A.y} Q${(A.x + (p.x - A.x) * 0.35).toFixed(1)} ` +
                 `${(Math.max(A.y, p.y) + 70).toFixed(1)} ` +
                 `${p.x.toFixed(1)} ${(p.y - (H.pivot.y - H.anchor.y) * H.zoom).toFixed(1)}`);
-        } else {
-            // Бутыль над кастрюлей опрокидывается: держать её стоймя и при
-            // этом лить — значит лить из закрытой пробки.
-            const tip = (d.kind === 'bottle' && this.pouring) ? this.POUR_TILT : 0;
-            this.moveTo(d.node, p, tip, d.grab);
         }
 
-        // Держат над кастрюлей — льётся. Отвели — перестало.
-        if (d.kind === 'hose' || d.kind === 'bottle') {
-            const key = d.kind === 'hose' ? 'water' : d.node.dataset.key;
-            if (this.overPot(p)) {
-                if (!this.pouring) this.startPour(key, p);
-                this.updatePour(p, d.kind, d.grab);
-            } else if (this.pouring) {
-                this.stopPour();
-            }
-        }
+        // Держат над кастрюлей — бутыль опрокидывается и льёт, отвели —
+        // выпрямляется. Как именно, ведёт цикл налива (gluttony-pour.js).
+        if (d.kind === 'hose' || d.kind === 'bottle') this.holdVessel(d, p);
     },
 
     onUp(e) {

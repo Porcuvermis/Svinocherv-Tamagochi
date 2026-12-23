@@ -43,7 +43,8 @@ Object.assign(GluttonyMinigame, {
         setTimeout(() => this.touched(), 420);
         // Камера доехала, игрок ещё тянется к крану — самое тихое место,
         // чтобы испечь доску вдоль (≈20 мс на телефоне).
-        setTimeout(() => this.warmLongBoard(), this.POT_MOVE_MS + 120);
+        // Там же — пустое стекло бутылей (под жидкостью, gluttony-pour.js).
+        setTimeout(() => { this.warmLongBoard(); this.warmBottles(); }, this.POT_MOVE_MS + 120);
     },
 
     warmLongBoard() {
