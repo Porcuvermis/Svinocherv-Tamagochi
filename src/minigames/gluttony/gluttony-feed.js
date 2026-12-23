@@ -11,11 +11,12 @@ Object.assign(GluttonyMinigame, {
     // понесли), справа приползает червь, рука вносит кастрюлю.
     goToFeed() {
         this.phase = 'feed';
-        this.setOpacity('kt-pot', 0);
-        this.setOpacity('kt-flame', 0);
-        this.setOpacity('kt-bubbles', 0);
-        this.setOpacity('kt-spoon', 0);
-        this.setOpacity('kt-steam', 0);
+        // Кастрюля с плиты исчезает, когда камера с плиты уехала: гасла в
+        // кадре в первый же миг переезда — «пропала в воздухе».
+        setTimeout(() => {
+            if (this.phase !== 'feed') return;
+            ['kt-pot', 'kt-flame', 'kt-bubbles', 'kt-spoon', 'kt-steam'].forEach(id => this.setOpacity(id, 0));
+        }, 660);
         this.setOpacity('kt-hint', 0);
         this.showPhone(false);
         this.setCamera('feed');

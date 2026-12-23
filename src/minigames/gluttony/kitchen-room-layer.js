@@ -202,6 +202,22 @@ const KitchenRoomLayer = {
     },
 
     // ---------- ДВЕРИ ----------
+    // До какой x сцены дверь закрывает нутро: правее — видно, левее — за
+    // дверью. Дверь на петлях слева (x0), открывается к камере. hi — верхняя
+    // (морозилка). Продукты svg лежат поверх холста с дверями, и этой
+    // границей их обрезают — дверь их открывает, а не они выскакивают.
+    doorCover(open, hi) {
+        const R = KITCHEN_ROOM, F = R.FRIDGE, t = KitchenRoomPaint.FRIDGE_T;
+        const th = open * Math.PI * KitchenRoomPaint.FRIDGE_OPEN, w = F.x1 - F.x0 + 0.06;
+        const ys = hi ? [F.split, F.h] : [0, F.split];
+        let m = -Infinity;
+        [[0, t], [w, 0], [w, t]].forEach(([a, n]) => ys.forEach(y => {
+            const q = R.project(F.x0 + a * Math.cos(th) + n * Math.sin(th), y, F.z0 - a * Math.sin(th) + n * Math.cos(th));
+            m = Math.max(m, q.x);
+        }));
+        return m;
+    },
+
     // Холст дверей — по размаху дверей (закрыты…открыты) в пределах кадра.
     liveAt(view) {
         const R = KITCHEN_ROOM, F = R.FRIDGE, t = KitchenRoomPaint.FRIDGE_T;
@@ -314,6 +330,7 @@ const KitchenRoomLayer = {
             this.lamp = to > 0 ? 1 : 0;
             this._lampT0 = to > 0 ? 0 : null;
             this.drawLive();
+            if (this.onDoor) this.onDoor(this.door, this.doorHi);
             if (done) done();
             return;
         }
@@ -325,6 +342,7 @@ const KitchenRoomLayer = {
             this.doorHi = this.sample(hi, fromHi, t - this.DOOR_LAG);
             this.lampStep(opening, now);
             this.drawLive();
+            if (this.onDoor) this.onDoor(this.door, this.doorHi);
             if (t < total) this._raf = requestAnimationFrame(step);
             else {
                 this.hideLive();

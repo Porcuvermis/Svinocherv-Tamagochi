@@ -8,9 +8,12 @@
 // больше не нужны), горки кидают в кастрюлю, и кастрюля едет обратно на
 // плиту — варить.
 Object.assign(GluttonyMinigame, {
-    // Переезд кастрюли между плитой и раковиной — заодно с камерой (#kt-cam
-    // едет 0.62 с): так кастрюлю несут в кадр, а не телепортируют.
-    POT_MOVE_MS: 640,
+    // Переезд кастрюли от раковины к плите — заодно с камерой, ТОЙ ЖЕ
+    // кривой и длительностью, что #kt-cam (kitchen.css): кастрюлю несут
+    // вместе с кадром. Своя кривая (медленный старт) отставала от камеры и
+    // догоняла её — кастрюля «прилетала отдельно».
+    POT_MOVE_MS: 620,
+    POT_EASE: 'cubic-bezier(0.32, 0.72, 0.2, 1)',
     // Горка на доске вдоль — крупнее, чем при нарезке: доска здесь мельче
     // и дальше, а горку берут пальцем.
     HEAP_LONG: 1.12,
@@ -20,7 +23,7 @@ Object.assign(GluttonyMinigame, {
         const node = this.el('kt-pot'), p = KITCHEN_ART.potPlace(name);
         this.potAt = name;
         node.style.transition = ms == null ? '' :
-            ms ? `transform ${ms}ms cubic-bezier(0.45, 0, 0.25, 1)` : 'none';
+            ms ? `transform ${ms}ms ${this.POT_EASE}` : 'none';
         this.moveTo(node, p, 0, p.k);
         // Свой переход снимается, когда кастрюля доехала: строчный стиль
         // сильнее .kt-dragging, и кастрюля в руке отставала бы от пальца.
@@ -36,10 +39,11 @@ Object.assign(GluttonyMinigame, {
         this.boardIn = false;
         // Доска уходит вверх за кадр: горки на ней ждут конца налива.
         this.boardTo(KITCHEN_ART.FG.board.away, { exit: true });
-        // Нож в переднем плане камере не подчиняется — убрать руками.
-        this.hideKnife();
+        // Нож в переднем плане камере не подчиняется — уносят за край.
+        this.knifeOut();
         this.setCamera('sink');
-        this.potTo('sink', this.POT_MOVE_MS);
+        // Кастрюля уже у раковины (goToChop); сюда — только если нет.
+        if (this.potAt !== 'sink') this.potTo('sink', 0);
         setTimeout(() => this.touched(), 420);
         // Камера доехала, игрок ещё тянется к крану — самое тихое место,
         // чтобы испечь доску вдоль (≈20 мс на телефоне).
@@ -60,9 +64,9 @@ Object.assign(GluttonyMinigame, {
         this.el('kt-board-long').style.display = on ? '' : 'none';
         this.el('kt-board-turn').style.display = on ? 'none' : '';
         this.onBoard.forEach((o, i) => {
-            if (!on) { this.moveTo(o.el, F.slots[i] || F.slots[0], 0, this.BOARD_ITEM); return; }
+            if (!on) { this.moveTo(o.el, this.boardSpot(i, o.type), 0, this.boardScale(o.type)); return; }
             const p = L.at(n > 1 ? 1 - i / (n - 1) : 0.5);
-            this.moveTo(o.el, p, 0, this.HEAP_LONG * p.k);
+            this.moveTo(o.el, p, 0, this.heapLong(o) * p.k);
         });
     },
 
@@ -79,6 +83,11 @@ Object.assign(GluttonyMinigame, {
         this.touched();
     },
 
+    // Горка пищеблока крупнее: он на доске один (KITCHEN_ART.BLOCK_LONG).
+    heapLong(o) {
+        return this.HEAP_LONG * (o && o.type === 'block' ? KITCHEN_ART.BLOCK_LONG : 1);
+    },
+
     // Горка с доски: в руке — её копия на переднем плане, на доске — пусто.
     grabHeap(e, entry) {
         e.preventDefault();
@@ -87,7 +96,7 @@ Object.assign(GluttonyMinigame, {
         ghost.setAttribute('class', 'kt-item kt-dragging');
         ghost.innerHTML = KITCHEN_ART.chopped([entry.key], 2, i);
         this.fgEl.appendChild(ghost);
-        const grab = this.HEAP_LONG * 1.1;
+        const grab = this.heapLong(entry) * 1.1;
         this.moveTo(ghost, this.heapGrip(e, grab), 0, grab);
         entry.el.style.opacity = '0';
         this.drag = { kind: 'heap', node: ghost, entry, grab };

@@ -165,7 +165,11 @@ const GluttonyMinigame = {
 
         // Неподвижная кухня — выпечкой ПОД svg (kitchen-room-layer.js): в svg
         // остаётся только живое.
-        if (typeof KitchenRoomLayer !== 'undefined') KitchenRoomLayer.mount(this.svgEl.parentNode, this.svgEl);
+        if (typeof KitchenRoomLayer !== 'undefined') {
+            KitchenRoomLayer.mount(this.svgEl.parentNode, this.svgEl);
+            // Двери открывают продукты (gluttony-cook.js, fridgeClip).
+            KitchenRoomLayer.onDoor = (lo, hi) => this.fridgeClip(lo, hi);
+        }
         this.camEl.innerHTML = KITCHEN_ART.scene();
         // Продукты рисуются холстом — заранее, по одному на тик.
         if (typeof KitchenFoodPaint !== 'undefined') KitchenFoodPaint.prepare();
@@ -254,6 +258,8 @@ const GluttonyMinigame = {
         if (this.winOverlay) this.winOverlay.classList.remove('show', 'fade-out');
 
         this.el('kt-loose').innerHTML = '';
+        this.el('kt-loose').removeAttribute('clip-path');
+        this._fridgeGone = false;
         this.el('kt-board-items').innerHTML = '';
         this.el('kt-fridge').classList.remove('open');
         this.setAttr('kt-pot-fill', { d: '' });

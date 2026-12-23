@@ -182,6 +182,10 @@
 #gluttony-game #kt-board.kt-sim,
 #gluttony-game .kt-item.kt-sim { transition: none; }
 
+/* Доска на столе общего вида гаснет и возвращается плавно: её «взяли в
+   руки», а не стёрли из кадра. */
+#gluttony-game #kt-table-set { transition: opacity 0.3s ease; }
+
 /* Короткий толчок доски в такт удару ножа: без него надрез не чувствуется. */
 /* На внутренней группе: позицию доски держит внешняя, и толчок её не сбивает. */
 #gluttony-game #kt-board.kt-cut #kt-board-body { animation: kt-cut 0.16s ease-out; }
