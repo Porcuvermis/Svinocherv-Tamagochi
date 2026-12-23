@@ -540,6 +540,7 @@ Object.assign(GluttonyMinigame, {
         // Поверхность в горловине на своей высоте (KITCHEN_ART.potSurface).
         const level = Math.min(1, ((this.pourLevel || 0) + this.inPot.length * 22) / 140);
         fill.setAttribute('d', KITCHEN_ART.potSurface(level));
+        this.potBubbles(level);
     },
 
     dropInPot(entry) {

@@ -253,6 +253,17 @@ const KITCHEN_ART = {
         return this.ring(rim - S.from + Math.min(1, level) * (S.from - S.to), P.r * 0.93);
     },
 
+    // Та же поверхность рамкой: середина и полуоси на экране сцены — по ней
+    // раскладываются пузырьки (gluttony-stove.js).
+    potSurfaceBox(level) {
+        if (!(level > 0)) return null;
+        const R = KITCHEN_ROOM, P = R.POT, rim = R.COUNTER.h + R.COUNTER.top + 0.004 + P.h, S = this.POT_SHOW;
+        const y = rim - S.from + Math.min(1, level) * (S.from - S.to), r = P.r * 0.93;
+        const c = R.project(P.x, y, P.z), a = R.project(P.x + r, y, P.z);
+        const f = R.project(P.x, y, P.z + r), n = R.project(P.x, y, P.z - r);
+        return { x: c.x, y: (f.y + n.y) / 2, rx: a.x - c.x, ry: (n.y - f.y) / 2 };
+    },
+
     // Где на полке стоять продукту: полка параллельна камере, высота одна.
     shelfLineY(type) { return this.SLOTS.shelfY[type]; },
 
@@ -286,6 +297,11 @@ const KITCHEN_ART = {
                     0 0 0 26 -11"/>
             </filter>
             <clipPath id="kt-pot-clip"><path d="${this.potRim()}"/></clipPath>
+            <radialGradient id="kt-bub-g">
+                <stop offset="0" stop-color="${ktScene().food.spec}" stop-opacity="0"/>
+                <stop offset="0.68" stop-color="${ktScene().food.spec}" stop-opacity="0.14"/>
+                <stop offset="1" stop-color="${ktScene().food.spec}" stop-opacity="0.75"/>
+            </radialGradient>
         </defs>
 
         <!-- Холодильник: рисует выпечка и живой слой дверей
@@ -304,17 +320,20 @@ const KITCHEN_ART = {
 
         <g id="kt-bottles"></g>
 
-        <!-- Конфорка раскаляется, когда на плиту приносят нарезанное. Кольцо
-             под кастрюлей: заднюю половину закрывает сама кастрюля. -->
-        <g id="kt-flame" opacity="0" fill="none" stroke-linecap="round">
-            <path d="${this.ring(top + 0.003, P.r * 1.22)}" stroke="${ktPal().flame[300]}" stroke-width="9" opacity="0.35"/>
-            <path d="${this.ring(top + 0.003, P.r * 1.18)}" stroke="${ktPal().flame[100]}" stroke-width="3"/>
+        <!-- Конфорка раскаляется, когда на плиту приносят нарезанное (п. 3.8):
+             стеклокерамика, спираль под стеклом — тёмная вишня наплывает в
+             раскалённую (kitchen.css). Центр закрывает сама кастрюля. -->
+        <g id="kt-flame" opacity="0">
+            <g class="kt-heat-0">${SP.image(SP.burner(0))}</g>
+            <g class="kt-heat-1">${SP.image(SP.burner(1))}</g>
         </g>
 
         <g id="kt-pot" class="kt-hot">
             ${SP.image(pot)}
+            <g id="kt-pot-heat">${SP.image(SP.potHeat())}</g>
             <g clip-path="url(#kt-pot-clip)">
                 <path id="kt-pot-fill" d="" fill="${s.broth[500]}" opacity="0.9"/>
+                <g id="kt-bubbles" opacity="0"></g>
             </g>
             <g id="kt-steam" opacity="0" transform="translate(${m.x.toFixed(1)} ${m.y.toFixed(1)}) scale(${k})">
                 <path d="M-35 -10 q-10 -26 4 -46 q12 -20 2 -40" fill="none"

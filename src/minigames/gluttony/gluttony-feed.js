@@ -13,6 +13,7 @@ Object.assign(GluttonyMinigame, {
         this.phase = 'feed';
         this.setOpacity('kt-pot', 0);
         this.setOpacity('kt-flame', 0);
+        this.setOpacity('kt-bubbles', 0);
         this.setOpacity('kt-spoon', 0);
         this.setOpacity('kt-hint', 0);
         this.setCamera('overview');

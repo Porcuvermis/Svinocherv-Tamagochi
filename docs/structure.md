@@ -158,6 +158,7 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
   (доска с инерцией, продукты на ней съезжают), gluttony-cut (нарезка:
   ломтики, кусочки, брызги, финал — горки; рисунок срезов и горок —
   kitchen-cut-paint.js),
+  gluttony-stove (плита: пузырьки; накал рисует kitchen-room-paint-heat.js),
   gluttony-feed;
   pride/ — pride-show, pride-room-lit (свет гримёрки, куски для смены
   декораций), pride-run-lit (дорожка на экране: задник, спрайты, кадр

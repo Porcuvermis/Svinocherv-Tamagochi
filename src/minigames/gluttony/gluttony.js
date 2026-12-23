@@ -254,6 +254,7 @@ const GluttonyMinigame = {
         this.el('kt-pot').removeAttribute('transform');
         this.el('kt-pot').classList.remove('kt-dragging', 'kt-target');
         this.setOpacity('kt-flame', 0);
+        this.setOpacity('kt-bubbles', 0);
         this.setOpacity('kt-steam', 0);
         this.setOpacity('kt-spoon', 0);
         this.setOpacity('kt-knife', 0);

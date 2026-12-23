@@ -60,6 +60,26 @@ const KitchenRoomSprites = {
         });
     },
 
+    // ---------- НАКАЛ КОНФОРКИ (п. 3.8) ----------
+    // step 0 — тёмная вишня, 1 — раскалена; рисунок — kitchen-room-paint-heat.
+    burner(step) {
+        return this.memo('burner-' + step, () => {
+            const R = KITCHEN_ROOM, P = R.POT, y = this.top(), Z = KitchenRoomPaint.HEAT_R * 1.5;
+            const pts = R.corners(P.x - Z, P.x + Z, y, y + 0.003, P.z - Z, P.z + Z);
+            // Вполовину реже обычного: накал — свечение, мелочи в нём нет, а
+            // упаковка холста в png на обычной плотности стоила 40 мс.
+            return this.shot(this.rectOf(pts, 4), p => p.burnerPaint(step), this.K * 0.5);
+        });
+    },
+    // Рефлекс жара на кастрюле — в той же рамке, что сама кастрюля.
+    potHeat() {
+        return this.memo('pot-heat', () => {
+            const R = KITCHEN_ROOM, P = R.POT, y = this.top();
+            const pts = R.corners(P.x - P.r - 0.06, P.x + P.r + 0.06, y, y + P.h, P.z - P.r - 0.03, P.z + P.r);
+            return this.shot(this.rectOf(pts, 14), p => p.potHeatPaint());
+        });
+    },
+
     // ---------- БУТЫЛЬ ----------
     // Начало группы — середина бутыли: за неё берут, вокруг неё наклоняют.
     bottleAt(i) {

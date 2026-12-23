@@ -211,14 +211,44 @@
     transition: opacity 0.5s ease;
 }
 
-/* Анимация только при включённом огне. Если вешать её безусловно, кейфреймы
-   сами задают opacity и перебивают выключённое состояние — плита горела бы с
-   первого кадра, ещё до того, как в кастрюлю что-то налили. */
-#gluttony-game #kt-flame.on { animation: kt-flicker 0.5s ease-in-out infinite alternate; }
+/* Накал конфорки (план 35, п. 3.8). Стеклокерамика не мерцает, как огонь
+   (прежнее мерцание 0.5 с читалось газом): спираль разгорается — тёмная
+   вишня наплывает за секунду, раскалённая поверх за полторы, — и потом
+   медленно «дышит» (терморегулятор). Рефлекс на кастрюле — следом.
+   Анимации только при включённой плите: кейфреймы сами задают opacity и
+   иначе перебили бы выключенное состояние. */
+#gluttony-game #kt-flame .kt-heat-0,
+#gluttony-game #kt-flame .kt-heat-1,
+#gluttony-game #kt-pot-heat { opacity: 0; pointer-events: none; }
+#gluttony-game #kt-flame.on .kt-heat-0 { animation: kt-heat-in 1s ease-out forwards; }
+#gluttony-game #kt-flame.on .kt-heat-1 {
+    animation: kt-heat-in 1.5s 0.5s ease-in-out forwards, kt-heat-breath 2.8s 2s ease-in-out infinite alternate;
+}
+#gluttony-game #kt-flame.on + #kt-pot #kt-pot-heat {
+    animation: kt-heat-in 1.6s 0.6s ease-in-out forwards, kt-heat-breath 2.8s 2.2s ease-in-out infinite alternate;
+}
+@keyframes kt-heat-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes kt-heat-breath { from { opacity: 1; } to { opacity: 0.78; } }
 
-@keyframes kt-flicker {
-    from { opacity: 0.75; }
-    to   { opacity: 1; }
+/* Пузырьки в кастрюле (gluttony-stove.js): со дна тусклой точкой, на
+   подъёме растут и светлеют, у поверхности лопаются колечком. */
+#gluttony-game #kt-bubbles { transition: opacity 0.5s ease; pointer-events: none; }
+#gluttony-game .kt-bub-dome, #gluttony-game .kt-bub-ring {
+    opacity: 0; transform-box: fill-box; transform-origin: center;
+}
+#gluttony-game #kt-bubbles.on .kt-bub-dome { animation-name: kt-bub-rise; animation-iteration-count: infinite; animation-timing-function: ease-in; animation-fill-mode: backwards; }
+#gluttony-game #kt-bubbles.on .kt-bub-ring { animation-name: kt-bub-pop; animation-iteration-count: infinite; animation-timing-function: ease-out; animation-fill-mode: backwards; }
+@keyframes kt-bub-rise {
+    0%   { opacity: 0;    transform: scale(0.25); }
+    18%  { opacity: 0.3;  transform: scale(0.4); }
+    70%  { opacity: 0.95; transform: scale(1); }
+    76%  { opacity: 0;    transform: scale(1.12); }
+    100% { opacity: 0;    transform: scale(1.12); }
+}
+@keyframes kt-bub-pop {
+    0%, 72% { opacity: 0;    transform: scale(0.7); }
+    77%     { opacity: 0.8;  transform: scale(1); }
+    100%    { opacity: 0;    transform: scale(2.3); }
 }
 
 #gluttony-game #kt-steam.on { animation: kt-steam-rise 2.6s ease-in-out infinite; }
