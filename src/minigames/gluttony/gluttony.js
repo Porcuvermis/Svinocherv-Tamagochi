@@ -249,6 +249,7 @@ const GluttonyMinigame = {
         this.inPot = [];
         this.boardIn = false;
         this.stirSwings = 0;
+        this.clearStir();
         this.drag = null;
         this.feedFinished = false;
         this.feedProgress = 0;
@@ -471,7 +472,8 @@ const GluttonyMinigame = {
 
         if (this.phase === 'potzoom') {
             const P = this.potS();
-            if (this.stirSwings < this.STIR_SWINGS) return { at: P.spoon, swipe: 'h' };
+            // Мешают по кругу (gluttony-stir.js) — и подсказка кругом.
+            if (this.stirSwings < this.STIR_SWINGS) return { at: P.spoon, swipe: 'o' };
             return { at: P.pot, to: { x: P.pot.x, y: P.pot.y + 300 } };
         }
         return null;
@@ -554,6 +556,8 @@ const GluttonyMinigame = {
             line.setAttribute('d', `M${at.x} ${at.y - 100} V${at.y + 100}`);
         } else if (step.swipe === 'h') {
             line.setAttribute('d', `M${at.x - 100} ${at.y} H${at.x + 100}`);
+        } else if (step.swipe === 'o') {
+            line.setAttribute('d', `M${at.x - 80} ${at.y} a80 32 0 1 0 160 0 a80 32 0 1 0 -160 0`);
         } else {
             line.setAttribute('d', '');
         }

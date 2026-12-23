@@ -160,6 +160,7 @@ Object.assign(GluttonyMinigame, {
         busy += this.streamTick(this.potStream, dt, src, src ? tgt : null);
         busy += this.splashTick(dt, now, src, tgt);
         busy += this.dropTick(dt, now);
+        busy += this.stirTick(dt, now);
 
         if (busy > 0) {
             this.pourRafId = requestAnimationFrame(t => this.pourTick(t));

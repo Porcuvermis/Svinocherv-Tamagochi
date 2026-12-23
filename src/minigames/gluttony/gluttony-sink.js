@@ -137,11 +137,9 @@ Object.assign(GluttonyMinigame, {
             this.setOpacity('kt-flame', 1);
             this.setOpacity('kt-steam', 1);
             this.updatePotLevel();
+            this.boilStart();
         }, this.POT_MOVE_MS);
-        setTimeout(() => {
-            this.setOpacity('kt-spoon', 1);
-            this.moveTo(this.el('kt-spoon'), this.potS().spoon);
-            this.touched();
-        }, this.POT_MOVE_MS + 260);
+        // Ложку опускают в суп (gluttony-stir.js), когда кастрюля встала.
+        setTimeout(() => { this.spoonIn(); this.touched(); }, this.POT_MOVE_MS + 260);
     }
 });

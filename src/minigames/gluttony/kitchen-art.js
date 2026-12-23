@@ -340,7 +340,7 @@ const KITCHEN_ART = {
         const s = ktScene(), top = R.COUNTER.h + R.COUNTER.top;
         const m = S.potMouth, pot = SP.pot();
         const base = this.POT_BASE, rpx = R.projectRound(P.x + P.r, top, P.z, P.x, P.z).x - base.x;
-        const H = this.HOSE, k = 0.62;
+        const H = this.HOSE;
         return `
         <defs>
             <!-- «Гуашь»: размытие плюс резкий порог по альфе — шарики струи
@@ -404,6 +404,12 @@ const KITCHEN_ART = {
                      (п. 10). Ближнюю часть кромки закрывает передняя стенка. -->
                 <ellipse id="kt-pot-glint" rx="0" ry="0" fill="${s.broth.hi}" opacity="0"/>
                 <path id="kt-pot-men" d="" fill="none" stroke="${s.broth.hi}" stroke-width="1.6" opacity="0.85"/>
+                <!-- Воронка от ложки (п. 12): спирали и впадина в единичном
+                     круге, растянутом на поверхность; крутит их помешивание. -->
+                <g id="kt-swirl" opacity="0">${this.swirlArt()}</g>
+                <!-- Куски в кипящем супе: всплывают, качаются, кружатся по ходу
+                     ложки (gluttony-stir.js). -->
+                <g id="kt-pot-chunks"></g>
                 <!-- Круги — отражение окна в ряби: светлые, а не цвета
                      жидкости, иначе тонули в светлой дальней части. -->
                 <!-- Куски, упавшие с горки, плавают и тонут (п. 11). -->
@@ -411,12 +417,10 @@ const KITCHEN_ART = {
                 <g id="kt-pot-rings" fill="none" opacity="0.5"></g>
                 <g id="kt-bubbles" opacity="0"></g>
             </g>
-            <g id="kt-steam" opacity="0" transform="translate(${m.x.toFixed(1)} ${m.y.toFixed(1)}) scale(${k})">
-                <path d="M-35 -10 q-10 -26 4 -46 q12 -20 2 -40" fill="none"
-                      stroke="${s.wall.hi}" stroke-width="6" stroke-linecap="round" opacity="0.8"/>
-                <path d="M27 -14 q10 -24 -4 -44 q-10 -20 0 -38" fill="none"
-                      stroke="${s.wall.hi}" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
-            </g>
+            <!-- Ложка стоит В кастрюле: всё, что ниже поверхности, обрезано,
+                 поэтому сквозь переднюю стенку её не видно (п. 12). -->
+            ${this.spoonArt()}
+            <g id="kt-steam" opacity="0" transform="translate(${m.x.toFixed(1)} ${(m.y + 4).toFixed(1)})">${this.steamArt()}</g>
             ${ktGrab(rpx * 1.5, rpx * 1.25, (m.y + base.y) / 2, base.x)}
         </g></g>
 
@@ -452,26 +456,56 @@ const KITCHEN_ART = {
         <g id="kt-bottles"></g>
 
         <g id="kt-loose"></g>
-
-        <g id="kt-spoon" opacity="0">
-            <g id="kt-spoon-body">
-                ${this.spoonArt()}
-                ${ktGrab(30, 60, -40)}
-            </g>
-        </g>
         `;
     },
 
-    // Деревянная ложка: ею мешают в кастрюле. Ручкой ВВЕРХ от нуля — вокруг
-    // него она и качается. Ужата под кастрюлю каркаса (горловина ~90 единиц).
+    // Деревянная ложка в кастрюле (п. 12). Рисунок — холстом
+    // (KitchenSpoonPaint), позу ставит GluttonyMinigame.poseSpoon:
+    //   #kt-spoon-pose  — точка, где ручка входит в суп;
+    //   #kt-spoon-rot   — наклон ручки;
+    //   обрезка #kt-spoon-cut — всё ниже этой точки под супом;
+    //   #kt-spoon-slide — насколько ложка погружена (кончик ниже на столько).
+    // Мокрая часть — полоса цвета супа по силуэту ложки; мениск — колечко
+    // супа вокруг ручки, оно и прячет линию обрезки.
     spoonArt() {
-        const w = koPal().table, g = koUid('spn');
-        return `<g transform="scale(0.62)">
-    <defs>${koLin(g, -14, 0, 14, 0, [[0, w.legHi], [0.35, w[500]], [0.7, w.hi], [1, w.side]])}</defs>
-    <rect x="-6" y="-118" width="12" height="122" rx="6" fill="url(#${g})"/>
-    <ellipse cx="0" cy="14" rx="30" ry="23" fill="url(#${g})"/>
-    <ellipse cx="-4" cy="12" rx="20" ry="14" fill="${w.side}" opacity="0.55"/>
+        const SP = KitchenSpoonPaint, s = ktScene().broth;
+        return `<g id="kt-spoon" opacity="0">
+    <defs>
+        <clipPath id="kt-spoon-cut"><rect x="-40" y="-300" width="80" height="300"/></clipPath>
+        <clipPath id="kt-spoon-wood"><path d="${SP.path()}" transform="scale(${SP.S})"/></clipPath>
+        <linearGradient id="kt-spoon-wet-g" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="${s.lo}" stop-opacity="0"/>
+            <stop offset="0.45" stop-color="${s.lo}" stop-opacity="0.32"/>
+            <stop offset="1" stop-color="${s.lo}" stop-opacity="0.5"/>
+        </linearGradient>
+    </defs>
+    <g id="kt-spoon-pose">
+        <g id="kt-spoon-rot"><g clip-path="url(#kt-spoon-cut)"><g id="kt-spoon-slide">
+            ${SP.image()}
+            <g clip-path="url(#kt-spoon-wood)"><rect id="kt-spoon-wet" x="-10" y="-40" width="20" height="44" fill="url(#kt-spoon-wet-g)"/></g>
+        </g></g></g>
+        <ellipse id="kt-spoon-men" rx="3.3" ry="0.95" fill="${s[500]}" stroke="${s.hi}" stroke-width="0.45" opacity="0"/>
+    </g>
 </g>`;
+    },
+
+    // Воронка: картинка спиралей в единичном круге (KitchenSwirlPaint);
+    // растягивает её на поверхность и крутит GluttonyMinigame.swirlView.
+    swirlArt() {
+        return `<g id="kt-swirl-rot">${KitchenSwirlPaint.image()}</g>`;
+    },
+
+    // Пар: шесть струек над горловиной; сколько из них идёт, решает класс
+    // #kt-steam (lv1…lv3, kitchen.css). Задержки разные — струйки не
+    // поднимаются строем.
+    steamArt() {
+        const at = [-14, 12, -3, 22, -24, 5], out = [];
+        at.forEach((x, i) => {
+            const t = `animation-duration:${(2.6 + (i % 3) * 0.45).toFixed(2)}s;animation-delay:${(i * 0.55).toFixed(2)}s`;
+            out.push(`<g class="kt-steam-${i < 2 ? 1 : i < 4 ? 2 : 3}" transform="translate(${x} 0)">`
+                + `<g class="kt-wisp" style="${t}">${KitchenSteamPaint.image(i % 3)}</g></g>`);
+        });
+        return out.join('');
     },
 
     // Шеф-нож: ось у больстера (ноль), клинок влево, рукоять вправо.

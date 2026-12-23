@@ -206,7 +206,7 @@
 
 /* ---------- КАСТРЮЛЯ, ОГОНЬ, ПАР ---------- */
 #gluttony-game #kt-pot-fill { transition: fill 0.4s ease; }
-#gluttony-game #kt-flame, #gluttony-game #kt-steam, #gluttony-game #kt-spoon {
+#gluttony-game #kt-flame, #gluttony-game #kt-steam {
     transition: opacity 0.5s ease;
 }
 
@@ -250,12 +250,23 @@
     100%    { opacity: 0;    transform: scale(2.3); }
 }
 
-#gluttony-game #kt-steam.on { animation: kt-steam-rise 2.6s ease-in-out infinite; }
-
-@keyframes kt-steam-rise {
-    0%   { opacity: 0.15; }
-    50%  { opacity: 0.7; }
-    100% { opacity: 0.15; }
+/* Пар клубами (план 35, п. 12): каждая струйка поднимается, ширится и
+   тает сама; сколько их идёт разом — класс lv1…lv3 (gluttony-stir.js,
+   steamLevel). Двигается внутренняя группа: внешняя стоит атрибутом
+   transform, и css его бы перебил (ловушка 2). */
+#gluttony-game #kt-steam { pointer-events: none; }
+#gluttony-game .kt-wisp { opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; }
+#gluttony-game #kt-steam.on .kt-wisp {
+    animation-name: kt-wisp; animation-iteration-count: infinite;
+    animation-timing-function: ease-out; animation-fill-mode: backwards;
+}
+#gluttony-game #kt-steam .kt-steam-2, #gluttony-game #kt-steam .kt-steam-3 { display: none; }
+#gluttony-game #kt-steam.lv2 .kt-steam-2,
+#gluttony-game #kt-steam.lv3 .kt-steam-2, #gluttony-game #kt-steam.lv3 .kt-steam-3 { display: inline; }
+@keyframes kt-wisp {
+    0%   { opacity: 0;    transform: translateY(4px) scale(0.55, 0.6); }
+    22%  { opacity: 0.9;  transform: translateY(-4px) scale(0.75, 0.8); }
+    100% { opacity: 0;    transform: translateY(-34px) scale(1.45, 1.3); }
 }
 
 /* Кастрюля подсвечивается, пока в руках что-то, что в неё можно положить. */
@@ -267,8 +278,8 @@
 #gluttony-game #kt-pot { transition: transform 0.42s cubic-bezier(0.3, 0.7, 0.25, 1); }
 #gluttony-game #kt-pot.kt-dragging { transition: none; }
 
-#gluttony-game #kt-spoon { transition: opacity 0.4s ease, transform 0.4s ease; }
-#gluttony-game #kt-spoon-body { transition: transform 0.12s ease-out; }
+/* Ложку ставит цикл (gluttony-stir.js, poseSpoon) — без css-переходов:
+   переход догонял бы позу и запаздывал за пальцем. */
 
 /* Лейка возвращается в кран пружиной, а не переносом. */
 /* Лейка крана возвращается на место циклом налива (gluttony-pour.js,

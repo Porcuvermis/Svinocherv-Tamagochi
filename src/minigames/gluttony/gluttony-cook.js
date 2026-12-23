@@ -352,14 +352,5 @@ Object.assign(GluttonyMinigame, {
 
     // Налив — gluttony-pour.js.
 
-    // ================= ПОМЕШИВАНИЕ =================
-    // Мешают СЛЕВА НАПРАВО: это движение по кругу в кастрюле, а не рубка.
-    stirStep(dx) {
-        const spoon = this.el('kt-spoon-body');
-        if (spoon) spoon.setAttribute('transform', `rotate(${(dx > 0 ? 20 : -20)})`);
-        this.stirSwings++;
-        if (this.stirSwings < this.STIR_SWINGS) return;
-        this.setOpacity('kt-spoon', 0);
-        this.touched();
-    },
+    // Помешивание — gluttony-stir.js.
 });

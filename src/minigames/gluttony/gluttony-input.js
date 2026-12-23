@@ -82,10 +82,7 @@ Object.assign(GluttonyMinigame, {
 
         if (this.phase === 'potzoom') {
             if (this.stirSwings < this.STIR_SWINGS) {
-                if (inId('kt-spoon') || inId('kt-pot')) {
-                    e.preventDefault();
-                    this.drag = { kind: 'stir', last: this.toScene(e).x };
-                }
+                if (inId('kt-spoon') || inId('kt-pot')) this.stirDown(e);
                 return;
             }
             if (inId('kt-pot')) { this.startDrag(e, this.el('kt-pot'), 'potdown'); return; }
@@ -194,14 +191,7 @@ Object.assign(GluttonyMinigame, {
 
         if (d.kind === 'knife') { this.knifeToFinger(e); return; }
 
-        if (d.kind === 'stir') {
-            const x = this.toScene(e).x;
-            const dx = x - d.last;
-            if (Math.abs(dx) < 46) return;
-            d.last = x;
-            this.stirStep(dx);
-            return;
-        }
+        if (d.kind === 'stir') { this.stirMove(e); return; }
 
         if (d.kind === 'unstick') { this.strain(d, this.toStage(e)); return; }
 
@@ -287,9 +277,9 @@ Object.assign(GluttonyMinigame, {
 
         if (d.kind === 'potdown') {
             if (this.carried(d, e).dy > this.CARRY_MIN) { this.goToFeed(); return; }
-            // Не донёс — кастрюля возвращается на плиту, ложка вместе с ней.
+            // Не донёс — кастрюля возвращается на плиту. Ложки в ней уже нет:
+            // её вынули, когда суп размешали (gluttony-stir.js).
             this.potTo('stove');
-            this.setOpacity('kt-spoon', 1);
             return;
         }
 
