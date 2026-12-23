@@ -100,7 +100,8 @@ Object.assign(GluttonyMinigame, {
         return { x: p.x, y: p.y - (A.FOOD_SOLE + 8) * A.ITEM * grab - 14 };
     },
 
-    // Отпустили горку: над кастрюлей — летит в горловину, мимо — обратно.
+    // Отпустили горку: над кастрюлей — ссыпается кусками (gluttony-drop.js),
+    // мимо — обратно.
     dropHeap(d, e) {
         const entry = d.entry;
         if (!this.overPot(this.toScene(e))) {
@@ -113,17 +114,11 @@ Object.assign(GluttonyMinigame, {
         if (i !== -1) this.onBoard.splice(i, 1);
         entry.el.remove();
         this.inPot.push(entry.key);
-        const m = this.sceneToStage(this.potS().mouth);
-        d.node.classList.remove('kt-dragging');
-        d.node.style.transition = 'transform 0.32s cubic-bezier(0.5, 0, 0.75, 0.4), opacity 0.32s ease-in';
-        requestAnimationFrame(() => {
-            this.moveTo(d.node, { x: m.x, y: m.y + 10 }, 0, d.grab * 0.45);
-            d.node.style.opacity = '0';
-        });
-        setTimeout(() => d.node.remove(), 360);
-        setTimeout(() => this.updatePotLevel(), 260);
+        this.el('kt-pot').classList.remove('kt-target');
+        this.heapPour(d);
         this.touched();
-        if (!this.onBoard.length) setTimeout(() => this.goToBoil(), 520);
+        // На плиту — когда последние куски долетели и ушли под воду.
+        if (!this.onBoard.length) setTimeout(() => this.goToBoil(), this.HEAP_POUR_MS + 900);
     },
 
     // ================= ОБРАТНО НА ПЛИТУ =================

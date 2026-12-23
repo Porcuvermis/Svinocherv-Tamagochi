@@ -105,7 +105,9 @@ Object.assign(GluttonyMinigame, {
         this.pourRafId = requestAnimationFrame(t => this.pourTick(t));
     },
 
-    potLevel() { return Math.min(1, ((this.pourLevel || 0) + this.inPot.length * 22) / 140); },
+    // dropOwed — горки, которые ещё сыплются (gluttony-drop.js): уровень
+    // растёт по мере падения кусков, а не скачком.
+    potLevel() { return Math.min(1, ((this.pourLevel || 0) + (this.inPot.length - (this.dropOwed || 0)) * 22) / 140); },
 
     pourTick(now) {
         if (!this.pourLastTick) this.pourLastTick = now;
@@ -157,6 +159,7 @@ Object.assign(GluttonyMinigame, {
             from ? KITCHEN_ART.sceneToPot(at, { x: from.x + (from.dx || 0) * 10, y: from.y }).x : null));
         busy += this.streamTick(this.potStream, dt, src, src ? tgt : null);
         busy += this.splashTick(dt, now, src, tgt);
+        busy += this.dropTick(dt, now);
 
         if (busy > 0) {
             this.pourRafId = requestAnimationFrame(t => this.pourTick(t));
@@ -462,5 +465,6 @@ Object.assign(GluttonyMinigame, {
         this.splash = null;
         this.hoseBack = null;
         if (this.el('kt-nozzle')) this.hoseAt(this.hose().pivot, 1);
+        this.clearDrop();
     },
 });

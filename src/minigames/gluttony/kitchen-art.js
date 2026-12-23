@@ -406,6 +406,8 @@ const KITCHEN_ART = {
                 <path id="kt-pot-men" d="" fill="none" stroke="${s.broth.hi}" stroke-width="1.6" opacity="0.85"/>
                 <!-- Круги — отражение окна в ряби: светлые, а не цвета
                      жидкости, иначе тонули в светлой дальней части. -->
+                <!-- Куски, упавшие с горки, плавают и тонут (п. 11). -->
+                <g id="kt-pot-float"></g>
                 <g id="kt-pot-rings" fill="none" opacity="0.5"></g>
                 <g id="kt-bubbles" opacity="0"></g>
             </g>
