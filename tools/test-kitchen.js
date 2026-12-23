@@ -166,12 +166,12 @@ const harness = require('./harness');
       }));
   await page.screenshot({ path: out + '5-chopped.png' });
 
-  // Доску тянем вверх — она уходит к плите.
+  // Доску тянем вверх — она уходит, камера едет к раковине (план 35, п. 9).
   await dragPts(await atStage(345, 620), await atStage(345, 460), 14);
   await waitCamera();
   await page.waitForTimeout(900);
   say('фаза после подъёма доски: ' + await page.evaluate(() => GluttonyMinigame.phase));
-  await page.screenshot({ path: out + '6-stove.png' });
+  await page.screenshot({ path: out + '6-sink.png' });
 
   // Жидкость: держим бутыль над кастрюлей, пока не нальётся.
   const bottle = await page.evaluate(() => {
@@ -179,7 +179,7 @@ const harness = require('./harness');
     return g ? JSON.parse(g.dataset.home) : null;
   });
   const potTop = await page.evaluate(() => {
-    const z = KITCHEN_ART.SLOTS.potZone;
+    const z = GluttonyMinigame.potS().zone;
     return { x: z.x + z.w / 2, y: z.y + 60 };
   });
   say('бутыль: ' + JSON.stringify(bottle) + '   зона: ' + JSON.stringify(potTop));
@@ -198,16 +198,20 @@ const harness = require('./harness');
       '   фаза: ' + await page.evaluate(() => GluttonyMinigame.phase));
   await page.screenshot({ path: out + '7-poured.png' });
 
-  // Кучки в кастрюлю.
+  // Налито — прилетает доска с горками; горки с неё в кастрюлю.
+  await page.waitForFunction(() => GluttonyMinigame.boardIn, null, { timeout: 4000 }).catch(() => {});
+  await page.waitForTimeout(1300);
+  await page.screenshot({ path: out + '7b-board.png' });
   for (let i = 0; i < 5; i++) {
-    const pile = await page.evaluate(() => {
-      const g = document.querySelector('#kt-loose .kt-item[data-where="pile"]');
-      if (!g) return null;
-      const m = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(g.getAttribute('transform'));
-      return { x: +m[1], y: +m[2] };
+    const heap = await page.evaluate(() => {
+      const g = GluttonyMinigame, o = g.onBoard[0];
+      if (!o) return null;
+      // Середина горки на экране — по её рамке: доска в переднем плане.
+      const r = (o.el.querySelector('.kt-cut-heap') || o.el.querySelector('image')).getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     });
-    if (!pile) break;
-    await dragPts(await atScene(pile.x, pile.y), await atScene(potTop.x, potTop.y + 80));
+    if (!heap) break;
+    await dragPts(heap, await atScene(potTop.x, potTop.y + 80));
     await page.waitForTimeout(500);
   }
   say('в кастрюле: ' + await page.evaluate(() => GluttonyMinigame.inPot.join(', ')));
@@ -217,7 +221,7 @@ const harness = require('./harness');
   await page.screenshot({ path: out + '8-potzoom.png' });
 
   // Помешивание — слева направо.
-  const sp = await page.evaluate(() => KITCHEN_ART.SLOTS.spoon);
+  const sp = await page.evaluate(() => GluttonyMinigame.potS().spoon);
   const s0 = await atScene(sp.x, sp.y);
   await page.mouse.move(s0.x, s0.y);
   await page.mouse.down();
@@ -230,7 +234,7 @@ const harness = require('./harness');
   say('помешиваний: ' + await page.evaluate(() => GluttonyMinigame.stirSwings));
 
   // Кастрюлю вниз — приходит червь.
-  const potP = await page.evaluate(() => KITCHEN_ART.SLOTS.pot);
+  const potP = await page.evaluate(() => GluttonyMinigame.potS().pot);
   const potFrom = await atScene(potP.x, potP.y);
   await dragPts(potFrom, { x: potFrom.x, y: potFrom.y + 190 }, 14);
   await page.waitForTimeout(900);

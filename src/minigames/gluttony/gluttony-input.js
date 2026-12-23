@@ -57,14 +57,18 @@ Object.assign(GluttonyMinigame, {
             return;
         }
 
-        if (this.phase === 'stove') {
-            if (!this.liquid && inId('kt-hose')) { this.startDrag(e, this.el('kt-hose'), 'hose'); return; }
-            if (!this.liquid && bottle && !bottle.dataset.empty) { this.pop(bottle); this.startDrag(e, bottle, 'bottle'); return; }
-            if (!this.liquid && bottle) { this.shake(bottle); return; }
-            if (item && item.dataset.where === 'pile') {
-                if (!this.liquid) { this.shake(item); return; }
-                this.pop(item);
-                this.startDrag(e, item, 'pile');
+        // У раковины: сначала наливают (кран или бутыль), потом с прилетевшей
+        // доски кидают горки (gluttony-sink.js).
+        if (this.phase === 'sink') {
+            if (!this.liquid) {
+                if (inId('kt-hose')) { this.startDrag(e, this.el('kt-hose'), 'hose'); return; }
+                if (bottle && !bottle.dataset.empty) { this.pop(bottle); this.startDrag(e, bottle, 'bottle'); return; }
+                if (bottle) this.shake(bottle);
+                return;
+            }
+            if (this.boardIn && item && item.dataset.where === 'board') {
+                const entry = this.onBoard.find(o => o.el === item);
+                if (entry) this.grabHeap(e, entry);
             }
             return;
         }
@@ -169,7 +173,7 @@ Object.assign(GluttonyMinigame, {
             from: carry ? this.toStage(e) : null,
             base: carry ? this.nodePos(node) : null
         };
-        if (kind === 'pile' || kind === 'bottle' || kind === 'hose') this.el('kt-pot').classList.add('kt-target');
+        if (kind === 'bottle' || kind === 'hose') this.el('kt-pot').classList.add('kt-target');
         // Кастрюлю понесли — ложка убирается сразу. Иначе она остаётся висеть
         // в воздухе там, где была кастрюля, и это видно весь перенос.
         if (kind === 'potdown') this.setOpacity('kt-spoon', 0);
@@ -196,6 +200,11 @@ Object.assign(GluttonyMinigame, {
 
         if (d.kind === 'shelf' || d.kind === 'unboard') {
             this.moveTo(d.node, this.toStage(e), 0, d.grab);
+            return;
+        }
+
+        if (d.kind === 'heap') {
+            this.moveTo(d.node, this.heapGrip(e, d.grab), 0, d.grab);
             return;
         }
 
@@ -269,6 +278,7 @@ Object.assign(GluttonyMinigame, {
         if (d.kind === 'knife') { this.knifeArmed = false; return; }
         if (d.kind === 'stir') return;
         if (d.kind === 'unstick') { this.unstrain(d); return; }
+        if (d.kind === 'heap') { this.dropHeap(d, e); return; }
 
         if (d.kind === 'shelf') {
             const p = this.toStage(e);
@@ -295,7 +305,7 @@ Object.assign(GluttonyMinigame, {
 
         if (d.kind === 'boardup') {
             // Утащили доску заметно вверх — значит понесли к плите.
-            if (this.carried(d, e).dy < -this.CARRY_MIN) { this.goToStove(); return; }
+            if (this.carried(d, e).dy < -this.CARRY_MIN) { this.goToSink(); return; }
             this.boardTo(KITCHEN_ART.FG.board.chop);
             return;
         }
@@ -303,24 +313,14 @@ Object.assign(GluttonyMinigame, {
         if (d.kind === 'potdown') {
             if (this.carried(d, e).dy > this.CARRY_MIN) { this.goToFeed(); return; }
             // Не донёс — кастрюля возвращается на плиту, ложка вместе с ней.
-            this.moveTo(d.node, { x: 0, y: 0 });
+            this.potTo('stove');
             this.setOpacity('kt-spoon', 1);
             return;
         }
 
         if (this.pouring) this.stopPour();
 
-        if (d.kind === 'hose' || d.kind === 'bottle') { this.returnVessel(d); return; }
-
-        if (d.kind === 'pile') {
-            const p = this.toScene(e);
-            const entry = this.piles.find(x => x.el === d.node);
-            if (entry && this.overPot(p)) { this.dropInPot(entry); return; }
-            // Мимо кастрюли — кучка возвращается в своё гнездо на доске.
-            const i = Math.max(0, this.piles.indexOf(entry));
-            const S = KITCHEN_ART.SLOTS;
-            this.moveTo(d.node, S.piles[i] || S.boardRest, 0, d.scale);
-        }
+        if (d.kind === 'hose' || d.kind === 'bottle') this.returnVessel(d);
     },
 
     overBoard(p) {

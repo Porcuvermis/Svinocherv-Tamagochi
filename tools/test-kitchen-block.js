@@ -57,33 +57,36 @@ const harness = require('./harness');
   await waitCamera(); await page.waitForTimeout(900);
   // вода из крана
   const hose = await page.evaluate(() => KITCHEN_ART.SLOTS.hose);
-  const z = await page.evaluate(() => KITCHEN_ART.SLOTS.potZone);
+  const z = await page.evaluate(() => GluttonyMinigame.potS().zone);
   const f2 = await atScene(hose.x,hose.y), t2 = await atScene(z.x+z.w/2, z.y+70);
   await page.mouse.move(f2.x,f2.y); await page.mouse.down();
   for(let i=1;i<=10;i++){ await page.mouse.move(f2.x+(t2.x-f2.x)*i/10, f2.y+(t2.y-f2.y)*i/10); await page.waitForTimeout(20);}
   for(let i=0;i<50 && !(await page.evaluate(()=>!!GluttonyMinigame.liquid)); i++) await page.waitForTimeout(60);
   await page.mouse.up(); await page.waitForTimeout(500);
   console.log('основа: ' + await page.evaluate(() => GluttonyMinigame.liquid));
-  // кучку в кастрюлю
-  // Куда кидать кучку — спрашиваем у картинки, а не помним числом: гнездо
+  // Налито — прилетает доска с горкой (план 35, п. 9); горку в кастрюлю.
+  // Куда кидать — спрашиваем у картинки, а не помним числом: гнездо
   // кастрюли переезжает вместе с графикой, и захардкоженная точка молча
   // промахивалась мимо, а тест продолжал идти дальше.
-  const potSlot = await page.evaluate(() => KITCHEN_ART.SLOTS.pot);
+  await page.waitForFunction(() => GluttonyMinigame.boardIn, null, { timeout: 4000 }).catch(() => {});
+  await page.waitForTimeout(1300);
+  const potSlot = await page.evaluate(() => GluttonyMinigame.potS().pot);
   for (let i=0;i<3;i++){
-    const pile = await page.evaluate(() => { const g=document.querySelector('#kt-loose .kt-item[data-where="pile"]'); if(!g) return null;
-      const m=/translate\(([-\d.]+) ([-\d.]+)\)/.exec(g.getAttribute('transform')); return {x:+m[1],y:+m[2]}; });
-    if (!pile) break;
-    await dragPts(await atScene(pile.x,pile.y), await atScene(potSlot.x, potSlot.y));
+    const heap = await page.evaluate(() => { const o = GluttonyMinigame.onBoard[0]; if (!o) return null;
+      const r = (o.el.querySelector('.kt-cut-heap') || o.el.querySelector('image')).getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    if (!heap) break;
+    await dragPts(heap, await atScene(potSlot.x, potSlot.y));
     await page.waitForTimeout(500);
   }
   await waitCamera(); await page.waitForTimeout(900);
   console.log('в кастрюле: ' + await page.evaluate(() => GluttonyMinigame.inPot.join(',')) + '  фаза: ' + await page.evaluate(()=>GluttonyMinigame.phase));
-  const sp = await page.evaluate(() => KITCHEN_ART.SLOTS.spoon);
+  const sp = await page.evaluate(() => GluttonyMinigame.potS().spoon);
   const s0 = await atScene(sp.x, sp.y);
   await page.mouse.move(s0.x,s0.y); await page.mouse.down();
   for (let i=0;i<16;i++){ const p=await atScene(sp.x+(i%2?-70:70), sp.y); await page.mouse.move(p.x,p.y,{steps:3}); await page.waitForTimeout(50);}
   await page.mouse.up();
-  const potP = await page.evaluate(() => KITCHEN_ART.SLOTS.pot);
+  const potP = await page.evaluate(() => GluttonyMinigame.potS().pot);
   const pf = await atScene(potP.x, potP.y);
   await dragPts(pf, {x: pf.x, y: pf.y + 190}, 14);
   await page.waitForTimeout(900);

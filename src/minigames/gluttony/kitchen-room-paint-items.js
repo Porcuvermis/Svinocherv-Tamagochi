@@ -184,34 +184,37 @@ Object.assign(KitchenRoomPaint, {
 
     // empty — пустая: стекло без жидкости, только блики и этикетка.
     bottlePaint(b, key, empty) {
-        const R = this.R, B = R.BOTTLE, y = R.COUNTER.h + R.COUNTER.top, C = this.C;
-        const S = PALETTE.kitchenScene[key] || PALETTE.kitchenScene.broth;
-        const glass = C.fridge.inside;
-        const L = empty ? { 500: this.mix(glass, C.fridge.lo, 0.3), 300: glass } : { 500: S[500], 300: S.hi };
-        const body = B.h * 0.68;
-        this.soft(this.ellipse(this.top(y), b.x + 0.01, b.z - 0.01, B.r * 1.3, B.r * 1.1, 16), this.A(C.shadow, 0.5), 6);
-        this.ctx.save();
-        if (empty) this.ctx.globalAlpha = 0.55;
-        this.cylPath(b.x, y, b.z, B.r, body);
-        this.ctx.fillStyle = this.cylGrad(b.x, y + body / 2, b.z, B.r, [[0, this.mix(L[500], C.shadow, 0.45)], [0.35, L[500]], [0.55, L[300]], [0.8, L[500]], [1, this.mix(L[500], C.shadow, 0.5)]]);
-        this.ctx.fill();
-        this.ctx.restore();
-        this.cylPath(b.x, y, b.z, B.r, body);
-        this.ctx.strokeStyle = this.A(C.shadow, 0.45); this.ctx.lineWidth = this.lw(this.rz(0.004, b.z)); this.ctx.stroke();
-        // плечи и горлышко
-        this.cylPath(b.x, y + body, b.z, B.r * 0.42, B.h * 0.28);
-        this.ctx.fillStyle = this.cylGrad(b.x, y + body, b.z, B.r * 0.42, [[0, this.mix(L[500], C.shadow, 0.4)], [0.5, L[300]], [1, this.mix(L[500], C.shadow, 0.45)]]);
-        this.ctx.fill();
-        this.cylPath(b.x, y + B.h * 0.94, b.z, B.r * 0.46, B.h * 0.08);
-        this.ctx.fillStyle = S.cap || C.top.edge; this.ctx.fill();
-        // этикетка
-        this.cylPath(b.x, y + body * 0.3, b.z, B.r * 1.01, body * 0.32);
-        this.ctx.fillStyle = this.cylGrad(b.x, y + body * 0.45, b.z, B.r, [[0, C.frame.lo], [0.45, C.frame.hi], [1, C.frame.lo]]);
-        this.ctx.fill();
-        // блик стекла
-        const A = this.P([b.x - B.r * 0.45, y + body * 0.9, b.z - B.r]), Z = this.P([b.x - B.r * 0.45, y + body * 0.08, b.z - B.r]);
-        this.ctx.strokeStyle = this.A(C.frame.hi, 0.6); this.ctx.lineWidth = this.rz(0.007, b.z);
-        this.ctx.beginPath(); this.ctx.moveTo(A.x, A.y); this.ctx.lineTo(Z.x, Z.y); this.ctx.stroke();
+        // Бутыль — тоже круглая, «прямо перед камерой».
+        this.round(b, () => {
+            const R = this.R, B = R.BOTTLE, y = b.y == null ? R.COUNTER.h + R.COUNTER.top : b.y, C = this.C;
+            const S = PALETTE.kitchenScene[key] || PALETTE.kitchenScene.broth;
+            const glass = C.fridge.inside;
+            const L = empty ? { 500: this.mix(glass, C.fridge.lo, 0.3), 300: glass } : { 500: S[500], 300: S.hi };
+            const body = B.h * 0.68;
+            this.soft(this.ellipse(this.top(y), b.x + 0.01, b.z - 0.01, B.r * 1.3, B.r * 1.1, 16), this.A(C.shadow, 0.5), 6);
+            this.ctx.save();
+            if (empty) this.ctx.globalAlpha = 0.55;
+            this.cylPath(b.x, y, b.z, B.r, body);
+            this.ctx.fillStyle = this.cylGrad(b.x, y + body / 2, b.z, B.r, [[0, this.mix(L[500], C.shadow, 0.45)], [0.35, L[500]], [0.55, L[300]], [0.8, L[500]], [1, this.mix(L[500], C.shadow, 0.5)]]);
+            this.ctx.fill();
+            this.ctx.restore();
+            this.cylPath(b.x, y, b.z, B.r, body);
+            this.ctx.strokeStyle = this.A(C.shadow, 0.45); this.ctx.lineWidth = this.lw(this.rz(0.004, b.z)); this.ctx.stroke();
+            // плечи и горлышко
+            this.cylPath(b.x, y + body, b.z, B.r * 0.42, B.h * 0.28);
+            this.ctx.fillStyle = this.cylGrad(b.x, y + body, b.z, B.r * 0.42, [[0, this.mix(L[500], C.shadow, 0.4)], [0.5, L[300]], [1, this.mix(L[500], C.shadow, 0.45)]]);
+            this.ctx.fill();
+            this.cylPath(b.x, y + B.h * 0.94, b.z, B.r * 0.46, B.h * 0.08);
+            this.ctx.fillStyle = S.cap || C.top.edge; this.ctx.fill();
+            // этикетка
+            this.cylPath(b.x, y + body * 0.3, b.z, B.r * 1.01, body * 0.32);
+            this.ctx.fillStyle = this.cylGrad(b.x, y + body * 0.45, b.z, B.r, [[0, C.frame.lo], [0.45, C.frame.hi], [1, C.frame.lo]]);
+            this.ctx.fill();
+            // блик стекла
+            const A = this.P([b.x - B.r * 0.45, y + body * 0.9, b.z - B.r]), Z = this.P([b.x - B.r * 0.45, y + body * 0.08, b.z - B.r]);
+            this.ctx.strokeStyle = this.A(C.frame.hi, 0.6); this.ctx.lineWidth = this.rz(0.007, b.z);
+            this.ctx.beginPath(); this.ctx.moveTo(A.x, A.y); this.ctx.lineTo(Z.x, Z.y); this.ctx.stroke();
+        });
     },
 
     // Холодильник — в kitchen-room-paint-fridge.js.
@@ -281,7 +284,9 @@ Object.assign(KitchenRoomPaint, {
                 this.ctx.strokeStyle = this.A(C.glass.hi, 0.55); this.ctx.lineWidth = this.lw(this.rz(0.004, cz)); this.ctx.stroke();
             });
         };
-        ring(P.x, P.z, 0.11);
+        // Кольцо под кастрюлей — «прямо перед камерой», как сама кастрюля и
+        // накал: иначе их овалы расходятся.
+        this.round(P, () => ring(P.x, P.z, 0.11));
         ring(x0 + 0.08, z0 + 0.07, 0.06);
         ring(x0 + 0.08, z1 - 0.07, 0.06);
         this.line([x0, y, z0], [x1, y, z0], C.glass.hi, 1, 0.6);
@@ -345,49 +350,52 @@ Object.assign(KitchenRoomPaint, {
 
     // ---------- КАСТРЮЛЯ (в игре живёт в svg; здесь — для этюда) ----------
     potPaint() {
-        const R = this.R, P = R.POT, C = this.C, M = PALETTE.kitchenScene.steel;
-        const y = R.COUNTER.h + R.COUNTER.top + 0.004, T = this.top(y);
-        this.soft(this.ellipse(T, P.x + 0.015, P.z - 0.02, P.r * 1.15, P.r * 1.05, 24), this.A(C.shadow, 0.7), 10);
-        // Ручки-уши по бокам.
-        const ear = sx => {
-            const a = this.P([P.x + sx * P.r, y + P.h * 0.78, P.z]), b = this.P([P.x + sx * (P.r + 0.035), y + P.h * 0.8, P.z]);
-            const c = this.ctx, th = this.rz(0.02, P.z);
-            c.strokeStyle = M[700]; c.lineWidth = th;
-            c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
-            c.strokeStyle = M[300]; c.lineWidth = th * 0.4;
-            c.beginPath(); c.moveTo(a.x, a.y - th * 0.2); c.lineTo(b.x, b.y - th * 0.2); c.stroke();
-        };
-        ear(-1); ear(1);
-        this.cylPath(P.x, y, P.z, P.r, P.h);
-        this.ctx.fillStyle = this.cylGrad(P.x, y + P.h / 2, P.z, P.r,
-            [[0, M[700]], [0.1, M[500]], [0.26, M[300]], [0.38, M[100]], [0.44, M.spec], [0.52, M[300]], [0.72, M[500]], [0.9, M[700]], [1, M[900]]]);
-        this.ctx.fill();
-        this.ctx.strokeStyle = this.A(C.shadow, 0.5); this.ctx.lineWidth = this.lw(this.rz(0.005, P.z)); this.ctx.stroke();
-        // Тёплый рефлекс лампы и холодный — окна.
-        this.cylPath(P.x, y + 0.02, P.z, P.r, P.h - 0.03);
-        this.ctx.fillStyle = this.cylGrad(P.x, y + P.h / 2, P.z, P.r, [[0, this.A(C.glow, 0.3)], [0.2, this.A(C.glow, 0)], [0.75, this.A(C.cool, 0)], [0.85, this.A(C.cool, 0.25)], [1, this.A(C.cool, 0)]]);
-        this.ctx.fill();
-        // Низ темнее — к нему не доходит свет сверху. Не отдельным поясом:
-        // пояс из оболочки двух колец — целый эллипс, и он ложился на бок
-        // кастрюли тёмным «дном, видным сквозь стекло».
-        this.ctx.save();
-        this.cylPath(P.x, y, P.z, P.r, P.h); this.ctx.clip();
-        const lb = this.P([P.x, y, P.z - P.r]), lt = this.P([P.x, y + P.h * 0.45, P.z - P.r]);
-        const vg = this.ctx.createLinearGradient(0, lb.y, 0, lt.y);
-        vg.addColorStop(0, this.A(M[900], 0.5)); vg.addColorStop(1, this.A(M[900], 0));
-        this.ctx.fillStyle = vg; this.ctx.fillRect(lb.x - 400, lt.y, 800, lb.y - lt.y + 40);
-        this.ctx.restore();
-        // Верхний борт: толстый светлый обод и внутренняя стенка — дальняя
-        // её половина освещена окном, ближняя уходит в тень.
-        const top = this.top(y + P.h), rim = this.ellipse(top, P.x, P.z, P.r * 1.05, P.r * 1.05, 48);
-        this.fill(rim, this.lin([P.x, y + P.h, P.z - P.r], [P.x, y + P.h, P.z + P.r], [[0, M.spec], [0.5, M[100]], [1, M[300]]]));
-        this.edge(rim, P.z, 0.5, 0.004);
-        const inner = this.ellipse(top, P.x, P.z, P.r * 0.93, P.r * 0.93, 48);
-        this.fill(inner, this.lin([P.x, y + P.h, P.z + P.r], [P.x, y + P.h, P.z - P.r], [[0, M[300]], [0.35, M[500]], [0.7, M[700]], [1, M[900]]]));
-        this.ctx.save();
-        this.path(inner); this.ctx.clip();
-        this.fill(this.ellipse(this.top(y + 0.02), P.x, P.z, P.r * 0.93, P.r * 0.93, 40), this.A(M[900], 0.55));
-        this.ctx.restore();
+        // Круглая — «прямо перед камерой» (KITCHEN_ROOM.projectRound).
+        this.round(this.R.POT, () => {
+            const R = this.R, P = R.POT, C = this.C, M = PALETTE.kitchenScene.steel;
+            const y = R.COUNTER.h + R.COUNTER.top + 0.004, T = this.top(y);
+            this.soft(this.ellipse(T, P.x + 0.015, P.z - 0.02, P.r * 1.15, P.r * 1.05, 24), this.A(C.shadow, 0.7), 10);
+            // Ручки-уши по бокам.
+            const ear = sx => {
+                const a = this.P([P.x + sx * P.r, y + P.h * 0.78, P.z]), b = this.P([P.x + sx * (P.r + 0.035), y + P.h * 0.8, P.z]);
+                const c = this.ctx, th = this.rz(0.02, P.z);
+                c.strokeStyle = M[700]; c.lineWidth = th;
+                c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+                c.strokeStyle = M[300]; c.lineWidth = th * 0.4;
+                c.beginPath(); c.moveTo(a.x, a.y - th * 0.2); c.lineTo(b.x, b.y - th * 0.2); c.stroke();
+            };
+            ear(-1); ear(1);
+            this.cylPath(P.x, y, P.z, P.r, P.h);
+            this.ctx.fillStyle = this.cylGrad(P.x, y + P.h / 2, P.z, P.r,
+                [[0, M[700]], [0.1, M[500]], [0.26, M[300]], [0.38, M[100]], [0.44, M.spec], [0.52, M[300]], [0.72, M[500]], [0.9, M[700]], [1, M[900]]]);
+            this.ctx.fill();
+            this.ctx.strokeStyle = this.A(C.shadow, 0.5); this.ctx.lineWidth = this.lw(this.rz(0.005, P.z)); this.ctx.stroke();
+            // Тёплый рефлекс лампы и холодный — окна.
+            this.cylPath(P.x, y + 0.02, P.z, P.r, P.h - 0.03);
+            this.ctx.fillStyle = this.cylGrad(P.x, y + P.h / 2, P.z, P.r, [[0, this.A(C.glow, 0.3)], [0.2, this.A(C.glow, 0)], [0.75, this.A(C.cool, 0)], [0.85, this.A(C.cool, 0.25)], [1, this.A(C.cool, 0)]]);
+            this.ctx.fill();
+            // Низ темнее — к нему не доходит свет сверху. Не отдельным поясом:
+            // пояс из оболочки двух колец — целый эллипс, и он ложился на бок
+            // кастрюли тёмным «дном, видным сквозь стекло».
+            this.ctx.save();
+            this.cylPath(P.x, y, P.z, P.r, P.h); this.ctx.clip();
+            const lb = this.P([P.x, y, P.z - P.r]), lt = this.P([P.x, y + P.h * 0.45, P.z - P.r]);
+            const vg = this.ctx.createLinearGradient(0, lb.y, 0, lt.y);
+            vg.addColorStop(0, this.A(M[900], 0.5)); vg.addColorStop(1, this.A(M[900], 0));
+            this.ctx.fillStyle = vg; this.ctx.fillRect(lb.x - 400, lt.y, 800, lb.y - lt.y + 40);
+            this.ctx.restore();
+            // Верхний борт: толстый светлый обод и внутренняя стенка — дальняя
+            // её половина освещена окном, ближняя уходит в тень.
+            const top = this.top(y + P.h), rim = this.ellipse(top, P.x, P.z, P.r * 1.05, P.r * 1.05, 48);
+            this.fill(rim, this.lin([P.x, y + P.h, P.z - P.r], [P.x, y + P.h, P.z + P.r], [[0, M.spec], [0.5, M[100]], [1, M[300]]]));
+            this.edge(rim, P.z, 0.5, 0.004);
+            const inner = this.ellipse(top, P.x, P.z, P.r * 0.93, P.r * 0.93, 48);
+            this.fill(inner, this.lin([P.x, y + P.h, P.z + P.r], [P.x, y + P.h, P.z - P.r], [[0, M[300]], [0.35, M[500]], [0.7, M[700]], [1, M[900]]]));
+            this.ctx.save();
+            this.path(inner); this.ctx.clip();
+            this.fill(this.ellipse(this.top(y + 0.02), P.x, P.z, P.r * 0.93, P.r * 0.93, 40), this.A(M[900], 0.55));
+            this.ctx.restore();
+        });
     },
 
     // ---------- СТОЛ ----------
@@ -461,14 +469,38 @@ Object.assign(KitchenRoomPaint, {
         this.boardHandle(B, y, by, shadow === false);
     },
 
+    // Доска ВДОЛЬ — у раковины её держат длинной стороной от себя (план 35,
+    // п. 9). Тот же рисунок, повёрнутый на четверть: волокна вдоль z, прорезь
+    // ручки — у ближнего торца (за него и держат); видны ближний торец и
+    // левая кромка — камера левее. Повёрнутая картинка доски из нарезки не
+    // годилась: та снята почти вскользь, и на боку читалась стоящей дверью.
+    boardLongPaint(B, y) {
+        const C = this.C, by = y + this.R.BOARD.h, Bt = this.top(by);
+        const face = [[0, C.board[500]], [1, C.board.edge]];
+        if (this.R.CAM.x < B.x0) this.fill(this.quad(this.side(B.x0), B.z0 + 0.01, y, B.z1 - 0.01, by), this.lin([B.x0, by, B.z0], [B.x0, y, B.z0], face));
+        this.fill(this.quad(this.front(B.z0), B.x0 + 0.01, y, B.x1 - 0.01, by), this.lin([0, by, B.z0], [0, y, B.z0], face));
+        const top = this.rr(Bt, B.x0, B.z0, B.x1, B.z1, 0.02, 4);
+        this.fill(top, this.lin([B.x0, by, 0], [B.x1, by, 0], [[0, C.board[500]], [0.5, C.board.hi], [1, C.board[500]]]));
+        this.edge(top, B.z0, 0.35, 0.004);
+        for (let g = 0; g < 5; g++) {
+            const xx = B.x0 + 0.03 + g * (B.x1 - B.x0 - 0.06) / 4;
+            this.line([xx, by, B.z0 + 0.03], [xx + 0.004, by, B.z1 - 0.03], C.board.edge, 0.5, 0.3);
+        }
+        this.line([B.x0 + 0.02, by, B.z0], [B.x1 - 0.02, by, B.z0], C.board.hi, 1);
+        const xc = (B.x0 + B.x1) / 2;
+        this.boardHandle(B, y, by, true, { x0: xc - 0.075, x1: xc + 0.075, z0: B.z0 + 0.036, z1: B.z0 + 0.066 });
+    },
+
     // Ручка — сквозная прорезь у правого торца (план 35, п. 2.4): за неё
     // доску и таскают, и игрок должен видеть, за что браться. Камера левее
     // и выше, поэтому видны дальняя и правая стенки прорези — торцевое
     // дерево, к низу темнее; в просвет — тень под доской. Доска в руках
     // висит в воздухе: просвет у неё вырезан насквозь (там видна кухня).
-    boardHandle(B, y, by, air) {
-        const C = this.C, c = this.ctx;
-        const hx0 = B.x1 - 0.066, hx1 = B.x1 - 0.036, zc = (B.z0 + B.z1) / 2, hz0 = zc - 0.075, hz1 = zc + 0.075;
+    // slot — своя прорезь {x0, x1, z0, z1} (у доски вдоль она поперёк торца).
+    boardHandle(B, y, by, air, slot) {
+        const C = this.C, c = this.ctx, zc = (B.z0 + B.z1) / 2;
+        const S = slot || { x0: B.x1 - 0.066, x1: B.x1 - 0.036, z0: zc - 0.075, z1: zc + 0.075 };
+        const hx0 = S.x0, hx1 = S.x1, hz0 = S.z0, hz1 = S.z1;
         const hole = this.rr(this.top(by), hx0, hz0, hx1, hz1, 0.015, 6);
         const through = this.rr(this.top(y), hx0, hz0, hx1, hz1, 0.015, 6);
         this.fill(hole, this.lin([0, by, hz1], [0, y, hz1], [[0, C.board.edge], [1, this.mix(C.board.edge, C.shadow, 0.55)]]));

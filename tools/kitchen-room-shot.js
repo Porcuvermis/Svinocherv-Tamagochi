@@ -20,14 +20,16 @@ const harness = require('./harness');
   await page.waitForTimeout(2300);
   await page.evaluate(() => { GameManager.handleSinAction('gluttony'); });
   await page.waitForTimeout(1200);
-  const names = ['overview', 'fridge', 'chop', 'stove', 'pot'];
+  const names = ['overview', 'fridge', 'chop', 'sink', 'pot'];
   for (let i = 0; i < names.length; i++) {
     await page.evaluate((n) => {
       const g = GluttonyMinigame;
       if (n === 'fridge') { g.setCamera('fridge'); g.doors(1); }
       else { g.doors(0); g.setCamera(n); }
-      // На кадрах плиты и кастрюли видно огонь, пар и уровень.
-      g.setOpacity('kt-flame', n === 'stove' || n === 'pot' ? 1 : 0);
+      // У раковины кастрюля стоит у мойки; на кадре кастрюли видно огонь,
+      // пар и уровень.
+      g.potTo(n === 'sink' ? 'sink' : 'stove', 0);
+      g.setOpacity('kt-flame', n === 'pot' ? 1 : 0);
       g.setOpacity('kt-steam', n === 'pot' ? 1 : 0);
       g.setAttr('kt-pot-fill', { d: n === 'pot' ? KITCHEN_ART.potSurface(0.7) : '' });
     }, names[i]);
@@ -43,7 +45,7 @@ const harness = require('./harness');
   // Середина переезда: общий вид → кастрюля.
   await page.evaluate(() => { KitchenRoomLayer.door = 0; KitchenRoomLayer.drawLive(); GluttonyMinigame.setCamera('overview', true); });
   await page.waitForTimeout(800);
-  await page.evaluate(() => GluttonyMinigame.setCamera('stove'));
+  await page.evaluate(() => GluttonyMinigame.setCamera('sink'));
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}6-mid-move.png` });
   await page.waitForTimeout(900);

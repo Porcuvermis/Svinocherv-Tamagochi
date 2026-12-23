@@ -57,6 +57,7 @@ const KitchenRoomPaint = {
         this.view = view;
         this.k = canvas.width / view.w;
         this.opts = opts || {};
+        this.roundAt = null;
         this.C = PALETTE.kitchenRoom;
         this.R = KITCHEN_ROOM;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -96,7 +97,18 @@ const KitchenRoomPaint = {
     },
 
     // ---------- ГЕОМЕТРИЯ ----------
-    P(p) { return this.R.project(p[0], p[1], p[2]); },
+    P(p) {
+        const o = this.roundAt;
+        return o ? this.R.projectRound(p[0], p[1], p[2], o.x, o.z) : this.R.project(p[0], p[1], p[2]);
+    },
+    // Круглую вещь с серединой o = {x, z} рисует «прямо перед камерой»
+    // (KITCHEN_ROOM.projectRound): всё, что внутри draw, идёт через P.
+    roundAt: null,
+    round(o, draw) {
+        const was = this.roundAt;
+        this.roundAt = o;
+        try { draw(); } finally { this.roundAt = was; }
+    },
     path(pts) {
         const c = this.ctx;
         c.beginPath();

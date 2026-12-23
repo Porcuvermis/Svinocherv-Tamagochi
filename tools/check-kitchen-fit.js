@@ -15,7 +15,9 @@
 //   4. ДОСКА НА СТОЛЕ — в нарезке доска в руках совпадает с доской стола
 //                    и лежит в пределах столешницы;
 //   5. ЦЕЛЬ        — зона кастрюли накрывает кастрюлю и не накрывает бутыли;
-//   6. ДОСЯГАЕМОСТЬ — бутыль, кучка, кастрюля крупнее пальца в своём кадре.
+//   6. ДОСЯГАЕМОСТЬ — бутыль, кастрюля крупнее пальца в своём кадре;
+//   7. РАКОВИНА    — доска вдоль закрывает кран и бутыли, но не кастрюлю
+//                    (план 35, п. 9).
 //
 // Запуск: node tools/check-kitchen-fit.js   (секунда, без браузера)
 
@@ -30,7 +32,7 @@ const scope = eval(
     load('src/minigames/gluttony/kitchen-room-paint-fridge.js') + '\n' +
     load('src/minigames/gluttony/kitchen-room-sprites.js') + '\n' +
     load('src/minigames/gluttony/kitchen-art.js') + '\n' +
-    '({ ART: KITCHEN_ART, R: KITCHEN_ROOM, CFG: KITCHEN })');
+    '({ ART: KITCHEN_ART, R: KITCHEN_ROOM, CFG: KITCHEN, SP: KitchenRoomSprites })');
 const ART = scope.ART, R = scope.R;
 
 let bad = 0, total = 0;
@@ -73,13 +75,17 @@ head('1. ВИДИМОСТЬ');
     ok('морозилка в кадре холодильника', onScreen(fz, 20), `${f1(fz.x)}, ${f1(fz.y)}`);
     const o = cam('overview'), d = o.at(S.fridgeDoor);
     ok('дверь холодильника на общем виде', onScreen(d, 30), `${f1(d.x)}, ${f1(d.y)}`);
-    const st = cam('stove');
-    S.bottles.forEach((b, i) => { const q = st.at(b); ok(`бутыль ${i + 1} в кадре плиты`, onScreen(q, 20), `${f1(q.x)}, ${f1(q.y)}`); });
-    S.piles.forEach((p, i) => { const q = st.at(p); ok(`кучка ${i + 1} в кадре плиты`, onScreen(q, 20), `${f1(q.x)}, ${f1(q.y)}`); });
-    [['кастрюля', S.pot], ['лейка крана', S.hose]].forEach(([n, p]) => {
-        const q = st.at(p); ok(`${n} в кадре плиты`, onScreen(q, 20), `${f1(q.x)}, ${f1(q.y)}`);
+    const st = cam('sink'), PS = ART.potSlots('sink');
+    S.bottles.forEach((b, i) => { const q = st.at(b); ok(`бутыль ${i + 1} в кадре раковины`, onScreen(q, 20), `${f1(q.x)}, ${f1(q.y)}`); });
+    [['кастрюля', PS.pot], ['горловина', PS.mouth], ['лейка крана', S.hose]].forEach(([n, p]) => {
+        const q = st.at(p); ok(`${n} в кадре раковины`, onScreen(q, 20), `${f1(q.x)}, ${f1(q.y)}`);
     });
-    const pc = cam('pot'), sp = pc.at(S.spoon), pp = pc.at(S.pot);
+    // Всё, чем наливают, — левая колонка (план 35, разд. 3): кран и бутыли
+    // левее кастрюли.
+    const pq = st.at(PS.pot), hq0 = st.at(S.hose);
+    ok('кран у левого края', hq0.x < 130, `x ${f1(hq0.x)}`);
+    ok('бутыли левее кастрюли', S.bottles.every(b => st.at(b).x < pq.x - 80), `кастрюля x ${f1(pq.x)}`);
+    const pc = cam('pot'), PT = ART.potSlots('stove'), sp = pc.at(PT.spoon), pp = pc.at(PT.pot);
     ok('ложка в кадре кастрюли', onScreen(sp, 30), `${f1(sp.x)}, ${f1(sp.y)}`);
     // Кастрюлю несут ВНИЗ на CARRY_MIN (50) и дальше: под ней должно быть место.
     ok('кастрюлю есть куда нести вниз', onScreen(pp, 0) && pp.y < SAFE.y1 - 120, `y ${f1(pp.y)}`);
@@ -89,7 +95,7 @@ head('1. ВИДИМОСТЬ');
 
 head('2. ЗАЗОР');
 {
-    const st = cam('stove');
+    const st = cam('sink');
     const bw = 2 * R.BOTTLE.r * R.CAM.f / R.BOTTLES[0].z * st.s;
     for (let i = 1; i < S.bottles.length; i++) {
         const gap = (S.bottles[i].x - S.bottles[i - 1].x) * st.s;
@@ -130,11 +136,14 @@ head('4. ДОСКА НА СТОЛЕ');
 
 head('5. ЦЕЛЬ');
 {
-    const z = S.potZone, inZ = (p) => p.x > z.x && p.x < z.x + z.w && p.y > z.y && p.y < z.y + z.h;
-    const P = R.POT, top = R.COUNTER.h + R.COUNTER.top;
-    const edge = [R.project(P.x - P.r, top + P.h, P.z), R.project(P.x + P.r, top + P.h, P.z), R.project(P.x, top, P.z - P.r)];
+    // Налив — у раковины: зона и края кастрюли там, где она стоит.
+    const PS = ART.potSlots('sink'), z = PS.zone, inZ = (p) => p.x > z.x && p.x < z.x + z.w && p.y > z.y && p.y < z.y + z.h;
+    const P = R.POT, top = R.COUNTER.h + R.COUNTER.top, o = ART.POT_BASE, pl = ART.potPlace('sink');
+    const T = q => ({ x: pl.x + (q.x - o.x) * pl.k, y: pl.y + (q.y - o.y) * pl.k });
+    const pr = (x, y, zz) => T(R.projectRound(x, y, zz, P.x, P.z));
+    const edge = [pr(P.x - P.r, top + P.h, P.z), pr(P.x + P.r, top + P.h, P.z), pr(P.x, top, P.z - P.r)];
     ok('зона кастрюли накрывает её края и дно', edge.every(inZ));
-    ok('горловина в зоне', inZ(S.potMouth));
+    ok('горловина в зоне', inZ(PS.mouth));
     S.bottles.forEach((b, i) => {
         const half = R.BOTTLE.r * R.CAM.f / R.BOTTLES[i].z;
         ok(`бутыль ${i + 1} на месте не в зоне кастрюли`, b.x + half < z.x, `край ${f1(b.x + half)} < ${f1(z.x)}`);
@@ -145,13 +154,41 @@ head('6. ДОСЯГАЕМОСТЬ');
 {
     // Палец ≈ 44 точки. В руке вещи растут вдвое (GRAB_ZOOM), но взять их
     // надо ДО этого — на месте.
-    const st = cam('stove');
+    const st = cam('sink');
     const bh = R.BOTTLE.h * R.CAM.f / R.BOTTLES[0].z * st.s;
     ok('бутыль на месте выше 30 точек', bh > 30, `${f1(bh)}`);
-    const pw = 2 * R.POT.r * R.CAM.f / R.POT.z * st.s;
-    ok('кастрюля в кадре плиты шире пальца', pw > 44, `${f1(pw)}`);
+    const pw = 2 * R.POT.r * R.CAM.f / R.SINK_POT.z * st.s;
+    ok('кастрюля в кадре раковины шире пальца', pw > 44, `${f1(pw)}`);
     const pc = cam('pot'), pw2 = 2 * R.POT.r * R.CAM.f / R.POT.z * pc.s;
     ok('кастрюля в своём кадре — в полэкрана', pw2 > 190, `${f1(pw2)}`);
+}
+
+head('7. РАКОВИНА');
+{
+    // Доска вдоль прилетает и закрывает колонку крана и бутылей: ими больше
+    // не пользуются. Кастрюля остаётся открытой — в неё кидают горки.
+    const st = cam('sink'), L = scope.SP.longShape(ART.BOARD_LONG_S), at = FG.board.sink;
+    const A = p => ({ x: at.x + p.x, y: at.y + p.y });
+    // Внутри трапеции доски: по высоте — между торцами, по ширине — между
+    // боковыми кромками на этой высоте.
+    const inBoard = (p, m) => {
+        const nl = A(L.nl), nr = A(L.nr), fl = A(L.fl), fr = A(L.fr);
+        if (p.y < fl.y + m || p.y > nl.y - m) return false;
+        const t = (p.y - fl.y) / (nl.y - fl.y);
+        return p.x > fl.x + (nl.x - fl.x) * t + m && p.x < fr.x + (nr.x - fr.x) * t - m;
+    };
+    const top = R.COUNTER.h + R.COUNTER.top, T = R.TAP;
+    const tap = [st.at(R.project(T.x, top + T.h, T.z)), st.at(R.project(T.x, top + 0.05, T.z))];
+    ok('доска закрывает кран', tap.every(p => inBoard(p, 0)), tap.map(p => `${f1(p.x)},${f1(p.y)}`).join(' '));
+    R.BOTTLES.forEach((b, i) => {
+        const pts = [[b.x - R.BOTTLE.r, b.y + R.BOTTLE.h], [b.x + R.BOTTLE.r, b.y + R.BOTTLE.h], [b.x + R.BOTTLE.r, b.y]]
+            .map(([x, y]) => st.at(R.project(x, y, b.z)));
+        ok(`доска закрывает бутыль ${i + 1}`, pts.every(p => inBoard(p, 0)), pts.map(p => `${f1(p.x)},${f1(p.y)}`).join(' '));
+    });
+    const PS = ART.potSlots('sink'), rim = st.at(PS.mouth), half = R.POT.r * R.CAM.f / R.SINK_POT.z * st.s;
+    const right = Math.max(at.x + L.nr.x, at.x + L.fr.x);
+    ok('доска не заходит на кастрюлю', right < rim.x - half - 8, `край доски ${f1(right)}, кастрюля с ${f1(rim.x - half)}`);
+    [0, 0.5, 1].forEach(t => { const p = A(L.at(t)); ok(`горка (t=${t}) на экране`, onScreen(p, 30), `${f1(p.x)}, ${f1(p.y)}`); });
 }
 
 console.log(`\n${bad ? 'ПЛОХО' : 'ВСЁ СОШЛОСЬ'}: ${total - bad}/${total}`);

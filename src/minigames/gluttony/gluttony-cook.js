@@ -350,42 +350,7 @@ Object.assign(GluttonyMinigame, {
         }, 520);
     },
 
-    // ================= ПЛИТА =================
-    goToStove() {
-        this.phase = 'stove';
-        // Доска уходит вверх и встаёт на столешницу слева от плиты — там же,
-        // где игрок её и оставил бы.
-        this.boardTo(KITCHEN_ART.FG.board.away, { exit: true });
-        // Нож остаётся в переднем плане и камере не подчиняется, поэтому его
-        // надо убрать руками: иначе он висит поперёк плиты весь остаток игры.
-        this.hideKnife();
-        this.setCamera('stove');
-        this.setOpacity('kt-flame', 1);
-        setTimeout(() => {
-            this.setOpacity('kt-board-rest', 1);
-            this.spawnPiles();
-            this.touched();
-        }, 420);
-    },
-
-    // Нарезанное перекладывается с доски на столешницу отдельными кучками:
-    // их и будут кидать в кастрюлю по одной.
-    spawnPiles() {
-        const S = KITCHEN_ART.SLOTS;
-        this.el('kt-board-items').innerHTML = '';
-        this.piles = this.onBoard.map((o, i) => {
-            // Гнёзда спрашиваем у картинки: они лежат вдоль доски, которая
-            // нарисована в перспективе. Считать их здесь «шагом вправо»
-            // значит уронить левую кучку мимо доски.
-            const spot = S.piles[i] || S.piles[S.piles.length - 1];
-            const g = this.spawnItem(o.key, spot, S.pileScale, this.el('kt-loose'));
-            // Та же горка, что сгребли на доске (cutHeapHTML, вариант i % 3).
-            g.innerHTML = KITCHEN_ART.chopped([o.key], 2, i);
-            g.dataset.where = 'pile';
-            return { key: o.key, el: g };
-        });
-    },
-
+    // ================= НАЛИВ (у раковины, gluttony-sink.js) =================
     buildBottles() {
         const host = this.el('kt-bottles');
         if (!host) return;
@@ -416,7 +381,7 @@ Object.assign(GluttonyMinigame, {
     // Зона кастрюли нарочно ВЫШЕ неё: жидкость держат НАД кастрюлей и льют,
     // а не вставляют внутрь. Так это и делают руками.
     overPot(p) {
-        const z = KITCHEN_ART.SLOTS.potZone;
+        const z = this.potS().zone;
         return p.x > z.x && p.x < z.x + z.w && p.y > z.y && p.y < z.y + z.h;
     },
 
@@ -446,14 +411,13 @@ Object.assign(GluttonyMinigame, {
             this.updatePotLevel();
             if (this.pourLevel >= this.POUR_FULL && !this.liquid) {
                 this.liquid = this.pouring.key;
-                this.setOpacity('kt-steam', 1);
                 this.finishPour();
             }
         }
 
         const live = this.streamTick(this.potStream, dt,
                                      this.pouring ? this.pourSource() : null,
-                                     KITCHEN_ART.SLOTS.potMouth);
+                                     this.potS().mouth);
         if (this.pouring || live > 0) {
             this.pourRafId = requestAnimationFrame(t => this.pourTick(t));
         } else {
@@ -509,9 +473,13 @@ Object.assign(GluttonyMinigame, {
         const d = this.drag;
         this.stopPour();
         this.drag = null;
+        // Палец ещё на экране, но onUp уже ничего не застанет: подсветку
+        // кастрюли снимаем здесь, иначе она горит до конца игры.
+        this.el('kt-pot').classList.remove('kt-target');
         this.locked = true;
         if (d) this.returnVessel(d);
-        setTimeout(() => { this.locked = false; this.touched(); }, 520);
+        // Сосуд вернулся — в руки прилетает доска с горками (gluttony-sink.js).
+        setTimeout(() => { this.locked = false; this.bringBoard(); }, 520);
     },
 
     // Сосуд на своё место: бутыль — в свой угол столешницы и пустой, лейка —
@@ -543,33 +511,7 @@ Object.assign(GluttonyMinigame, {
         this.potBubbles(level);
     },
 
-    dropInPot(entry) {
-        const i = this.piles.indexOf(entry);
-        if (i !== -1) this.piles.splice(i, 1);
-        this.inPot.push(entry.key);
-        entry.el.dataset.where = 'pot';
-        this.moveTo(entry.el, KITCHEN_ART.SLOTS.pot, 0, 0.3);
-        entry.el.style.opacity = '0';
-        setTimeout(() => entry.el.remove(), 420);
-        this.updatePotLevel();
-        this.touched();
-
-        if (!this.piles.length && this.liquid) setTimeout(() => this.goToPotZoom(), 500);
-    },
-
     // ================= ПОМЕШИВАНИЕ =================
-    // Отдельный наезд на кастрюлю: мешать вслепую сбоку экрана неудобно, и
-    // движение ложки должно быть видно целиком.
-    goToPotZoom() {
-        this.phase = 'potzoom';
-        this.setCamera('pot');
-        setTimeout(() => {
-            this.setOpacity('kt-spoon', 1);
-            this.moveTo(this.el('kt-spoon'), KITCHEN_ART.SLOTS.spoon);
-            this.touched();
-        }, 420);
-    },
-
     // Мешают СЛЕВА НАПРАВО: это движение по кругу в кастрюле, а не рубка.
     stirStep(dx) {
         const spoon = this.el('kt-spoon-body');

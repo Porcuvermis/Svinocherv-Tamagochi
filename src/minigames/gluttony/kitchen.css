@@ -203,7 +203,6 @@
 #gluttony-game #kt-knife-shadow { pointer-events: none; }
 /* Прозрачность у .kt-done НЕ задаём: CSS перебивает атрибут opacity, и
    спрятать нож потом становится нечем — он остаётся призраком на экране. */
-#gluttony-game #kt-board-rest { transition: opacity 0.4s ease; }
 
 /* ---------- КАСТРЮЛЯ, ОГОНЬ, ПАР ---------- */
 #gluttony-game #kt-pot-fill { transition: fill 0.4s ease; }

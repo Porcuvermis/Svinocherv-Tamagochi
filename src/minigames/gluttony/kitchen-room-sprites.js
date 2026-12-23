@@ -26,11 +26,14 @@ const KitchenRoomSprites = {
         return { href: c.toDataURL('image/png'), x: v.x, y: v.y, w: v.w, h: v.h };
     },
 
-    // Рамка точек мира на экране сцены, с полем m.
-    rectOf(pts, m) {
+    // Рамка точек мира на экране сцены, с полем m. o — середина круглой вещи:
+    // её рисуют «прямо перед камерой» (KITCHEN_ROOM.projectRound), и рамка
+    // считается той же проекцией.
+    rectOf(pts, m, o) {
+        const R = KITCHEN_ROOM;
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         pts.forEach(p => {
-            const q = KITCHEN_ROOM.project(p[0], p[1], p[2]);
+            const q = o ? R.projectRound(p[0], p[1], p[2], o.x, o.z) : R.project(p[0], p[1], p[2]);
             x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x);
             y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y);
         });
@@ -56,7 +59,7 @@ const KitchenRoomSprites = {
         return this.memo('pot', () => {
             const R = KITCHEN_ROOM, P = R.POT, y = this.top();
             const pts = R.corners(P.x - P.r - 0.06, P.x + P.r + 0.06, y, y + P.h, P.z - P.r - 0.03, P.z + P.r);
-            return this.shot(this.rectOf(pts, 14), p => p.potPaint());
+            return this.shot(this.rectOf(pts, 14, P), p => p.potPaint());
         });
     },
 
@@ -68,7 +71,7 @@ const KitchenRoomSprites = {
             const pts = R.corners(P.x - Z, P.x + Z, y, y + 0.003, P.z - Z, P.z + Z);
             // Вполовину реже обычного: накал — свечение, мелочи в нём нет, а
             // упаковка холста в png на обычной плотности стоила 40 мс.
-            return this.shot(this.rectOf(pts, 4), p => p.burnerPaint(step), this.K * 0.5);
+            return this.shot(this.rectOf(pts, 4, P), p => p.burnerPaint(step), this.K * 0.5);
         });
     },
     // Рефлекс жара на кастрюле — в той же рамке, что сама кастрюля.
@@ -76,28 +79,28 @@ const KitchenRoomSprites = {
         return this.memo('pot-heat', () => {
             const R = KITCHEN_ROOM, P = R.POT, y = this.top();
             const pts = R.corners(P.x - P.r - 0.06, P.x + P.r + 0.06, y, y + P.h, P.z - P.r - 0.03, P.z + P.r);
-            return this.shot(this.rectOf(pts, 14), p => p.potHeatPaint());
+            return this.shot(this.rectOf(pts, 14, P), p => p.potHeatPaint());
         });
     },
 
     // ---------- БУТЫЛЬ ----------
     // Начало группы — середина бутыли: за неё берут, вокруг неё наклоняют.
     bottleAt(i) {
-        const R = KITCHEN_ROOM, b = R.BOTTLES[i], B = R.BOTTLE, y = this.top();
-        return R.project(b.x, y + B.h / 2, b.z);
+        const R = KITCHEN_ROOM, b = R.BOTTLES[i], B = R.BOTTLE;
+        return R.project(b.x, b.y + B.h / 2, b.z);
     },
 
     bottle(i, key, empty) {
         return this.memo(`bottle-${i}-${key}-${empty ? 1 : 0}`, () => {
-            const R = KITCHEN_ROOM, b = R.BOTTLES[i], B = R.BOTTLE, y = this.top();
+            const R = KITCHEN_ROOM, b = R.BOTTLES[i], B = R.BOTTLE, y = b.y;
             const pts = R.corners(b.x - B.r * 1.4, b.x + B.r * 1.4, y, y + B.h, b.z - B.r * 1.2, b.z + B.r);
             // Вдвое плотнее: бутыль в руке вырастает вдвое (GRAB_ZOOM).
-            return this.shot(this.rectOf(pts, 6), p => p.bottlePaint(b, key, empty), this.K * 2);
+            return this.shot(this.rectOf(pts, 6, b), p => p.bottlePaint(b, key, empty), this.K * 2);
         });
     },
 
     // ---------- ДОСКА ----------
-    // На столе (общий вид) и после нарезки — на столешнице у мойки.
+    // Доска на столе (общий вид).
     boardOn(box, y, key) {
         return this.memo(key, () => {
             const R = KITCHEN_ROOM, h = R.BOARD.h;
@@ -106,7 +109,6 @@ const KitchenRoomSprites = {
         });
     },
     boardTable() { const R = KITCHEN_ROOM; return this.boardOn(R.BOARD, R.TABLE.h + R.TABLE.top, 'board-table'); },
-    boardRest() { return this.boardOn(KITCHEN_ROOM.BOARD_REST, this.top(), 'board-rest'); },
 
     // Доска в руках (передний план): та же доска стола, снятая камерой
     // нарезки, без тени — в руках она висит в воздухе. Ответ — <image> в
@@ -118,6 +120,39 @@ const KitchenRoomSprites = {
             const sp = this.shot(this.rectOf(pts, 4), p => p.boardPaint(B, y, false), Math.ceil(3 * s));
             return this.image(sp, c, s);
         });
+    },
+
+    // Доска вдоль у раковины (п. 9): лежит в мире низко и прямо перед
+    // камерой — так она видна сверху и симметрична (ближний торец шире
+    // дальнего). Сбоку от оси объектива её средняя линия заваливалась, и
+    // ближний торец наезжал на кастрюлю. В передний план
+    // ставится вокруг середины верха, в масштабе s. Ответ — { svg, at(t) }:
+    // at(t) — точка средней линии (t = 0 ближний торец, 1 дальний) в тех же
+    // точках стейджа и масштаб продукта там (ближе к игроку — крупнее).
+    LONG: { x0: -0.5, x1: -0.2, z0: 0.95, z1: 1.45, y: 0.45 },
+    boardLong(s) {
+        return this.memo('board-long-' + s, () => {
+            const R = KITCHEN_ROOM, L = this.LONG, g = this.longShape(s);
+            const pts = R.corners(L.x0, L.x1, L.y, L.y + R.BOARD.h, L.z0, L.z1);
+            // Плотность 2 на масштаб, а не 3, как у доски нарезки: дерево без
+            // мелочей, а упаковка холста в png вдвое дороже.
+            const sp = this.shot(this.rectOf(pts, 4), p => p.boardLongPaint(L, L.y), 2 * s);
+            return Object.assign({ svg: this.image(sp, g.c, s) }, g);
+        });
+    },
+    // Её геометрия без рисунка (проверке подгонки холст не нужен): углы верха
+    // в точках стейджа (nl, nr — ближний торец, fl, fr — дальний), зона
+    // касания и at(t).
+    longShape(s) {
+        const R = KITCHEN_ROOM, L = this.LONG, y = L.y + R.BOARD.h;
+        const xc = (L.x0 + L.x1) / 2, zc = (L.z0 + L.z1) / 2, c = R.project(xc, y, zc);
+        const q = (x, z) => { const p = R.project(x, y, z); return { x: (p.x - c.x) * s, y: (p.y - c.y) * s }; };
+        const C = { nl: q(L.x0, L.z0), nr: q(L.x1, L.z0), fr: q(L.x1, L.z1), fl: q(L.x0, L.z1) };
+        const at = t => {
+            const z = L.z0 + 0.15 + t * (L.z1 - L.z0 - 0.21), p = q(xc, z);
+            return { x: p.x, y: p.y, k: zc / z };
+        };
+        return Object.assign({ c, at, zone: [C.nl, C.nr, C.fr, C.fl].map(p => p.x + ',' + p.y).join(' ') }, C);
     },
 
     // ---------- ГОЛОВКА КРАНА ----------

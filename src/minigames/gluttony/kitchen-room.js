@@ -67,20 +67,21 @@ const KITCHEN_ROOM = {
     // (боковая грань крыла, x = WING.x0).
     STOVE: { z0: 1.95, z1: 2.5 },
     HOOD: { x0: 0.72, z0: 1.95, z1: 2.5, y0: 1.75, y1: 2.0 },
+    // Кастрюля живёт на конфорке; рисуется она тут, а к раковине её
+    // приносят (SINK_POT) — переносом и уменьшением той же картинки
+    // (KITCHEN_ART.potPlace).
     POT: { x: 0.88, z: 2.22, r: 0.14, h: 0.2 },
+    // Где кастрюля стоит, пока в неё наливают: на задней столешнице правее
+    // мойки, у самой кромки — ближе к камере, значит крупнее (план 35, п. 9).
+    SINK_POT: { x: 0.68, z: 2.76 },
 
-    // Бутыли — в углу задней столешницы, рядом с плитой: наливают там же,
-    // где варят (план 20, §1). Шаг 0.15 м даёт на кадре плиты ≈35 единиц
-    // сцены между горлышками — как у старой кухни, попадать пальцем можно.
-    // Левее кастрюли и с зазором до неё: зона кастрюли (шире самой
-    // кастрюли) не должна накрывать бутыль на её месте — иначе та начинает
-    // лить, едва её взяли.
-    BOTTLES: [ { x: 0.6, z: 2.85 }, { x: 0.73, z: 2.85 }, { x: 0.86, z: 2.85 } ],
+    // Бутыли — на подоконнике над мойкой, над краном: всё, чем наливают, —
+    // одна левая колонка кадра раковины (план 35, разд. 3, вариант Б).
+    // Отдельной полке под окном места нет: от крана до подоконника 12 см.
+    // Шаг 0.14 м — на кадре раковины ≈55 точек между горлышками, палец
+    // попадает. y — высота дна (подоконник = WINDOW.y0).
+    BOTTLES: [ { x: 0.14, z: 3.155, y: 1.4 }, { x: 0.28, z: 3.155, y: 1.4 }, { x: 0.42, z: 3.155, y: 1.4 } ],
     BOTTLE: { r: 0.035, h: 0.26 },
-
-    // Куда встаёт доска с нарезанным: свободная задняя столешница левее мойки.
-    // Доска после нарезки ложится сюда — та же доска, того же размера.
-    BOARD_REST: { x0: -0.54, x1: -0.04, z0: 2.68, z1: 2.98 },
 
     // Стол — посередине, правее холодильника НА ЭКРАНЕ: в кадре холодильника
     // он не должен заслонять нижние полки. Первый каркас ставил его левее
@@ -120,6 +121,19 @@ const KITCHEN_ROOM = {
         return { x: c.px + c.f * (x - c.x) / d, y: c.py - c.f * (y - c.y) / d };
     },
 
+    // Круглое (кастрюля, бутыль, пятно конфорки) — «прямо перед камерой»:
+    // проецируется так, будто стоит на оси объектива на той же глубине и
+    // высоте, и целиком сдвигается на своё место экрана. Широкая камера у
+    // края кадра скашивает круг в заваленный овал (сдвиг точки по x зависит
+    // от её глубины), и кастрюля у плиты читалась корытом — замечание
+    // игрока. Так рисуют художники: комната в перспективе, круглое круглым.
+    // (cx, cz) — середина круглой вещи.
+    projectRound(x, y, z, cx, cz) {
+        const c = this.CAM, q = this.project(c.x + x - cx, y, z);
+        q.x += c.f * (cx - c.x) / Math.max(cz - c.z, 0.05);
+        return q;
+    },
+
     // Точка схода направления «в глубину» — одна на всю кухню.
     vp() { return { x: this.CAM.px, y: this.CAM.py }; },
 
@@ -149,15 +163,11 @@ const KITCHEN_ROOM = {
         const R = this, C = R.COUNTER, T = R.TABLE, P = R.POT;
         const top = C.h + C.top;
         const potPts = R.corners(P.x - P.r, P.x + P.r, top, top + P.h + 0.45, P.z - P.r, P.z + P.r);
-        const stovePts = potPts
-            .concat(R.corners(R.BOARD_REST.x0, R.BOARD_REST.x1, top, top + 0.1, R.BOARD_REST.z0, R.BOARD_REST.z1))
-            .concat(R.BOTTLES.map(b => [b.x, top + R.BOTTLE.h, b.z]))
-            .concat([[R.TAP.x, top + R.TAP.h, R.TAP.z]]);
         return {
             overview: { x: 0, y: 0, w: R.W, h: R.H },
             fridge: R.fridgeFrame(),
             chop: R.chopFrame(),
-            stove: R.frameOf(stovePts, 26),
+            sink: R.sinkFrame(),
             // Поле у кастрюли узкое: в своём кадре она должна быть крупной —
             // её мешают и несут, и это главный предмет второй половины игры.
             pot: R.frameOf(potPts, 16)
@@ -165,6 +175,21 @@ const KITCHEN_ROOM = {
     },
 
     boardTop() { return this.TABLE.h + this.TABLE.top + this.BOARD.h; },
+
+    // Кадр раковины (план 35, п. 9): по ширине — от левой бутыли до
+    // кастрюли с полем SINK_CAM.side, по высоте — кромка столешницы на
+    // SINK_CAM.edge стейджа. Ширина решает масштаб: кран у левого края,
+    // кастрюля — середина-право, и обе крупные. Рамкой «вокруг всех точек»
+    // кадр выходил по высоте, кастрюля мельчала вдвое.
+    SINK_CAM: { side: 0.07, edge: 604 },
+    sinkFrame() {
+        const R = this, B = R.BOTTLES[0], P = R.POT, S = R.SINK_POT, K = R.SINK_CAM;
+        const top = R.COUNTER.h + R.COUNTER.top;
+        const x0 = R.project(B.x - R.BOTTLE.r - K.side, B.y, B.z).x;
+        const x1 = R.project(S.x + P.r + K.side, top, S.z).x;
+        const s = 390 / (x1 - x0), edge = R.project(S.x, top, R.BACK.z0).y;
+        return { x: x0, y: edge - K.edge / s, w: 390 / s, h: 844 / s };
+    },
 
     fridgeFrame() {
         // zf — лицо проёма: за дверью толщиной 0.05 (KitchenRoomPaint.FRIDGE_T).
@@ -196,33 +221,6 @@ const KITCHEN_ROOM = {
         return {
             nl: q(B.x0, B.z0), nr: q(B.x1, B.z0), fl: q(B.x0, B.z1), fr: q(B.x1, B.z1),
             bl: q(B.x0, B.z0, y - B.h), br: q(B.x1, B.z0, y - B.h), s
-        };
-    },
-
-    // ---------- МЕСТА ДЕЙСТВИЙ ----------
-    // То, что игре нужно знать о картинке, — в координатах сцены. Пункт 0.5
-    // плана подставит их вместо KITCHEN_ART.SLOTS.
-    slots() {
-        const R = this, C = R.COUNTER, P = R.POT, F = R.FRIDGE;
-        const top = C.h + C.top;
-        const pr = (x, y, z) => R.project(x, y, z);
-        const midX = (F.x0 + F.x1) / 2;
-        const innerZ = (F.z0 + F.z1) / 2;
-        const shelf = k => pr(midX, R.SHELVES[k], innerZ);
-        const br = R.BOARD_REST;
-        const brz = (br.z0 + br.z1) / 2;
-        return {
-            fridgeDoor: pr(midX, F.split * 0.55, F.z0),
-            shelfY: { meat: shelf('meat').y, veg: shelf('veg').y, spice: shelf('spice').y },
-            freezer: shelf('freezer'),
-            pot: pr(P.x, top, P.z),
-            potMouth: pr(P.x, top + P.h, P.z),
-            bottles: R.BOTTLES.map(b => pr(b.x, top, b.z)),
-            hose: pr(R.TAP.x, top + R.TAP.h * 0.8, R.TAP.z),
-            boardRest: pr((br.x0 + br.x1) / 2, top, brz),
-            piles: [0.2, 0.5, 0.8].map(t => pr(br.x0 + (br.x1 - br.x0) * t, top + 0.03, brz)),
-            feed: pr(R.FEED.x, 0, R.FEED.z),
-            feedHead: pr(R.FEED.x, R.FEED.h, R.FEED.z)
         };
     }
 };

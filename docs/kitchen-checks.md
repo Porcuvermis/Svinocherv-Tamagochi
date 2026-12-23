@@ -110,7 +110,7 @@ python3 tools/sheet.py /tmp/kr-
 целиком. Деталь — лупой:
 
 ```bash
-node tools/zoom-kitchen.js stove 330 790 120 /tmp/z.png
+node tools/zoom-kitchen.js sink 330 790 120 /tmp/z.png
 #                          фаза  x   y   ±   файл
 ```
 

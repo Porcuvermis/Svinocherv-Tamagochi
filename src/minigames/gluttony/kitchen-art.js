@@ -142,11 +142,14 @@ const KITCHEN_ART = {
         const soleAt = (y, sc) => pr(0, y, zf + this.SOLE_Z).y - this.FOOD_SOLE * this.ITEM * (sc || this.SHELF_SCALE);
         const ix0 = F.x0 + F.wall + 0.06, ix1 = F.x1 - F.wall - 0.06;
         const sx0 = pr(ix0, 1, sz).x, sx1 = pr(ix1, 1, sz).x;
-        const mouth = pr(P.x, top + P.h, P.z);
-        const rpx = pr(P.x + P.r, top + P.h, P.z).x - mouth.x;
-        const bottom = pr(P.x, top, P.z - P.r);
+        // Кастрюля — «прямо перед камерой» (KITCHEN_ROOM.projectRound), и всё,
+        // что к ней привязано, считается той же проекцией.
+        const pp = (x, y, z) => R.projectRound(x, y, z, P.x, P.z);
+        const mouth = pp(P.x, top + P.h, P.z);
+        const rpx = pp(P.x + P.r, top + P.h, P.z).x - mouth.x;
+        const bottom = pp(P.x, top, P.z - P.r);
+        this.POT_BASE = pp(P.x, top, P.z);
         const H = KitchenRoomSprites.hose();
-        const br = R.BOARD_REST, brz = (br.z0 + br.z1) / 2, bry = top + R.BOARD.h;
 
         this.SLOTS = {
             // Полки — в метрах (KITCHEN_ROOM.SHELVES). Полка параллельна
@@ -163,6 +166,8 @@ const KITCHEN_ART = {
             // Куда указывать на общем виде: середина нижней двери.
             fridgeDoor: pr((F.x0 + F.x1) / 2, F.split * 0.55, F.z0),
 
+            // Места у кастрюли — в координатах её рисунка (кастрюля у плиты).
+            // Где она стоит сейчас, пересчитывает potSlots.
             // Середина корпуса, а не горловина: над горловиной висит ложка, и
             // её зона захвата забирала касание «понести кастрюлю».
             pot: { x: mouth.x, y: (mouth.y + bottom.y) / 2 + 6 },
@@ -175,12 +180,7 @@ const KITCHEN_ART = {
             potMouth: mouth,
             spoon: { x: mouth.x, y: mouth.y + 4 },
 
-            // Доска после нарезки — на столешнице у мойки, кучки вдоль неё.
-            boardRest: pr((br.x0 + br.x1) / 2, bry, brz),
-            piles: [0.22, 0.5, 0.78].map(k => pr(br.x0 + (br.x1 - br.x0) * k, bry, brz)),
-            pileScale: 0.58,
-
-            // Бутыли у плиты; начало каждой — её середина.
+            // Бутыли на подоконнике; начало каждой — её середина.
             bottles: R.BOTTLES.map((b, i) => Object.assign(KitchenRoomSprites.bottleAt(i), { s: 1 })),
             hose: H.pivot
         };
@@ -198,9 +198,13 @@ const KITCHEN_ART = {
         };
         this.FG = {
             // hidden — за нижним правым краем (доска ВЪЕЗЖАЕТ оттуда),
-            // away — за верхний: туда её уносят к плите.
+            // away — за верхний: туда её уносят к раковине. sink — у
+            // раковины, доска вдоль у левого края (gluttony-sink.js): закрывает
+            // кран и бутыли, правее остаётся кастрюля. Влетает снизу слева
+            // (sinkFrom), уходит за левый край (sinkAway).
             board: { hidden: { x: 470, y: 1080 }, fridge: { x: at.x, y: 772 },
-                     chop: { x: at.x, y: at.y }, away: { x: at.x, y: -220 } },
+                     chop: { x: at.x, y: at.y }, away: { x: at.x, y: -220 },
+                     sinkFrom: { x: -200, y: 1150 }, sink: { x: 84, y: 382 }, sinkAway: { x: -280, y: 420 } },
             shape: sh,
             // Гнёзда под продукты на доске: три вдоль её средней линии,
             // левее середины — правый край занят ручкой-прорезью.
@@ -223,6 +227,28 @@ const KITCHEN_ART = {
         return s[key] || s.broth;
     },
 
+    // ---------- ГДЕ СТОИТ КАСТРЮЛЯ ----------
+    // Рисунок кастрюли один — у плиты (KITCHEN_ROOM.POT), начало — середина
+    // дна (POT_BASE). К раковине (SINK_POT) его переносят и уменьшают по
+    // глубине: «прямо перед камерой» кастрюля на любом месте — та же
+    // картинка, другого размера. Две отдельные кастрюли пришлось бы
+    // подменять посреди переноса.
+    POT_BASE: null,
+    potPlace(name) {
+        const R = KITCHEN_ROOM, P = R.POT, at = name === 'sink' ? R.SINK_POT : P;
+        const q = R.project(at.x, R.COUNTER.h + R.COUNTER.top, at.z);
+        return { x: q.x, y: q.y, k: (P.z - R.CAM.z) / (at.z - R.CAM.z) };
+    },
+    // Места у кастрюли (середина, горловина, зона налива, ложка) там, где она
+    // стоит сейчас, — в координатах сцены.
+    potSlots(name) {
+        const S = this.SLOTS, o = this.POT_BASE, p = this.potPlace(name), z = S.potZone;
+        const T = q => ({ x: p.x + (q.x - o.x) * p.k, y: p.y + (q.y - o.y) * p.k });
+        const a = T(z);
+        return { pot: T(S.pot), mouth: T(S.potMouth), spoon: T(S.spoon), k: p.k,
+                 zone: { x: a.x, y: a.y, w: z.w * p.k, h: z.h * p.k } };
+    },
+
     // ---------- КАСТРЮЛЯ: ГОРЛОВИНА И УРОВЕНЬ ----------
     // Камера выше кастрюли и смотрит в неё сверху, поэтому жидкость видна
     // В ГОРЛОВИНЕ: поверхность — круг на своей высоте, обрезанный по
@@ -231,7 +257,7 @@ const KITCHEN_ART = {
         const R = KITCHEN_ROOM, P = R.POT, pts = [];
         for (let i = 0; i < (n || 40); i++) {
             const a = i / (n || 40) * Math.PI * 2;
-            const q = R.project(P.x + Math.cos(a) * r, y, P.z + Math.sin(a) * r);
+            const q = R.projectRound(P.x + Math.cos(a) * r, y, P.z + Math.sin(a) * r, P.x, P.z);
             pts.push(q.x.toFixed(1) + ' ' + q.y.toFixed(1));
         }
         return 'M' + pts.join(' L') + ' Z';
@@ -259,8 +285,8 @@ const KITCHEN_ART = {
         if (!(level > 0)) return null;
         const R = KITCHEN_ROOM, P = R.POT, rim = R.COUNTER.h + R.COUNTER.top + 0.004 + P.h, S = this.POT_SHOW;
         const y = rim - S.from + Math.min(1, level) * (S.from - S.to), r = P.r * 0.93;
-        const c = R.project(P.x, y, P.z), a = R.project(P.x + r, y, P.z);
-        const f = R.project(P.x, y, P.z + r), n = R.project(P.x, y, P.z - r);
+        const pp = (x, z) => R.projectRound(x, y, z, P.x, P.z);
+        const c = pp(P.x, P.z), a = pp(P.x + r, P.z), f = pp(P.x, P.z + r), n = pp(P.x, P.z - r);
         return { x: c.x, y: (f.y + n.y) / 2, rx: a.x - c.x, ry: (n.y - f.y) / 2 };
     },
 
@@ -276,13 +302,13 @@ const KITCHEN_ART = {
     },
 
     // ================= СЦЕНА =================
-    // Только живое. Порядок = глубина: бутыли стоят ЗА кастрюлей (дальше от
-    // камеры), струя — поверх кастрюли, продукты и ложка — поверх всего.
+    // Только живое. Порядок = глубина: струя — поверх кастрюли, бутыли —
+    // поверх струи (её льют из горлышка), продукты и ложка — поверх всего.
     scene() {
         const SP = KitchenRoomSprites, S = this.SLOTS, R = KITCHEN_ROOM, F = R.FRIDGE, P = R.POT;
         const s = ktScene(), top = R.COUNTER.h + R.COUNTER.top;
         const m = S.potMouth, pot = SP.pot();
-        const base = R.project(P.x, top, P.z), rpx = R.project(P.x + P.r, top, P.z).x - base.x;
+        const base = this.POT_BASE, rpx = R.projectRound(P.x + P.r, top, P.z, P.x, P.z).x - base.x;
         const H = this.HOSE, k = 0.62;
         return `
         <defs>
@@ -318,8 +344,6 @@ const KITCHEN_ART = {
              на столе и ехать к игроку одновременно она не может. -->
         <g id="kt-table-set">${SP.image(SP.boardTable())}</g>
 
-        <g id="kt-bottles"></g>
-
         <!-- Конфорка раскаляется, когда на плиту приносят нарезанное (п. 3.8):
              стеклокерамика, спираль под стеклом — тёмная вишня наплывает в
              раскалённую (kitchen.css). Центр закрывает сама кастрюля. -->
@@ -328,7 +352,10 @@ const KITCHEN_ART = {
             <g class="kt-heat-1">${SP.image(SP.burner(1))}</g>
         </g>
 
-        <g id="kt-pot" class="kt-hot">
+        <!-- Кастрюля: рисунок — у плиты, начало — середина дна; где она стоит
+             (у плиты или у раковины), задаёт перенос и масштаб #kt-pot
+             (KITCHEN_ART.potPlace). -->
+        <g id="kt-pot" class="kt-hot"><g transform="translate(${(-base.x).toFixed(1)} ${(-base.y).toFixed(1)})">
             ${SP.image(pot)}
             <g id="kt-pot-heat">${SP.image(SP.potHeat())}</g>
             <g clip-path="url(#kt-pot-clip)">
@@ -342,7 +369,7 @@ const KITCHEN_ART = {
                       stroke="${s.wall.hi}" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
             </g>
             ${ktGrab(rpx * 1.5, rpx * 1.25, (m.y + base.y) / 2, base.x)}
-        </g>
+        </g></g>
 
         <!-- Струя целится в горловину и стоит ПОСЛЕ кастрюли: спрятанная за
              стенку, она обрывалась на кромке и читалась «льётся мимо». -->
@@ -359,8 +386,10 @@ const KITCHEN_ART = {
             </g>
         </g>
 
-        <!-- доска, поставленная на столешницу (появляется после нарезки) -->
-        <g id="kt-board-rest" opacity="0"></g>
+        <!-- Бутыли на подоконнике над мойкой. Стоят ПОСЛЕ кастрюли, хоть и
+             дальше её: на месте они с ней не пересекаются, а взятую бутыль
+             держат над горловиной — за кастрюлей она уходила бы «внутрь». -->
+        <g id="kt-bottles"></g>
 
         <g id="kt-loose"></g>
 
@@ -398,6 +427,10 @@ const KITCHEN_ART = {
             <g clip-path="url(#${id}-blade)"><g id="kt-knife-glint">${KP.glint()}</g></g>`;
     },
 
+    // Доска вдоль у раковины — в этом масштабе: кверху сужается и закрывает
+    // бутыли на подоконнике, книзу — кран; правее остаётся кастрюля.
+    BOARD_LONG_S: 1.1,
+
     // ================= ПЕРЕДНИЙ ПЛАН =================
     // Доска, нож и телефон в координатах ЭКРАНА: они ближе камеры.
     foreground() {
@@ -407,6 +440,7 @@ const KITCHEN_ART = {
         // Ручка — правый край доски, полоса шириной 70: единственное место,
         // которое никогда не занято продуктом.
         const gx = Math.max(sh.nr.x, sh.fr.x) - 70;
+        const long = KitchenRoomSprites.longShape(this.BOARD_LONG_S);
         return `
         <defs>
             <linearGradient id="kt-phone-body" gradientUnits="userSpaceOnUse"
@@ -422,14 +456,24 @@ const KITCHEN_ART = {
              кладут, лежит ВНУТРИ группы и уезжает вместе с ней. Толчок от
              удара ножа — на внутренней группе: позицию держит внешняя. -->
         <g id="kt-board" class="kt-fg-board"><g id="kt-board-body">
-            ${KitchenRoomSprites.boardHeld()}
-            <!-- Зона захвата САМОЙ доски идёт ДО продуктов: стоя выше, она
-                 съедала касания по тому, что на доске лежит. -->
-            <polygon points="${pt(sh.fl)} ${pt(sh.fr)} ${pt(sh.nr)} ${pt(sh.br)} ${pt(sh.bl)} ${pt(sh.nl)}"
-                     fill="#000" fill-opacity="0" pointer-events="all"/>
+            <!-- Сама доска и её зоны — в #kt-board-turn: у раковины доску
+                 поворачивают вдоль края (gluttony-sink.js), а то, что на ней
+                 лежит, стоит прямо. Зоны захвата идут ДО продуктов: стоя
+                 выше, они съедали касания по тому, что на доске лежит. -->
+            <!-- Рисунок доски вдоль печётся не здесь, а у раковины
+                 (GluttonyMinigame.warmLongBoard): при открытии игры он лишний. -->
+            <g id="kt-board-long" style="display:none">
+                <g id="kt-board-long-art"></g>
+                <polygon points="${long.zone}" fill="#000" fill-opacity="0" pointer-events="all"/>
+            </g>
+            <g id="kt-board-turn">
+                ${KitchenRoomSprites.boardHeld()}
+                <polygon points="${pt(sh.fl)} ${pt(sh.fr)} ${pt(sh.nr)} ${pt(sh.br)} ${pt(sh.bl)} ${pt(sh.nl)}"
+                         fill="#000" fill-opacity="0" pointer-events="all"/>
+                <rect id="kt-board-grip" x="${gx.toFixed(1)}" y="${(sh.fl.y - 20).toFixed(1)}" width="90"
+                      height="${(sh.br.y - sh.fl.y + 40).toFixed(1)}" fill="#000" fill-opacity="0" pointer-events="all"/>
+            </g>
             <g id="kt-board-items"></g>
-            <rect id="kt-board-grip" x="${gx.toFixed(1)}" y="${(sh.fl.y - 20).toFixed(1)}" width="90"
-                  height="${(sh.br.y - sh.fl.y + 40).toFixed(1)}" fill="#000" fill-opacity="0" pointer-events="all"/>
         </g></g>
 
         <!-- ШЕФ-НОЖ. Ось вращения — у больстера (нулевая точка группы),

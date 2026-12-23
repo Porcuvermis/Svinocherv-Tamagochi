@@ -142,7 +142,7 @@ const KitchenDebug = {
 
         // Перескоки идут ЧЕРЕЗ ТЕ ЖЕ функции, что и обычная игра: иначе
         // debug проверял бы не игру, а сам себя.
-        if (act === 'stove') {
+        if (act === 'sink') {
             if (g.phase === 'overview') g.openFridge();
             if (!g.onBoard.length) {
                 const have = this.keys().find(k => KITCHEN.ingredients[k] &&
@@ -151,7 +151,8 @@ const KitchenDebug = {
             }
             g.phase = 'chop';
             g.chops = g.CHOPS_TOTAL;
-            g.goToStove();
+            g.renderCut(g.CHOPS_TOTAL);
+            g.goToSink();
             return;
         }
 
@@ -196,7 +197,7 @@ const KitchenDebug = {
                 <button data-act="empty">пусто</button>
                 <button data-act="hungry">шкала 0 (${sin})</button>
                 <button data-act="chopped">нарезано</button>
-                <button data-act="stove">к плите</button>
+                <button data-act="sink">к раковине</button>
                 <button data-act="feed">к кормёжке</button>
              </div>`;
     }

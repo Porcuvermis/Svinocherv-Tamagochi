@@ -135,7 +135,8 @@ const GluttonyMinigame = {
     inPot: [],
     stirSwings: 0,
     drag: null,
-    piles: [],
+    potAt: 'stove',        // где кастрюля: 'stove' | 'sink' (gluttony-sink.js)
+    boardIn: false,        // доска с горками прилетела к раковине
 
     feedDragging: false,
     feedStartY: 0,
@@ -231,7 +232,7 @@ const GluttonyMinigame = {
         this.pourLevel = 0;
         this.stopPour();
         this.inPot = [];
-        this.piles = [];
+        this.boardIn = false;
         this.stirSwings = 0;
         this.drag = null;
         this.feedFinished = false;
@@ -251,7 +252,7 @@ const GluttonyMinigame = {
         this.el('kt-board-items').innerHTML = '';
         this.el('kt-fridge').classList.remove('open');
         this.setAttr('kt-pot-fill', { d: '' });
-        this.el('kt-pot').removeAttribute('transform');
+        this.potTo('stove', 0);
         this.el('kt-pot').classList.remove('kt-dragging', 'kt-target');
         this.setOpacity('kt-flame', 0);
         this.setOpacity('kt-bubbles', 0);
@@ -260,10 +261,8 @@ const GluttonyMinigame = {
         this.setOpacity('kt-knife', 0);
         this.el('kt-knife').classList.remove('kt-done');
         this.el('kt-knife').removeAttribute('pointer-events');
-        this.setOpacity('kt-board-rest', 0);
-        this.el('kt-board-rest').innerHTML = KITCHEN_ART.boardRest();
-        this.moveTo(this.el('kt-board-rest'), KITCHEN_ART.SLOTS.boardRest);
         this.boardPlace(KITCHEN_ART.FG.board.hidden);
+        this.boardTurn(false);
         this.setOpacity('kt-table-set', 1);
         this.placePhone();
         this.buildBottles();
@@ -440,18 +439,24 @@ const GluttonyMinigame = {
             };
         }
 
-        if (this.phase === 'stove') {
+        if (this.phase === 'sink') {
+            const pot = this.potS().pot;
             if (!this.liquid) {
                 const bottle = this.el('kt-bottles').querySelector('.kt-bottle:not([data-empty])');
-                return { at: bottle ? this.nodePos(bottle) : S.hose, to: S.pot };
+                return { at: bottle ? this.nodePos(bottle) : S.hose, to: pot };
             }
-            if (this.piles.length) return { at: this.nodePos(this.piles[0].el), to: S.pot };
+            // Горка на доске — в точках стейджа: доска в переднем плане.
+            if (this.boardIn && this.onBoard.length) {
+                const b = this.nodePos(this.el('kt-board')), h = this.nodePos(this.onBoard[0].el);
+                return { stage: true, at: { x: b.x + h.x, y: b.y + h.y + 30 }, dragTo: this.sceneToStage(pot) };
+            }
             return null;
         }
 
         if (this.phase === 'potzoom') {
-            if (this.stirSwings < this.STIR_SWINGS) return { at: S.spoon, swipe: 'h' };
-            return { at: S.pot, to: { x: S.pot.x, y: S.pot.y + 300 } };
+            const P = this.potS();
+            if (this.stirSwings < this.STIR_SWINGS) return { at: P.spoon, swipe: 'h' };
+            return { at: P.pot, to: { x: P.pot.x, y: P.pot.y + 300 } };
         }
         return null;
     },

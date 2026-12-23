@@ -6,9 +6,9 @@ const { chromium } = require('playwright');
 // сел ли он на место: кран с лейкой, кучки на доске, полки холодильника.
 //
 // Запуск: node tools/zoom-kitchen.js <фаза> <x> <y> <полуразмер> <файл>
-//   фазы: overview | fridge | chop | stove | pot
+//   фазы: overview | fridge | chop | sink | pot
 //   x, y — точка СЦЕНЫ, вокруг которой снимать
-// Пример: node tools/zoom-kitchen.js stove 660 440 90 /tmp/z.png
+// Пример: node tools/zoom-kitchen.js sink 660 440 90 /tmp/z.png
 (async () => {
   const [phase, sx, sy, half, out] = process.argv.slice(2);
   const browser = await chromium.launch({
