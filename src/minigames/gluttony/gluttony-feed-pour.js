@@ -33,7 +33,7 @@ Object.assign(GluttonyMinigame, {
             ready: false, hold: false, t: 0, enter: 0, leave: 0,
             th: 0, thV: 0, rate: 0, fill: 1, G: null, sp: null, steamAcc: 0,
             body: null, bodyAt: -1, heat: 0, fl: 0, flAt: -9, first: true,
-            hapAt: -9, stainAt: -9, gulp: 0, mouthLvl: 0, mouthOpen: 0, pourT: 0, dt: 0
+            hapAt: -9, gulp: 0, mouthLvl: 0, mouthOpen: 0, pourT: 0, dt: 0
         };
     },
 
@@ -229,10 +229,7 @@ Object.assign(GluttonyMinigame, {
             fp.hapAt = fp.t;
             if (typeof Haptics !== 'undefined') Haptics.tick();
         }
-        if (fp.t - fp.stainAt > 0.07 && mass > 0.3 && c) {
-            fp.stainAt = fp.t;
-            this.stainAdd(x, y, mass, c.part);
-        }
+        this.coatHit(mass);
     },
 
     feedReact(dt) {

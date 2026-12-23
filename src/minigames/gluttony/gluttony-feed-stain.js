@@ -1,34 +1,38 @@
 // ================= ЧРЕВОУГОДИЕ: КОРМЁЖКА — ПЯТНА СУПА И ОЖОГ =================
 // План 35, п. 13. Продолжение GluttonyMinigame.
 //
-// Решение игрока: облитый червь остаётся в пятнах супа до выхода с кухни.
+// Решение игрока: облитый червь остаётся в супе до выхода с кухни.
 // Хранить в сейве незачем — это след готовки, а не прогресс.
 //
-// ---------- ПЯТНО ЖИВЁТ В ЧАСТИ ТЕЛА ----------
-// Тот же приём, что у следов в ванной (lust-goo.js) и у шрамов: пятно — узел
-// ВНУТРИ svg червя, в слое шрамов той части, куда попало. Червь дёргается,
-// дышит, раздувает брюхо — пятно едет вместе с частью, и ни строчки анимации
-// на это не нужно. Нарисованное поверх на холсте висело бы в воздухе, едва
-// червь вздрогнет. Обрезка — по форме части: у головы есть клип черепа, у
-// звена — копия его эллипса.
+// ---------- ОДНА «ШУБА», А НЕ РОССЫПЬ ПЯТЕН ----------
+// Первая версия клала пятно на каждый удар: десятки клякс с потёками,
+// одинаковых и смотрящих в одну сторону. Игрок: «крайне фальшиво», лучше
+// один большой целиковый слой — на большую часть головы и плавно на
+// туловище, с потёками, как дополнительная текстура. Так и сделано: на
+// каждой части — ОДНА фигура супа, которая растёт по мере того, как суп
+// бьёт в червя (coat.cov): морда заливается от места удара, потом суп
+// стекает на шею и грудь. Потёки — только по нижнему краю, разной длины,
+// толщины и с наклоном по кривизне тела (с боков уходят наружу).
 //
-// Точку экрана в координаты части переводим через отношение экранных матриц
-// корня и части (общие css-масштабы предков сокращаются — верно и на
-// айфоне, где WebKit их в getScreenCTM не учитывает), а экран → корень —
-// арифметикой наезда (feedPivot, feedZoom).
+// ---------- СЛОЙ ЖИВЁТ В ЧАСТИ ТЕЛА ----------
+// Тот же приём, что у следов в ванной (lust-goo.js) и у шрамов: фигура —
+// узел ВНУТРИ svg червя, в слое шрамов той части. Червь дёргается, дышит,
+// раздувает брюхо — суп едет вместе с частью. Обрезка — по форме части:
+// у головы клип черепа, у звена — копия его эллипса; поэтому фигуру можно
+// рисовать с запасом за край, силуэт даст обрезка.
 //
-// Пятна — данные (часть, точка, форма), узлы из них собираются заново, если
-// рендерер пересобрал червя (update модели при входе в кормёжку).
+// Фигура строится в рамке части: центр её рамки, ось «вниз» — экранный низ
+// в координатах части (через отношение экранных матриц корня и части —
+// общие css-масштабы предков сокращаются, верно и на айфоне).
 Object.assign(GluttonyMinigame, {
-    STAIN_CAP: 42,
     // Насколько пятно закрывает кожу — по основе: суп на воде почти
     // прозрачный, от него на коже мокрый блеск и крошки. Непрозрачная серая
     // вода лежала на морде заплатками пепла. [мокрая кожа, тело супа]
-    STAIN_OPACITY: { water: [0.22, 0.24], broth: [0.26, 0.62], milk: [0.2, 0.72], wine: [0.26, 0.6] },
+    STAIN_OPACITY: { water: [0.24, 0.16], broth: [0.26, 0.62], milk: [0.2, 0.72], wine: [0.26, 0.6] },
 
     stainsReset() {
         Object.values(this.stainHosts || {}).forEach(h => h.g.remove());
-        this.stains = [];
+        this.coat = { cov: 0, parts: {} };
         this.stainHosts = {};
         this.blushReady = false;
         this.blushLevel = null;
@@ -91,14 +95,18 @@ Object.assign(GluttonyMinigame, {
         };
         const op = this.STAIN_OPACITY[this.liquid] || this.STAIN_OPACITY.broth;
         const blushG = mk('0');
-        const wetG = mk(String(op[0]), C.wet);
+        const wetG = mk(String(Math.min(0.4, op[0] * 1.25)), C.wet);
         const bodyG = mk(String(op[1]), C.mid);
+        // Блик объёма — мягкое светлое пятно в верхней части слоя: суп
+        // выпуклый и мокрый. Узкие струи-полосы внутри читались прутьями.
+        const flowG = mk(String(Math.min(0.32, op[1] * 0.5)), C.hi);
         const fxG = mk('1');
         layer.appendChild(g);
-        const h = { g, blushG, wetG, bodyG, fxG, shape, part, blushOn: false };
+        const h = { g, blushG, wetG, bodyG, flowG, fxG, shape, part, blushOn: false };
         this.stainHosts[part] = h;
-        // Пересобранный червь: вернуть на него всё, что на нём уже было.
-        (this.stains || []).forEach(st => { if (st.part === part) this.stainMountOne(st, h); });
+        // Пересобранный червь: вернуть на него суп, что на нём уже был.
+        const cp = this.coat && this.coat.parts[part];
+        if (cp) this.coatMount(cp, h);
         return h;
     },
 
@@ -115,179 +123,240 @@ Object.assign(GluttonyMinigame, {
         return this._stC;
     },
 
-    stainAdd(x, y, mass, part) {
-        const handle = this.wormHandle;
-        if (!handle || !part || !this.feedPivot) return;
-        this.stains = this.stains || [];
-        const h = this.stainHost(part);
-        if (!h) return;
-        const z = this.feedZoom || 1, F = this.feedPivot;
-        let M;
-        try { M = this.stainRel(handle.svgRoot, h.g); } catch (err) { return; }
-        const p = new DOMPoint(F.x + (x - F.x) / z, F.y + (y - F.y) / z).matrixTransform(M);
-        const unit = Math.sqrt(Math.abs(M.a * M.d - M.b * M.c)) / z;      // единиц части на пиксель экрана
-        const r = (6 + Math.random() * 6) * Math.min(1.5, 0.7 + mass * 0.35) * unit;
-        // Удар рядом с пятном не кладёт новое сверху, а растит старое: лужа
-        // расползается, а не громоздится кучей отдельных клякс.
-        for (const o of this.stains) {
-            if (o.part !== part) continue;
-            if (Math.hypot(o.x - p.x, o.y - p.y) < (o.r + r) * 0.55) {
-                if (o.r < 17 * o.unit) {
-                    o.r = Math.min(17 * o.unit, o.r * 1.07 + r * 0.05);
-                    if (o.drips.length < 3 && Math.random() < 0.25) o.drips.push(this.stainDrip(o.r));
-                    if (o.done) this.stainDraw(o);
-                }
-                return;
-            }
-        }
-        if (this.stains.length >= this.STAIN_CAP) return;
-        let dx = M.c, dy = M.d;
-        const dl = Math.hypot(dx, dy) || 1;
-        dx /= dl; dy /= dl;
-        const drips = [];
-        const nd = Math.random() < 0.7 ? 1 + (Math.random() < 0.3 ? 1 : 0) : 0;
-        for (let i = 0; i < nd; i++) drips.push(this.stainDrip(r));
-        const sat = [];
-        const ns = 2 + (Math.random() * 3 | 0);
-        for (let i = 0; i < ns; i++) {
-            sat.push({ a: Math.random() * Math.PI * 2, d: 1.25 + Math.random() * 0.7, r: 0.1 + Math.random() * 0.14 });
-        }
-        const st = { part, x: p.x, y: p.y, r, dx, dy, unit, t: 0, seed: Math.random() * 100, drips, sat,
-                     els: null, done: false };
-        this.stains.push(st);
-        this.stainMountOne(st, h);
-    },
-
-    stainDrip(r) {
-        return { a: (Math.random() - 0.5) * 0.9, from: 0.45 + Math.random() * 0.3,
-                 len: 1.2 + Math.random() * 2.2, w: 0.2 + Math.random() * 0.1 };
-    },
-
-    // Узлы пятна в общих слоях хозяина: мокрая кожа (чуть шире), тело,
-    // свои искры и крошки.
-    stainMountOne(st, h) {
-        const NS = 'http://www.w3.org/2000/svg', C = this.stainColors();
-        const wet = document.createElementNS(NS, 'path');
-        const body = document.createElementNS(NS, 'path');
-        const fx = document.createElementNS(NS, 'g');
-        h.wetG.appendChild(wet); h.bodyG.appendChild(body); h.fxG.appendChild(fx);
-        // Искры — две крошечные, не одна большая: большой овал блика и
-        // делал пятно стеклянной каплей.
-        let html = '';
-        for (let i = 0; i < 2; i++) html += `<ellipse fill="${C.spec}" opacity="${i ? 0.5 : 0.8}"/>`;
-        // Крошки того, что варилось: по ним видно, что это суп, а не вода.
-        const nb = C.bits.length ? 1 + (Math.random() * 2.4 | 0) : 0;
-        for (let i = 0; i < nb; i++) html += `<rect fill="${C.bits[(Math.random() * C.bits.length) | 0]}" opacity="0.9"/>`;
-        fx.innerHTML = html;
-        st.els = { wet, body, fx };
-        this.stainDraw(st);
-    },
-
     feedSoupC() {
         const L = KITCHEN_ART.liquid(this.liquid || 'broth');
         return { hi: L.hi, mid: L[500], lo: L.lo };
     },
 
-    // Пятно: рваная клякса (форма — из seed, не меняется при росте), брызги
-    // вокруг и потёки вниз. Потёк сужается к концу и кончается закруглением
-    // уже себя — шарик шире потёка на конце читался колбочкой. Все контуры
-    // приводятся к одному обходу: в одном пути с правилом nonzero перекрытия
-    // сливаются, а не вырезаются.
-    stainDraw(st) {
-        const E = st.els;
+    // Части, по которым стекает суп, и когда каждая начинает заливаться
+    // (доля coat.cov): морда первой, ниже — с запозданием. bottom — докуда
+    // доходит слой на звене в долях размера рамки (от центра вниз).
+    COAT_PARTS: [
+        { part: 'head', from: 0, span: 0.5 },
+        { part: 'segment-1', from: 0.22, span: 0.45, bottom: 0.2, drips: 3 },
+        { part: 'segment-2', from: 0.4, span: 0.45, bottom: 0.05, drips: 3 },
+        { part: 'belly', from: 0.6, span: 0.4, bottom: -0.28, drips: 3 }
+    ],
+
+    // Удар супа по телу (не в рот): слой прибывает.
+    coatHit(mass) {
+        if (!this.coat) this.coat = { cov: 0, parts: {} };
+        this.coat.cov = Math.min(1, this.coat.cov + mass * 0.0022);
+    },
+
+    // Рамка части: центр, ось «вниз» (экранный низ в её координатах),
+    // ось «вбок» и размеры.
+    coatFrame(h) {
+        const root = this.wormHandle && this.wormHandle.svgRoot;
+        let bb, M;
+        try { bb = h.shape.getBBox(); M = this.stainRel(root, h.g); } catch (err) { return null; }
+        let dx = M.c, dy = M.d;
+        const dl = Math.hypot(dx, dy) || 1;
+        dx /= dl; dy /= dl;
+        return { ox: bb.x + bb.width / 2, oy: bb.y + bb.height / 2, dx, dy, xx: dy, xy: -dx,
+                 w: bb.width, h: bb.height, S: Math.max(bb.width, bb.height),
+                 unit: Math.sqrt(Math.abs(M.a * M.d - M.b * M.c)) };
+    },
+
+    coatMake(def) {
+        const h = this.stainHost(def.part);
+        if (!h) return null;
+        const F = this.coatFrame(h);
+        if (!F) return null;
+        const R = Math.random;
+        const cp = { part: def.part, def, F, k: 0, t: 0, drawnK: -1, drawnT: -1, els: null };
+        if (def.part === 'head') {
+            // Клякса на морде: кромка на лбу — языки выплеска разной длины;
+            // вниз — широкий язык через подбородок на шею и потёки по щекам,
+            // наклонённые наружу (обтекают округлую голову).
+            cp.lumps = Array.from({ length: 22 }, () => (R() < 0.3 ? 1.12 + R() * 0.2 : 0.86 + R() * 0.14));
+            const side = [-1, 1, R() < 0.5 ? -1 : 1, R() < 0.5 ? 1 : -1];
+            cp.drips = side.slice(0, 3 + (R() < 0.5 ? 1 : 0)).map((sd, i) => ({
+                u: sd * (0.2 + R() * 0.16), len: 0.12 + R() * 0.16, w: 0.03 + R() * 0.03,
+                a: sd * (0.15 + R() * 0.25), at: 0.3 + i * 0.1 }));
+        } else {
+            // Потёки — по нижнему краю, редкие и толстые; с боков наклонены
+            // наружу: суп обтекает округлое звено.
+            const n = def.drips, drips = [];
+            for (let i = 0; i < n; i++) {
+                const u = -0.55 + 1.1 * (i + 0.25 + R() * 0.5) / n;
+                drips.push({ u, len: 0.16 + R() * 0.4, w: 0.06 + R() * 0.05, a: u * 0.55 + (R() - 0.5) * 0.15, at: R() * 0.4 });
+            }
+            cp.drips = drips;
+            cp.wave = Array.from({ length: 9 }, () => (R() - 0.5) * 0.1);
+        }
+        const C = this.stainColors();
+        cp.bits = C.bits.length ? Array.from({ length: def.part === 'head' ? 9 : 4 }, () => ({
+            u: (R() - 0.5) * 1.1, v: (R() - 0.3) * 0.9, s: 0.018 + R() * 0.02, rot: R() * 90,
+            c: C.bits[(R() * C.bits.length) | 0], at: 0.2 + R() * 0.7 })) : [];
+        cp.glints = Array.from({ length: 3 }, (_, i) => ({ u: -0.35 + i * 0.12 + R() * 0.08, v: -0.25 + R() * 0.2, r: i ? 0.012 : 0.02 }));
+        this.coat.parts[def.part] = cp;
+        this.coatMount(cp, h);
+        return cp;
+    },
+
+    coatMount(cp, h) {
+        const NS = 'http://www.w3.org/2000/svg', C = this.stainColors();
+        const mk = (tag, parent) => { const e = document.createElementNS(NS, tag); parent.appendChild(e); return e; };
+        // Толщина слоя: сверху суп тонкий и светлее, книзу собирается и
+        // темнеет. Ровная заливка одним тоном читалась тонировкой головы,
+        // а не жидкостью. Градиент — по оси «вниз» рамки части.
+        const F = cp.F, Q = (u, v) => [F.ox + (F.xx * u + F.dx * v) * F.S, F.oy + (F.xy * u + F.dy * v) * F.S];
+        const gid = `glut-coat-g-${cp.part}`;
+        const a = Q(0, cp.part === 'head' ? -0.3 * F.h / F.S : -0.6), b = Q(0, cp.part === 'head' ? 0.5 * F.h / F.S : 0.4);
+        const deep = KitchenRoomPaint.mix(C.mid, C.wet, 0.55);
+        const old = h.g.querySelector(`#${gid}`);
+        if (old) old.remove();
+        const defs = mk('defs', h.g);
+        defs.innerHTML = `<linearGradient id="${gid}" gradientUnits="userSpaceOnUse" x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}">` +
+                         `<stop offset="0" stop-color="${C.mid}"/><stop offset="0.5" stop-color="${C.mid}"/><stop offset="1" stop-color="${deep}"/></linearGradient>`;
+        h.bodyG.setAttribute('fill', `url(#${gid})`);
+        const fx = mk('g', h.fxG);
+        let html = '';
+        cp.bits.forEach(b => { html += `<rect fill="${b.c}" opacity="0.9"/>`; });
+        cp.glints.forEach((g, i) => { html += `<ellipse fill="${C.spec}" opacity="${i ? 0.5 : 0.75}"/>`; });
+        fx.innerHTML = html;
+        cp.els = { wet: mk('path', h.wetG), body: mk('path', h.bodyG), flow: mk('path', h.flowG), fx };
+        cp.drawnK = -1;
+        this.coatDraw(cp);
+    },
+
+    // Сглаженный контур по точкам (середины отрезков — опорные).
+    coatPath(pts) {
+        const f = (v) => v.toFixed(2), n = pts.length, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        let m = mid(pts[n - 1], pts[0]), d = `M${f(m[0])} ${f(m[1])}`;
+        for (let i = 0; i < n; i++) { const c = pts[i], m2 = mid(c, pts[(i + 1) % n]); d += `Q${f(c[0])} ${f(c[1])} ${f(m2[0])} ${f(m2[1])}`; }
+        return d + 'Z';
+    },
+
+    coatDraw(cp) {
+        const E = cp.els;
         if (!E || !E.body.isConnected) return;
-        const grow = st.done ? 1 : 1 - Math.pow(1 - Math.min(1, st.t / 0.18), 3);
-        const dk = st.done ? 1 : 1 - Math.pow(1 - Math.max(0, Math.min(1, (st.t - 0.1) / 1.6)), 2);
-        const rnd = (i) => { const v = Math.sin(st.seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
-        const f = (v) => v.toFixed(2);
-        const R = st.r * grow;
-        // Обход — по часовой в координатах части (площадь со знаком > 0).
+        const F = cp.F, k = cp.k, e = 1 - Math.pow(1 - k, 2);
+        // Рамка → координаты части: u — вбок (в долях S), v — вниз.
+        const P = (u, v) => [F.ox + (F.xx * u + F.dx * v) * F.S, F.oy + (F.xy * u + F.dy * v) * F.S];
+        const crawl = 0.8 + 0.2 * Math.min(1, cp.t / 4);       // потёки ползут и после налива
+        const dk = Math.max(0, Math.min(1, (k - 0.25) / 0.75));
+        // Все подконтуры — в одном обходе: в одном пути с nonzero они
+        // сливаются, а не вырезают друг друга.
         const norm = (pts) => {
             let ar = 0;
             for (let i = 0; i < pts.length; i++) { const A = pts[i], B = pts[(i + 1) % pts.length]; ar += A[0] * B[1] - B[0] * A[1]; }
             return ar < 0 ? pts.reverse() : pts;
         };
-        const smooth = (pts) => {
-            const n = pts.length, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-            let d = '', m = mid(pts[n - 1], pts[0]);
-            d += `M${f(m[0])} ${f(m[1])}`;
-            for (let i = 0; i < n; i++) { const c = pts[i], m2 = mid(c, pts[(i + 1) % n]); d += `Q${f(c[0])} ${f(c[1])} ${f(m2[0])} ${f(m2[1])}`; }
-            return d + 'Z';
-        };
-        const blob = (cx, cy, rr, k, grow0) => {
-            const N = 14, pts = [];
-            for (let i = 0; i < N; i++) {
-                const a = i / N * Math.PI * 2;
-                // Две-три «лапы» кляксы — языки, выбитые ударом.
-                const lobe = rnd(k + i * 3) > 0.8 ? 1.35 : 0.72 + 0.32 * rnd(k + i);
-                const q = rr * lobe + grow0;
-                pts.push([cx + Math.cos(a) * q, cy + Math.sin(a) * q]);
+        // Потёк вниз от точки (bu, bv) рамки: сужается, конец закруглён уже
+        // себя; корень шире — вливается в край, а не торчит палкой.
+        const drip = (bu, bv, dr, L, g) => {
+            const ca = Math.cos(dr.a), sa = Math.sin(dr.a), ux = sa, uy = ca, nx = ca, ny = -sa;
+            const w0 = dr.w + g, w1 = dr.w * 0.5 + g, pts = [];
+            const at = (t, sd, w) => P(bu + ux * L * t + nx * w * sd, bv + uy * L * t + ny * w * sd);
+            pts.push(at(-0.15, 1, w0 * 1.7), at(0, 1, w0), at(0.55, 1, w0 * 0.7 + w1 * 0.3), at(1, 1, w1));
+            for (let j = 1; j < 4; j++) {
+                const b = Math.PI * j / 4;
+                pts.push(P(bu + ux * (L + w1 * Math.sin(b)) + nx * w1 * Math.cos(b), bv + uy * (L + w1 * Math.sin(b)) + ny * w1 * Math.cos(b)));
             }
-            return smooth(norm(pts));
+            pts.push(at(1, -1, w1), at(0.55, -1, w0 * 0.7 + w1 * 0.3), at(0, -1, w0), at(-0.15, -1, w0 * 1.7));
+            return this.coatPath(norm(pts));
         };
+        // Голова — в своих долях: hu поперёк ширины, hv — высоты.
+        const wk = F.w / F.S, hk = F.h / F.S;
         const shape = (g0) => {
-            let d = blob(st.x, st.y, R, 0, g0);
-            for (const s of st.sat) {
-                const cx = st.x + Math.cos(s.a) * R * s.d, cy = st.y + Math.sin(s.a) * R * s.d, rr = R * s.r + g0;
-                const pts = [];
-                for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]); }
-                d += smooth(norm(pts));
-            }
-            for (const dr of st.drips) {
-                if (dk <= 0) break;
-                const ca = Math.cos(dr.a), sa = Math.sin(dr.a);
-                const ux = st.dx * ca - st.dy * sa, uy = st.dx * sa + st.dy * ca;   // вниз, с отклонением
-                const nx = -uy, ny = ux;
-                const bx = st.x + ux * dr.from * R, by = st.y + uy * dr.from * R;
-                const L = dr.len * st.r * dk, w0 = dr.w * st.r + g0, w1 = w0 * 0.5;
-                const ex = bx + ux * L, ey = by + uy * L;
-                const pts = [[bx + nx * w0, by + ny * w0],
-                             [bx + ux * L * 0.55 + nx * w0 * 0.68, by + uy * L * 0.55 + ny * w0 * 0.68],
-                             [ex + nx * w1, ey + ny * w1]];
-                for (let i = 1; i < 4; i++) {          // закругление конца — полукруг ширины w1
-                    const a = Math.PI * i / 4, cx = Math.cos(a), sx = Math.sin(a);
-                    pts.push([ex + nx * w1 * cx + ux * w1 * sx, ey + ny * w1 * cx + uy * w1 * sx]);
+            const g = g0 / F.S;
+            if (cp.part === 'head') {
+                // Растёт от места удара (морда, ниже середины).
+                const s = 0.3 + 0.7 * e, cu = 0, cv = 0.08 - 0.08 * e, A = 0.34 * s * wk, B = 0.3 * s * hk;
+                const N = cp.lumps.length, pts = [];
+                for (let i = 0; i < N; i++) {
+                    const a = i / N * Math.PI * 2, q = Math.sin(a) < -0.2 ? cp.lumps[i] : 1;
+                    pts.push(P(cu + Math.cos(a) * (A * q + g), (cv + Math.sin(a) * B * q) * 1 + Math.sin(a) * g));
                 }
-                pts.push([ex - nx * w1, ey - ny * w1],
-                         [bx + ux * L * 0.55 - nx * w0 * 0.68, by + uy * L * 0.55 - ny * w0 * 0.68],
-                         [bx - nx * w0, by - ny * w0]);
-                d += smooth(norm(pts));
+                let d = this.coatPath(norm(pts));
+                // Язык через подбородок на шею: ширина — треть головы.
+                const ck = Math.max(0, Math.min(1, (k - 0.25) / 0.5));
+                if (ck > 0) {
+                    const top = cv * hk + B * 0.5, bot = top + (0.15 + 0.35 * ck) * hk, hw = 0.17 * wk + g;
+                    d += this.coatPath(norm([P(-hw * 1.2, top), P(hw * 1.2, top), P(hw, (top + bot) / 2),
+                                             P(hw * 0.9, bot + g), P(-hw * 0.9, bot + g), P(-hw, (top + bot) / 2)]));
+                }
+                for (const dr of cp.drips) {
+                    const L = dr.len * hk * Math.max(0, (dk - dr.at) / (1 - dr.at)) * crawl;
+                    if (L <= 0.01 * hk) continue;
+                    // Корень — на нижней кромке кляксы под своим u.
+                    const uu = dr.u * wk, c2 = Math.max(0, 1 - (uu / A) * (uu / A));
+                    d += drip(uu, cv * hk + B * Math.sqrt(c2) * 0.92, Object.assign({}, dr, { w: dr.w * wk }), L, g);
+                }
+                return d;
+            }
+            // Звено: полоса сверху (с запасом за силуэт) до рваного нижнего
+            // края; потёки — отдельными подконтурами от края.
+            const top = -0.9, vb = -0.55 + (cp.def.bottom + 0.55) * e, W = 0.85, pts = [];
+            const edge = (u) => vb + g + cp.wave[Math.max(0, Math.min(8, Math.round((u + W) / (2 * W) * 8)))] * e;
+            pts.push(P(-W, top - g), P(W, top - g));
+            for (let i = 8; i >= 0; i--) { const u = -W + 2 * W * i / 8; pts.push(P(u, edge(u))); }
+            let d = this.coatPath(norm(pts));
+            for (const dr of cp.drips) {
+                const L = dr.len * Math.max(0, (dk - dr.at) / (1 - dr.at)) * crawl;
+                if (L > 0.01) d += drip(dr.u, edge(dr.u) - g - 0.02, dr, L, g);
             }
             return d;
         };
-        E.wet.setAttribute('d', shape(1.4 * st.unit));
-        E.body.setAttribute('d', shape(0));
-        const k = E.fx.children;
-        // Искры — у верхнего края, со стороны света.
-        for (let i = 0; i < 2 && i < k.length; i++) {
-            const a = -2.2 + i * 0.9 + rnd(40 + i) * 0.4, q = R * (0.55 + 0.15 * i);
-            k[i].setAttribute('cx', f(st.x + Math.cos(a) * q));
-            k[i].setAttribute('cy', f(st.y + Math.sin(a) * q));
-            k[i].setAttribute('rx', f(Math.max(0.5 * st.unit, R * (i ? 0.07 : 0.11))));
-            k[i].setAttribute('ry', f(Math.max(0.4 * st.unit, R * (i ? 0.05 : 0.07))));
+        if (k <= 0.001) { E.wet.setAttribute('d', ''); E.body.setAttribute('d', ''); E.flow.setAttribute('d', ''); }
+        else {
+            E.wet.setAttribute('d', shape(2.2 * F.unit));
+            E.body.setAttribute('d', shape(0));
+            // Блик объёма: верхняя левая часть слоя, сторона света.
+            const gl = [];
+            const gu = cp.part === 'head' ? -0.12 * wk : -0.32, gv = cp.part === 'head' ? (0.1 - 0.05 * e - 0.14 * e) * hk : -0.62 + 0.1 * e;
+            const ga = (cp.part === 'head' ? 0.16 * wk : 0.22) * (0.4 + 0.6 * e), gb = (cp.part === 'head' ? 0.08 * hk : 0.06) * (0.4 + 0.6 * e);
+            for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; gl.push(P(gu + Math.cos(a) * ga, gv + Math.sin(a) * gb)); }
+            E.flow.setAttribute('d', this.coatPath(gl));
         }
-        for (let i = 2; i < k.length; i++) {
-            const a = rnd(50 + i) * Math.PI * 2, q = R * 0.55 * rnd(60 + i), sz = (1.6 + rnd(70 + i) * 1.4) * st.unit * grow;
-            k[i].setAttribute('x', f(st.x + Math.cos(a) * q - sz / 2));
-            k[i].setAttribute('y', f(st.y + Math.sin(a) * q - sz / 2));
-            k[i].setAttribute('width', f(sz)); k[i].setAttribute('height', f(sz * 0.75));
-            k[i].setAttribute('transform', `rotate(${(rnd(80 + i) * 90).toFixed(0)} ${f(st.x + Math.cos(a) * q)} ${f(st.y + Math.sin(a) * q)})`);
-        }
+        const f = (v) => v.toFixed(2), ch = E.fx.children, bits = cp.bits.length;
+        cp.bits.forEach((b, i) => {
+            const on = k > b.at, el = ch[i];
+            if (!on) { el.setAttribute('width', '0'); return; }
+            const sz = b.s * F.S, q = P(b.u * (cp.part === 'head' ? 0.7 * e * F.w / F.S : 0.8), cp.part === 'head' ? 0.12 + b.v * 0.45 * e : -0.5 + (b.v + 0.3) * 0.5);
+            el.setAttribute('x', f(q[0] - sz / 2)); el.setAttribute('y', f(q[1] - sz / 2));
+            el.setAttribute('width', f(sz)); el.setAttribute('height', f(sz * 0.75));
+            el.setAttribute('transform', `rotate(${b.rot.toFixed(0)} ${f(q[0])} ${f(q[1])})`);
+        });
+        cp.glints.forEach((gl, i) => {
+            const el = ch[bits + i];
+            if (k < 0.3) { el.setAttribute('rx', '0'); return; }
+            const q = P(gl.u * (cp.part === 'head' ? e : 1), cp.part === 'head' ? 0.02 + gl.v * e : -0.45 + gl.v * 0.5);
+            el.setAttribute('cx', f(q[0])); el.setAttribute('cy', f(q[1]));
+            el.setAttribute('rx', f(gl.r * F.S)); el.setAttribute('ry', f(gl.r * F.S * 0.6));
+        });
     },
 
+    // Каждый кадр кормёжки: доля слоя на каждой части догоняет прибывший
+    // суп плавно (растекается, а не прыгает), путь пишется, только если
+    // поменялся заметно, — и не чаще ~30 раз в секунду.
     stainTick(dt) {
-        for (const s of this.stains || []) {
-            if (s.done) continue;
-            s.t += dt;
-            if (s.t > 1.8) s.done = true;
-            this.stainDraw(s);
+        const coat = this.coat;
+        if (!coat || !this.wormHandle) return;
+        this._coatSkip = !this._coatSkip;
+        for (const def of this.COAT_PARTS) {
+            const goal = Math.max(0, Math.min(1, (coat.cov - def.from) / def.span));
+            let cp = coat.parts[def.part];
+            if (!cp) {
+                if (goal <= 0) continue;
+                cp = this.coatMake(def);
+                if (!cp) continue;
+            }
+            cp.k += (goal - cp.k) * Math.min(1, dt * 3);
+            if (cp.k > 0.01) cp.t += dt;
+            if (this._coatSkip) continue;
+            if (Math.abs(cp.k - cp.drawnK) > 0.004 || (cp.t < 4.2 && cp.t - cp.drawnT > 0.1)) {
+                cp.drawnK = cp.k; cp.drawnT = cp.t;
+                this.coatDraw(cp);
+            }
         }
     },
 
     // После пересборки червя (update модели) — собрать узлы заново.
     stainMount() {
-        const parts = new Set((this.stains || []).map(s => s.part));
-        parts.forEach(p => this.stainHost(p));
+        Object.keys((this.coat && this.coat.parts) || {}).forEach(p => this.stainHost(p));
     },
 
     // ---------- ОЖОГ ----------
