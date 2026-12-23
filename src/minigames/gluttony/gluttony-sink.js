@@ -8,12 +8,10 @@
 // больше не нужны), горки кидают в кастрюлю, и кастрюля едет обратно на
 // плиту — варить.
 Object.assign(GluttonyMinigame, {
-    // Переезд кастрюли от раковины к плите — заодно с камерой, ТОЙ ЖЕ
-    // кривой и длительностью, что #kt-cam (kitchen.css): кастрюлю несут
-    // вместе с кадром. Своя кривая (медленный старт) отставала от камеры и
-    // догоняла её — кастрюля «прилетала отдельно».
+    // Перенос кастрюли от раковины к плите — заодно с камерой, той же
+    // длительностью и кривой (KitchenRoomLayer): кастрюлю несут вместе с
+    // кадром. Несут В РУКАХ — передним планом (potCarry).
     POT_MOVE_MS: 620,
-    POT_EASE: 'cubic-bezier(0.32, 0.72, 0.2, 1)',
     // Горка на доске вдоль — крупнее, чем при нарезке: доска здесь мельче
     // и дальше, а горку берут пальцем.
     HEAP_LONG: 1.12,
@@ -21,14 +19,44 @@ Object.assign(GluttonyMinigame, {
     // 0 — сразу, без него — обычный переход #kt-pot.
     potTo(name, ms) {
         const node = this.el('kt-pot'), p = KITCHEN_ART.potPlace(name);
+        clearTimeout(this._potT);
+        this.potHomeIn(node);
         this.potAt = name;
         node.style.transition = ms == null ? '' :
-            ms ? `transform ${ms}ms ${this.POT_EASE}` : 'none';
+            ms ? `transform ${ms}ms ${KitchenRoomLayer.curveCss()}` : 'none';
         this.moveTo(node, p, 0, p.k);
         // Свой переход снимается, когда кастрюля доехала: строчный стиль
         // сильнее .kt-dragging, и кастрюля в руке отставала бы от пальца.
-        clearTimeout(this._potT);
         if (ms != null) this._potT = setTimeout(() => { node.style.transition = ''; }, (ms || 0) + 60);
+    },
+    // Кастрюля — на своё место в svg сцены (после переноса в руках).
+    potHomeIn(node) {
+        if (!this._potHome) { this._potHome = node.parentNode; this._potNext = node.nextSibling; }
+        if (node.parentNode !== this._potHome) this._potHome.insertBefore(node, this._potNext);
+    },
+
+    // ---------- ПЕРЕНОС В РУКАХ ----------
+    // Кастрюлю несут, пока едет камера: на это время она в переднем плане, в
+    // координатах экрана, и садится обратно в сцену, когда камера встала.
+    // Ехавшая своим переходом В СЦЕНЕ, она жила на своих часах, а не на
+    // камерных (ловушка 192). Кастрюля в руках кухне не принадлежит — ей и
+    // не надо совпадать с кухней кадр в кадр; совпадают концы: в начале и в
+    // конце её точка на экране та же, что у кастрюли в сцене.
+    potCarry(name) {
+        const node = this.el('kt-pot'), from = this.camFrom || this.cam, to = this.cam;
+        const st = (c, p) => ({ x: c.tx + c.s * p.x, y: c.ty + c.s * p.y, k: c.s * p.k });
+        const a = st(from, KITCHEN_ART.potPlace(this.potAt || 'stove')), b = st(to, KITCHEN_ART.potPlace(name));
+        clearTimeout(this._potT);
+        this.potHomeIn(node);
+        this.potAt = name;
+        node.style.transition = 'none';
+        // Первым в переднем плане: уходящая доска ближе и лежит поверх.
+        this.fgEl.insertBefore(node, this.fgEl.firstChild);
+        this.moveTo(node, a, 0, a.k);
+        void node.getBoundingClientRect();
+        node.style.transition = `transform ${this.POT_MOVE_MS}ms ${KitchenRoomLayer.curveCss()}`;
+        this.moveTo(node, b, 0, b.k);
+        this._potT = setTimeout(() => this.potTo(name, 0), this.POT_MOVE_MS + 60);
     },
     // Места у кастрюли там, где она сейчас (KITCHEN_ART.potSlots).
     potS() { return KITCHEN_ART.potSlots(this.potAt || 'stove'); },
@@ -140,7 +168,7 @@ Object.assign(GluttonyMinigame, {
         this.touched();
         this.boardTo(KITCHEN_ART.FG.board.sinkAway, { exit: true });
         this.setCamera('pot');
-        this.potTo('stove', this.POT_MOVE_MS);
+        this.potCarry('stove');
         setTimeout(() => {
             this.boardTurn(false);
             this.setOpacity('kt-flame', 1);

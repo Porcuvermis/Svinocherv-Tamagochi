@@ -11,21 +11,21 @@ Object.assign(GluttonyMinigame, {
     // понесли), справа приползает червь, рука вносит кастрюлю.
     goToFeed() {
         this.phase = 'feed';
-        // Кастрюля с плиты исчезает, когда камера с плиты уехала: гасла в
-        // кадре в первый же миг переезда — «пропала в воздухе».
-        setTimeout(() => {
-            if (this.phase !== 'feed') return;
-            ['kt-pot', 'kt-flame', 'kt-bubbles', 'kt-spoon', 'kt-steam'].forEach(id => this.setOpacity(id, 0));
-        }, 660);
         this.setOpacity('kt-hint', 0);
         this.showPhone(false);
         this.setCamera('feed');
+        // Кастрюля с плиты исчезает (её понесли), когда плита ушла за край
+        // кадра: гасла в кадре в первый же миг переезда — «пропала в воздухе».
+        this.whileOut([this.potBox(this.potAt || 'stove')], () => {
+            if (this.phase !== 'feed') return;
+            ['kt-pot', 'kt-flame', 'kt-bubbles', 'kt-spoon', 'kt-steam'].forEach(id => this.setOpacity(id, 0));
+        });
         if (this.stageFeed) this.stageFeed.classList.add('active');
         this.ensureFeedMarkup();
         // Раскладка считается от точки НА КУХНЕ, поэтому её нельзя считать
         // посреди переезда камеры: червь пришёл бы в угол экрана.
-        // 680 мс — чуть больше перехода #kt-cam (0.62 с).
-        setTimeout(() => this.setupFeedStage(), 680);
+        // Чуть больше переезда камеры (KitchenRoomLayer.MOVE_MS).
+        setTimeout(() => this.setupFeedStage(), KitchenRoomLayer.MOVE_MS + 60);
     },
 
     dishMeta() {

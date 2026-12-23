@@ -2,19 +2,28 @@
 // Неподвижная кухня (KitchenRoomPaint) — холсты ПОД svg игры. В svg остаётся
 // только живое: продукты, кастрюля, бутыли, доска, лейка крана, струя.
 //
-// ---------- КАК ХОЛСТЫ ЕДУТ ВМЕСТЕ С КАМЕРОЙ ----------
-// Холсты лежат в .kt-bg-cam, и этот узел получает ТУ ЖЕ трансформацию и ТОТ
-// ЖЕ переход, что группа #kt-cam в svg: translate(t) scale(s), начало в нуле.
-// Обе интерполируют сдвиг и масштаб линейно по одной кривой, поэтому точка
-// сцены в svg и та же точка на холсте совпадают в каждом кадре переезда.
-// Холст кадра стоит в КООРДИНАТАХ СЦЕНЫ (left/top/width/height — прямоугольник,
-// который он показывает), так что камера двигает его, как любую вещь сцены.
+// ---------- КАМЕРА — ОДНИ ЧАСЫ ----------
+// Холсты лежат в .kt-bg-cam, сцена svg — в группе #kt-cam; обе получают
+// translate(t) scale(s), начало в нуле. Холст кадра стоит в КООРДИНАТАХ
+// СЦЕНЫ (left/top/width/height — прямоугольник, который он показывает), так
+// что камера двигает его, как любую вещь сцены.
+// Переезд ведёт ОДИН цикл кадров (step): в каждом кадре одно и то же
+// положение камеры ставится и узлу фона, и группе svg, — в один и тот же
+// кадр экрана они и попадают.
+// Раньше у каждого был свой css-переход с той же кривой. Совпадали только
+// концы: переход узла фона идёт на видеокарте (на айфоне 120 кадров), а
+// переход внутри svg — в основном потоке, своей частотой и с задержками на
+// всякую работу. Бутыли на подоконнике «прилетали отдельно от камеры»,
+// рывками (игрок, 12.2026; ловушка 192).
+// Почему не положить svg сцены в узел фона, под одну трансформацию: тогда
+// svg — отдельный слой видеокарты размером со всю кухню, и на наезде
+// айфон растрирует его в крупном масштабе — десятки мегабайт, а кухня уже
+// вылетала по памяти (ловушка 190). svg на весь экран при одних часах —
+// тот же расход, что был.
 //
 // ---------- ПОЧЕМУ ПЕЧЁМ ДО ТРОГАНИЯ КАМЕРЫ ----------
-// Переход холстов идёт на видеокарте, а переход svg — в основном потоке.
-// Испеки кадр ПОСЛЕ старта, и svg на эти 20–50 мс замрёт, а кухня под ним
-// уедет: продукты на миг съезжают с полок. Поэтому сначала печь, потом оба
-// перехода в одном кадре.
+// Испеки кадр после старта, и переезд на эти 20–50 мс замрёт. Поэтому сначала
+// печь, потом трогать.
 //
 // ---------- ТРИ ХОЛСТА ВЫПЕЧКИ И ЖИВОЙ ----------
 // base — общий вид, печётся при входе и лежит всегда: в середине переезда
@@ -27,14 +36,28 @@
 //   незачем. Холст ровно по размаху дверей, а не во весь экран.
 const KitchenRoomLayer = {
     el: null,
-    MOVE_MS: 620,          // = переход #kt-cam в kitchen.css
+    // Переезд камеры: длительность и кривая — здесь, одним источником. По
+    // ним же кухня считает, когда предмет за краем кадра (GluttonyMinigame.
+    // whileOut), и несёт кастрюлю (potCarry). Кривая с длинным выходом:
+    // камера трогается охотно, а приезжает мягко.
+    MOVE_MS: 620,
+    CURVE: [0.32, 0.72, 0.2, 1],
+    curveCss() { return 'cubic-bezier(' + this.CURVE.join(', ') + ')'; },
+    // Доля пути камеры к моменту u (0…1).
+    ease(u) {
+        const [x1, y1, x2, y2] = this.CURVE, f = (a, b, m) => 3 * (1 - m) * (1 - m) * m * a + 3 * (1 - m) * m * m * b + m * m * m;
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (f(x1, x2, m) < u) lo = m; else hi = m; }
+        return f(y1, y2, (lo + hi) / 2);
+    },
     DOOR_LAG: 60,          // верхняя дверь отстаёт от нижней, мс
     LAMP_AT: 0.3,          // лампа загорается, когда дверь открыта на столько
     door: 0,
     doorHi: 0,
     lamp: 0,
 
-    mount(host, before) {
+    // svgCam — группа сцены в svg игры: её камера ставится в том же кадре.
+    mount(host, before, svgCam) {
         if (this.el || !host) return;
         const el = document.createElement('div');
         el.id = 'kt-bg';
@@ -52,6 +75,7 @@ const KitchenRoomLayer = {
         this.pair.forEach(c => { c.style.display = 'none'; });
         this.live.style.display = 'none';
         if (typeof KitchenRoomFx !== 'undefined') KitchenRoomFx.mount(el.querySelector('.kt-bg-fx'));
+        this.svgCam = svgCam || null;
         window.addEventListener('resize', () => { if (this.el && this.el.clientWidth) this.refit(); });
     },
 
@@ -135,7 +159,6 @@ const KitchenRoomLayer = {
         this.base.style.display = '';
         const view = this.viewOf(cam);
         this.cur = { name, view };
-        clearTimeout(this._t);
         if (name === 'overview') {
             this.toTop();
         } else {
@@ -152,11 +175,27 @@ const KitchenRoomLayer = {
         }
         if (name === 'fridge') this.liveAt(view);
         this.moving = !instant;
-        this.camEl.style.transition = instant ? 'none' : '';
-        this.camEl.style.transform = `translate(${cam.tx.toFixed(2)}px, ${cam.ty.toFixed(2)}px) scale(${cam.s.toFixed(4)})`;
-        if (instant) { void this.camEl.offsetWidth; this.camEl.style.transition = ''; }
-        // По приезде лишнее прячется: от него остаётся только расход памяти.
-        this._t = setTimeout(() => this.settle(), instant ? 0 : this.MOVE_MS + 30);
+        cancelAnimationFrame(this._camRaf);
+        // Едет с того места, где камера сейчас, — и посреди другого переезда.
+        const from = this.camNow || cam;
+        if (instant) { this.put(cam); this.settle(); return; }
+        let t0 = null;
+        const step = (now) => {
+            if (t0 === null) t0 = now;
+            const u = Math.min(1, (now - t0) / this.MOVE_MS), e = this.ease(u);
+            this.put({ s: from.s + (cam.s - from.s) * e, tx: from.tx + (cam.tx - from.tx) * e, ty: from.ty + (cam.ty - from.ty) * e });
+            if (u < 1) this._camRaf = requestAnimationFrame(step);
+            // По приезде лишнее прячется: от него остаётся только расход памяти.
+            else this.settle();
+        };
+        this._camRaf = requestAnimationFrame(step);
+    },
+
+    // Положение камеры — узлу фона и группе svg, одним вызовом.
+    put(c) {
+        this.camNow = c;
+        this.camEl.style.transform = `translate(${c.tx.toFixed(2)}px, ${c.ty.toFixed(2)}px) scale(${c.s.toFixed(4)})`;
+        if (this.svgCam) this.svgCam.setAttribute('transform', `translate(${c.tx.toFixed(2)} ${c.ty.toFixed(2)}) scale(${c.s.toFixed(4)})`);
     },
 
     lower() {
@@ -185,6 +224,8 @@ const KitchenRoomLayer = {
         if (!this.el) return;
         clearTimeout(this._t);
         cancelAnimationFrame(this._raf);
+        cancelAnimationFrame(this._camRaf);
+        this.moving = false;
         [this.base, ...this.pair, this.live].forEach(c => { c.width = 0; c.height = 0; c.view = null; });
         this.pair.forEach(c => { c.style.display = 'none'; });
         this.live.style.display = 'none';

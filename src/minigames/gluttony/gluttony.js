@@ -166,7 +166,7 @@ const GluttonyMinigame = {
         // Неподвижная кухня — выпечкой ПОД svg (kitchen-room-layer.js): в svg
         // остаётся только живое.
         if (typeof KitchenRoomLayer !== 'undefined') {
-            KitchenRoomLayer.mount(this.svgEl.parentNode, this.svgEl);
+            KitchenRoomLayer.mount(this.svgEl.parentNode, this.svgEl, this.camEl);
             // Двери открывают продукты (gluttony-cook.js, fridgeClip).
             KitchenRoomLayer.onDoor = (lo, hi) => this.fridgeClip(lo, hi);
         }
@@ -386,16 +386,64 @@ const GluttonyMinigame = {
         // Числа камеры запоминаются: по ним считается перевод координат
         // (см. toScene), а не по матрице узла — матрица во время переезда
         // интерполируется, и вычитать из неё что-либо бессмысленно.
+        // Откуда едет — для whileOut (что за краем кадра на этом переезде).
+        this.camFrom = instant || !this.cam ? { s, tx, ty } : this.cam;
         this.cam = { s, tx, ty };
-        // Выпечка кухни едет тем же переходом. Печётся ДО того, как тронется
-        // svg: иначе svg замирает на время выпечки, а кухня под ним уезжает.
-        if (typeof KitchenRoomLayer !== 'undefined') KitchenRoomLayer.go(name, this.cam, instant);
-        if (instant) this.camEl.style.transition = 'none';
-        this.camEl.setAttribute('transform', `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${s.toFixed(4)})`);
-        if (instant) {
-            void this.camEl.getBoundingClientRect();
-            this.camEl.style.transition = '';
+        // Группу сцены и холсты фона двигает один цикл кадров
+        // (kitchen-room-layer.js, «КАМЕРА — ОДНИ ЧАСЫ»).
+        KitchenRoomLayer.go(name, this.cam, instant);
+        // Указатель — в переднем плане, кухня под ним уезжает. Гаснущий
+        // плавно, он треть секунды висел на месте, где цели уже нет.
+        if (!instant) this.hintOff();
+    },
+
+    hintOff() {
+        const h = this.el('kt-hint');
+        if (!h) return;
+        h.style.transition = 'none';
+        this.setOpacity('kt-hint', 0);
+        void h.getBoundingClientRect();
+        h.style.transition = '';
+    },
+
+    // ---------- ЧТО В КАДРЕ ----------
+    // Предмет сцены на переезде стоит вместе с кухней; появиться, пропасть
+    // или переставиться он может только за краем кадра (план 35, разд. 4а).
+    // Гаснущий или едущий своим ходом посреди кадра, он «прилетает отдельно
+    // от камеры» (ловушка 192).
+    //
+    // Прямоугольник сцены b виден камерой c? Край — весь стейдж 390×844:
+    // за ним предмет не виден ни на каком экране.
+    inFrame(b, c) {
+        const x0 = c.tx + c.s * b.x, y0 = c.ty + c.s * b.y;
+        return x0 + c.s * b.w > 0 && x0 < 390 && y0 + c.s * b.h > 0 && y0 < 844;
+    },
+    // fn — в первый миг ТЕКУЩЕГО переезда, когда все прямоугольники boxes за
+    // краем кадра (по кривой камеры, KitchenRoomLayer.ease). Не уходят —
+    // по приезде: лучше на стоящей камере, чем на едущей.
+    whileOut(boxes, fn) {
+        const a = this.camFrom || this.cam, b = this.cam, L = KitchenRoomLayer, ms = L.MOVE_MS;
+        let at = ms;
+        for (let t = 0; t <= ms; t += 10) {
+            const e = L.ease(t / ms);
+            const c = { s: a.s + (b.s - a.s) * e, tx: a.tx + (b.tx - a.tx) * e, ty: a.ty + (b.ty - a.ty) * e };
+            if (boxes.every(x => !this.inFrame(x, c))) { at = t; break; }
         }
+        if (at === 0) fn(); else setTimeout(fn, at);
+        return at;
+    },
+    // Прямоугольник узла сцены (без его собственной трансформации).
+    boxOf(id) {
+        const r = this.el(id).getBBox();
+        return { x: r.x, y: r.y, w: r.width, h: r.height };
+    },
+    // Кастрюля на месте name — по её устройству, а не getBBox: в группе
+    // лежат невидимые пар и обрезка ложки, и рамка выходила на пол-кухни.
+    potBox(name) {
+        const R = KITCHEN_ROOM, P = R.POT, at = name === 'sink' ? R.SINK_POT : P, y0 = R.COUNTER.h + R.COUNTER.top;
+        const q = [[-1, 0], [1, 0], [-1, 1.25], [1, 1.25]].map(([sx, k]) => R.project(at.x + sx * P.r, y0 + k * P.h, at.z));
+        const xs = q.map(p => p.x), ys = q.map(p => p.y);
+        return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
     },
 
     // ---------- ПЕРЕВОД КООРДИНАТ ----------
@@ -490,10 +538,7 @@ const GluttonyMinigame = {
     },
 
     // Во сколько раз кухня уменьшена текущим наездом камеры.
-    camScale() {
-        const m = /scale\(([-\d.]+)\)/.exec(this.camEl.getAttribute('transform') || '');
-        return m ? +m[1] : 1;
-    },
+    camScale() { return this.cam ? this.cam.s : 1; },
 
     nodePos(node) {
         const m = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(node.getAttribute('transform') || '');
@@ -524,6 +569,8 @@ const GluttonyMinigame = {
 
     showHint() {
         if (this.drag || this.locked || this.phase === 'feed') return;
+        // На едущей камере кольцо встало бы на цель, которая ещё не доехала.
+        if (KitchenRoomLayer.moving) { this._hintTimer = setTimeout(() => this.showHint(), 200); return; }
         const step = this.nextStep();
         const hint = this.el('kt-hint');
         if (!step || !hint) return;

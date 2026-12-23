@@ -6,12 +6,13 @@ Object.assign(GluttonyMinigame, {
 
     // ================= ХОЛОДИЛЬНИК =================
     openFridge() {
-        // Доска со стола уходит В РУКИ: набор на столе гаснет, иначе она
-        // лежит на столе и одновременно едет к игроку.
-        this.setOpacity('kt-table-set', 0);
         this.showPhone(false);
         this.phase = 'fridge';
         this.setCamera('fridge');
+        // Доска со стола уходит В РУКИ: со стола она пропадает, когда стол
+        // уехал за край кадра (≈170 мс), — до того, как въедет доска в
+        // руках. Гасла посреди кадра — «тает в воздухе».
+        this.whileOut([this.boxOf('kt-table-set')], () => { if (this.phase === 'fridge') this.setOpacity('kt-table-set', 0); });
         this.el('kt-fridge').classList.add('open');
         // Продукты лежат в холодильнике с самого начала, а показывает их
         // открывающаяся дверь (fridgeClip). Раньше они выскакивали по одному,
@@ -80,12 +81,13 @@ Object.assign(GluttonyMinigame, {
         // значит передумал готовить, а не потерял продукты.
         this.el('kt-board-items').innerHTML = '';
         this.onBoard = [];
-        // Доска возвращается на стол: передумали — значит и не брали. Когда
-        // доска в руках уже ушла за край, а не одновременно с ней.
-        setTimeout(() => { if (this.phase === 'overview') this.setOpacity('kt-table-set', 1); }, 300);
         this.showPhone(true);
         this.phase = 'overview';
         this.setCamera('overview');
+        // Доска возвращается на стол: передумали — значит и не брали. Пока
+        // стол за краем кадра (сразу), и камера привозит его уже с доской.
+        // Проявлялась на 300-й мс посреди кадра — «из воздуха».
+        this.whileOut([this.boxOf('kt-table-set')], () => { if (this.phase === 'overview') this.setOpacity('kt-table-set', 1); });
         this.touched();
     },
 
@@ -275,17 +277,18 @@ Object.assign(GluttonyMinigame, {
         // Полки закрываются дверью, а не пустеют на глазах (fridgeClip).
         this._fridgeGone = true;
         this.doors(0);
-        // Кастрюлю ставят к раковине сейчас, пока камера у холодильника и
-        // ни плиты, ни раковины в кадре нет: камера потом приезжает к уже
+        // Кастрюлю ставят к раковине, пока ни плиты, ни раковины в кадре нет
+        // (сразу: камера у холодильника): камера потом приезжает к уже
         // стоящей кастрюле. Раньше кастрюля ехала к раковине своим ходом
         // вместе с камерой — игрок: «прилетают отдельно от камеры».
-        this.potTo('sink', 0);
+        const potWas = this.potAt || 'stove';
         // Доска уезжает за край с той скоростью, с какой её отпустили,
         // камера переезжает к столу, и та же доска въезжает уже там,
         // тормозит и перекатывается за место — продукты на ней съезжают
         // вперёд и подпрыгивают (gluttony-board.js).
         this.boardTo(KITCHEN_ART.FG.board.hidden, { exit: true });
         this.setCamera('chop');
+        this.whileOut([this.potBox(potWas), this.potBox('sink')], () => { if (this.phase === 'chop') this.potTo('sink', 0); });
         setTimeout(() => {
             this.boardEnter(KITCHEN_ART.FG.board.hidden, KITCHEN_ART.FG.board.chop);
             this.knifeIn();

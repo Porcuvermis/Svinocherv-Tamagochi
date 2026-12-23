@@ -716,7 +716,8 @@
          src/core/minigame-window.js — здесь только содержимое (инвариант 8).
          Вся кухня — ОДИН svg, который целиком рисует kitchen-art.js: разметки
          у предметов нет и быть не должно, иначе картинка окажется размазана
-         между двумя файлами. Камера — transform на группе #kt-cam. -->
+         между двумя файлами. Камера — transform на группе #kt-cam; ставит
+         его kitchen-room-layer.js в одном цикле с фоном (план 35, разд. 4а). -->
     <div id="gluttony-game" class="minigame-screen" data-sin="gluttony">
 
         <svg id="kt-svg" class="kt-svg" viewBox="0 0 390 844"
