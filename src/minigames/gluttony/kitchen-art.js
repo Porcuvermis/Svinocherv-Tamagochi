@@ -425,11 +425,18 @@ const KITCHEN_ART = {
              круги от них расходятся в самой кастрюле (#kt-pot-rings). -->
         <g id="kt-pour-spray"></g>
 
-        <!-- Кран: гусак в выпечке, головку вытягивают на шланге. Пока она на
-             месте, шланг — незаметный огрызок, и кран выглядит целым. -->
+        <!-- Кран: смеситель в выпечке, лейку вытягивают на шланге. Пока она
+             на месте, шланга нет — он внутри излива. Шланг в стальной
+             оплётке: одна линия, нарисованная четырьмя штрихами (край,
+             тело, оплётка, блик) — путь у них общий, двигается один. -->
         <g id="kt-hose" class="kt-hot">
-            <path id="kt-hose-line" d="M${H.anchor.x.toFixed(1)} ${H.anchor.y.toFixed(1)} V${(H.anchor.y + 2).toFixed(1)}" fill="none"
-                  stroke="${s.chrome[700]}" stroke-width="3.2" stroke-linecap="round"/>
+            <defs><path id="kt-hose-line" d=""/></defs>
+            <g fill="none" stroke-linecap="round">
+                <use href="#kt-hose-line" stroke="${s.chrome[900]}" stroke-width="5.6"/>
+                <use href="#kt-hose-line" stroke="${s.chrome[500]}" stroke-width="3.9"/>
+                <use href="#kt-hose-line" stroke="${s.chrome[700]}" stroke-width="3.9" stroke-dasharray="1.1 1.4" stroke-linecap="butt"/>
+                <use href="#kt-hose-line" stroke="${s.chrome[100]}" stroke-width="0.9" transform="translate(-0.7 -0.9)" opacity="0.75"/>
+            </g>
             <g id="kt-nozzle">
                 ${SP.image(SP.tapHead())}
                 ${ktGrab(22, 26, H.pivot.y, H.pivot.x)}

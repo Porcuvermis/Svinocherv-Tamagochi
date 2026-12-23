@@ -235,27 +235,7 @@ Object.assign(GluttonyMinigame, {
         }
 
         const p = this.toScene(e);
-        if (d.kind === 'hose') {
-            // Лейка в руке ПОДРАСТАЕТ — ровно как продукт, взятый с полки:
-            // иначе она теряется под пальцем и непонятно, держат её или нет.
-            // Масштаб идёт вокруг СВОЕГО центра, а не вокруг нуля сцены:
-            // лейка нарисована в абсолютных координатах, и простой scale
-            // унёс бы её в другой конец кухни.
-            const H = this.hose();
-            this.el('kt-nozzle').setAttribute('transform',
-                `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) ` +
-                `scale(${H.zoom}) translate(${-H.pivot.x} ${-H.pivot.y})`);
-            // Шланг ПРОВИСАЕТ, и провис большой: точка изгиба уходит на 70
-            // ниже конца. Слабый провис давал ровную нитку через всю кухню —
-            // читалось бельевой верёвкой, а не шлангом. Провисая, шланг
-            // ложится на столешницу и уходит ЗА бутыли (они нарисованы
-            // позже), то есть ведёт себя как настоящий.
-            const A = H.anchor;
-            this.el('kt-hose-line').setAttribute('d',
-                `M${A.x} ${A.y} Q${(A.x + (p.x - A.x) * 0.35).toFixed(1)} ` +
-                `${(Math.max(A.y, p.y) + 70).toFixed(1)} ` +
-                `${p.x.toFixed(1)} ${(p.y - (H.pivot.y - H.anchor.y) * H.zoom).toFixed(1)}`);
-        }
+        if (d.kind === 'hose') { this.hoseBack = null; this.hoseAt(p, this.hose().zoom); }
 
         // Держат над кастрюлей — бутыль опрокидывается и льёт, отвели —
         // выпрямляется. Как именно, ведёт цикл налива (gluttony-pour.js).

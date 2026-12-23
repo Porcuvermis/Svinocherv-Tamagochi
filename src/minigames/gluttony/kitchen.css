@@ -271,8 +271,9 @@
 #gluttony-game #kt-spoon-body { transition: transform 0.12s ease-out; }
 
 /* Лейка возвращается в кран пружиной, а не переносом. */
-#gluttony-game #kt-nozzle { transition: transform 0.35s cubic-bezier(0.4, 1.6, 0.5, 1); }
-#gluttony-game .kt-dragging #kt-nozzle { transition: none; }
+/* Лейка крана возвращается на место циклом налива (gluttony-pour.js,
+   hoseHome), а не переходом: шланг обязан ехать за ней, а за css-переходом
+   его не угнать. */
 
 /* ---------- ИТОГ ---------- */
 #gluttony-game .kt-result {

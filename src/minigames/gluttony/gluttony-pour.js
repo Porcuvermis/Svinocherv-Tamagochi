@@ -149,6 +149,7 @@ Object.assign(GluttonyMinigame, {
         if (d && d.kind === 'bottle') this.bottleLevel(d.node, d.tilt || 0);
 
         busy += this.corkTick(dt);
+        busy += this.hoseTick(dt);
         const src = this.pouring ? this.pourSource() : null;
         const at = this.potAt || 'stove', from = src || (this.splash && this.splash.last);
         // Под горлышко и чуть вперёд по ходу: жидкость выходит с разгоном.
@@ -176,10 +177,11 @@ Object.assign(GluttonyMinigame, {
             // Лейка: выход под ней, льёт строго вниз. Смещение выхода от
             // точки захвата растёт вместе с увеличением лейки в руке.
             const H = this.hose();
+            // w — струя толще бутылочной: лейка шире горлышка.
             return {
                 x: p.x + (H.out.x - H.pivot.x) * H.zoom,
-                y: p.y + (H.out.y - H.pivot.y) * H.zoom,
-                dx: 0, dy: 1
+                y: p.y + (H.out.y - H.pivot.y) * H.zoom - 2,
+                dx: 0, dy: 1, w: 1.35
             };
         }
         const a = this.pouring.tilt * Math.PI / 180;
@@ -249,11 +251,9 @@ Object.assign(GluttonyMinigame, {
         d.node.classList.remove('kt-dragging');
         this.pourLoop();
         if (d.kind === 'hose') {
-            // Головка возвращается в излив, шланг втягивается за ней.
-            const H = this.hose();
-            this.el('kt-nozzle').setAttribute('transform', '');
-            this.el('kt-hose-line').setAttribute('d',
-                `M${H.anchor.x} ${H.anchor.y} V${H.anchor.y + 8}`);
+            // Лейка едет в излив, шланг втягивается за ней (hoseTick).
+            if (d.p) this.hoseBack = { from: d.p, t: 0 };
+            this.pourLoop();
             return;
         }
         if (d.kind === 'bottle') {
@@ -263,6 +263,39 @@ Object.assign(GluttonyMinigame, {
             // Встала стоймя — горизонт жидкости по стеклу, пробка на место.
             setTimeout(() => { this.bottleLevel(g, 0); this.corkTo(g, false); this.pourLoop(); }, 440);
         }
+    },
+
+    // ---------- ЛЕЙКА КРАНА НА ШЛАНГЕ ----------
+    // p — где середина лейки (сцена), zoom — во сколько она выросла.
+    // Лейка в руке ПОДРАСТАЕТ — ровно как продукт, взятый с полки: иначе
+    // она теряется под пальцем. Масштаб — вокруг СВОЕЙ середины: лейка
+    // нарисована в координатах сцены, и простой scale унёс бы её в другой
+    // конец кухни.
+    hoseAt(p, zoom) {
+        const H = this.hose(), A = H.anchor, home = Math.hypot(p.x - H.pivot.x, p.y - H.pivot.y) < 0.5 && zoom === 1;
+        this.el('kt-nozzle').setAttribute('transform', home ? '' :
+            `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${zoom.toFixed(3)}) translate(${-H.pivot.x} ${-H.pivot.y})`);
+        // Шланг ПРОВИСАЕТ, и чем дальше вытянут, тем глубже: при ровном
+        // провисе он читался бельевой верёвкой, а у излива петля в 70
+        // единиц болталась под самой вернувшейся лейкой. Из излива он
+        // выходит вниз, в лейку входит СВЕРХУ — как у настоящей; одним
+        // изгибом (Q) он подходил к лейке снизу сбоку и казался прилепленным.
+        const ex = p.x, ey = p.y - (H.pivot.y - A.y) * zoom, len = Math.hypot(ex - A.x, ey - A.y);
+        const sag = Math.min(70, len * 0.55), up = Math.min(16, len * 0.2) * zoom;
+        this.el('kt-hose-line').setAttribute('d', len < 1 ? '' :
+            `M${A.x.toFixed(1)} ${A.y.toFixed(1)} C${(A.x + (ex - A.x) * 0.15).toFixed(1)} ${(Math.max(A.y, ey) + sag).toFixed(1)} ` +
+            `${ex.toFixed(1)} ${(ey - up).toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`);
+    },
+    // Возврат лейки: доезжает с лёгким перелётом и уменьшается обратно.
+    hoseTick(dt) {
+        const b = this.hoseBack;
+        if (!b) return 0;
+        b.t = Math.min(1, b.t + dt / 0.38);
+        const H = this.hose(), t = b.t, e = 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2);
+        this.hoseAt({ x: b.from.x + (H.pivot.x - b.from.x) * e, y: b.from.y + (H.pivot.y - b.from.y) * e },
+            H.zoom + (1 - H.zoom) * Math.min(1, t * 1.4));
+        if (t >= 1) { this.hoseBack = null; this.hoseAt(H.pivot, 1); return 0; }
+        return 1;
     },
 
     // ---------- БУТЫЛЬ ИЗНУТРИ ----------
@@ -427,5 +460,7 @@ Object.assign(GluttonyMinigame, {
         LiquidSpray.clear(this.potSpray);
         LiquidSpray.clear(this.potRings);
         this.splash = null;
+        this.hoseBack = null;
+        if (this.el('kt-nozzle')) this.hoseAt(this.hose().pivot, 1);
     },
 });

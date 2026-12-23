@@ -99,7 +99,9 @@ const LiquidStream = {
         const dn = Math.hypot(from.dx, from.dy) || 1;
         b.alive = true;
         b.t = 0;
-        b.size = 1.02 - st.sizeVar / 2 + Math.random() * st.sizeVar;
+        // from.w — толщина этой струи относительно r (лейка крана шире
+        // горлышка бутыли, а движок у них один).
+        b.size = (1.02 - st.sizeVar / 2 + Math.random() * st.sizeVar) * (from.w || 1);
         b.off = (Math.random() * 2 - 1) * st.r * st.jitter;   // струя не идеально ровная
         b.x0 = from.x; b.y0 = from.y;
         b.x2 = to.x;   b.y2 = to.y;

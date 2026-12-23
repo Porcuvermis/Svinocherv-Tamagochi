@@ -170,19 +170,20 @@ const KitchenRoomSprites = {
     },
 
     // ---------- ГОЛОВКА КРАНА ----------
+    // Вдвое плотнее: лейка в руке вырастает вдвое (HOSE.zoom).
     tapHead() {
         return this.memo('tap-head', () => {
-            const R = KITCHEN_ROOM, T = R.TAP, y = this.top();
-            const pts = [[T.x, y + T.h * 0.85, T.z - 0.12], [T.x, y + T.h * 0.6, T.z - 0.12]];
-            return this.shot(this.rectOf(pts, 8), p => p.tapHead(), this.K * 2);
+            const R = KITCHEN_ROOM, T = R.TAP, G = R.tapGeo(), e = G.end, r = T.headR * 1.2;
+            const pts = R.corners(e[0] - r, e[0] + r, e[1] - T.head - 0.004, e[1] + 0.004, e[2] - r, e[2] + r);
+            return this.shot(this.rectOf(pts, 4), p => p.tapHead(), this.K * 2);
         });
     },
 
-    // Где у крана излив, захват и выход струи — в сцене.
+    // Где у крана конец излива (откуда шланг), середина лейки (за неё
+    // держат) и её низ (оттуда льётся) — в сцене.
     hose() {
-        const R = KITCHEN_ROOM, T = R.TAP, y = this.top() + 0.002;
-        const a = R.project(T.x, y + T.h * 0.85, T.z - 0.12), b = R.project(T.x, y + T.h * 0.6, T.z - 0.12);
-        return { anchor: a, pivot: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, out: b };
+        const R = KITCHEN_ROOM, G = R.tapGeo(), P = p => R.project(p[0], p[1], p[2]);
+        return { anchor: P(G.end), pivot: P(G.headMid), out: P(G.headBottom) };
     },
 
     // ---------- ХОЛОДИЛЬНИК (витрина магазина) ----------

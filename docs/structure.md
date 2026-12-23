@@ -161,7 +161,8 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
   ломтики, кусочки, брызги, финал — горки; рисунок срезов и горок —
   kitchen-cut-paint.js),
   gluttony-stove (плита: пузырьки; накал рисует kitchen-room-paint-heat.js;
-  доска-брусок — kitchen-room-paint-board.js),
+  доска-брусок — kitchen-room-paint-board.js, смеситель —
+  kitchen-room-paint-tap.js),
   gluttony-sink (раковина: кастрюля переезжает, доска вдоль с горками,
   обратно на плиту), gluttony-pour (налив: наклон пружиной, пробка,
   жидкость в бутыли, брызги, круги, поверхность), gluttony-feed;

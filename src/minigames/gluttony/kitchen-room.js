@@ -61,7 +61,12 @@ const KITCHEN_ROOM = {
              wing: [ { z0: 1.45, z1: 1.92 }, { z0: 2.53, z1: 3.2 } ] },
 
     SINK: { x0: 0.0, x1: 0.5, z0: 2.7, z1: 3.05 },
-    TAP: { x: 0.25, z: 3.1, h: 0.3 },
+    // Смеситель с вытяжной лейкой. Излив повёрнут ВБОК (reach — вправо), а
+    // не к камере: камера смотрит почти вдоль вытянутого вперёд излива, и
+    // гусак сжимался в вертикальную палку с шишкой — игрок назвал его «серый
+    // квадратик с серой ниточкой». Устройство — tapGeo().
+    TAP: { x: 0.22, z: 3.1, h: 0.3, reach: 0.12, r: 0.0115, body: 0.11, bodyR: 0.022,
+           head: 0.072, headR: 0.0165 },
 
     // Плита на крыле: варочная панель сверху, духовка — фасадом к камере
     // (боковая грань крыла, x = WING.x0).
@@ -132,6 +137,23 @@ const KITCHEN_ROOM = {
         const c = this.CAM, q = this.project(c.x + x - cx, y, z);
         q.x += c.f * (cx - c.x) / Math.max(cz - c.z, 0.05);
         return q;
+    },
+
+    // Смеситель по частям (метры): корпус, ось излива (стояк — дуга —
+    // спуск), конец излива (из него выходит шланг, к нему пристёгнута
+    // лейка), низ лейки (оттуда льётся).
+    tapGeo() {
+        const T = this.TAP, y0 = this.COUNTER.h + this.COUNTER.top + 0.002;
+        const R = T.reach / 2, top = y0 + T.h, yc = top - R, cx = T.x + R;
+        const axis = [[T.x, y0 + T.body - 0.004, T.z]];
+        for (let i = 0; i <= 18; i++) {
+            const a = Math.PI - Math.PI * i / 18;
+            axis.push([cx + R * Math.cos(a), yc + R * Math.sin(a), T.z]);
+        }
+        const end = [T.x + T.reach, yc - 0.022, T.z];
+        axis.push(end);
+        return { y0, axis, end, headBottom: [end[0], end[1] - T.head, end[2]],
+                 headMid: [end[0], end[1] - T.head * 0.5, end[2]] };
     },
 
     // Точка схода направления «в глубину» — одна на всю кухню.

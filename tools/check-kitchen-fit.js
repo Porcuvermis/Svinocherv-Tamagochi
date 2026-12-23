@@ -203,8 +203,11 @@ head('7. РАКОВИНА');
         const t = (p.y - fl.y) / (nl.y - fl.y);
         return p.x > fl.x + (nl.x - fl.x) * t + m && p.x < fr.x + (nr.x - fr.x) * t - m;
     };
-    const top = R.COUNTER.h + R.COUNTER.top, T = R.TAP;
-    const tap = [st.at(R.project(T.x, top + T.h, T.z)), st.at(R.project(T.x, top + 0.05, T.z))];
+    // Весь смеситель: низ корпуса, гребень дуги, конец излива, низ лейки,
+    // конец рычага — излив повёрнут вбок, и одного стояка мало.
+    const top = R.COUNTER.h + R.COUNTER.top, T = R.TAP, G = R.tapGeo();
+    const tap = [[T.x, top + 0.05, T.z], [T.x + T.reach / 2, top + T.h, T.z], G.end, G.headBottom,
+                 [T.x + T.bodyR + 0.046, G.y0 + T.body * 0.7 + 0.02, T.z]].map(q => st.at(R.project(q[0], q[1], q[2])));
     ok('доска закрывает кран', tap.every(p => inBoard(p, 0)), tap.map(p => `${f1(p.x)},${f1(p.y)}`).join(' '));
     R.BOTTLES.forEach((b, i) => {
         const pts = [[b.x - R.BOTTLE.r, b.y + R.BOTTLE.h], [b.x + R.BOTTLE.r, b.y + R.BOTTLE.h], [b.x + R.BOTTLE.r, b.y]]

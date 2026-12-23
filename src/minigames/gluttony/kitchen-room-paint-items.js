@@ -122,7 +122,7 @@ Object.assign(KitchenRoomPaint, {
     },
 
     sinkPaint() {
-        const R = this.R, S = R.SINK, T = R.TAP, K = R.COUNTER, M = PALETTE.kitchenScene.steel, C = this.C;
+        const R = this.R, S = R.SINK, K = R.COUNTER, M = PALETTE.kitchenScene.steel;
         const y = K.h + K.top + 0.002, F = this.top(y);
         this.fill(this.rr(F, S.x0, S.z0, S.x1, S.z1, 0.035, 4), this.lin([0, y, S.z0], [0, y, S.z1], [[0, M[100]], [1, M[300]]]));
         const m = 0.03;
@@ -130,39 +130,8 @@ Object.assign(KitchenRoomPaint, {
         // Дальняя внутренняя стенка видна и освещена окном.
         this.fill(this.quad(F, S.x0 + m + 0.02, S.z1 - m - 0.06, S.x1 - m - 0.02, S.z1 - m), this.A(M[100], 0.45));
         this.fill(this.ellipse(F, (S.x0 + S.x1) / 2, (S.z0 + S.z1) / 2 + 0.02, 0.018, 0.018, 14), M[900]);
-        // Смеситель — гусак из хрома: толстая линия с бликом по гребню.
-        const pts = [[T.x, y, T.z], [T.x, y + T.h * 0.85, T.z]];
-        for (let i = 0; i <= 8; i++) {
-            const a = Math.PI * i / 8;
-            pts.push([T.x, y + T.h * 0.85 + Math.sin(a) * 0.05, T.z - 0.06 + Math.cos(a) * 0.06 - 0.0]);
-        }
-        // Головка-лейка (последний отрезок вниз) в игре живая: её вытягивают
-        // на шланге. В выпечке под игрой гусак кончается изливом.
-        if (!this.opts.game) pts.push([T.x, y + T.h * 0.62, T.z - 0.12]);
-        const c = this.ctx, th = this.rz(0.024, T.z);
-        const stroke = (col, w, dy) => {
-            c.strokeStyle = col; c.lineWidth = w;
-            c.beginPath();
-            pts.forEach((p, i) => { const q = this.P(p); if (i) c.lineTo(q.x, q.y + dy); else c.moveTo(q.x, q.y + dy); });
-            c.stroke();
-        };
-        stroke(this.A(C.shadow, 0.25), th * 1.1, th * 0.5);
-        stroke(M[500], th, 0);
-        stroke(M[100], th * 0.35, -th * 0.2);
-        this.knob([T.x + 0.06, y + 0.03, T.z], 0.018);
-    },
-
-    // Головка крана: хромовый цилиндр от излива вниз. В спрайт — вокруг
-    // точки излива (KITCHEN_ROOM.slots().hose).
-    tapHead() {
-        const R = this.R, T = R.TAP, y = R.COUNTER.h + R.COUNTER.top + 0.002, M = PALETTE.kitchenScene.steel, C = this.C;
-        const a = [T.x, y + T.h * 0.85, T.z - 0.12], b = [T.x, y + T.h * 0.6, T.z - 0.12];
-        const c = this.ctx, th = this.rz(0.03, T.z), A = this.P(a), B = this.P(b);
-        const seg = (col, w, dx) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(A.x + dx, A.y); c.lineTo(B.x + dx, B.y); c.stroke(); };
-        seg(this.A(C.shadow, 0.3), th * 1.15, th * 0.35);
-        seg(M[500], th, 0);
-        seg(M[100], th * 0.3, -th * 0.22);
-        c.fillStyle = M[700]; c.beginPath(); c.ellipse(B.x, B.y, th * 0.5, th * 0.18, 0, 0, 7); c.fill();
+        // Смеситель — kitchen-room-paint-tap.js.
+        this.tapPaint();
     },
 
     // Бутыли: стекло с жидкостью, бумажная этикетка без букв, пробка.
