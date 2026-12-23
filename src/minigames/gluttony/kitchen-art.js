@@ -423,40 +423,17 @@ const KITCHEN_ART = {
 </g>`;
     },
 
-    // Шеф-нож: ось у торца ручки (ноль), клинок влево. id — префикс
-    // градиентов: нож рисуется и в руках, и на витрине магазина (свой svg).
-    knifeArt(id) {
-        const k = ktScene().knife;
-        return `<defs>
-            <linearGradient id="${id}-blade" gradientUnits="userSpaceOnUse"
-                            x1="-8" y1="0" x2="-186" y2="0">
-                <stop offset="0" stop-color="${k.bladeLo}"/>
-                <stop offset="0.25" stop-color="${k.bladeMid}"/>
-                <stop offset="0.5" stop-color="${k.blade}"/>
-                <stop offset="0.72" stop-color="${k.bladeLo}"/>
-                <stop offset="0.88" stop-color="${k.bladeMid}"/>
-                <stop offset="1" stop-color="${k.bladeHi}"/>
-            </linearGradient>
-            <linearGradient id="${id}-handle" gradientUnits="userSpaceOnUse"
-                            x1="0" y1="-14" x2="0" y2="14">
-                <stop offset="0" stop-color="${k.handleHi}"/>
-                <stop offset="0.35" stop-color="${k.handle}"/>
-                <stop offset="1" stop-color="${k.handle}"/>
-            </linearGradient>
-        </defs>
-            <path d="M8 -13 H70 q10 0 10 9 v8 q0 9 -10 9 H8 Z" fill="url(#${id}-handle)"/>
-            <circle cx="24" cy="0" r="3.4" fill="${k.rivet}"/>
-            <circle cx="44" cy="1" r="3.4" fill="${k.rivet}"/>
-            <circle cx="64" cy="2" r="3.4" fill="${k.rivet}"/>
-            <!-- клинок шеф-ножа: обух прямой, брюшко выпуклое, остриё далеко -->
-            <path d="M8 -14 H-150 q-26 3 -36 13 q26 8 66 11 q60 4 112 4 H8 Z"
-                  fill="url(#${id}-blade)"/>
-            <!-- Спуск: узкая светлая полоса вдоль кромки. Идёт на полторы
-                 единицы ВЫШЕ самой кромки: обводка шириной 3.4 иначе
-                 вылезает наружу, и под клинком висит белая нитка. -->
-            <path d="M-172 -3 q30 8 74 10 q46 4 98 3" fill="none"
-                  stroke="${k.bladeHi}" stroke-width="3" stroke-linecap="round"/>
-`;
+    // Шеф-нож: ось у больстера (ноль), клинок влево, рукоять вправо.
+    // Рисунок — холстом (kitchen-knife-paint.js). live — нож в руках: к
+    // картинке добавляются блик под маской клинка (#kt-knife-glint) и тень
+    // на доске (#kt-knife-shadow, вне поворота ножа); их ставит по углу
+    // GluttonyMinigame.poseKnife. На витрине магазина — одна картинка.
+    knifeArt(id, live) {
+        const KP = KitchenKnifePaint;
+        if (!live) return KP.knife();
+        return `<defs><clipPath id="${id}-blade"><path d="${KP.BLADE}"/></clipPath></defs>
+            ${KP.knife()}
+            <g clip-path="url(#${id}-blade)"><g id="kt-knife-glint">${KP.glint()}</g></g>`;
     },
 
     // ================= ПЕРЕДНИЙ ПЛАН =================
@@ -493,12 +470,14 @@ const KITCHEN_ART = {
                   height="${(sh.br.y - sh.fl.y + 40).toFixed(1)}" fill="#000" fill-opacity="0" pointer-events="all"/>
         </g></g>
 
-        <!-- ШЕФ-НОЖ. Ось вращения — у ТОРЦА РУЧКИ (нулевая точка группы),
+        <!-- ШЕФ-НОЖ. Ось вращения — у больстера (нулевая точка группы),
              поэтому свайп вверх-вниз поднимает и опускает лезвие, как в
-             жизни: режут не всем ножом сразу, а качая его на пятке. -->
+             жизни: режут не всем ножом сразу, а качая его на пятке. Тень —
+             вне поворота: она лежит на доске, а не вертится с ножом. -->
         <g id="kt-knife" opacity="0">
+          <g id="kt-knife-shadow">${KitchenKnifePaint.shadow()}</g>
           <g id="kt-knife-arm">
-            ${this.knifeArt('kt-fg')}
+            ${this.knifeArt('kt-fg', true)}
             <!-- Зона захвата ПОВОРАЧИВАЕТСЯ вместе с ножом, поэтому она
                  заметно выше самого лезвия: на поднятом ноже узкая полоса
                  уходит из-под пальца, и нож перестаёт браться. -->

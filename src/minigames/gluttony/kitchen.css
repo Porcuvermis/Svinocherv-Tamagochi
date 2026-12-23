@@ -189,9 +189,9 @@
 }
 
 #gluttony-game #kt-knife { transition: opacity 0.3s ease, transform 0.45s cubic-bezier(0.3, 0.75, 0.25, 1); }
-/* Наклон ножа идёт за пальцем непрерывно. Короткий переход только сглаживает
-   дрожь руки — большего нельзя: нож должен ощущаться продолжением пальца. */
-#gluttony-game #kt-knife-arm { transition: transform 0.07s linear; }
+/* У клинка перехода нет: нож смотрит на палец точка в точку, а блик и тень
+   ставятся тем же кодом в том же кадре (poseKnife). Прежний переход 0.07 с
+   сглаживал дрожь, но нож отставал от пальца, а блик и тень — от ножа. */
 /* Отработавший нож отходит в сторону и перестаёт ловить касания: его зона
    захвата шире лезвия и накрывает доску, а поднять надо именно доску. */
 /* И у самой группы, И у всего внутри. У зон захвата стоит собственный
@@ -200,35 +200,10 @@
    кухни. */
 #gluttony-game #kt-knife.kt-done,
 #gluttony-game #kt-knife.kt-done * { pointer-events: none; }
+#gluttony-game #kt-knife-shadow { pointer-events: none; }
 /* Прозрачность у .kt-done НЕ задаём: CSS перебивает атрибут opacity, и
    спрятать нож потом становится нечем — он остаётся призраком на экране. */
 #gluttony-game #kt-board-rest { transition: opacity 0.4s ease; }
-
-/* ---------- НОЖ (старое) ----------
-   ТРИ уровня, и это не прихоть. Первая версия вешала покачивание и замах на
-   одну и ту же группу: CSS-анимация перебивает transform, выставленный из
-   кода, поэтому нож бодро качался сам по себе и НЕ РЕАГИРОВАЛ на палец.
-   Теперь #kt-knife держит позицию, #kt-knife-bob качается вхолостую,
-   #kt-knife-body отыгрывает замах — и они не спорят. */
-#gluttony-game #kt-knife {
-    transition: transform 0.45s cubic-bezier(0.3, 0.7, 0.25, 1);
-}
-
-#gluttony-game #kt-knife.ready #kt-knife-bob {
-    animation: kt-knife-idle 1.15s ease-in-out infinite;
-}
-
-/* Пока режут, вхолостую качаться незачем: нож идёт за пальцем. */
-#gluttony-game #kt-knife.cutting #kt-knife-bob { animation: none; }
-
-@keyframes kt-knife-idle {
-    0%, 100% { transform: translate(0, -14px) rotate(-6deg); }
-    50%      { transform: translate(0, 18px) rotate(6deg); }
-}
-
-#gluttony-game #kt-knife-body {
-    transition: transform 0.06s linear;
-}
 
 /* ---------- КАСТРЮЛЯ, ОГОНЬ, ПАР ---------- */
 #gluttony-game #kt-pot-fill { transition: fill 0.4s ease; }

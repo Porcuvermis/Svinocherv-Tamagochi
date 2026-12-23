@@ -264,8 +264,31 @@ Object.assign(GluttonyMinigame, {
 
     setKnifeAngle(a) {
         this.knifeAngle = Math.max(this.KNIFE_DOWN, Math.min(this.KNIFE_UP, a));
+        this.poseKnife(this.knifeAngle);
+    },
+
+    // Поза ножа целиком: клинок, блик и тень — от одного угла, в одном
+    // кадре (у клинка больше нет css-перехода, иначе блик и тень от него
+    // отставали бы). t — подъём: 0 — у доски, 1 — наверху.
+    //   • блик бежит по клинку: у доски он у острия, наверху — у пятки,
+    //     ярче всего на полпути — сталь поворачивается к окну;
+    //   • тень лежит на доске: почти не вертится, с подъёмом отходит вниз
+    //     вправо и бледнеет.
+    poseKnife(a) {
         const arm = this.el('kt-knife-arm');
-        if (arm) arm.setAttribute('transform', `rotate(${this.knifeAngle.toFixed(1)})`);
+        if (arm) arm.setAttribute('transform', `rotate(${a.toFixed(1)})`);
+        const t = Math.max(0, Math.min(1, (a - this.KNIFE_DOWN) / (this.KNIFE_UP - this.KNIFE_DOWN)));
+        const gl = this.el('kt-knife-glint');
+        if (gl) {
+            gl.setAttribute('transform', `translate(${(-172 + 166 * t).toFixed(1)} 0) skewX(-28)`);
+            gl.setAttribute('opacity', (0.3 + 0.65 * Math.sin(Math.PI * t)).toFixed(2));
+        }
+        const sh = this.el('kt-knife-shadow');
+        if (sh) {
+            sh.setAttribute('transform', `translate(${(5 + 16 * t).toFixed(1)} ${(9 + 24 * t).toFixed(1)}) `
+                + `rotate(${(this.KNIFE_DOWN + (a - this.KNIFE_DOWN) * 0.2).toFixed(1)})`);
+            sh.setAttribute('opacity', (0.42 - 0.27 * t).toFixed(2));
+        }
     },
 
     // Один надрез = полный размах: поднять нож доверху и опустить донизу.
@@ -310,7 +333,7 @@ Object.assign(GluttonyMinigame, {
         this.moveTo(knife, KITCHEN_ART.FG.knifeRest, 0);
         setTimeout(() => {
             // Нож ложится плашмя: он больше не инструмент, а предмет на столе.
-            this.el('kt-knife-arm').setAttribute('transform', 'rotate(8)');
+            this.poseKnife(8);
             this.locked = false;
             this.touched();
         }, 520);

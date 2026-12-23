@@ -48,7 +48,8 @@ Object.assign(GluttonyMinigame, {
             if (this.chops < this.CHOPS_TOTAL) {
                 if (inId('kt-knife') || inId('kt-board')) {
                     e.preventDefault();
-                    this.drag = { kind: 'knife', last: this.toStage(e) };
+                    this.drag = { kind: 'knife' };
+                    this.knifeToFinger(e);
                 }
                 return;
             }
@@ -90,6 +91,16 @@ Object.assign(GluttonyMinigame, {
         // Пищеблок вмёрз в полку — его сначала отрывают (gluttony-ice.js).
         if (KITCHEN.ingredients[key].type === 'block') { this.startUnstick(e, node, key); return; }
         this.liftFromShelf(this.toStage(e), node, key);
+    },
+
+    // Нож смотрит на палец: клинок — луч от оси к пальцу (план 35, п. 2.5).
+    // Было: угол копился от прироста пальца (0.5° на точку) и шёл через
+    // css-переход — нож отставал и расходился с пальцем. Отсчёт от начала
+    // свайпа давал «завод» за упором; здесь его нет: угол каждый раз
+    // заново считается от того, где палец, за упором просто стоит на упоре.
+    knifeToFinger(e) {
+        const p = this.toStage(e), o = this.nodePos(this.el('kt-knife'));
+        this.knifeStep(Math.atan2(o.y - p.y, Math.max(this.KNIFE_REACH, o.x - p.x)) * 180 / Math.PI);
     },
 
     // p — точка стейджа под пальцем.
@@ -170,17 +181,7 @@ Object.assign(GluttonyMinigame, {
         if (!this.drag) return;
         const d = this.drag;
 
-        if (d.kind === 'knife') {
-            // Угол считается ОТ ПРЕДЫДУЩЕГО положения пальца, а не от начала
-            // свайпа. С отсчётом от начала появлялся завод: увели палец на
-            // 300 px вниз — нож упёрся в доску через 130, а чтобы поднять
-            // его обратно, надо было сперва отыграть лишние 170 «вслепую».
-            // Именно это и читалось как «свайпы не работают».
-            const p = this.toStage(e);
-            this.knifeStep(this.knifeAngle - (p.y - d.last.y) * this.KNIFE_SENS);
-            d.last = p;
-            return;
-        }
+        if (d.kind === 'knife') { this.knifeToFinger(e); return; }
 
         if (d.kind === 'stir') {
             const x = this.toScene(e).x;

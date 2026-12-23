@@ -193,7 +193,8 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
                         kitchen-art.js — игровой слой (что живое, что
                         интерактивно, гнёзда — проекцией каркаса), продукты —
                         kitchen-art-food.js (рисунок — холстом,
-                        kitchen-food-paint.js); магазин — kitchen-shop.js (телефон
+                        kitchen-food-paint.js), нож — kitchen-knife-paint.js;
+                        магазин — kitchen-shop.js (телефон
                         в углу общего вида, приложение доставки); своя
                         debug-панель
   sloth/                сад: участок ЧЕТЫРЬМЯ слоями глубины в garden-art.js
