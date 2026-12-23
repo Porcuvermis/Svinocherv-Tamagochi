@@ -28,6 +28,64 @@ Object.assign(KitchenRoomPaint, {
         arc(a0 + rt, b1 - rt, rt, Math.PI / 2);
         return out;
     },
+    // Толщина плиты со скруглёнными углами: контур лица (outline, точки в
+    // объёме, по кругу) протянут на v вглубь. Каждый отрезок контура даёт
+    // грань; видны те, чья нормаль смотрит на камеру. Свет — по нормали
+    // грани, так что скругление угла само собой становится перетекающей
+    // полосой от бока к верху. Бок корпуса раньше был отдельной плашкой со
+    // своим скруглением и обводкой — «живёт отдельно от холодильника»
+    // (игрок, 12.2026): у бока и лица теперь один контур.
+    sweep(outline, v, opts) {
+        const C = this.C, cam = this.R.CAM, o = opts || {}, n = outline.length;
+        let cx = 0, cy = 0, cz = 0;
+        outline.forEach(p => { cx += p[0] / n; cy += p[1] / n; cz += p[2] / n; });
+        const L = [0.62, 0.62, -0.48], c = this.ctx, back = [];
+        for (let i = 0; i < n; i++) {
+            const p0 = outline[i], p1 = outline[(i + 1) % n];
+            const mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2, mz = (p0[2] + p1[2]) / 2;
+            // Нормаль грани: поперёк отрезка в плоскости лица, от середины наружу.
+            const sx = p1[0] - p0[0], sy = p1[1] - p0[1], sz = p1[2] - p0[2];
+            let nx = sy * v[2] - sz * v[1], ny = sz * v[0] - sx * v[2], nz = sx * v[1] - sy * v[0];
+            if (nx * (mx - cx) + ny * (my - cy) + nz * (mz - cz) < 0) { nx = -nx; ny = -ny; nz = -nz; }
+            const ln = Math.hypot(nx, ny, nz) || 1; nx /= ln; ny /= ln; nz /= ln;
+            const vis = (cam.x - mx - v[0] / 2) * nx + (cam.y - my - v[1] / 2) * ny + (cam.z - mz - v[2] / 2) * nz > 0;
+            if (!vis) continue;
+            const lit = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]);
+            const col = this.mix(C.fridge.lo, C.fridge.hi, Math.min(1, 0.2 + 0.85 * lit));
+            const q = [p0, p1, [p1[0] + v[0], p1[1] + v[1], p1[2] + v[2]], [p0[0] + v[0], p0[1] + v[1], p0[2] + v[2]]];
+            // Вглубь грань темнеет: дальний край в тени стены и двери.
+            this.fill(q, o.flat ? col : this.lin([mx, my, mz], [mx + v[0], my + v[1], mz + v[2]], [[0, col], [1, this.mix(col, C.fridge.deep, o.fade == null ? 0.35 : o.fade)]]));
+            // Грань чуть шире, чем есть, обводкой своего же цвета: без этого
+            // между соседними гранями сквозят волосяные щели.
+            c.strokeStyle = c.fillStyle; c.lineWidth = this.lw(0); c.stroke();
+            back.push({ i, q });
+        }
+        if (!back.length) return;
+        // Блик на ребре лица и контур по дальнему краю — сплошными линиями
+        // по подряд идущим граням: поштучные отрезки ложились пунктиром.
+        const runs = [];
+        back.forEach(g => {
+            const r = runs[runs.length - 1];
+            if (r && r[r.length - 1].i === g.i - 1) r.push(g); else runs.push([g]);
+        });
+        if (runs.length > 1 && runs[0][0].i === 0 && runs[runs.length - 1][runs[runs.length - 1].length - 1].i === n - 1) {
+            runs[0] = runs.pop().concat(runs[0]);
+        }
+        const line = (pts, style, w) => {
+            c.strokeStyle = style; c.lineWidth = w;
+            c.beginPath();
+            pts.forEach((p, k) => { const q = this.P(p); if (k) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y); });
+            c.stroke();
+        };
+        c.lineCap = 'round'; c.lineJoin = 'round';
+        runs.forEach(r => {
+            const z = r[0].q[0][2];
+            line([r[0].q[0]].concat(r.map(g => g.q[1])), this.A(C.frame.hi, o.rim == null ? 0.55 : o.rim), this.lw(this.rz(0.006, z)));
+            line([r[0].q[3]].concat(r.map(g => g.q[2])), this.A(C.shadow, 0.3), this.lw(this.rz(0.005, z)));
+        });
+        c.lineCap = 'butt'; c.lineJoin = 'miter';
+    },
+
     // Фигура с дырами (even-odd): обод корпуса вокруг проёмов.
     fillHoles(outer, holes, style) {
         const c = this.ctx, add = pts => pts.forEach((p, i) => { const q = this.P(p); if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y); });
@@ -43,14 +101,14 @@ Object.assign(KitchenRoomPaint, {
         const R = this.R, Fr = R.FRIDGE, C = this.C, t = this.FRIDGE_T;
         const side = this.side(Fr.x1);
         this.soft(this.quad(this.front(Fr.z0 + 0.02), Fr.x0 - 0.04, 0, Fr.x0 + 0.06, Fr.h), this.A(C.shadow, 0.35), 20);
-        // Бок к окну.
-        const sideShape = this.rr2(side, Fr.z0 + t, 0.02, Fr.z1, Fr.h, 0.02, this.FRIDGE_R.top);
-        this.fill(sideShape, this.lin([Fr.x1, 0, Fr.z0], [Fr.x1, 0, Fr.z1], [[0, C.fridge.hi], [0.35, C.fridge[500]], [1, C.fridge.lo]]));
-        this.ao(side, Fr.z0 + t, 0.02, Fr.z1, 0.25, 'b0', 0.25);
+        // Бок к окну — толщина корпуса тем же контуром, что лицо (обод):
+        // прямой бок и скруглённые углы сверху и снизу одним телом.
+        const zf = Fr.z0 + t, Rr = this.FRIDGE_R;
+        this.sweep(this.rr2(this.front(zf), Fr.x0, 0.07, Fr.x1, Fr.h, Rr.bot, Rr.top, 8), [0, 0, Fr.z1 - zf]);
+        this.ao(side, zf, 0.07, Fr.z1, 0.3, 'b0', 0.22);
         // Тень от двери на бок у переднего ребра: дверь толще обода.
-        this.ao(side, Fr.z0 + t, 0.1, Fr.z0 + t + 0.08, Fr.h - 0.05, 'a0', 0.14);
-        this.grain(sideShape, 0.03);
-        this.edge(sideShape, Fr.z0, 0.3);
+        this.ao(side, zf, 0.1, zf + 0.08, Fr.h - Rr.top, 'a0', 0.12);
+        this.grain(this.quad(side, zf, 0.07, Fr.z1, Fr.h - Rr.top), 0.03);
         // Цоколь.
         this.fill(this.quad(this.front(Fr.z0 + 0.03), Fr.x0 + 0.04, 0, Fr.x1 - 0.04, 0.08), C.cab.gap);
         this.fridgeCavity();
@@ -295,14 +353,10 @@ Object.assign(KitchenRoomPaint, {
         }
         doors.forEach(d => {
             const { Fo, Fi, dx, dz, nx, nz } = this.doorBasis(d.o);
-            const pe = Fo(Fr.x1, (d.b0 + d.b1) / 2);
-            if (sees(pe, [dx, dz])) {
-                // Торец двери: по высоте до начала скруглений, дальше его
-                // закрывает скруглённый угол лица.
-                const band = [Fo(Fr.x1, d.b0 + d.rb * 0.4), Fo(Fr.x1, d.b1 - d.rt * 0.4), Fi(Fr.x1, d.b1 - d.rt * 0.4), Fi(Fr.x1, d.b0 + d.rb * 0.4)];
-                this.fill(band, this.lin(band[0], band[3], [[0, C.fridge[500]], [0.35, C.fridge.lo], [1, C.fridge.deep]]));
-                this.edge(band, pe[2], 0.35, 0.004);
-            }
+            // Толщина двери — её же контур, протянутый на толщину: торец и
+            // скруглённые углы одним телом, как бок корпуса.
+            const outline = this.rr2(Fo, Fr.x0, d.b0, Fr.x1, d.b1, d.rb, d.rt, 8);
+            this.sweep(outline, [Fi(Fr.x0, 0)[0] - Fo(Fr.x0, 0)[0], 0, Fi(Fr.x0, 0)[2] - Fo(Fr.x0, 0)[2]], { fade: 0.15 });
             if (sees(Fo(Fr.x0, d.b0), Fo.out)) this.doorOuter(Fo, d);
             else this.doorInner(Fi, d, [nx, nz], [dx, dz], sees);
         });
