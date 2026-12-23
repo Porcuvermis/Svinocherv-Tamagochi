@@ -174,6 +174,11 @@
     transition: transform 0.55s cubic-bezier(0.3, 0.75, 0.25, 1);
 }
 
+/* Доску и продукты на ней ведёт цикл доски (gluttony-board.js) — каждый
+   кадр сам; css-переход поверх него только отставал бы. */
+#gluttony-game #kt-board.kt-sim,
+#gluttony-game .kt-item.kt-sim { transition: none; }
+
 /* Короткий толчок доски в такт удару ножа: без него надрез не чувствуется. */
 /* На внутренней группе: позицию доски держит внешняя, и толчок её не сбивает. */
 #gluttony-game #kt-board.kt-cut #kt-board-body { animation: kt-cut 0.16s ease-out; }

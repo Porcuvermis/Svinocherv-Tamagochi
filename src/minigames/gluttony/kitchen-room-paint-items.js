@@ -458,6 +458,32 @@ Object.assign(KitchenRoomPaint, {
             this.line([B.x0 + 0.03, by, zz], [B.x1 - 0.03, by, zz + 0.004], C.board.edge, 0.5, 0.3);
         }
         this.line([B.x0 + 0.02, by, B.z0], [B.x1 - 0.02, by, B.z0], C.board.hi, 1);
+        this.boardHandle(B, y, by, shadow === false);
+    },
+
+    // Ручка — сквозная прорезь у правого торца (план 35, п. 2.4): за неё
+    // доску и таскают, и игрок должен видеть, за что браться. Камера левее
+    // и выше, поэтому видны дальняя и правая стенки прорези — торцевое
+    // дерево, к низу темнее; в просвет — тень под доской. Доска в руках
+    // висит в воздухе: просвет у неё вырезан насквозь (там видна кухня).
+    boardHandle(B, y, by, air) {
+        const C = this.C, c = this.ctx;
+        const hx0 = B.x1 - 0.066, hx1 = B.x1 - 0.036, zc = (B.z0 + B.z1) / 2, hz0 = zc - 0.075, hz1 = zc + 0.075;
+        const hole = this.rr(this.top(by), hx0, hz0, hx1, hz1, 0.015, 6);
+        const through = this.rr(this.top(y), hx0, hz0, hx1, hz1, 0.015, 6);
+        this.fill(hole, this.lin([0, by, hz1], [0, y, hz1], [[0, C.board.edge], [1, this.mix(C.board.edge, C.shadow, 0.55)]]));
+        c.save();
+        this.path(hole); c.clip();
+        if (air) {
+            c.globalCompositeOperation = 'destination-out';
+            this.fill(through, C.shadow);
+        } else {
+            this.fill(through, this.A(C.shadow, 0.8));
+        }
+        c.restore();
+        this.edge(hole, hz0, 0.55, 0.003);
+        // Ближняя кромка прорези — светлая нитка: срез по живому дереву.
+        this.line([hx0 + 0.013, by, hz0], [hx1 - 0.013, by, hz0], C.board.hi, 1.3, 0.95);
     },
 
     // ---------- ЛАМПА ----------

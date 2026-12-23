@@ -20,7 +20,7 @@ Object.assign(GluttonyMinigame, {
         // Доска въезжает снизу-справа ПОСЛЕ открытия: сначала игрок видит,
         // что холодильник открылся, и только потом — куда класть.
         setTimeout(() => {
-            this.moveTo(this.el('kt-board'), KITCHEN_ART.FG.board.fridge);
+            this.boardEnter(KITCHEN_ART.FG.board.hidden, KITCHEN_ART.FG.board.fridge);
         }, 260);
         // Дверь сперва держит уплотнитель (~0.1 с), к 0.4 с обе уже отошли
         // от полок (kitchen-room-layer.js, path).
@@ -37,7 +37,7 @@ Object.assign(GluttonyMinigame, {
     closeFridge() {
         this.el('kt-fridge').classList.remove('open');
         this.doors(0);
-        this.moveTo(this.el('kt-board'), KITCHEN_ART.FG.board.hidden);
+        this.boardTo(KITCHEN_ART.FG.board.hidden, { exit: true });
         // С полок уходит всё: продукты, отпечатки в инее и поднятые. Раньше
         // уходили только продукты, и отпечатки оставались до следующего
         // открытия — поверх новых продуктов.
@@ -235,12 +235,14 @@ Object.assign(GluttonyMinigame, {
         this.el('kt-fridge').classList.remove('open');
         this.doors(0);
         Array.from(this.el('kt-loose').children).forEach(n => n.remove());
-        // Доска уезжает вниз, камера переезжает к столу, и та же доска
-        // въезжает уже там: движение непрерывно, сцена не «прыгает».
-        this.moveTo(this.el('kt-board'), KITCHEN_ART.FG.board.hidden);
+        // Доска уезжает за край с той скоростью, с какой её отпустили,
+        // камера переезжает к столу, и та же доска въезжает уже там,
+        // тормозит и перекатывается за место — продукты на ней съезжают
+        // вперёд и подпрыгивают (gluttony-board.js).
+        this.boardTo(KITCHEN_ART.FG.board.hidden, { exit: true });
         this.setCamera('chop');
         setTimeout(() => {
-            this.moveTo(this.el('kt-board'), KITCHEN_ART.FG.board.chop);
+            this.boardEnter(KITCHEN_ART.FG.board.hidden, KITCHEN_ART.FG.board.chop);
             this.el('kt-knife').classList.remove('kt-done');
             this.el('kt-knife').removeAttribute('pointer-events');
             this.setOpacity('kt-knife', 1);
@@ -334,7 +336,7 @@ Object.assign(GluttonyMinigame, {
         this.phase = 'stove';
         // Доска уходит вверх и встаёт на столешницу слева от плиты — там же,
         // где игрок её и оставил бы.
-        this.moveTo(this.el('kt-board'), KITCHEN_ART.FG.board.away);
+        this.boardTo(KITCHEN_ART.FG.board.away, { exit: true });
         // Нож остаётся в переднем плане и камере не подчиняется, поэтому его
         // надо убрать руками: иначе он висит поперёк плиты весь остаток игры.
         this.hideKnife();

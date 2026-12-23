@@ -162,6 +162,8 @@ Object.assign(GluttonyMinigame, {
         // Кастрюлю понесли — ложка убирается сразу. Иначе она остаётся висеть
         // в воздухе там, где была кастрюля, и это видно весь перенос.
         if (kind === 'potdown') this.setOpacity('kt-spoon', 0);
+        // Доску несут — цикл доски следит за ней: продукты на ней съезжают.
+        if (kind === 'boardaway' || kind === 'boardup') this.boardFollow();
     },
 
     onMove(e) {
@@ -286,14 +288,14 @@ Object.assign(GluttonyMinigame, {
             // Порог — ПУТЬ ПАЛЬЦА, а не место, куда он пришёл: жест один и
             // тот же, где бы за доску ни взялись.
             if (this.carried(d, e).dx > this.CARRY_MIN) { this.goToChop(); return; }
-            this.moveTo(d.node, KITCHEN_ART.FG.board.fridge);
+            this.boardTo(KITCHEN_ART.FG.board.fridge);
             return;
         }
 
         if (d.kind === 'boardup') {
             // Утащили доску заметно вверх — значит понесли к плите.
             if (this.carried(d, e).dy < -this.CARRY_MIN) { this.goToStove(); return; }
-            this.moveTo(d.node, KITCHEN_ART.FG.board.chop);
+            this.boardTo(KITCHEN_ART.FG.board.chop);
             return;
         }
 

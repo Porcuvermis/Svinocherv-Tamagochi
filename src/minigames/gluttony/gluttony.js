@@ -259,7 +259,7 @@ const GluttonyMinigame = {
         this.setOpacity('kt-board-rest', 0);
         this.el('kt-board-rest').innerHTML = KITCHEN_ART.boardRest();
         this.moveTo(this.el('kt-board-rest'), KITCHEN_ART.SLOTS.boardRest);
-        this.moveTo(this.el('kt-board'), KITCHEN_ART.FG.board.hidden);
+        this.boardPlace(KITCHEN_ART.FG.board.hidden);
         this.setOpacity('kt-table-set', 1);
         this.placePhone();
         this.buildBottles();
