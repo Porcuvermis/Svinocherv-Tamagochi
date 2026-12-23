@@ -89,7 +89,7 @@ Object.assign(KitchenRoomPaint, {
             // Тень под свесом столешницы на фасадах.
             this.ao(this.front(zs + K.lip + 0.001), xs, y0 - 0.09, x1, y0, 'b1', 0.4);
         }
-        if (lipSide) {
+        if (lipSide && this.facing([xs, y1, (zs + z1) / 2], [-1, 0, 0])) {
             const S = this.side(xs);
             this.fill(this.quad(S, zs, y0, z1, y1), this.lin([xs, y1, 0], [xs, y0, 0], [[0, C.top.hi], [1, C.top.lo]]));
             this.line([xs, y1, zs], [xs, y1, z1], C.top.hi, 1.2);

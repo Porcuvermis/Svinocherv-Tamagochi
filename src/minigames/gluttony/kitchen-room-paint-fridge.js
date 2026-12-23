@@ -16,6 +16,11 @@ Object.assign(KitchenRoomPaint, {
     // двери были скруглены, а корпус под ними прямоугольный, и в углах и в
     // щели между дверями белели его углы — «дыры» (игрок, 12.2026).
     FRIDGE_R: { top: 0.08, bot: 0.06, mid: 0.018 },
+    // Корпус стоит на полу на ножках: низ корпуса — FRIDGE_FOOT над полом,
+    // под нижней дверью (с 0.07) — решётка вентиляции в самом корпусе.
+    // Раньше под дверью была «зелёная полоса» — цоколь цвета щели шкафов, а
+    // бок обрывался на высоте двери, и под ним торчал шкаф.
+    FRIDGE_FOOT: 0.018,
 
     // Скруглённый прямоугольник с разными скруглениями низа (rb) и верха (rt).
     rr2(F, a0, b0, a1, b1, rb, rt, n) {
@@ -103,15 +108,42 @@ Object.assign(KitchenRoomPaint, {
         this.soft(this.quad(this.front(Fr.z0 + 0.02), Fr.x0 - 0.04, 0, Fr.x0 + 0.06, Fr.h), this.A(C.shadow, 0.35), 20);
         // Бок к окну — толщина корпуса тем же контуром, что лицо (обод):
         // прямой бок и скруглённые углы сверху и снизу одним телом.
-        const zf = Fr.z0 + t, Rr = this.FRIDGE_R;
-        this.sweep(this.rr2(this.front(zf), Fr.x0, 0.07, Fr.x1, Fr.h, Rr.bot, Rr.top, 8), [0, 0, Fr.z1 - zf]);
-        this.ao(side, zf, 0.07, Fr.z1, 0.3, 'b0', 0.22);
+        const zf = Fr.z0 + t, Rr = this.FRIDGE_R, ft = this.FRIDGE_FOOT;
+        // Тень корпуса на полу: под ним и вдоль бока.
+        this.soft([[Fr.x0, 0.001, zf], [Fr.x1 + 0.02, 0.001, zf], [Fr.x1 + 0.05, 0.001, Fr.z1], [Fr.x0, 0.001, Fr.z1]], this.A(C.shadow, 0.45), 10);
+        this.sweep(this.rr2(this.front(zf), Fr.x0, ft, Fr.x1, Fr.h, 0.012, Rr.top, 8), [0, 0, Fr.z1 - zf]);
+        this.ao(side, zf, ft, Fr.z1, 0.3, 'b0', 0.22);
         // Тень от двери на бок у переднего ребра: дверь толще обода.
         this.ao(side, zf, 0.1, zf + 0.08, Fr.h - Rr.top, 'a0', 0.12);
-        this.grain(this.quad(side, zf, 0.07, Fr.z1, Fr.h - Rr.top), 0.03);
-        // Цоколь.
-        this.fill(this.quad(this.front(Fr.z0 + 0.03), Fr.x0 + 0.04, 0, Fr.x1 - 0.04, 0.08), C.cab.gap);
+        this.grain(this.quad(side, zf, ft, Fr.z1, Fr.h - Rr.top), 0.03);
+        // Ниже столешницы бок стоит в 4 см от шкафа: свет окна (справа) туда
+        // не доходит. Светлым он читался щелью, сквозь которую видно стену.
+        const kt = R.COUNTER.h + R.COUNTER.top;
+        this.fill(this.quad(side, zf, ft, Fr.z1, kt), this.lin([Fr.x1, 0, zf], [Fr.x1, 0, Fr.z1], [[0, this.A(C.shadow, 0.12)], [1, this.A(C.shadow, 0.4)]]));
+        this.ao(side, zf, kt - 0.06, Fr.z1, kt, 'b1', 0.15);
+        // Ножки под передними углами — тёмные, в тени корпуса.
+        [Fr.x0 + 0.05, Fr.x1 - 0.05].forEach(x => this.fill(this.quad(this.front(zf + 0.02), x - 0.02, 0, x + 0.02, ft + 0.002), this.mix(C.fridge.deep, C.shadow, 0.55)));
         this.fridgeCavity();
+        this.fridgeKick();
+    },
+
+    // Панель-решётка под нижней дверью — коробка заподлицо с дверью, корпус
+    // сверху. Утопленная на глубину обода, она пряталась бы под дверью:
+    // камера смотрит сверху, и дверь (на 5 см ближе) закрывает всё ниже.
+    fridgeKick() {
+        const Fr = this.R.FRIDGE, C = this.C, ft = this.FRIDGE_FOOT;
+        const z = Fr.z0 + 0.012, zb = Fr.z0 + this.FRIDGE_T, a0 = Fr.x0 + 0.03, a1 = Fr.x1 - 0.012, b1 = 0.064;
+        const F = this.front(z), dark = this.mix(C.fridge.deep, C.shadow, 0.45);
+        this.fill(this.quad(this.side(a1), z, ft, zb, b1), this.mix(dark, C.shadow, 0.3));
+        const plate = this.rr(F, a0, ft, a1, b1, 0.006, 3);
+        this.fill(plate, this.lin(F(a0, b1), F(a0, ft), [[0, this.mix(C.fridge.lo, dark, 0.4)], [1, dark]]));
+        // Прорези: тёмные щели со светлой кромкой снизу.
+        for (let k = 0; k < 3; k++) {
+            const yy = ft + 0.012 + k * 0.012;
+            this.fill(this.quad(F, a0 + 0.05, yy, a1 - 0.05, yy + 0.005), this.A(C.shadow, 0.55));
+            this.fill(this.quad(F, a0 + 0.05, yy - 0.0015, a1 - 0.05, yy), this.A(C.fridge.lo, 0.6));
+        }
+        this.edge(plate, z, 0.35, 0.003);
     },
 
     // Нутро видно, только пока открыты двери, но печётся всегда: закрытые
@@ -120,6 +152,16 @@ Object.assign(KitchenRoomPaint, {
         const R = this.R, Fr = R.FRIDGE, S = R.SHELVES, C = this.C, w = Fr.wall, t = this.FRIDGE_T;
         const zf = Fr.z0 + t, ix0 = Fr.x0 + w, ix1 = Fr.x1 - w, iz1 = Fr.z1 - w;
         const inside = C.fridge.inside, dim = this.mix(C.fridge.inside, C.fridge.lo, 0.4);
+        // Всё нутро — только сквозь проёмы обода. Без обрезки задняя стенка
+        // (в перспективе она дальше и правее проёма) вылезала за корпус
+        // полосой — «зазор, сквозь который видно нутро» (игрок, 12.2026).
+        const Ff = this.front(zf), c0 = this.ctx;
+        const lowTop0 = Fr.split - w, upBot0 = Fr.split + w, upTop0 = Fr.h - w;
+        const holeLo = this.rr(Ff, ix0, 0.1, ix1, lowTop0, 0.025, 4), holeHi = this.rr(Ff, ix0, upBot0, ix1, upTop0, 0.025, 4);
+        c0.save();
+        c0.beginPath();
+        [holeLo, holeHi].forEach(h => { h.forEach((p, i) => { const q = this.P(p); if (i) c0.lineTo(q.x, q.y); else c0.moveTo(q.x, q.y); }); c0.closePath(); });
+        c0.clip();
         const cell = (y0, y1, frost) => {
             const wall = frost ? this.mix(inside, C.cool, 0.6) : inside;
             this.fill(this.quad(this.front(iz1), ix0, y0, ix1, y1), this.lin([0, y1, iz1], [0, y0, iz1], [[0, wall], [1, dim]]));
@@ -202,14 +244,15 @@ Object.assign(KitchenRoomPaint, {
         this.fridgeLampLight(ix0, ix1, zf, lowTop);
         this.fridgeFrost(ix0, ix1, zf, iz1, upBot, upTop);
         glass(S.freezer, true);
+        c0.restore();
 
         // Обод корпуса спереди — одна фигура со скруглёнными углами (как у
         // дверей) и двумя проёмами. Проёмы тоже со скруглёнными углами: так
         // формуют пластиковую камеру.
         const F = this.front(zf), Rr = this.FRIDGE_R;
-        const outer = this.rr2(F, Fr.x0, 0.07, Fr.x1, Fr.h, Rr.bot, Rr.top);
-        const holeLo = this.rr(F, ix0, 0.1, ix1, lowTop, 0.025, 4), holeHi = this.rr(F, ix0, upBot, ix1, upTop, 0.025, 4);
+        const ft = this.FRIDGE_FOOT, outer = this.rr2(F, Fr.x0, ft, Fr.x1, Fr.h, 0.012, Rr.top);
         this.fillHoles(outer, [holeLo, holeHi], this.lin(F(Fr.x0, 1), F(Fr.x1, 1), [[0, C.fridge[500]], [0.4, C.fridge.hi], [1, C.fridge[500]]]));
+
         // Борозда под уплотнитель двери: в неё прижимается резинка, по ней
         // и видно, что это обод, а не рамка картинки.
         [[0.1, lowTop], [upBot, upTop]].forEach(([b0, b1]) => {
