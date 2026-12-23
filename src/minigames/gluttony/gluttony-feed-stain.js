@@ -21,6 +21,10 @@
 // рендерер пересобрал червя (update модели при входе в кормёжку).
 Object.assign(GluttonyMinigame, {
     STAIN_CAP: 42,
+    // Насколько пятно закрывает кожу — по основе: суп на воде почти
+    // прозрачный, от него на коже мокрый блеск и крошки. Непрозрачная серая
+    // вода лежала на морде заплатками пепла. [мокрая кожа, тело супа]
+    STAIN_OPACITY: { water: [0.22, 0.24], broth: [0.26, 0.62], milk: [0.2, 0.72], wine: [0.26, 0.6] },
 
     stainsReset() {
         Object.values(this.stainHosts || {}).forEach(h => h.g.remove());
@@ -28,6 +32,7 @@ Object.assign(GluttonyMinigame, {
         this.stainHosts = {};
         this.blushReady = false;
         this.blushLevel = null;
+        this._stC = null;
     },
 
     stainCtm(el) {
@@ -41,6 +46,10 @@ Object.assign(GluttonyMinigame, {
     stainRel(a, b) { return this.stainCtm(b).inverse().multiply(this.stainCtm(a)); },
 
     // Группа следов в части: в её слое шрамов, обрезана по её форме.
+    // Внутри — ОБЩИЕ слои на все пятна части: «мокрая кожа», тело супа,
+    // искры и крошки. Прозрачность — у слоя, а не у пятна: перекрытые пятна
+    // сливаются в одну лужу. Каждое пятно со своей прозрачностью темнило
+    // соседа, и куча у пасти читалась гроздью стеклянных колбочек.
     stainHost(part) {
         const root = this.wormHandle && this.wormHandle.svgRoot;
         if (!root) return null;
@@ -72,22 +81,44 @@ Object.assign(GluttonyMinigame, {
             }
         }
         if (!layer || !shape) return null;
-        const blushG = document.createElementNS(NS, 'g');
-        blushG.setAttribute('opacity', '0');
-        g.appendChild(blushG);
+        const C = this.stainColors();
+        const mk = (op, fill) => {
+            const e = document.createElementNS(NS, 'g');
+            e.setAttribute('opacity', op);
+            if (fill) e.setAttribute('fill', fill);
+            g.appendChild(e);
+            return e;
+        };
+        const op = this.STAIN_OPACITY[this.liquid] || this.STAIN_OPACITY.broth;
+        const blushG = mk('0');
+        const wetG = mk(String(op[0]), C.wet);
+        const bodyG = mk(String(op[1]), C.mid);
+        const fxG = mk('1');
         layer.appendChild(g);
-        const h = { g, blushG, shape, part, blushOn: false };
+        const h = { g, blushG, wetG, bodyG, fxG, shape, part, blushOn: false };
         this.stainHosts[part] = h;
         // Пересобранный червь: вернуть на него всё, что на нём уже было.
-        (this.stains || []).forEach(s => { if (s.part === part) this.stainMountOne(s, h); });
+        (this.stains || []).forEach(st => { if (st.part === part) this.stainMountOne(st, h); });
         return h;
+    },
+
+    // Цвета пятна. Мокрая кожа — тон супа, притушенный к тени кухни: кожа
+    // под жидкостью темнеет, и пятно читается мокрым без обводки. Обводка
+    // тёмным плюс большой белый блик и делали его стеклом.
+    stainColors() {
+        const C = this.soupTint || this.feedSoupC(), M = KitchenRoomPaint;
+        if (!this._stC || this._stC.src !== C) {
+            this._stC = { src: C, mid: C.mid, hi: C.hi, wet: M.mix(C.lo, PALETTE.kitchenRoom.shadow, 0.45),
+                          spec: PALETTE.kitchenScene.food.spec,
+                          bits: (this.inPot || []).map(k => KitchenCutPaint.side(k)) };
+        }
+        return this._stC;
     },
 
     stainAdd(x, y, mass, part) {
         const handle = this.wormHandle;
         if (!handle || !part || !this.feedPivot) return;
         this.stains = this.stains || [];
-        if (this.stains.length >= this.STAIN_CAP) return;
         const h = this.stainHost(part);
         if (!h) return;
         const z = this.feedZoom || 1, F = this.feedPivot;
@@ -95,31 +126,61 @@ Object.assign(GluttonyMinigame, {
         try { M = this.stainRel(handle.svgRoot, h.g); } catch (err) { return; }
         const p = new DOMPoint(F.x + (x - F.x) / z, F.y + (y - F.y) / z).matrixTransform(M);
         const unit = Math.sqrt(Math.abs(M.a * M.d - M.b * M.c)) / z;      // единиц части на пиксель экрана
+        const r = (6 + Math.random() * 6) * Math.min(1.5, 0.7 + mass * 0.35) * unit;
+        // Удар рядом с пятном не кладёт новое сверху, а растит старое: лужа
+        // расползается, а не громоздится кучей отдельных клякс.
+        for (const o of this.stains) {
+            if (o.part !== part) continue;
+            if (Math.hypot(o.x - p.x, o.y - p.y) < (o.r + r) * 0.55) {
+                if (o.r < 17 * o.unit) {
+                    o.r = Math.min(17 * o.unit, o.r * 1.07 + r * 0.05);
+                    if (o.drips.length < 3 && Math.random() < 0.25) o.drips.push(this.stainDrip(o.r));
+                    if (o.done) this.stainDraw(o);
+                }
+                return;
+            }
+        }
+        if (this.stains.length >= this.STAIN_CAP) return;
         let dx = M.c, dy = M.d;
         const dl = Math.hypot(dx, dy) || 1;
         dx /= dl; dy /= dl;
-        const r = (5 + Math.random() * 6) * Math.min(1.5, 0.7 + mass * 0.35) * unit;
         const drips = [];
-        const nd = Math.random() < 0.75 ? 1 + (Math.random() < 0.35 ? 1 : 0) : 0;
-        for (let i = 0; i < nd; i++) {
-            drips.push({ a: (Math.random() - 0.5) * 1.1, from: r * (0.4 + Math.random() * 0.3),
-                         len: r * (1.3 + Math.random() * 2.4), w: r * (0.24 + Math.random() * 0.12) });
+        const nd = Math.random() < 0.7 ? 1 + (Math.random() < 0.3 ? 1 : 0) : 0;
+        for (let i = 0; i < nd; i++) drips.push(this.stainDrip(r));
+        const sat = [];
+        const ns = 2 + (Math.random() * 3 | 0);
+        for (let i = 0; i < ns; i++) {
+            sat.push({ a: Math.random() * Math.PI * 2, d: 1.25 + Math.random() * 0.7, r: 0.1 + Math.random() * 0.14 });
         }
-        const s = { part, x: p.x, y: p.y, r, dx, dy, unit, t: 0, seed: Math.random() * 100, drips, el: null, done: false };
-        this.stains.push(s);
-        this.stainMountOne(s, h);
+        const st = { part, x: p.x, y: p.y, r, dx, dy, unit, t: 0, seed: Math.random() * 100, drips, sat,
+                     els: null, done: false };
+        this.stains.push(st);
+        this.stainMountOne(st, h);
     },
 
-    stainMountOne(s, h) {
-        const NS = 'http://www.w3.org/2000/svg', C = this.soupTint || this.feedSoupC();
-        const el = document.createElementNS(NS, 'g');
-        el.setAttribute('opacity', '0.72');
-        el.innerHTML = `<path fill="${C.lo}" stroke="${C.lo}" stroke-width="${(1.6 * s.unit).toFixed(2)}" stroke-linejoin="round"/>` +
-                       `<path fill="${C.mid}"/>` +
-                       `<ellipse fill="${C.hi}" opacity="0.75"/>`;
-        h.g.appendChild(el);
-        s.el = el;
-        this.stainDraw(s);
+    stainDrip(r) {
+        return { a: (Math.random() - 0.5) * 0.9, from: 0.45 + Math.random() * 0.3,
+                 len: 1.2 + Math.random() * 2.2, w: 0.2 + Math.random() * 0.1 };
+    },
+
+    // Узлы пятна в общих слоях хозяина: мокрая кожа (чуть шире), тело,
+    // свои искры и крошки.
+    stainMountOne(st, h) {
+        const NS = 'http://www.w3.org/2000/svg', C = this.stainColors();
+        const wet = document.createElementNS(NS, 'path');
+        const body = document.createElementNS(NS, 'path');
+        const fx = document.createElementNS(NS, 'g');
+        h.wetG.appendChild(wet); h.bodyG.appendChild(body); h.fxG.appendChild(fx);
+        // Искры — две крошечные, не одна большая: большой овал блика и
+        // делал пятно стеклянной каплей.
+        let html = '';
+        for (let i = 0; i < 2; i++) html += `<ellipse fill="${C.spec}" opacity="${i ? 0.5 : 0.8}"/>`;
+        // Крошки того, что варилось: по ним видно, что это суп, а не вода.
+        const nb = C.bits.length ? 1 + (Math.random() * 2.4 | 0) : 0;
+        for (let i = 0; i < nb; i++) html += `<rect fill="${C.bits[(Math.random() * C.bits.length) | 0]}" opacity="0.9"/>`;
+        fx.innerHTML = html;
+        st.els = { wet, body, fx };
+        this.stainDraw(st);
     },
 
     feedSoupC() {
@@ -127,52 +188,91 @@ Object.assign(GluttonyMinigame, {
         return { hi: L.hi, mid: L[500], lo: L.lo };
     },
 
-    // Пятно: клякса из десяти точек (форма — из seed, не меняется при росте),
-    // от неё вниз — потёки с каплей на конце. Все контуры обходятся в одну
-    // сторону: с правилом nonzero перекрытия сливаются, а не вырезаются.
-    stainDraw(s) {
-        if (!s.el || !s.el.isConnected) return;
-        const grow = s.done ? 1 : 1 - Math.pow(1 - Math.min(1, s.t / 0.18), 3);
-        const dk = s.done ? 1 : 1 - Math.pow(1 - Math.max(0, Math.min(1, (s.t - 0.1) / 1.6)), 2);
-        const rnd = (i) => { const v = Math.sin(s.seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
-        const N = 10, pts = [];
-        for (let i = 0; i < N; i++) {
-            const a = i / N * Math.PI * 2, rr = s.r * grow * (0.75 + 0.35 * rnd(i));
-            pts.push([s.x + Math.cos(a) * rr, s.y + Math.sin(a) * rr]);
-        }
+    // Пятно: рваная клякса (форма — из seed, не меняется при росте), брызги
+    // вокруг и потёки вниз. Потёк сужается к концу и кончается закруглением
+    // уже себя — шарик шире потёка на конце читался колбочкой. Все контуры
+    // приводятся к одному обходу: в одном пути с правилом nonzero перекрытия
+    // сливаются, а не вырезаются.
+    stainDraw(st) {
+        const E = st.els;
+        if (!E || !E.body.isConnected) return;
+        const grow = st.done ? 1 : 1 - Math.pow(1 - Math.min(1, st.t / 0.18), 3);
+        const dk = st.done ? 1 : 1 - Math.pow(1 - Math.max(0, Math.min(1, (st.t - 0.1) / 1.6)), 2);
+        const rnd = (i) => { const v = Math.sin(st.seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
         const f = (v) => v.toFixed(2);
-        let d = '';
-        for (let i = 0; i < N; i++) {
-            const a = pts[i], b = pts[(i + 1) % N], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-            d += (i === 0 ? `M${f(m[0])} ${f(m[1])}` : '') ;
-            const c = pts[(i + 1) % N], n = pts[(i + 2) % N], m2 = [(c[0] + n[0]) / 2, (c[1] + n[1]) / 2];
-            d += `Q${f(c[0])} ${f(c[1])} ${f(m2[0])} ${f(m2[1])}`;
-        }
-        d += 'Z';
-        for (const dr of s.drips) {
-            if (dk <= 0) break;
-            const ca = Math.cos(dr.a), sa = Math.sin(dr.a);
-            const ux = s.dx * ca - s.dy * sa, uy = s.dx * sa + s.dy * ca;   // вниз, с отклонением
-            const nx = -uy, ny = ux;
-            const bx = s.x + ux * dr.from * grow, by = s.y + uy * dr.from * grow;
-            const L = dr.len * dk, ex = bx + ux * L, ey = by + uy * L, w = dr.w;
-            let q = [[bx + nx * w, by + ny * w], [ex + nx * w * 0.7, ey + ny * w * 0.7],
-                     [ex - nx * w * 0.7, ey - ny * w * 0.7], [bx - nx * w, by - ny * w]];
-            // Обход по часовой (в координатах части): площадь со знаком.
+        const R = st.r * grow;
+        // Обход — по часовой в координатах части (площадь со знаком > 0).
+        const norm = (pts) => {
             let ar = 0;
-            for (let i = 0; i < 4; i++) { const A = q[i], B = q[(i + 1) % 4]; ar += A[0] * B[1] - B[0] * A[1]; }
-            if (ar < 0) q = q.reverse();
-            d += `M${f(q[0][0])} ${f(q[0][1])}L${f(q[1][0])} ${f(q[1][1])}L${f(q[2][0])} ${f(q[2][1])}L${f(q[3][0])} ${f(q[3][1])}Z`;
-            const br = w * (1.1 + 0.4 * dk);
-            d += `M${f(ex - br)} ${f(ey)}A${f(br)} ${f(br)} 0 1 1 ${f(ex + br)} ${f(ey)}A${f(br)} ${f(br)} 0 1 1 ${f(ex - br)} ${f(ey)}Z`;
+            for (let i = 0; i < pts.length; i++) { const A = pts[i], B = pts[(i + 1) % pts.length]; ar += A[0] * B[1] - B[0] * A[1]; }
+            return ar < 0 ? pts.reverse() : pts;
+        };
+        const smooth = (pts) => {
+            const n = pts.length, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+            let d = '', m = mid(pts[n - 1], pts[0]);
+            d += `M${f(m[0])} ${f(m[1])}`;
+            for (let i = 0; i < n; i++) { const c = pts[i], m2 = mid(c, pts[(i + 1) % n]); d += `Q${f(c[0])} ${f(c[1])} ${f(m2[0])} ${f(m2[1])}`; }
+            return d + 'Z';
+        };
+        const blob = (cx, cy, rr, k, grow0) => {
+            const N = 14, pts = [];
+            for (let i = 0; i < N; i++) {
+                const a = i / N * Math.PI * 2;
+                // Две-три «лапы» кляксы — языки, выбитые ударом.
+                const lobe = rnd(k + i * 3) > 0.8 ? 1.35 : 0.72 + 0.32 * rnd(k + i);
+                const q = rr * lobe + grow0;
+                pts.push([cx + Math.cos(a) * q, cy + Math.sin(a) * q]);
+            }
+            return smooth(norm(pts));
+        };
+        const shape = (g0) => {
+            let d = blob(st.x, st.y, R, 0, g0);
+            for (const s of st.sat) {
+                const cx = st.x + Math.cos(s.a) * R * s.d, cy = st.y + Math.sin(s.a) * R * s.d, rr = R * s.r + g0;
+                const pts = [];
+                for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]); }
+                d += smooth(norm(pts));
+            }
+            for (const dr of st.drips) {
+                if (dk <= 0) break;
+                const ca = Math.cos(dr.a), sa = Math.sin(dr.a);
+                const ux = st.dx * ca - st.dy * sa, uy = st.dx * sa + st.dy * ca;   // вниз, с отклонением
+                const nx = -uy, ny = ux;
+                const bx = st.x + ux * dr.from * R, by = st.y + uy * dr.from * R;
+                const L = dr.len * st.r * dk, w0 = dr.w * st.r + g0, w1 = w0 * 0.5;
+                const ex = bx + ux * L, ey = by + uy * L;
+                const pts = [[bx + nx * w0, by + ny * w0],
+                             [bx + ux * L * 0.55 + nx * w0 * 0.68, by + uy * L * 0.55 + ny * w0 * 0.68],
+                             [ex + nx * w1, ey + ny * w1]];
+                for (let i = 1; i < 4; i++) {          // закругление конца — полукруг ширины w1
+                    const a = Math.PI * i / 4, cx = Math.cos(a), sx = Math.sin(a);
+                    pts.push([ex + nx * w1 * cx + ux * w1 * sx, ey + ny * w1 * cx + uy * w1 * sx]);
+                }
+                pts.push([ex - nx * w1, ey - ny * w1],
+                         [bx + ux * L * 0.55 - nx * w0 * 0.68, by + uy * L * 0.55 - ny * w0 * 0.68],
+                         [bx - nx * w0, by - ny * w0]);
+                d += smooth(norm(pts));
+            }
+            return d;
+        };
+        E.wet.setAttribute('d', shape(1.4 * st.unit));
+        E.body.setAttribute('d', shape(0));
+        const k = E.fx.children;
+        // Искры — у верхнего края, со стороны света.
+        for (let i = 0; i < 2 && i < k.length; i++) {
+            const a = -2.2 + i * 0.9 + rnd(40 + i) * 0.4, q = R * (0.55 + 0.15 * i);
+            k[i].setAttribute('cx', f(st.x + Math.cos(a) * q));
+            k[i].setAttribute('cy', f(st.y + Math.sin(a) * q));
+            k[i].setAttribute('rx', f(Math.max(0.5 * st.unit, R * (i ? 0.07 : 0.11))));
+            k[i].setAttribute('ry', f(Math.max(0.4 * st.unit, R * (i ? 0.05 : 0.07))));
         }
-        const k = s.el.children;
-        k[0].setAttribute('d', d);
-        k[1].setAttribute('d', d);
-        k[2].setAttribute('cx', f(s.x - s.r * 0.3 * grow));
-        k[2].setAttribute('cy', f(s.y - s.r * 0.32 * grow));
-        k[2].setAttribute('rx', f(s.r * 0.34 * grow));
-        k[2].setAttribute('ry', f(s.r * 0.2 * grow));
+        for (let i = 2; i < k.length; i++) {
+            const a = rnd(50 + i) * Math.PI * 2, q = R * 0.55 * rnd(60 + i), sz = (1.6 + rnd(70 + i) * 1.4) * st.unit * grow;
+            k[i].setAttribute('x', f(st.x + Math.cos(a) * q - sz / 2));
+            k[i].setAttribute('y', f(st.y + Math.sin(a) * q - sz / 2));
+            k[i].setAttribute('width', f(sz)); k[i].setAttribute('height', f(sz * 0.75));
+            k[i].setAttribute('transform', `rotate(${(rnd(80 + i) * 90).toFixed(0)} ${f(st.x + Math.cos(a) * q)} ${f(st.y + Math.sin(a) * q)})`);
+        }
     },
 
     stainTick(dt) {
