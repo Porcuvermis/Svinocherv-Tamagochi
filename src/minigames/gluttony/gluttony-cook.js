@@ -38,8 +38,11 @@ Object.assign(GluttonyMinigame, {
         this.el('kt-fridge').classList.remove('open');
         this.doors(0);
         this.moveTo(this.el('kt-board'), KITCHEN_ART.FG.board.hidden);
+        // С полок уходит всё: продукты, отпечатки в инее и поднятые. Раньше
+        // уходили только продукты, и отпечатки оставались до следующего
+        // открытия — поверх новых продуктов.
         Array.from(this.el('kt-loose').children).forEach(n => {
-            if (n.dataset.where === 'fridge') n.remove();
+            if (['fridge', 'ghost', 'lifted'].indexOf(n.dataset.where) !== -1) n.remove();
         });
         // Всё, что успели положить, возвращается: игрок закрыл холодильник,
         // значит передумал готовить, а не потерял продукты.
@@ -69,11 +72,19 @@ Object.assign(GluttonyMinigame, {
             (item.frozen ? frozen : (shelves[item.type] || [])).push(key);
         });
 
-        const put = (key, spot, scale) => {
+        // Продукты появляются по очереди, полка за полкой сверху вниз, и
+        // каждый садится на стекло с лёгким отскоком: холодильник открыли, и
+        // в нём «зажглась» еда, а не подменилась картинка.
+        let order = 0;
+        const put = (key, spot, scale, type) => {
             const g = this.spawnItem(key, spot, scale, loose);
             g.dataset.home = JSON.stringify(spot);
             g.dataset.where = 'fridge';
             g.dataset.type = KITCHEN.ingredients[key].type;
+            // Бирка — на кромке своей полки, в единицах продукта на полке.
+            if (type) g.dataset.tag = ((S.shelfEdge[type] - spot.y) / scale).toFixed(1);
+            g.style.setProperty('--kt-delay', (order++ * 45) + 'ms');
+            g.classList.add('kt-appear');
             this.countFor(g, key);
         };
 
@@ -88,17 +99,17 @@ Object.assign(GluttonyMinigame, {
                 : Math.min(L.gap, (L.x1 - L.x0) / (keys.length - 1));
             // Тесно — продукты мельчают, а не наползают. Наползающие
             // невозможно ни разглядеть, ни взять по отдельности.
-            const scale = 0.52 * Math.min(1, step ? step / L.tight : 1);
+            const scale = KITCHEN_ART.SHELF_SCALE * Math.min(1, step ? step / L.tight : 1);
             const startX = L.cx - step * (keys.length - 1) / 2;
             keys.forEach((key, i) => {
                 const x = Math.round(startX + step * i);
                 // Высота берётся у ЛИНИИ полки, а не у одного числа: полка
                 // уходит в точку схода, и продукты идут по ней.
-                put(key, { x, y: Math.round(KITCHEN_ART.shelfLineY(type, x)) }, scale);
+                put(key, { x, y: Math.round(KITCHEN_ART.shelfLineY(type, x)) }, scale, type);
             });
         });
 
-        frozen.forEach(key => put(key, S.freezer, 0.52));
+        frozen.forEach(key => put(key, S.freezer, KITCHEN_ART.SHELF_SCALE));
     },
 
     // Цифра рядом с продуктом — это ОСТАТОК В КЛАДОВОЙ. У пищеблока остатка
@@ -107,7 +118,7 @@ Object.assign(GluttonyMinigame, {
     // и не исчезал даже когда пищеблок возвращали в морозилку.
     countFor(g, key) {
         if (KITCHEN.ingredients[key] && KITCHEN.ingredients[key].infinite) {
-            const old = g.querySelector('.kt-count');
+            const old = g.querySelector('.kt-tag');
             if (old) old.remove();
             return;
         }
@@ -115,16 +126,18 @@ Object.assign(GluttonyMinigame, {
         this.setCount(g, Math.max(0, pantry[key] || 0));
     },
 
+    // Бирка пересобирается на каждое изменение и при этом качается: число
+    // поменялось — бирку тронули.
     setCount(g, n) {
-        let label = g.querySelector('.kt-count');
-        if (!label) {
-            label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-            label.setAttribute('class', 'kt-count');
-            label.setAttribute('x', '0');
-            label.setAttribute('y', String(KITCHEN_ART.COUNT_DY));
-            g.appendChild(label);
-        }
-        label.textContent = n;
+        const old = g.querySelector('.kt-tag');
+        if (old) old.remove();
+        const tag = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        tag.setAttribute('class', 'kt-tag');
+        const dy = g.dataset.tag != null ? +g.dataset.tag : KITCHEN_ART.FOOD_SOLE * KITCHEN_ART.ITEM + 10;
+        tag.setAttribute('transform', `translate(0 ${dy.toFixed(1)})`);
+        const rot = ((+g.dataset.seed || 0) % 9 - 4) * 1.3;
+        tag.innerHTML = KITCHEN_ART.tag(n, rot);
+        g.appendChild(tag);
     },
 
     spawnItem(key, spot, scale, host) {
@@ -149,17 +162,25 @@ Object.assign(GluttonyMinigame, {
         return !this.onBoard.some(o => o.type === type);
     },
 
-    putOnBoard(key, ghostNode) {
+    // at — точка стейджа, где отпустили палец: продукт падает оттуда и
+    // скатывается в своё гнездо, шлёпаясь с отскоком (.kt-plop).
+    putOnBoard(key, ghostNode, at) {
         const F = KITCHEN_ART.FG;
         const slot = F.slots[this.onBoard.length] || F.slots[0];
-        const g = this.spawnItem(key, slot, 0.62, this.el('kt-board-items'));
+        const bp = F.board.fridge;
+        const from = at ? { x: at.x - bp.x, y: at.y - bp.y } : slot;
+        const g = this.spawnItem(key, from, 0.62, this.el('kt-board-items'));
+        g.classList.add('kt-plop');
+        if (at) requestAnimationFrame(() => requestAnimationFrame(() => this.moveTo(g, slot, 0, 0.62)));
+        setTimeout(() => g.classList.remove('kt-plop'), 650);
         g.dataset.where = 'board';
         g.dataset.type = KITCHEN.ingredients[key].type;
         this.onBoard.push({ key, type: g.dataset.type, el: g, ghost: ghostNode });
         // На полке остаётся силуэт: видно, ЧТО взяли и что это можно вернуть.
         if (ghostNode) {
             ghostNode.dataset.where = 'ghost';
-            ghostNode.innerHTML = KITCHEN_ART.ghost(key, +ghostNode.dataset.seed);
+            ghostNode.classList.remove('kt-appear');
+            ghostNode.innerHTML = KITCHEN_ART.ghost(key);
             if (KITCHEN.ingredients[key].infinite) {
                 this.countFor(ghostNode, key);
             } else {
@@ -176,14 +197,36 @@ Object.assign(GluttonyMinigame, {
         const i = this.onBoard.indexOf(entry);
         if (i !== -1) this.onBoard.splice(i, 1);
         entry.el.remove();
-        if (entry.ghost) {
-            entry.ghost.dataset.where = 'fridge';
-            entry.ghost.innerHTML = KITCHEN_ART.ingredient(entry.key, +entry.ghost.dataset.seed);
-            this.countFor(entry.ghost, entry.key);
-        }
+        if (entry.ghost) this.unfrost(entry.ghost, entry.key);
         // Остальные подвигаются в свои гнёзда: дырки в ряду читаются потерей.
         this.onBoard.forEach((o, n) => this.moveTo(o.el, KITCHEN_ART.FG.slots[n], 0, 0.62));
         this.touched();
+    },
+
+    // Силуэт на полке снова становится продуктом — садится с отскоком.
+    unfrost(node, key) {
+        node.dataset.where = 'fridge';
+        node.style.setProperty('--kt-delay', '0ms');   // бирка качнётся сразу
+        node.innerHTML = KITCHEN_ART.ingredient(key);
+        node.classList.remove('kt-land');
+        void node.getBoundingClientRect();
+        node.classList.add('kt-land');
+        setTimeout(() => node.classList.remove('kt-land'), 500);
+        this.countFor(node, key);
+    },
+
+    // Продукт взяли с полки: на его месте сразу иней, на бирке — сколько
+    // останется. Передумали — unfrost.
+    frost(node, key) {
+        node.dataset.where = 'lifted';
+        node.classList.remove('kt-appear');
+        node.style.setProperty('--kt-delay', '0ms');
+        node.innerHTML = KITCHEN_ART.ghost(key);
+        if (KITCHEN.ingredients[key].infinite) this.countFor(node, key);
+        else {
+            const pantry = (GameState.data && GameState.data.pantry) || {};
+            this.setCount(node, Math.max(0, (pantry[key] || 0) - 1));
+        }
     },
 
     // ================= НАРЕЗКА =================

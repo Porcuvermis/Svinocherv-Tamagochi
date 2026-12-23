@@ -88,15 +88,34 @@ Object.assign(GluttonyMinigame, {
         if (!KITCHEN.ingredients[key].infinite && !(pantry[key] > 0)) { this.shake(node); return; }
         e.preventDefault();
 
+        // В руке — копия на переднем плане: она подпрыгивает и растёт под
+        // пальцем от размера на полке до GRAB_ZOOM (.kt-dragging .kt-body),
+        // тень остаётся внизу — продукт поднят, а не приклеен к пальцу.
         const ghost = document.createElementNS('http://www.w3.org/2000/svg', 'g');
         ghost.setAttribute('class', 'kt-item kt-dragging');
         ghost.dataset.key = key;
         ghost.dataset.seed = node.dataset.seed;
-        ghost.innerHTML = KITCHEN_ART.ingredient(key, +node.dataset.seed);
+        ghost.innerHTML = KITCHEN_ART.ingredient(key);
         this.fgEl.appendChild(ghost);
-        const grab = +(node.dataset.scale || 0.52) * this.GRAB_ZOOM;
+        const grab = +(node.dataset.scale || KITCHEN_ART.SHELF_SCALE) * this.GRAB_ZOOM;
         this.moveTo(ghost, this.toStage(e), 0, grab);
+        this.frost(node, key);
         this.drag = { kind: 'shelf', node: ghost, key, source: node, grab };
+    },
+
+    // Промахнулись мимо доски: продукт летит обратно на своё место на полке
+    // и садится туда, иней под ним тает. Раньше он просто исчезал из руки.
+    flyHome(d) {
+        const src = d.source, h = JSON.parse(src.dataset.home), c = this.cam;
+        // kt-dragging снимается: с ним переход выключен, и продукт не летел,
+        // а пропадал из руки и сразу оказывался на полке.
+        d.node.classList.remove('kt-dragging');
+        d.node.classList.add('kt-return');
+        this.moveTo(d.node, { x: c.s * h.x + c.tx, y: c.s * h.y + c.ty }, 0, +src.dataset.scale * c.s);
+        setTimeout(() => {
+            d.node.remove();
+            if (src.isConnected && src.dataset.where === 'lifted') this.unfrost(src, d.key);
+        }, 340);
     },
 
     grabFromBoard(e, entry) {
@@ -105,7 +124,7 @@ Object.assign(GluttonyMinigame, {
         ghost.setAttribute('class', 'kt-item kt-dragging');
         ghost.dataset.key = entry.key;
         ghost.dataset.seed = entry.el.dataset.seed;
-        ghost.innerHTML = KITCHEN_ART.ingredient(entry.key, +entry.el.dataset.seed);
+        ghost.innerHTML = KITCHEN_ART.ingredient(entry.key);
         this.fgEl.appendChild(ghost);
         const grab = +(entry.el.dataset.scale || 0.62) * this.GRAB_ZOOM;
         this.moveTo(ghost, this.toStage(e), 0, grab);
@@ -241,8 +260,8 @@ Object.assign(GluttonyMinigame, {
 
         if (d.kind === 'shelf') {
             const p = this.toStage(e);
-            if (this.overBoard(p)) this.putOnBoard(d.key, d.source);
-            d.node.remove();
+            if (this.overBoard(p)) { this.putOnBoard(d.key, d.source, p); d.node.remove(); return; }
+            this.flyHome(d);
             return;
         }
 

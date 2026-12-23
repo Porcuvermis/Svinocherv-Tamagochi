@@ -154,6 +154,13 @@ const KITCHEN_ART = {
 
     // Во сколько раз продукты мельче, чем нарисованы.
     ITEM: 0.78,
+    // Подошва продукта ниже его середины — в единицах рисунка (до ITEM).
+    FOOD_SOLE: 34,
+    // Масштаб продукта на полке (меньше — только когда полка тесная).
+    SHELF_SCALE: 0.52,
+    // Где на полке стоит подошва: столько метров вглубь от кромки. Кромка
+    // нужна свободной — на ней висят бирки с остатком.
+    SOLE_Z: 0.1,
 
     // Габариты зоны захвата продукта — одинаковы во всех состояниях нарезки.
     GRAB: { rx: 58, ry: 42 },
@@ -186,6 +193,7 @@ const KITCHEN_ART = {
         const pr = (x, y, z) => R.project(x, y, z);
         const t = KitchenRoomPaint.FRIDGE_T, zf = F.z0 + t;
         const sz = zf + this.SHELF_Z;
+        const soleAt = (y) => pr(0, y, zf + this.SOLE_Z).y - this.FOOD_SOLE * this.ITEM * this.SHELF_SCALE;
         const ix0 = F.x0 + F.wall + 0.06, ix1 = F.x1 - F.wall - 0.06;
         const sx0 = pr(ix0, 1, sz).x, sx1 = pr(ix1, 1, sz).x;
         const mouth = pr(P.x, top + P.h, P.z);
@@ -197,12 +205,15 @@ const KITCHEN_ART = {
         this.SLOTS = {
             // Полки — в метрах (KITCHEN_ROOM.SHELVES). Полка параллельна
             // камере, поэтому в сцене это ровная горизонталь.
-            shelfY: { meat: pr(0, R.SHELVES.meat, sz).y, veg: pr(0, R.SHELVES.veg, sz).y,
-                      spice: pr(0, R.SHELVES.spice, sz).y },
+            // Гнездо — середина продукта: подошва ложится на стекло в SOLE_Z
+            // от кромки. shelfEdge — сама кромка (с неё свисают бирки).
+            shelfY: { meat: soleAt(R.SHELVES.meat), veg: soleAt(R.SHELVES.veg), spice: soleAt(R.SHELVES.spice) },
+            shelfEdge: { meat: pr(0, R.SHELVES.meat, zf + 0.015).y, veg: pr(0, R.SHELVES.veg, zf + 0.015).y,
+                         spice: pr(0, R.SHELVES.spice, zf + 0.015).y },
             // Полка — отрезок: сколько продуктов, столько мест на нём.
             // gap — шаг, когда места вдоволь; tight — ниже него продукты мельчают.
             shelf: { x0: sx0, x1: sx1, cx: (sx0 + sx1) / 2, gap: 46, tight: 38 },
-            freezer: pr((F.x0 + F.x1) / 2, R.SHELVES.freezer, sz),
+            freezer: { x: pr((F.x0 + F.x1) / 2, 1, sz).x, y: soleAt(R.SHELVES.freezer) },
             // Куда указывать на общем виде: середина нижней двери.
             fridgeDoor: pr((F.x0 + F.x1) / 2, F.split * 0.55, F.z0),
 
@@ -242,7 +253,7 @@ const KITCHEN_ART = {
         this.FG = {
             // hidden — за нижним правым краем (доска ВЪЕЗЖАЕТ оттуда),
             // away — за верхний: туда её уносят к плите.
-            board: { hidden: { x: 470, y: 1080 }, fridge: { x: at.x, y: 712 },
+            board: { hidden: { x: 470, y: 1080 }, fridge: { x: at.x, y: 772 },
                      chop: { x: at.x, y: at.y }, away: { x: at.x, y: -220 } },
             shape: sh,
             // Гнёзда под продукты на доске: три вдоль её средней линии.

@@ -172,6 +172,8 @@ const GluttonyMinigame = {
         // остаётся только живое.
         if (typeof KitchenRoomLayer !== 'undefined') KitchenRoomLayer.mount(this.svgEl.parentNode, this.svgEl);
         this.camEl.innerHTML = KITCHEN_ART.scene();
+        // Продукты рисуются холстом — заранее, по одному на тик.
+        if (typeof KitchenFoodPaint !== 'undefined') KitchenFoodPaint.prepare();
         this.fgEl.innerHTML = KITCHEN_ART.foreground();
 
         // Пул шариков заводится ПОСЛЕ отрисовки сцены: до неё слоя ещё нет.

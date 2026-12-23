@@ -93,6 +93,12 @@ const KITCHEN_ROOM = {
     // туда, где её держит передний план: центр — в точке at стейджа, ближняя
     // кромка — near точек. Так доска в руках опускается на стол без скачка.
     CHOP: { near: 350, at: { x: 172, y: 620 } },
+    // Кадр холодильника — от нутра, а не от всего корпуса с дверью: верх
+    // морозилки на высоте top стейджа, кромка нижней полки — на shelf (выше
+    // доски в руках), середина проёма — на cx. В кадре «весь холодильник
+    // плюс дверь» нутро занимало треть ширины, и продукты на полках были
+    // с ноготь (план 35, п. 1.2).
+    FRIDGE_CAM: { top: 84, shelf: 682, cx: 204 },
     LAMP: { x: 0.0, z: 1.52, y: 2.15, r: 0.2, h: 0.16 },
 
     // Червь ест у левого края стола: стоит на полу перед холодильником (на
@@ -140,10 +146,8 @@ const KITCHEN_ROOM = {
     // переедет и кадр. Камера вписывает прямоугольник целиком (contain), как
     // GluttonyMinigame.setCamera.
     focus() {
-        const R = this, F = R.FRIDGE, C = R.COUNTER, T = R.TABLE, P = R.POT;
+        const R = this, C = R.COUNTER, T = R.TABLE, P = R.POT;
         const top = C.h + C.top;
-        const fridgeOpen = R.corners(F.x0, F.x1, 0, F.h, F.z0, F.z1)
-            .concat([[F.x0, 0, F.z0 - (F.x1 - F.x0)], [F.x0, F.h, F.z0 - (F.x1 - F.x0)]]);
         const potPts = R.corners(P.x - P.r, P.x + P.r, top, top + P.h + 0.45, P.z - P.r, P.z + P.r);
         const stovePts = potPts
             .concat(R.corners(R.BOARD_REST.x0, R.BOARD_REST.x1, top, top + 0.1, R.BOARD_REST.z0, R.BOARD_REST.z1))
@@ -151,7 +155,7 @@ const KITCHEN_ROOM = {
             .concat([[R.TAP.x, top + R.TAP.h, R.TAP.z]]);
         return {
             overview: { x: 0, y: 0, w: R.W, h: R.H },
-            fridge: R.frameOf(fridgeOpen, 24),
+            fridge: R.fridgeFrame(),
             chop: R.chopFrame(),
             stove: R.frameOf(stovePts, 26),
             // Поле у кастрюли узкое: в своём кадре она должна быть крупной —
@@ -161,6 +165,14 @@ const KITCHEN_ROOM = {
     },
 
     boardTop() { return this.TABLE.h + this.TABLE.top + this.BOARD.h; },
+
+    fridgeFrame() {
+        // zf — лицо проёма: за дверью толщиной 0.05 (KitchenRoomPaint.FRIDGE_T).
+        const F = this.FRIDGE, w = F.wall, zf = F.z0 + 0.05, K = this.FRIDGE_CAM;
+        const a = this.project((F.x0 + F.x1) / 2, F.h - w, zf), b = this.project((F.x0 + F.x1) / 2, this.SHELVES.spice, zf);
+        const s = (K.shelf - K.top) / (b.y - a.y);
+        return { x: a.x - K.cx / s, y: a.y - K.top / s, w: 390 / s, h: 844 / s };
+    },
 
     // Масштаб кадра нарезки (точек стейджа на единицу сцены) и центр доски.
     chopCam() {
