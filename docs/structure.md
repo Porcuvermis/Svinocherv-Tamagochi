@@ -158,7 +158,8 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
   lust/ — lust-wash, lust-tail, lust-finale; gluttony/ — gluttony-cook,
   gluttony-input, gluttony-pick (с полки на доску, кнопка «резать»),
   gluttony-ice (пищеблок вморожен: вырвать, вморозить), gluttony-board
-  (доска с инерцией, продукты на ней съезжают), gluttony-cut (нарезка:
+  (доска с инерцией, продукты на ней съезжают), gluttony-knife (нож в руке:
+  поза, палец, движение каждого орудия), gluttony-cut (нарезка:
   ломтики, кусочки, брызги, финал — горки; рисунок срезов и горок —
   kitchen-cut-paint.js и его продолжения -slice, -heap),
   gluttony-stove (плита: пузырьки; накал рисует kitchen-room-paint-heat.js;

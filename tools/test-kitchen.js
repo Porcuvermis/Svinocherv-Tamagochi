@@ -143,17 +143,14 @@ const harness = require('./harness');
   say('фаза после кнопки: ' + await page.evaluate(() => GluttonyMinigame.phase));
   await page.screenshot({ path: out + '4-chop.png' });
 
-  // Нарезка: полный размах ножа — вверх до упора и вниз до доски.
-  const kn = await page.evaluate(() => KITCHEN_ART.FG.knife);
-  const k0 = await atStage(kn.x - 60, kn.y);
+  // Нарезка: палец водит туда-сюда ниже доски, нож шинкует, пока водят.
+  const k0 = await atStage(90, 700), k1 = await atStage(300, 700);
   await page.mouse.move(k0.x, k0.y);
   await page.mouse.down();
-  // Взмах — два хода; сколько их, решает ступень ножа, а не тест.
-  const strokes = 2 * await page.evaluate(() => GluttonyMinigame.CHOPS_TOTAL) + 6;
-  for (let i = 0; i < strokes; i++) {
-    const p = await atStage(kn.x - 60, kn.y + (i % 2 ? -140 : 140));
-    await page.mouse.move(p.x, p.y, { steps: 4 });
-    await page.waitForTimeout(50);
+  for (let i = 0, t0 = Date.now(); Date.now() - t0 < 25000; i++) {
+    const p = i % 2 ? k0 : k1;
+    await page.mouse.move(p.x, p.y, { steps: 30 });
+    if (await page.evaluate(() => GluttonyMinigame.chops >= GluttonyMinigame.CHOPS_TOTAL)) break;
   }
   await page.mouse.up();
   // Финал нарезки (план 35, п. 2.7): нож сгребает горки и ложится на стол.

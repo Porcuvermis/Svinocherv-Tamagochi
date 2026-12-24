@@ -57,19 +57,6 @@ const GluttonyMinigame = {
     // приезжают в resetAll() через Backend.upgradeValue. Иначе купленный нож
     // ничего бы не менял, а число оказалось бы описано дважды.
     CHOPS_TOTAL: 0,
-    // Лезвие смотрит ВЛЕВО, а положительный поворот в SVG — по часовой, то
-    // есть левый конец идёт ВВЕРХ. Поэтому поднятый нож — это ПЛЮС, а не
-    // минус. В первой версии знаки были перепутаны, и свайп вверх опускал
-    // нож — управление читалось сломанным.
-    KNIFE_UP: 44,          // лезвие поднято
-    // Не «лежит плашмя», а слегка носом вниз: в нижней точке лезвие обязано
-    // ВОЙТИ в продукты. Плоский нож на этой же высоте выглядел парящим над
-    // доской, и удар не читался ударом.
-    KNIFE_DOWN: -6,
-    // Нож смотрит на палец (gluttony-input.js, onMove): ближе этого к оси по
-    // горизонтали палец не считается — у самой оси миллиметр пальца
-    // поворачивал бы нож на десятки градусов.
-    KNIFE_REACH: 50,
     STIR_SWINGS: 0,
     HINT_DELAY: 1500,
 
@@ -125,10 +112,9 @@ const GluttonyMinigame = {
     phase: 'overview',     // overview | fridge | chop | stove | potzoom | feed
     onBoard: [],           // [{ key, type, el, ghost }] — что лежит на доске
     chops: 0,
-    knifeAngle: 0,
-    knifeArmed: false,     // нож поднимали — значит следующий спуск режет
     knifeKind: null,       // орудие ступени (KitchenKnifePaint.LIST)
-    knifeSlip: 0,          // на сколько ось ушла из-под пальца (короткие)
+    kn: null,              // нож в руке: поза, очередь ударов (gluttony-knife.js)
+    knifeAngle: 0,         // угол пилы (sawPose)
     liquid: null,
     inPot: [],
     stirSwings: 0,
@@ -240,8 +226,6 @@ const GluttonyMinigame = {
         this.sawStop();
         this.sweepT0 = null;
         clearTimeout(this._leaveT);
-        this.knifeAngle = 0;
-        this.knifeArmed = false;
         this.liquid = null;
         this.pourLevel = 0;
         this.clearPour();
@@ -282,9 +266,8 @@ const GluttonyMinigame = {
         this.setOpacity('kt-bubbles', 0);
         this.setOpacity('kt-steam', 0);
         this.setOpacity('kt-spoon', 0);
-        this.setOpacity('kt-knife', 0);
-        this.el('kt-knife').classList.remove('kt-done');
-        this.el('kt-knife').removeAttribute('pointer-events');
+        clearTimeout(this._knifeT);
+        this.hideKnife();
         this.landAll();
         this.goSync();
         this.boardPlace(KITCHEN_ART.FG.board.hidden);
@@ -498,8 +481,9 @@ const GluttonyMinigame = {
         if (this.phase === 'chop') {
             if (this.chops < this.CHOPS_TOTAL) {
                 if (this.knifeKind.saw) return this.sawHint();
-                const k = this.knifeSpot();
-                return { stage: true, at: { x: k.x - 60, y: k.y }, swipe: 'v' };
+                // «Потри туда-сюда» — под рукоятью, а не поперёк продуктов.
+                const B = F.board.chop, n = this.kn, x = n ? n.q.x : B.x;
+                return { stage: true, at: { x: Math.max(120, Math.min(270, x + this.KNIFE_HAND)), y: B.y + 84 }, swipe: 'h' };
             }
             return null;               // к раковине кухня уходит сама (chopLeave)
         }

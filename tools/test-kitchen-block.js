@@ -44,11 +44,13 @@ const harness = require('./harness');
   await page.mouse.click(goAt.x, goAt.y);
   await waitCamera(); await page.waitForTimeout(900);
   console.log('фаза: ' + await page.evaluate(() => GluttonyMinigame.phase));
-  const kn = await page.evaluate(() => KITCHEN_ART.FG.knife);
-  const k0 = await atStage(kn.x-60, kn.y);
+  // Водим вверх-вниз: ножу всё равно куда (test-kitchen водит вбок).
+  const k0 = await atStage(230, 560), k1 = await atStage(230, 740);
   await page.mouse.move(k0.x,k0.y); await page.mouse.down();
-  const strokes = 2 * await page.evaluate(() => GluttonyMinigame.CHOPS_TOTAL) + 6;
-  for (let i=0;i<strokes;i++){ const p=await atStage(kn.x-60, kn.y+(i%2?-110:110)); await page.mouse.move(p.x,p.y,{steps:3}); await page.waitForTimeout(40); }
+  for (let i=0,t0=Date.now(); Date.now()-t0<25000; i++) {
+    const p = i%2 ? k0 : k1; await page.mouse.move(p.x,p.y,{steps:30});
+    if (await page.evaluate(() => GluttonyMinigame.chops >= GluttonyMinigame.CHOPS_TOTAL)) break;
+  }
   await page.mouse.up();
   // Нож сгребает горки, ложится на стол, и кухня сама идёт к раковине.
   await page.waitForFunction(() => GluttonyMinigame.phase === 'sink', null, { timeout: 7000 })

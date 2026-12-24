@@ -1,16 +1,16 @@
 // ================= ЧРЕВОУГОДИЕ: НАРЕЗКА =================
 // План 35, п. 2.6. Продолжение GluttonyMinigame.
 //
-// Длинный нож лежит поперёк всей доски, и каждый его удар режет ВСЁ, что
-// на ней; короткий (one в KitchenKnifePaint.LIST: огрызок, штамповка,
-// секира) достаёт до одного продукта и обходит их по очереди справа налево
-// (cutTurns). Ударов всего поровну. Бензопила режет не ударами, а ходом —
-// gluttony-saw.js. Первая половина ударов — ломтики: продукт укорачивается
+// Удар достаётся одному продукту — тому, что под ножом (gluttony-knife.js);
+// у каждого своя доля ударов (cutTurns), вместе — ступень прокачки. Катана
+// (all в KitchenKnifePaint.LIST) одним махом режет всё, что на доске.
+// Бензопила режет не ударами, а ходом — gluttony-saw.js.
+// Первая половина ударов — ломтики: продукт укорачивается
 // справа (видна мякоть торца), ломтики отваливаются и ложатся внахлёст
 // туда, где только что был продукт. Вторая половина — ломтики крошатся на
 // кусочки, и с каждым ударом кусочки мельчают.
 //
-// Всё положение нарезки — функция числа ударов (cutView): удар только
+// Всё положение нарезки — функция числа ударов (cutOne): удар только
 // дорисовывает переход от прошлого вида к новому (падение, разлёт, брызги).
 // Поэтому debug «нарезано» и обычная игра приходят в одну и ту же картинку.
 //
@@ -101,7 +101,7 @@ Object.assign(GluttonyMinigame, {
             inner.insertBefore(defs, inner.firstChild);
             o.cut.clip = defs.querySelector('path');
             img.setAttribute('clip-path', `url(#${id})`);
-            o.cut.img = img; o.cut.shade = shade;
+            o.cut.img = img; o.cut.shade = shade; o.cut.body = body;
             const end = document.createElementNS(ns, 'g');
             end.setAttribute('class', 'kt-cut-end');
             body.appendChild(end);
@@ -125,14 +125,20 @@ Object.assign(GluttonyMinigame, {
     },
 
     // ---------- ЧЕЙ СЕЙЧАС УДАР ----------
-    // Очередь коротких орудий: продукты справа налево (нож приходит справа),
-    // удары делятся между ними поровну. Длинное режет всех сразу.
+    // Удары делятся между продуктами поровну; порядок (справа налево) —
+    // для сгребания и debug, а режет игрок в каком хочет. Катана и пила
+    // режут всех сразу: каждому достаются все удары.
     cutTurns() {
         const T = this.CHOPS_TOTAL, N = this.onBoard.length;
-        if (!this.knifeKind || !this.knifeKind.one || N < 2) return this.onBoard.map(o => ({ o, from: 0, to: T }));
+        const K = this.knifeKind;
+        if (!K || K.all || K.saw || N < 2) return this.onBoard.map(o => ({ o, from: 0, to: T }));
         const x = o => this.boardSpot(this.onBoard.indexOf(o), o.type).x;
         return this.onBoard.slice().sort((a, b) => x(b) - x(a))
             .map((o, i) => ({ o, from: Math.round(i * T / N), to: Math.round((i + 1) * T / N) }));
+    },
+    // Доли — в разметку нарезки: hits из need. Ставится, когда нож вошёл.
+    cutNeeds() {
+        this.cutTurns().forEach(t => { t.o.cut.hits = 0; t.o.cut.need = Math.max(1, t.to - t.from); });
     },
     // Сколько ударов «видел» продукт после n общих: своя доля растянута на
     // всю нарезку, чтобы и два удара секиры дошли от целого до кусочков.
@@ -163,37 +169,34 @@ Object.assign(GluttonyMinigame, {
         return Array.from(leaves.values());
     },
 
-    // Вид нарезки после n ударов; prev — после скольких был виден (для
-    // переходов: что упало, что раскрошилось).
-    cutView(n, prev) {
-        const KC = KitchenCutPaint, H = this.cutHalf(), all = n, was = prev;
-        this.cutTurns().forEach(turn => {
-            const o = turn.o, c = o.cut;
-            if (!c) return;
-            const n = this.cutShare(turn, all), prev = was == null ? null : this.cutShare(turn, was);
-            if (n === prev) return;                  // очередь не его — лежит как лежал
-            const k = this.cutSlices(o, n), kPrev = prev == null ? k : this.cutSlices(o, prev);
-            const whole = k < c.S, x = c.xs[k];
-            this.cutBody(o, x, whole, k > 0);
-            this.cutNotch(o, k, whole ? this.cutDepth(o, n) - k : 0);
-            if (!whole && kPrev < c.S) this.cutTail(o);
-            // Ломтики (первая половина) или кусочки (вторая).
-            const m = n - H, mPrev = prev == null ? m : prev - H;
-            let html = '';
-            const fresh = [];
-            if (m <= 0) {
-                for (let j = 0; j < k; j++) {
-                    const s = c.slices[j];
-                    html += `<g data-id="${s.id}">${this.cutSliceHTML(o, s)}</g>`;
-                    if (j >= kPrev) fresh.push({ id: s.id, dx: s.cut + s.w / 2 - s.x, dy: (s.top + s.bot) / 2 - s.y, fall: true });
-                }
-            } else {
-                html = this.cutChunks(o, this.cutPieces(o, m), mPrev > 0 ? this.cutPieces(o, mPrev) : [], fresh);
+    // Вид одного продукта после n ударов (в долях всей нарезки); prev —
+    // после скольких был виден (для переходов: что упало, что раскрошилось).
+    cutOne(o, n, prev) {
+        const c = o.cut, H = this.cutHalf();
+        if (!c) return;
+        const k = this.cutSlices(o, n), kPrev = prev == null ? k : this.cutSlices(o, prev);
+        const whole = k < c.S, x = c.xs[k];
+        this.cutBody(o, x, whole, k > 0);
+        this.cutNotch(o, k, whole ? this.cutDepth(o, n) - k : 0);
+        if (!whole && kPrev < c.S) this.cutTail(o);
+        // Ломтики (первая половина) или кусочки (вторая).
+        const m = n - H, mPrev = prev == null ? m : prev - H;
+        let html = '';
+        const fresh = [];
+        if (m <= 1e-6) {
+            for (let j = 0; j < k; j++) {
+                const s = c.slices[j];
+                html += `<g data-id="${s.id}">${this.cutSliceHTML(o, s)}</g>`;
+                if (j >= kPrev) fresh.push({ id: s.id, dx: s.cut + s.w / 2 - s.x, dy: (s.top + s.bot) / 2 - s.y, fall: true });
             }
-            c.bits.innerHTML = html;
-            if (prev != null) this.cutAnimate(o, fresh, m <= 0 ? x : null);
-        });
+        } else {
+            html = this.cutChunks(o, this.cutPieces(o, m), mPrev > 1e-6 ? this.cutPieces(o, mPrev) : [], fresh);
+        }
+        c.bits.innerHTML = html;
+        if (prev != null) this.cutAnimate(o, fresh, m <= 1e-6 ? x : null);
     },
+    // Вся доска после n ударов подряд, справа налево, — для debug и снимков.
+    cutView(n) { this.cutTurns().forEach(t => this.cutOne(t.o, this.cutShare(t, n))); },
 
     cutSliceHTML(o, s) {
         const KC = KitchenCutPaint, at = `translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`;
@@ -392,49 +395,44 @@ Object.assign(GluttonyMinigame, {
     // направо, и горки встают по одной, следом за ним. Таймеры решают,
     // ЧТО случилось (горка, нож на столе); кадры только рисуют позу — если
     // кадры встанут (вкладка в фоне), финал всё равно дойдёт до конца.
-    CUT_SWEEP: [[0, 0, 0, 3], [170, 6, -26, 5], [540, 0, 14, 0], [700, -4, 10, 16]],
-    CUT_GATHER_AT: 230,
+    CUT_SWEEP: [[0], [230, 6, -26, 5], [600, 0, 14, 0], [760, -4, 10, 16]],
+    CUT_GATHER_AT: 290,
     cutFinale() {
         const knife = this.el('kt-knife');
         if (!knife || this.phase !== 'chop') return;
-        const D = this.KNIFE_DOWN, t0 = performance.now(), at = this.nodePos(knife);
-        const a0 = (this.knifeAngle != null ? this.knifeAngle : D) - D;
+        const D = this.KNIFE_DOWN, t0 = performance.now();
         const turns = this.cutTurns().reverse(), walk = this.knifeKind.one && turns.length > 1;
         const FG = this.knifeSpot(turns[0].o);
         const step = 130, len = walk ? this.knifeSpot(turns[turns.length - 1].o).x - FG.x : 0;
         const K = walk
-            ? [0, [170, -10, -20, 5], [170 + step * turns.length, len, 6, 0], [330 + step * turns.length, len - 4, 4, 16]]
-            : this.CUT_SWEEP.slice();
-        // Откуда бы ни застали: орудие подходит к проходу с того места и
-        // угла, где кончило резать (пила стоит торчком у левого края).
-        K[0] = [0, at.x - FG.x, at.y - FG.y, a0];
+            ? [[0], [230, -10, -20, 5], [230 + step * turns.length, len, 6, 0], [390 + step * turns.length, len - 4, 4, 16]]
+            : this.CUT_SWEEP;
+        // Откуда бы ни застали: орудие подходит к проходу с той позы, где
+        // кончило резать, — нож из стойки поперёк доски ложится боком, пила
+        // с левого края.
+        const n = this.knifeGrab();
+        const Q = K.map((s, i) => i ? this.knifeFlat(FG.x + s[1], FG.y + s[2], D + s[3]) : n.q);
         knife.classList.add('kt-done');
         knife.setAttribute('pointer-events', 'none');
-        // Нож ставится кадр в кадр: свой переход по transform догонял бы
-        // каждую позу и размазал проход.
-        knife.style.transition = 'opacity 0.3s ease';
         const ease = t => t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
         const end = K[K.length - 1][0];
         const frame = () => {
-            if (this.sweepT0 !== t0) return;
+            if (this.sweepT0 !== t0 || this.kn !== n) return;
             const t = Math.min(end, performance.now() - t0);
             let i = 0;
             while (i < K.length - 2 && t > K[i + 1][0]) i++;
-            const A = K[i], B = K[i + 1], u = ease(Math.max(0, Math.min(1, (t - A[0]) / (B[0] - A[0]))));
-            const L = j => A[j] + (B[j] - A[j]) * u;
-            this.moveTo(knife, { x: FG.x + L(1), y: FG.y + L(2) }, 0);
-            this.poseKnife(D + L(3));
+            n.q = this.knifeMix(Q[i], Q[i + 1], ease(Math.max(0, Math.min(1, (t - K[i][0]) / (K[i + 1][0] - K[i][0])))));
+            this.poseKnife(n.q);
             if (t < end) requestAnimationFrame(frame);
         };
         this.sweepT0 = t0;
         requestAnimationFrame(frame);
         const gather = (list, ms) => setTimeout(() => { if (this.sweepT0 === t0) this.cutGather(list); }, ms);
-        if (walk) turns.forEach((t, i) => gather([t.o], 200 + step * i));
+        if (walk) turns.forEach((t, i) => gather([t.o], 260 + step * i));
         else gather(this.onBoard, this.CUT_GATHER_AT);
         setTimeout(() => {
             if (this.sweepT0 !== t0 || this.phase !== 'chop') return;
             this.sweepT0 = null;
-            knife.style.transition = '';
             this.parkKnife();
         }, end + 20);
     },

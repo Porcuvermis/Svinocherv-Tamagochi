@@ -44,18 +44,41 @@ async function run(browser, lv, items) {
   await shot('a');
 
   if (lv < 8) {
-    const k = await get(() => GluttonyMinigame.knifeSpot()), T = await get(() => GluttonyMinigame.CHOPS_TOTAL);
-    await move(k.x - 60, k.y);
-    await p.mouse.down();
-    let swings = 0;
-    while (swings < T + 3 && await get(() => GluttonyMinigame.chops < GluttonyMinigame.CHOPS_TOTAL)) {
-      await move(k.x - 60, k.y - 140, 3);
-      await move(k.x - 60, k.y + 140, 3);
-      swings++;
-      if (swings === Math.floor(T / 2)) await shot('b');
+    // Счётчик движений ножа: сколько раз разрезал и кого.
+    await get(() => { const G = GluttonyMinigame, h = G.knifeHit; G._n = 0; G.knifeHit = function (o, l) { this._n++; return h.call(this, o, l); }; });
+    const cuts = () => get(() => GluttonyMinigame.onBoard.map(o => +o.cut.hits.toFixed(2)));
+    const still = () => p.waitForFunction(() => !GluttonyMinigame.kn.beat && GluttonyMinigame.kn.queue < 1, null, { timeout: 6000 }).catch(() => {});
+    const all = await get(() => !!GluttonyMinigame.knifeKind.all);
+    check((await cuts()).every(h => h === 0), tag + 'сам нож не режет');
+    // Тап по продукту — один удар, и именно по нему.
+    const last = items.length - 1;
+    for (const i of [0, last]) {
+      const was = await cuts();
+      const b = await p.evaluate(i => { const g = GluttonyMinigame, q = g.knifeBox(g.onBoard[i]); return { x: q.c, y: q.y }; }, i);
+      await move(b.x, b.y, 1); await p.mouse.down(); await p.mouse.up();
+      await p.waitForTimeout(120); await still(); await p.waitForTimeout(60);
+      const now = await cuts(), diff = now.map((h, j) => +(h - was[j]).toFixed(2));
+      check(diff.every((d, j) => d === (all || j === i ? 1 : 0)), tag + `тап по «${items[i]}» — один удар по нему: ${diff}`);
+    }
+    // Водим по кругу под доской — шинкует; палец встал — нож встал.
+    await move(270, 690); await p.mouse.down();
+    const T = await get(() => GluttonyMinigame.CHOPS_TOTAL), done = () => get(() => GluttonyMinigame.chops >= GluttonyMinigame.CHOPS_TOTAL);
+    let held = lv > 5, t0 = Date.now();
+    for (let i = 0; !(await done()) && Date.now() - t0 < 25000; i++) {
+      const a = i * 0.5;
+      await move(190 + 80 * Math.cos(a), 690 + 40 * Math.sin(a), 3);
+      if (!held && await get(() => GluttonyMinigame.chops * 2 >= GluttonyMinigame.CHOPS_TOTAL)) {
+        held = true;
+        await shot('b');
+        await still();
+        const was = '' + await cuts();
+        await p.waitForTimeout(700);
+        check('' + await cuts() === was, tag + 'палец стоит — нож не режет');
+      }
     }
     await p.mouse.up();
-    check(swings === T, tag + `взмахов ровно по ступени: ${swings} из ${T}`);
+    const n = await get(() => GluttonyMinigame._n / (GluttonyMinigame.knifeKind.beats || 1) / (GluttonyMinigame.knifeKind.all ? GluttonyMinigame.onBoard.length : 1));
+    check(n === T, tag + `ударов ровно по ступени: ${n} из ${T}`);
   } else {
     const c = await get(() => GluttonyMinigame.sawAt(KitchenKnifePaint.SAW.cord.x, KitchenKnifePaint.SAW.cord.y));
     await move(c.x, c.y); await p.mouse.down(); await move(c.x, c.y + 50); await p.mouse.up();

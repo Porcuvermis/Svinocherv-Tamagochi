@@ -33,12 +33,7 @@ Object.assign(GluttonyMinigame, {
         if (this.phase === 'chop') {
             if (this.chops < this.CHOPS_TOTAL) {
                 if (this.knifeKind.saw) { this.sawDown(e); return; }
-                if (inId('kt-knife') || inId('kt-board')) {
-                    e.preventDefault();
-                    this.drag = { kind: 'knife' };
-                    this.knifeSlip = 0;
-                    this.knifeToFinger(e);
-                }
+                this.knifeTouch(e);            // где угодно: целиться незачем
             }
             return;
         }
@@ -82,16 +77,6 @@ Object.assign(GluttonyMinigame, {
         this.liftFromShelf(this.toStage(e), node, key);
     },
 
-    // Нож смотрит на палец: клинок — луч от оси к пальцу (план 35, п. 2.5).
-    // Было: угол копился от прироста пальца (0.5° на точку) и шёл через
-    // css-переход — нож отставал и расходился с пальцем. Отсчёт от начала
-    // свайпа давал «завод» за упором; здесь его нет: угол каждый раз
-    // заново считается от того, где палец, за упором просто стоит на упоре.
-    knifeToFinger(e) {
-        const p = this.toStage(e), o = this.nodePos(this.el('kt-knife')), x = p.x + this.knifeSlip;
-        this.knifeStep(Math.atan2(o.y - p.y, Math.max(this.KNIFE_REACH, o.x - x)) * 180 / Math.PI);
-    },
-
     startDrag(e, node, kind) {
         e.preventDefault();
         node.classList.add('kt-dragging');
@@ -111,7 +96,7 @@ Object.assign(GluttonyMinigame, {
         const d = this.drag;
         if (d.pid !== undefined && d.pid !== e.pointerId) return;      // чужой палец
 
-        if (d.kind === 'knife') { this.knifeToFinger(e); return; }
+        if (d.kind === 'knife') { this.knifeMove(e); return; }
         if (d.kind === 'cord' || d.kind === 'saw') { this.sawMove(e); return; }
 
         if (d.kind === 'stir') { this.stirMove(e); return; }
@@ -147,7 +132,7 @@ Object.assign(GluttonyMinigame, {
         this.el('kt-pot').classList.remove('kt-target');
         if (d.node) d.node.classList.remove('kt-dragging');
 
-        if (d.kind === 'knife') { this.knifeArmed = false; return; }
+        if (d.kind === 'knife') { this.knifeLet(d); return; }
         if (d.kind === 'cord' || d.kind === 'saw') { this.sawUp(d); return; }
         if (d.kind === 'stir') return;
         if (d.kind === 'unstick') { this.unstrain(d); return; }

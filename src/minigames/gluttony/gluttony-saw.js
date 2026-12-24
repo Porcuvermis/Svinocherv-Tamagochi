@@ -162,8 +162,6 @@ Object.assign(GluttonyMinigame, {
         const w = this.saw;
         if (!w || w.loop) return;
         w.loop = true;
-        // Позу ставит кадр: css-переход ножа тянулся бы за каждой.
-        this.el('kt-knife').style.transition = 'opacity 0.3s ease';
         let t0 = performance.now();
         const frame = (t) => {
             if (this.saw !== w || this.phase !== 'chop') return;
@@ -175,10 +173,18 @@ Object.assign(GluttonyMinigame, {
         };
         requestAnimationFrame(frame);
     },
-    sawStop() {
-        const w = this.saw;
-        this.saw = null;
-        if (w && w.loop) this.el('kt-knife').style.transition = '';
+    sawStop() { this.saw = null; },
+    // Въезжает из-за края, как и нож; тронули шнур раньше — дальше ведёт цикл.
+    sawIn() {
+        const w = this.saw, R = this.sawRest(), O = this.KNIFE_OFF, t0 = performance.now();
+        const step = () => {
+            if (this.saw !== w || w.loop) return;
+            const t = Math.min(1, (performance.now() - t0) / 520), u = Math.pow(1 - t, 3);
+            w.x = R.x + O.x * u; w.y = R.y + O.y * u;
+            this.sawPose();
+            if (t < 1) requestAnimationFrame(step);
+        };
+        step();
     },
 
     sawTick(w, dt) {
