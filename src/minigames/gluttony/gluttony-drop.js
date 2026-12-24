@@ -25,9 +25,9 @@ Object.assign(GluttonyMinigame, {
         const key = d.entry.key, node = d.node, grab = d.grab;
         const at = this.heapAt(node), A = KITCHEN_ART;
         // Горка в руке: размеры по рисунку горки (KitchenCutPaint.HEAP) —
-        // купол полушириной 56 и высотой 52, ниже начала группы на подошву.
+        // купол HEAP_W × HEAP_H, ниже начала группы на подошву.
         const k = A.ITEM * grab, base = { x: at.x, y: at.y + (A.FOOD_SOLE + 8) * k };
-        const hw = 50 * k, hh = 46 * k;
+        const hw = KitchenCutPaint.HEAP_W * 0.9 * k, hh = KitchenCutPaint.HEAP_H * 0.88 * k;
         this.sprayInit();
         this.dropOwed = (this.dropOwed || 0) + 1;
         const bits = this.dropBits || (this.dropBits = []);

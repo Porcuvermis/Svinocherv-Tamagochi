@@ -226,6 +226,13 @@ Object.assign(GluttonyMinigame, {
         }
         this.goSync(true);
         this.touched();
+        // Пока выбирают следующий, рисуется нарезка этого — но не во время
+        // полётов и ещё полсекунды после: их кидают один за другим.
+        KitchenCutPaint.warm([key], () => {
+            const now = performance.now();
+            if (this._air.size || this.drag) this._warmFrom = now + 500;
+            return now < (this._warmFrom || 0);
+        });
         return entry;
     },
 
@@ -280,8 +287,9 @@ Object.assign(GluttonyMinigame, {
             this.boardEnter(KITCHEN_ART.FG.board.hidden, KITCHEN_ART.FG.board.chop);
             this.knifeIn();
             this.touched();
-            // Срезы рисуются, пока доска въезжает: первый удар не ждёт холста.
-            setTimeout(() => KitchenCutPaint.warm(this.onBoard.map(o => o.key)), 60);
+            // Дорисовать срезы, чего не успели у холодильника: первый удар не
+            // должен ждать холста.
+            setTimeout(() => KitchenCutPaint.warm(this.onBoard.map(o => o.key), null, true), 60);
         }, 520);
     },
 

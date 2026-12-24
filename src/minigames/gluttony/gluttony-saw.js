@@ -36,7 +36,7 @@ Object.assign(GluttonyMinigame, {
         const span = this.onBoard.map((o, i) => {
             const at = this.boardSpot(i, o.type), P = KitchenCutPaint.profile(o.key);
             const s = this.boardScale(o.type) * KITCHEN_ART.ITEM;
-            return { o, x: B.x + at.x, s, l: B.x + at.x + P.xL * s, r: B.x + at.x + P.xR * s };
+            return { o, x: B.x + at.x, s, l: B.x + at.x + P.xL * s, r: B.x + at.x + P.end * s };
         }).sort((a, b) => b.x - a.x);
         const l = Math.min(...span.map(s => s.l)), rr = Math.max(...span.map(s => s.r));
         this.saw = {
@@ -250,14 +250,18 @@ Object.assign(GluttonyMinigame, {
     sawView(o, x, done) {
         const c = o.cut, old = c.sawn || [];
         this.cutBody(o, x, !done, true);
-        const depth = c.slices.map(s => done ? this.CUT_LEVELS
-            : x > s.cut + c.w * 0.25 ? 0 : Math.min(this.CUT_LEVELS, 1 + Math.floor((s.cut + c.w * 0.25 - x) / (c.w * 0.8))));
-        const sig = depth.join('');
+        if (done) this.cutTail(o);
+        const depth = {};
+        c.slices.forEach(s => {
+            depth[s.id] = done ? this.CUT_LEVELS : x > s.cut + s.w * 0.25 ? 0
+                : Math.min(this.CUT_LEVELS, 1 + Math.floor((s.cut + s.w * 0.25 - x) / (s.w * 0.8)));
+        });
+        const sig = Object.values(depth).join('');
         if (c.sawSig === sig) return;
         c.sawSig = sig;
         let leaves = new Map();
         c.levels.forEach((ev, lvl) => ev.forEach(e => {
-            if (depth[+e.p.id[1]] <= lvl) return;
+            if (depth[e.p.id.slice(0, 2)] <= lvl) return;
             leaves.delete(e.p.id);
             e.kids.forEach(k => leaves.set(k.id, Object.assign({ from: e.p }, k)));
         }));

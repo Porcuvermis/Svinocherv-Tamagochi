@@ -160,7 +160,7 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
   gluttony-ice (пищеблок отрывают от полки), gluttony-board
   (доска с инерцией, продукты на ней съезжают), gluttony-cut (нарезка:
   ломтики, кусочки, брызги, финал — горки; рисунок срезов и горок —
-  kitchen-cut-paint.js),
+  kitchen-cut-paint.js и его продолжения -slice, -heap),
   gluttony-stove (плита: пузырьки; накал рисует kitchen-room-paint-heat.js;
   доска-брусок — kitchen-room-paint-board.js, смеситель —
   kitchen-room-paint-tap.js),

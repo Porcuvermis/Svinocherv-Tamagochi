@@ -17,52 +17,73 @@
 // Узлы — внутри группы продукта (единицы продукта, ITEM): нарезка уезжает
 // вместе с доской и дрожит вместе с ней, без пересчёта координат.
 Object.assign(GluttonyMinigame, {
-    CUT_SLICE: 18,         // ломтик толщиной в столько единиц продукта
     CUT_LEVELS: 3,         // ломтик крошится до 2³ кусочков
+    CUT_PILE: 50,          // полуширина россыпи кусочков, единиц продукта
 
     // Разметка нарезки одного продукта: ломтики, где они лягут, и дерево
-    // крошения. Случайность — от зерна продукта: тот же продукт режется
-    // одинаково и при перерисовке.
+    // крошения. Как продукт делится — KitchenCutPaint.PLAN.
+    //
+    // Ломтики стоят по линейке: один шаг, одна посадка, подошвы на одной
+    // линии, наклон у всех один (он в самом рисунке). Раньше размер брался
+    // по высоте картинки, а место и угол — случайные: ряд читался не
+    // нарезкой, а рассыпанными монетами.
+    //
+    // Кусочки — не случайный разлёт, а места в куче: каждый удар делит
+    // колонку или ряд надвое, поэтому доска всё время заполнена ровно, а
+    // задние ряды приподняты — куча растёт на глазах. Случайность — только
+    // дрожь в пару единиц и порядок, кто крошится раньше.
     cutPlan(o) {
-        const KC = KitchenCutPaint, P = KC.profile(o.key), sole = KITCHEN_ART.FOOD_SOLE;
+        const KC = KitchenCutPaint, P = KC.profile(o.key), N = KC.PLAN[o.key], sole = KITCHEN_ART.FOOD_SOLE;
         const rng = KitchenRoomPaint.rng(+(o.el.dataset.seed || 7) % 9973 + 1);
-        const len = P.xR - P.xL, S = Math.max(3, Math.min(6, Math.round(len / this.CUT_SLICE))), w = len / S;
-        const slices = [];
-        for (let j = 0; j < S; j++) {
-            const x0 = P.xR - (j + 1) * w, xc = x0 + w / 2, col = P.col(xc);
-            const d = Math.max(18, Math.min(48, col.b - col.t));
-            const s = d / (2 * KC.R);
-            // Ложится внахлёст, привалившись вправо: чем раньше отрезан,
-            // тем правее и ниже в стопке.
-            slices.push({
-                id: 's' + j, j, cut: x0, top: col.t, bot: col.b,
-                x: xc + d * 0.22 + (rng() - 0.5) * 3, y: sole - d * 0.42 + (rng() - 0.5) * 3,
-                s, sx: 0.62, rot: 8 + rng() * 14, v: j % 2
-            });
+        const S = N.S, w = (P.xR - P.xL) / S, slices = [], xs = [P.end];
+        // Кость отваливается первым ударом и дальше просто лежит рядом.
+        if (N.bone) {
+            slices.push({ id: 'b', bone: true, cut: P.xR, w: P.end - P.xR, top: -20, bot: 10, x: P.xR + 21, y: sole - 6, z: -1 });
+            xs.push(P.xR);
         }
-        // Дерево крошения: ломтик → 2 → 4 → 8. Порядок событий — уровень
-        // за уровнем, внутри уровня вразнобой: кусочки мельчают по всей
-        // доске сразу, а не слева направо.
-        // Кусочки расползаются и вглубь доски: в первой версии они ложились
-        // ниточкой вдоль ряда ломтиков, и кучка читалась полоской.
-        const kids = (p, lvl) => {
-            const r = p.r * (lvl === 1 ? 1 : 0.74), a = rng() * 6.28, off = r * (lvl === 1 ? 1.4 : 1.1);
-            return [1, -1].map((k, i) => ({
-                id: p.id + i, r,
-                x: Math.max(P.xL - 10, Math.min(P.xR + 22, p.x + Math.cos(a) * off * k)),
-                y: Math.max(sole - 26, Math.min(sole + 12, p.y + Math.sin(a) * off * k * 0.9 + (lvl === 1 ? 4 + rng() * 6 : 0))),
-                rot: Math.round(rng() * 360), v: Math.floor(rng() * 3)
-            }));
+        for (let j = 0; j < S; j++) {
+            const cut = P.xR - (j + 1) * w, xc = cut + w / 2, col = P.col(xc);
+            const d = N.d[0] + (N.d[1] - N.d[0]) * j / (S - 1), s = d / (2 * KC.R);
+            const block = o.key === 'block';
+            slices.push({
+                id: 's' + j, cut, w, top: col.t, bot: col.b, s: block ? 1 / 0.72 : s, v: j % 2,
+                x: block ? cut + 15 + w / 2 : cut + w * 0.5 + d * 0.16,
+                y: block ? sole - 27 : sole + 5 - d / 2
+            });
+            xs.push(cut);
+        }
+        const W = this.CUT_PILE, cx = Math.max(-4, Math.min(4, (P.xL + P.xR) / 2));
+        // Место кусочка: колонка c из C, ряд r из R (0 — дальний).
+        const spot = (c, C, r, R) => {
+            const u = ((c + 0.5 + (r % 2 ? 0.25 : -0.25)) / C) * 2 - 1, q = (r + 0.5) / R;
+            const lift = 22 * Math.pow(Math.max(0, 1 - u * u), 0.8) * (1 - q) * (R > 2 ? 1 : 0.5);
+            return {
+                x: cx + u * W * (0.84 + 0.16 * q) + (rng() - 0.5) * 4, z: q,
+                y: sole - 15 + q * 27 - lift + (rng() - 0.5) * 3
+            };
         };
+        const R = [0, 1.24, 1.1, 0.98], piece = (id, r, at) => Object.assign({
+            id, r: 10 * r, rot: Math.round((rng() - 0.5) * 22), v: Math.floor(rng() * 3) }, at);
         const levels = [];
-        let cur = slices.map(sl => ({ id: sl.id, x: sl.x, y: sl.y, r: sl.s * KC.R * 0.55 }));
+        let cur = slices.filter(q => !q.bone).map((q, j) => ({ id: q.id, x: q.x, y: q.y, c: S - 1 - j, row: 0 }));
         for (let lvl = 1; lvl <= this.CUT_LEVELS; lvl++) {
-            const ev = cur.map(p => ({ p, kids: kids(p, lvl) }));
+            const C = lvl === 1 ? S : 2 * S, rows = lvl === 3 ? 4 : 2;
+            const ev = cur.map(p => ({ p, kids: [0, 1].map(i => {
+                const c = lvl === 2 ? p.c * 2 + i : p.c, row = lvl === 2 ? p.row : p.row * 2 + i;
+                return Object.assign(piece(p.id + i, R[lvl], spot(c, C, row, rows)), { c, row });
+            }) }));
+            // Порядок внутри уровня — вразнобой: мельчает вся доска сразу.
             for (let i = ev.length - 1; i > 0; i--) { const k = Math.floor(rng() * (i + 1)); [ev[i], ev[k]] = [ev[k], ev[i]]; }
+            // Последний уровень растит кучу: сначала низ и края, верхушка
+            // последней — иначе верхние куски висели над пустотой.
+            if (lvl === this.CUT_LEVELS) {
+                const up = e => (e.p.row ? 0 : 2 - Math.abs((e.p.c + 0.5) / C * 2 - 1)) + (e.p.c % 3) * 0.1;
+                ev.sort((a, b) => up(a) - up(b));
+            }
             levels.push(ev);
             cur = [].concat(...ev.map(e => e.kids));
         }
-        return { P, S, w, slices, levels };
+        return { P, S: slices.length, xs, slices, levels };
     },
 
     // Подготовка доски к нарезке: у каждого продукта — маска (им же
@@ -76,11 +97,10 @@ Object.assign(GluttonyMinigame, {
             const img = body.querySelector('image'), shade = inner.querySelector('.kt-shade');
             const id = 'kt-cutclip-' + i + '-' + o.el.dataset.seed;
             const defs = document.createElementNS(ns, 'defs');
-            defs.innerHTML = `<clipPath id="${id}"><rect x="-120" y="-120" width="400" height="260"/></clipPath>`;
+            defs.innerHTML = `<clipPath id="${id}"><path d="${this.cutMask(o.key, 280)}"/></clipPath>`;
             inner.insertBefore(defs, inner.firstChild);
-            o.cut.clip = defs.querySelector('rect');
+            o.cut.clip = defs.querySelector('path');
             img.setAttribute('clip-path', `url(#${id})`);
-            if (shade) shade.setAttribute('clip-path', `url(#${id})`);
             o.cut.img = img; o.cut.shade = shade;
             const end = document.createElementNS(ns, 'g');
             end.setAttribute('class', 'kt-cut-end');
@@ -97,7 +117,10 @@ Object.assign(GluttonyMinigame, {
             const bits = document.createElementNS(ns, 'g');
             bits.setAttribute('class', 'kt-cut-bits');
             inner.insertBefore(bits, body.nextSibling);
-            o.cut.stains = stains; o.cut.bits = bits;
+            // Хвостик (ботва, черешок, чашечка) улетает поверх всего.
+            const tail = document.createElementNS(ns, 'g');
+            inner.insertBefore(tail, bits.nextSibling);
+            o.cut.stains = stains; o.cut.bits = bits; o.cut.tail = tail;
         });
     },
 
@@ -131,7 +154,7 @@ Object.assign(GluttonyMinigame, {
     // ломтики пополам, остальные — поровну делят оставшиеся уровни.
     cutPieces(o, m) {
         const M = this.CHOPS_TOTAL - this.cutHalf(), L = o.cut.levels;
-        let leaves = new Map(o.cut.slices.map(s => [s.id, null]));
+        const leaves = new Map();
         const apply = ev => { leaves.delete(ev.p.id); ev.kids.forEach(k => leaves.set(k.id, Object.assign({ from: ev.p }, k))); };
         if (m <= 0) return [];
         L[0].forEach(apply);
@@ -150,9 +173,10 @@ Object.assign(GluttonyMinigame, {
             const n = this.cutShare(turn, all), prev = was == null ? null : this.cutShare(turn, was);
             if (n === prev) return;                  // очередь не его — лежит как лежал
             const k = this.cutSlices(o, n), kPrev = prev == null ? k : this.cutSlices(o, prev);
-            const whole = k < c.S, x = c.P.xR - k * c.w;
+            const whole = k < c.S, x = c.xs[k];
             this.cutBody(o, x, whole, k > 0);
-            this.cutNotch(o, x - c.w, whole ? this.cutDepth(o, n) - k : 0);
+            this.cutNotch(o, k, whole ? this.cutDepth(o, n) - k : 0);
+            if (!whole && kPrev < c.S) this.cutTail(o);
             // Ломтики (первая половина) или кусочки (вторая).
             const m = n - H, mPrev = prev == null ? m : prev - H;
             let html = '';
@@ -160,9 +184,8 @@ Object.assign(GluttonyMinigame, {
             if (m <= 0) {
                 for (let j = 0; j < k; j++) {
                     const s = c.slices[j];
-                    html += `<g data-id="${s.id}">${KC.image('slice', o.key, s.v,
-                        `translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) rotate(${s.rot.toFixed(0)}) scale(${(s.s * s.sx).toFixed(3)} ${s.s.toFixed(3)})`)}</g>`;
-                    if (j >= kPrev) fresh.push({ id: s.id, dx: s.cut + c.w - s.x, dy: (s.top + s.bot) / 2 - s.y, fall: true });
+                    html += `<g data-id="${s.id}">${this.cutSliceHTML(o, s)}</g>`;
+                    if (j >= kPrev) fresh.push({ id: s.id, dx: s.cut + s.w / 2 - s.x, dy: (s.top + s.bot) / 2 - s.y, fall: true });
                 }
             } else {
                 html = this.cutChunks(o, this.cutPieces(o, m), mPrev > 0 ? this.cutPieces(o, mPrev) : [], fresh);
@@ -172,15 +195,42 @@ Object.assign(GluttonyMinigame, {
         });
     },
 
+    cutSliceHTML(o, s) {
+        const KC = KitchenCutPaint, at = `translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`;
+        return s.bone ? KC.image('bone', o.key, 0, at) : KC.image('slice', o.key, s.v, at + ` scale(${s.s.toFixed(3)})`);
+    },
+
+    // Маска продукта: всё, что левее реза x. У ледяного бруска рез идёт по
+    // его правой грани — в перспективе он не отвесный.
+    cutMask(key, x) {
+        const f = v => v.toFixed(1);
+        return key === 'block' ? `M-120 140V-120H${f(x + 125)}L${f(x)} -8V34L${f(x - 60)} 140Z` : `M-120 -120H${f(x)}V140H-120Z`;
+    },
+
     // Сам продукт: маска по линии реза x, торец на месте реза.
     cutBody(o, x, whole, open) {
         const KC = KitchenCutPaint, c = o.cut;
-        c.clip.setAttribute('width', (whole ? x + 120 : 0).toFixed(1));
+        // Пока режут кость, мясо ещё цело: пилить её кадр за кадром незачем.
+        if (x > c.P.xR + 0.1) open = false;
         c.img.style.visibility = whole ? '' : 'hidden';
-        if (c.shade) c.shade.style.visibility = whole ? '' : 'hidden';
+        if (c.shade) {
+            // Тень короче вместе с продуктом. Маска обрубала её отвесным
+            // краем — тёмный прямоугольник на доске.
+            const k = Math.max(0.2, Math.min(1, (x + 50) / 96));
+            c.shade.setAttribute('rx', (46 * k).toFixed(1));
+            c.shade.setAttribute('cx', (open ? -46 + 46 * k : 0).toFixed(1));
+            c.shade.style.visibility = whole ? '' : 'hidden';
+        }
+        if (o.key === 'berry') {                 // убывает по ягоде
+            const left = open ? Math.max(1, Math.ceil((x - c.P.xL) / (c.P.xR - c.P.xL) * c.S - 1e-6)) : c.S;
+            if (c.left !== left) { c.left = left; c.img.setAttribute('href', left < c.S ? KC.restUrl(left) : KitchenFoodPaint.url(o.key)); }
+            return;
+        }
+        c.clip.setAttribute('d', this.cutMask(o.key, open ? x : 280));
         if (whole && open && KC.hasEnd(o.key)) {
-            const col = c.P.col(x - 1), ry = Math.max(4, (col.b - col.t) / 2), rx = ry * 0.34;
-            const at = `translate(${x.toFixed(1)} ${((col.t + col.b) / 2).toFixed(1)}) scale(${(rx / KC.R).toFixed(3)} ${(ry / KC.R).toFixed(3)})`;
+            const col = c.P.col(x - 1), ry = Math.max(4, (col.b - col.t) / 2), rx = ry * 0.4;
+            const at = o.key === 'block' ? `translate(${(x + 9.5).toFixed(1)} 4.5) scale(${(1 / 0.72).toFixed(3)})`
+                : `translate(${x.toFixed(1)} ${((col.t + col.b) / 2).toFixed(1)}) scale(${(rx / KC.R).toFixed(3)} ${(ry / KC.R).toFixed(3)})`;
             // Пила двигает рез каждый кадр: торец едет, а не собирается заново.
             if (c.end.firstElementChild) c.end.firstElementChild.setAttribute('transform', at);
             else c.end.innerHTML = KC.image('end', o.key, 0, at);
@@ -189,20 +239,42 @@ Object.assign(GluttonyMinigame, {
 
     // Надрез по линии следующего ломтика: клин сверху, глубиной в долю f.
     // Без него половина взмахов огрызком уходила бы в пустоту.
-    cutNotch(o, x, f) {
+    cutNotch(o, k, f) {
         const c = o.cut;
         if (f < 0.05) { c.notch.setAttribute('d', ''); return; }
-        const q = c.P.col(Math.max(c.P.xL + 2, x)), y = q.t + (q.b - q.t) * Math.min(0.85, 0.12 + f * 0.8);
+        // Кость пилят у самого мяса, ягоду — посередине.
+        const berry = o.key === 'berry', B = KitchenCutPaint.REST_ORDER;
+        const x = berry ? B[k] : Math.max(c.P.xL + 2, c.xs[k + 1] + (c.slices[k].bone ? 3 : 0)), q = c.P.col(x);
+        const h = berry ? 27 : q.b - q.t, y = q.t + h * Math.min(0.85, 0.12 + f * 0.8);
         c.notch.setAttribute('d', `M${(x - 1.9).toFixed(1)} ${(q.t - 1).toFixed(1)} L${(x + 1.9).toFixed(1)} ${(q.t - 1).toFixed(1)} L${(x - 0.4).toFixed(1)} ${y.toFixed(1)} Z`);
+    },
+
+    // Последний ломтик отрезан: ботва, черешок, чашечка отлетают за доску.
+    // Без этого они молча исчезали вместе с продуктом.
+    CUT_TAILS: { carrot: 'M-80 -80H-20V-17H-43L-47 2H-80Z', tomato: 'M-24 -60H24V-20H-24Z', pepper: 'M-70 -60H-33V40H-70Z' },
+    cutTail(o) {
+        const d = this.CUT_TAILS[o.key], c = o.cut;
+        if (!d || !c.tail.animate) return;
+        const id = c.clip.parentNode.id + '-t';
+        c.tail.innerHTML = `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${KitchenFoodPaint.image(o.key)}</g>`;
+        c.tail.animate([
+            { transform: 'translate(0px, 0px) rotate(0deg)', opacity: 1 },
+            { transform: 'translate(-16px, -46px) rotate(-28deg)', opacity: 1, offset: 0.45, easing: 'ease-in' },
+            { transform: 'translate(-34px, 6px) rotate(-70deg)', opacity: 0 }
+        ], { duration: 460, easing: 'ease-out', fill: 'forwards' });
+        setTimeout(() => { c.tail.innerHTML = ''; }, 480);
     },
 
     // Разметка кусочков; тех, кого раньше не было, дописывает в fresh.
     cutChunks(o, list, before, fresh) {
         const KC = KitchenCutPaint, old = new Set(before.map(p => p.id));
-        return list.sort((a, b) => a.y - b.y).map(p => {
+        const bone = o.cut.slices[0].bone && !o.cut.heaped ? `<g data-id="b">${this.cutSliceHTML(o, o.cut.slices[0])}</g>` : '';
+        // Порядок — по глубине места (z), а не по высоте на экране: верх
+        // кучи приподнят и иначе лёг бы под дальний ряд.
+        return bone + list.sort((a, b) => a.z - b.z).map(p => {
             if (!old.has(p.id)) fresh.push({ id: p.id, dx: p.from.x - p.x, dy: p.from.y - p.y });
             return `<g data-id="${p.id}">${KC.image('chunk', o.key, p.v,
-                `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${(p.rot % 40 - 20)}) scale(${(p.r / 10).toFixed(3)})`)}</g>`;
+                `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.rot}) scale(${(p.r / 10).toFixed(3)})`)}</g>`;
         }).join('');
     },
 
@@ -367,17 +439,17 @@ Object.assign(GluttonyMinigame, {
         }, end + 20);
     },
 
-    // Где ляжет горка продукта: посреди нарезанного, у переднего края
-    // кучки — туда её подталкивает нож.
+    // Где ляжет горка продукта: посреди своего места на доске, у переднего
+    // края кучки — туда её подталкивает нож.
     cutHeapAt(o) {
-        const c = o.cut, xs = this.cutPieces(o, this.CHOPS_TOTAL - this.cutHalf()).map(p => p.x);
-        const x = xs.length ? (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2 : (c.P.xL + c.P.xR) / 2;
-        return { x, y: KITCHEN_ART.FOOD_SOLE + 8 };
+        // Пищеблок на доске увеличен (BLOCK_BOARD): его горка поменьше и
+        // дальше от края, иначе куски свисали бы с доски.
+        return o.key === 'block' ? { x: 0, y: KITCHEN_ART.FOOD_SOLE + 1, s: 0.84 } : { x: 0, y: KITCHEN_ART.FOOD_SOLE + 8, s: 1 };
     },
     cutHeapHTML(o, i) {
         const h = this.cutHeapAt(o);
         return `<g class="kt-cut-heap">${KitchenCutPaint.image('heap', o.key, i % 3,
-            `translate(${h.x.toFixed(1)} ${h.y.toFixed(1)})`)}</g>`;
+            `translate(${h.x.toFixed(1)} ${h.y.toFixed(1)}) scale(${h.s})`)}</g>`;
     },
     cutHeapView(o, i) {
         o.cut.bits.innerHTML = this.cutHeapHTML(o, i);
