@@ -120,6 +120,7 @@ Object.assign(GluttonyMinigame, {
             // Бирка — на кромке своей полки, в единицах продукта на полке.
             if (type) g.dataset.tag = ((S.shelfEdge[type] - spot.y) / scale).toFixed(1);
             this.countFor(g, key);
+            if (key === 'block') this.iceDress(g);
         };
 
         // Полка своя у каждого типа: мясо сверху, овощи в середине, зелень
@@ -216,7 +217,9 @@ Object.assign(GluttonyMinigame, {
         if (ghostNode) {
             ghostNode.dataset.where = 'ghost';
             ghostNode.classList.remove('kt-appear');
-            ghostNode.innerHTML = KITCHEN_ART.ghost(key);
+            // Пищеблок: лунка уже стоит, а от тапа лёд ещё трещит (kt-strain).
+            if (key !== 'block') ghostNode.innerHTML = KITCHEN_ART.ghost(key);
+            else if (!ghostNode.classList.contains('kt-strain')) this.iceHollow(ghostNode);
             if (KITCHEN.ingredients[key].infinite) {
                 this.countFor(ghostNode, key);
             } else {
@@ -238,6 +241,7 @@ Object.assign(GluttonyMinigame, {
 
     // Силуэт на полке снова становится продуктом — садится с отскоком.
     unfrost(node, key) {
+        if (key === 'block') { this.iceUnfrost(node); return; }    // вмерзает (gluttony-ice.js)
         node.dataset.where = 'fridge';
         node.style.setProperty('--kt-delay', '0ms');   // бирка качнётся сразу
         node.innerHTML = KITCHEN_ART.ingredient(key);
@@ -252,6 +256,7 @@ Object.assign(GluttonyMinigame, {
     // Продукт взяли с полки: на его месте сразу иней, на бирке — сколько
     // останется. Передумали — unfrost.
     frost(node, key) {
+        if (key === 'block') { this.iceFrost(node); return; }
         node.dataset.where = 'lifted';
         node.classList.remove('kt-appear', 'kt-idle');
         node.style.setProperty('--kt-delay', '0ms');

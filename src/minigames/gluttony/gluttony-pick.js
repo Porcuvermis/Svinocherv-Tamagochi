@@ -21,9 +21,10 @@ Object.assign(GluttonyMinigame, {
     TOSS_DOWN: 46,         // увёл к доске хотя бы на столько — долетит сам
     FLING: 600,            // бросок вниз (точек/с) — тоже
     // Полёт: время — по расстоянию; hop — подскок с места; fall — с какой
-    // скоростью садится (сверху вниз, отсюда и дуга); max — быстрее в
+    // скоростью садится (сверху вниз, отсюда и дуга; пищеблок — с размаху,
+    // ему вмерзать); max — быстрее в
     // разворот не входит, иначе петля вылетает за кадр.
-    FLY: { min: 0.3, max: 0.44, perPx: 1 / 1500, hop: 620, fallBoard: 900, fallHome: 560, vmax: 1500, tilt: 16 },
+    FLY: { min: 0.3, max: 0.44, perPx: 1 / 1500, hop: 620, fallBoard: 900, fallHome: 560, fallIce: 1250, vmax: 1500, tilt: 16 },
     _air: new Map(),       // ключ продукта → его полёт (или рука)
 
     // ---------- КАСАНИЕ ----------
@@ -234,6 +235,7 @@ Object.assign(GluttonyMinigame, {
         return f;
     },
     flyTo(f, to, entry) {
+        if (f.wait > 0 && to === 'home') { this.iceStay(f); return; }   // ещё не вырвался изо льда
         const F = this.FLY, was = f.to, v = Math.hypot(f.vx, f.vy), k = v > F.vmax ? F.vmax / v : 1;
         f.to = to;
         f.entry = entry || null;
@@ -272,6 +274,8 @@ Object.assign(GluttonyMinigame, {
         this._airRaf = requestAnimationFrame(step);
     },
     airFrame(f, dt) {
+        if (f.wait > 0) { this.iceWait(f, dt); return; }                // пищеблок: лёд трещит
+        if (f.key === 'block') this.iceTrail(f, dt);
         const F = this.FLY, px = f.x, py = f.y;
         if (f.to === 'hand') {
             const k = 1 - Math.exp(-dt * 34), z = 1 - Math.exp(-dt * 16);
@@ -283,7 +287,7 @@ Object.assign(GluttonyMinigame, {
         } else {
             f.t += dt;
             const u = Math.min(1, f.t / f.T), T = f.T, a = f.a, b = this.airGoal(f);
-            const u2 = u * u, u3 = u2 * u, fall = f.to === 'board' ? F.fallBoard : F.fallHome;
+            const u2 = u * u, u3 = u2 * u, fall = f.to === 'board' ? F.fallBoard : f.key === 'block' ? F.fallIce : F.fallHome;
             const h0 = 2 * u3 - 3 * u2 + 1, h1 = u3 - 2 * u2 + u, h2 = 3 * u2 - 2 * u3, h3 = u3 - u2;
             f.x = a.x * h0 + a.vx * T * h1 + b.x * h2;
             f.y = a.y * h0 + a.vy * T * h1 + b.y * h2 + fall * T * h3;
@@ -299,6 +303,7 @@ Object.assign(GluttonyMinigame, {
         this.airPose(f);
     },
     airLand(f) {
+        if (f.wait > 0) this.iceGo(f, true);
         this._air.delete(f.key);
         f.node.remove();
         if (f.to === 'board') {
@@ -307,7 +312,8 @@ Object.assign(GluttonyMinigame, {
             g.classList.add('kt-land');
             setTimeout(() => g.classList.remove('kt-land'), 500);
             if (this.phase === 'fridge') this.boardPuff(this.slotAt(f.entry));
-            if (typeof Haptics !== 'undefined') Haptics.impact('light');
+            if (f.key === 'block' && !this._airQuiet) this.iceThud(this.slotAt(f.entry));
+            else if (typeof Haptics !== 'undefined') Haptics.impact('light');
         } else if (f.src && f.src.isConnected && f.src.dataset.where === 'lifted') this.unfrost(f.src, f.key);
         if (this._goWait && !this._air.size) { this._goWait = false; this.goToChop(); }
     },
@@ -315,7 +321,10 @@ Object.assign(GluttonyMinigame, {
     landAll() {
         this._goWait = false;
         if (this.drag && (this.drag.air || this.drag.kind === 'unstick')) this.drag = null;
+        this._airQuiet = true;             // без хруста и осколков: этап уже другой
         Array.from(this._air.values()).forEach(f => { if (f.to === 'hand') f.to = f.entry ? 'board' : 'home'; this.airLand(f); });
+        this._airQuiet = false;
+        if (typeof KitchenIceFx !== 'undefined') KitchenIceFx.hush();   // что летит — долетит, нового не сыпать
     },
 
     // Шлепок о доску: кольцо воздуха от подошвы и несколько крошек.

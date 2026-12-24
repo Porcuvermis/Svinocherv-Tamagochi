@@ -157,7 +157,7 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
   tools/outline.js. Новый метод кладётся в продолжение своей темы.
   lust/ — lust-wash, lust-tail, lust-finale; gluttony/ — gluttony-cook,
   gluttony-input, gluttony-pick (с полки на доску, кнопка «резать»),
-  gluttony-ice (пищеблок отрывают от полки), gluttony-board
+  gluttony-ice (пищеблок вморожен: вырвать, вморозить), gluttony-board
   (доска с инерцией, продукты на ней съезжают), gluttony-cut (нарезка:
   ломтики, кусочки, брызги, финал — горки; рисунок срезов и горок —
   kitchen-cut-paint.js и его продолжения -slice, -heap),
@@ -214,7 +214,9 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
                         kitchen-art-food.js (рисунок — холстом,
                         kitchen-food-paint.js — основа; приёмы —
                         kitchen-food-kit.js; продукты — kitchen-food-paint-
-                        meat/-veg/-spice.js), ножи по ступеням —
+                        meat/-veg/-spice.js), шуба инея в морозилке —
+                        kitchen-ice-paint.js (карта высот, куски кромки),
+                        её частицы — kitchen-ice-fx.js; ножи по ступеням —
                         kitchen-knife-paint.js (общее), kitchen-knives-low/
                         -high.js, kitchen-saw-paint.js; нарезка —
                         gluttony-cut.js, бензопила — gluttony-saw.js;

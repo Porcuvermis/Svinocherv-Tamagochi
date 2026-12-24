@@ -100,7 +100,7 @@
 #gluttony-game .kt-item.kt-fly, #gluttony-game .kt-item.kt-fly * { pointer-events: none; }
 #gluttony-game .kt-item.kt-fly .kt-shade { opacity: 0.3; transform: translateY(9px) scale(0.8, 0.7); }
 /* Пищеблок тянут, а он вмёрз: тело следует за пальцем инлайн-стилем
-   (GluttonyMinigame.strain), без перехода — иначе отстаёт от пальца. */
+   (GluttonyMinigame.icePose), без перехода — иначе отстаёт от пальца. */
 #gluttony-game #kt-loose .kt-item.kt-strain .kt-body { transition: none; animation: none; }
 /* С этой полки уже взяли (GluttonyMinigame.shelfDress): сосед отступает
    вглубь и подмерзает, волной от взятого (--kt-wave). Обратно — с
@@ -115,6 +115,23 @@
 #gluttony-game #kt-loose .kt-item.kt-idle .kt-shade { opacity: 0.35; }
 #gluttony-game #kt-loose .kt-item.kt-idle .kt-tag { opacity: 0.38; }
 #gluttony-game #kt-loose .kt-item.kt-idle .kt-rime { opacity: 0.8; }
+
+/* Пищеблок вморожен (gluttony-ice.js): отступать ему некуда — вместо этого
+   его затягивает инеем. Состояния узла — iceDress. */
+#gluttony-game .kt-ice, #gluttony-game .kt-ice-veil { pointer-events: none; }
+#gluttony-game #kt-loose .kt-item[data-type="block"] .kt-shade { display: none; }
+#gluttony-game #kt-loose .kt-item.kt-idle[data-type="block"] .kt-body { transform: none; }
+#gluttony-game #kt-loose .kt-item[data-type="block"] .kt-rime { display: none; }
+#gluttony-game .kt-ice-veil { opacity: 0; transition: opacity 0.45s ease-out var(--kt-wave, 0ms); }
+#gluttony-game .kt-item.kt-idle .kt-ice-veil { opacity: 0.72; }
+#gluttony-game .kt-ice-parts, #gluttony-game .kt-ice-hole { display: none; }
+#gluttony-game .kt-apart .kt-ice-parts, #gluttony-game .kt-holed .kt-ice-hole { display: inline; }
+#gluttony-game .kt-apart .kt-ice-rim, #gluttony-game .kt-holed .kt-ice, #gluttony-game .kt-holed .kt-body { display: none; }
+/* Осколки и снежная пыль поверх кухни (kitchen-ice-fx.js). Свой слой
+   обязателен: без него каждый кадр частиц перекрашивал svg кухни под ними —
+   главный поток тратил вчетверо больше самих частиц. Живёт слой, только
+   пока летит: в покое холст display: none. */
+#gluttony-game .kt-ice-fx { position: absolute; pointer-events: none; will-change: transform; }
 
 /* Кнопка «дальше» у холодильника. Место держит внешняя группа, движется
    только эта и крышка внутри неё. */

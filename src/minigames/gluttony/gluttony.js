@@ -177,6 +177,7 @@ const GluttonyMinigame = {
         this.camEl.innerHTML = KITCHEN_ART.scene();
         // Продукты рисуются холстом — заранее, по одному на тик.
         if (typeof KitchenFoodPaint !== 'undefined') KitchenFoodPaint.prepare();
+        if (typeof KitchenIcePaint !== 'undefined') { KitchenIcePaint.prepare(); KitchenIceFx.mount(this.svgEl); }
         this.fgEl.innerHTML = KITCHEN_ART.foreground();
 
         // Пул шариков заводится ПОСЛЕ отрисовки сцены: до неё слоя ещё нет.
@@ -266,6 +267,7 @@ const GluttonyMinigame = {
         if (this.winOverlay) this.winOverlay.classList.remove('show', 'fade-out');
 
         this.el('kt-loose').innerHTML = '';
+        if (typeof KitchenIceFx !== 'undefined') KitchenIceFx.clear();
         this.el('kt-loose').removeAttribute('clip-path');
         this._fridgeGone = false;
         this.el('kt-board-items').innerHTML = '';

@@ -206,44 +206,28 @@ Object.assign(KitchenRoomPaint, {
         // (торец стекла всегда зеленит), с белой ниткой блика по верху.
         // Линии полок совпадают с местами продуктов (KITCHEN_ROOM.SHELVES).
         const edgeGlass = this.mix(C.fridge.shelf, C.cab.hi, 0.45);
-        const glass = (y, rack) => {
+        const glass = (y) => {
             const T = this.top(y), F = this.front(zf + 0.015);
             // Полка лежит на рейке, отлитой в стенке: без неё стекло висит в
             // воздухе. Рейка — выступ с тенью под ним.
             const Sd = this.side(ix0 + 0.002);
             this.fill(this.quad(Sd, zf + 0.02, y - 0.028, iz1 - 0.01, y - 0.012), this.lin(Sd(zf, y - 0.012), Sd(zf, y - 0.028), [[0, C.fridge.hi], [1, this.mix(C.fridge.inside, C.fridge.lo, 0.5)]]));
             this.ao(Sd, zf + 0.02, y - 0.07, iz1 - 0.01, y - 0.028, 'b1', 0.12);
-            if (rack) {
-                // Решётка морозилки в шубе инея: тёмная проволока, поверх —
-                // белая корка сверху.
-                const c = this.ctx, wire = this.lw(this.rz(0.004, zf));
-                for (let x = ix0 + 0.03; x < ix1; x += 0.045) {
-                    const A = this.P([x, y, zf + 0.015]), B = this.P([x, y, iz1]);
-                    c.strokeStyle = this.A(C.fridge.lo, 0.7); c.lineWidth = wire;
-                    c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.stroke();
-                    c.strokeStyle = this.A(C.frame.hi, 0.8); c.lineWidth = wire * 0.7;
-                    c.beginPath(); c.moveTo(A.x, A.y - wire * 0.4); c.lineTo(B.x, B.y - wire * 0.3); c.stroke();
-                }
-            } else {
-                this.fill(this.quad(T, ix0, zf + 0.015, ix1, iz1), this.lin([0, y, zf], [0, y, iz1], [[0, this.A(C.fridge.shelf, 0.75)], [1, this.A(C.fridge.shelf, 0.35)]]));
-                [[0.06, 0.05, 0.4], [0.27, 0.022, 0.3]].forEach(([a, w, al]) => {
-                    const z0 = zf + 0.03, z1 = iz1 - 0.03, sk = 0.12;
-                    this.fill([T(ix0 + a, z0), T(ix0 + a + w, z0), T(ix0 + a + w + sk, z1), T(ix0 + a + sk, z1)], this.A(C.frame.hi, al));
-                });
-            }
+            this.fill(this.quad(T, ix0, zf + 0.015, ix1, iz1), this.lin([0, y, zf], [0, y, iz1], [[0, this.A(C.fridge.shelf, 0.75)], [1, this.A(C.fridge.shelf, 0.35)]]));
+            [[0.06, 0.05, 0.4], [0.27, 0.022, 0.3]].forEach(([a, w, al]) => {
+                const z0 = zf + 0.03, z1 = iz1 - 0.03, sk = 0.12;
+                this.fill([T(ix0 + a, z0), T(ix0 + a + w, z0), T(ix0 + a + w + sk, z1), T(ix0 + a + sk, z1)], this.A(C.frame.hi, al));
+            });
             // Передняя кромка: у стеклянной — белая пластиковая окантовка с
-            // бликом поверху (стекло в рамке, а не голое), у решётки — пруток.
-            const eh = rack ? 0.014 : 0.022;
-            this.fill(this.quad(F, ix0, y - eh, ix1, y), this.lin([0, y, zf], [0, y - eh, zf], rack
-                ? [[0, C.frame.hi], [0.3, C.frame.hi], [1, C.fridge.lo]]
-                : [[0, C.frame.hi], [0.25, C.fridge.hi], [0.7, C.fridge[500]], [1, this.mix(C.fridge.lo, edgeGlass, 0.3)]]));
+            // бликом поверху (стекло в рамке, а не голое).
+            const eh = 0.022;
+            this.fill(this.quad(F, ix0, y - eh, ix1, y), this.lin([0, y, zf], [0, y - eh, zf], [[0, C.frame.hi], [0.25, C.fridge.hi], [0.7, C.fridge[500]], [1, this.mix(C.fridge.lo, edgeGlass, 0.3)]]));
             this.edge(this.quad(F, ix0, y - eh, ix1, y), zf, 0.25, 0.003);
         };
-        glass(S.spice, false); glass(S.veg, false); glass(S.meat, false);
+        glass(S.spice); glass(S.veg); glass(S.meat);
 
         this.fridgeLampLight(ix0, ix1, zf, lowTop);
-        this.fridgeFrost(ix0, ix1, zf, iz1, upBot, upTop);
-        glass(S.freezer, true);
+        this.freezerCoat();
         c0.restore();
 
         // Обод корпуса спереди — одна фигура со скруглёнными углами (как у
@@ -291,39 +275,15 @@ Object.assign(KitchenRoomPaint, {
         this.edge(cover, a1, 0.2, 0.003);
     },
 
-    // ---------- ИНЕЙ В МОРОЗИЛКЕ (выпечка) ----------
-    // Шуба гуще у стыков (там в настоящей морозилке нарастает лёд),
-    // бугристый нарост под потолком, крупинки и несколько кристаллов.
-    fridgeFrost(ix0, ix1, zf, iz1, y0, y1) {
-        const C = this.C, Bk = this.front(iz1 - 0.001), Sd = this.side(ix0 + 0.001), Fl = this.top(y0 + 0.001);
-        this.rime(Bk, ix0, y0, ix0 + 0.1, y1, 'a0', 0.7);
-        this.rime(Bk, ix1 - 0.1, y0, ix1, y1, 'a1', 0.6);
-        this.rime(Bk, ix0, y0, ix1, y0 + 0.07, 'b0', 0.65);
-        this.rime(Sd, zf, y1 - 0.08, iz1, y1, 'b1', 0.7);
-        this.rime(Sd, zf, y0, iz1, y0 + 0.06, 'b0', 0.6);
-        this.rime(Sd, iz1 - 0.1, y0, iz1, y1, 'a1', 0.6);
-        this.fill(this.quad(Fl, ix0, zf, ix1, iz1), this.A(C.frame.hi, 0.45));
-        [this.quad(Bk, ix0, y0, ix1, y1), this.quad(Sd, zf, y0, iz1, y1), this.quad(Fl, ix0, zf, ix1, iz1)].forEach(q => this.frostDust(q, 0.55));
-        // Нарост под потолком: бугристая корка по верху задней стенки.
-        const r = this.rng(31), pts = [Bk(ix0, y1)];
-        for (let i = 0; i <= 14; i++) pts.push(Bk(ix0 + (ix1 - ix0) * i / 14, y1 - 0.035 - r() * 0.03 - Math.sin(i * 1.7) * 0.01));
-        pts.push(Bk(ix1, y1));
-        this.fill(pts, this.lin(Bk(ix0, y1), Bk(ix0, y1 - 0.075), [[0, C.frame.hi], [1, this.A(C.cool, 0.85)]]));
-        this.edge(pts, iz1, 0.12, 0.002);
-        // Кристаллы — шестилучевые звёздочки по углам.
-        const c = this.ctx;
-        c.strokeStyle = this.A(C.frame.hi, 0.9);
-        [[Bk, ix0 + 0.05, y1 - 0.1], [Bk, ix0 + 0.13, y0 + 0.05], [Bk, ix1 - 0.06, y1 - 0.12], [Bk, ix1 - 0.14, y0 + 0.08],
-         [Sd, iz1 - 0.06, y1 - 0.14], [Sd, zf + 0.12, y0 + 0.06], [Sd, (zf + iz1) / 2, y1 - 0.09]].forEach(([F, a, b], i) => {
-            const z = F(a, b)[2], q = this.P(F(a, b)), L = this.rz(0.011 + (i % 3) * 0.004, z);
-            c.lineWidth = this.lw(this.rz(0.0022, z));
-            c.beginPath();
-            for (let k = 0; k < 3; k++) {
-                const t = k * Math.PI / 3 + i;
-                c.moveTo(q.x - Math.cos(t) * L, q.y - Math.sin(t) * L); c.lineTo(q.x + Math.cos(t) * L, q.y + Math.sin(t) * L);
-            }
-            c.stroke();
-        });
+    // ---------- ШУБА В МОРОЗИЛКЕ (выпечка) ----------
+    // Морозилка заросла инеем целиком, свободна только ниша пищеблока
+    // (KitchenIcePaint.coat). Печётся здесь, а не живёт в svg с продуктами:
+    // открытая дверца с балконом стоит ПЕРЕД ней. За закрытой дверью её не
+    // видно — и рельеф не считаем, пока холодильник не открыли.
+    freezerCoat() {
+        if (this.opts.doors || typeof KitchenIcePaint === 'undefined') return;
+        const G = KitchenIcePaint.geo();
+        this.ctx.drawImage(KitchenIcePaint.coat(), G.at.x + G.x * G.u, G.at.y + G.y * G.u, G.w * G.u, G.h * G.u);
     },
 
     // Иней у стыка: белая полоса от ребра внутрь плоскости (как ao, но светом).
@@ -332,24 +292,6 @@ Object.assign(KitchenRoomPaint, {
         const from = along === 'a0' ? [F(a0, b0), F(a1, b0)] : along === 'a1' ? [F(a1, b0), F(a0, b0)]
             : along === 'b0' ? [F(a0, b0), F(a0, b1)] : [F(a0, b1), F(a0, b0)];
         this.fill(pts, this.lin(from[0], from[1], [[0, this.A(W, alpha)], [0.45, this.A(W, alpha * 0.35)], [1, this.A(W, 0)]]));
-    },
-
-    // Крупинки инея: белые точки разной прозрачности. Шаблон в пикселях
-    // экрана, как зерно (grain): на крупном плане не раздувается.
-    frostDust(pts, alpha) {
-        if (!this._frost) {
-            const n = document.createElement('canvas');
-            n.width = n.height = 80;
-            const g = n.getContext('2d'), r = this.rng(17);
-            for (let i = 0; i < 110; i++) {
-                g.fillStyle = this.A(this.C.frame.hi, 0.3 + r() * 0.7);
-                g.beginPath(); g.arc(r() * 80, r() * 80, 0.4 + r() * 1.1, 0, 7); g.fill();
-            }
-            this._frost = n;
-        }
-        const c = this.ctx, pat = c.createPattern(this._frost, 'repeat');
-        if (pat.setTransform && typeof DOMMatrix !== 'undefined') pat.setTransform(new DOMMatrix().scale(1 / this.k));
-        c.save(); c.globalAlpha = alpha; this.fill(pts, pat); c.restore();
     },
 
     // ---------- СВЕТ ИЗ ХОЛОДИЛЬНИКА (живой слой) ----------

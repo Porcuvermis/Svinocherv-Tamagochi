@@ -89,7 +89,7 @@ const KitchenDebug = {
                     .find(n => n.dataset.key === key && n.dataset.where === 'fridge');
                 if (!node) return;
                 node.dataset.where = 'ghost';
-                node.innerHTML = KITCHEN_ART.ghost(key, +node.dataset.seed);
+                if (key === 'block') g.iceHollow(node); else node.innerHTML = KITCHEN_ART.ghost(key, +node.dataset.seed);
                 const entry = g.onBoard.find(o => o.key === key);
                 if (entry) entry.ghost = node;
                 if (!KITCHEN.ingredients[key].infinite) {
