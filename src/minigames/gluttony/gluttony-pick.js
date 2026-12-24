@@ -5,6 +5,9 @@
 //   • ТАП по продукту — сам прыгает на доску. Тащить тоже можно; отпустил
 //     не над доской, но увёл к ней (вниз) — долетит сам.
 //   • ТАП по лежащему на доске или по его отпечатку на полке — домой.
+//   • ЖДАТЬ НЕЧЕГО: доска решает сразу, полёт только догоняет. Тап по
+//     летящему (по его месту или по нему самому) разворачивает его в
+//     воздухе, остальные летят дальше; хоть двумя пальцами.
 //   • Второй продукт того же типа не отказывает, а МЕНЯЕТ первый: тот
 //     улетает на свою полку. Пищеблок так же меняется со всем набором.
 //   • С ПОЛКИ — ОДИН. Взяли — соседи по полке отступают вглубь и
@@ -16,16 +19,95 @@
 Object.assign(GluttonyMinigame, {
     TAP_PX: 14,            // палец не ушёл дальше — это тап
     TOSS_DOWN: 46,         // увёл к доске хотя бы на столько — долетит сам
-    TOSS_MS: 300,
-    _toss: [],             // кто сейчас в воздухе: функции «приземлиться»
+    FLING: 600,            // бросок вниз (точек/с) — тоже
+    // Полёт: время — по расстоянию; hop — подскок с места; fall — с какой
+    // скоростью садится (сверху вниз, отсюда и дуга); max — быстрее в
+    // разворот не входит, иначе петля вылетает за кадр.
+    FLY: { min: 0.3, max: 0.44, perPx: 1 / 1500, hop: 620, fallBoard: 900, fallHome: 560, vmax: 1500, tilt: 16 },
+    _air: new Map(),       // ключ продукта → его полёт (или рука)
+
+    // ---------- КАСАНИЕ ----------
+    fridgeDown(e, item, inId) {
+        if (this._goWait) return;          // нажали «резать», ждём летящих
+        const d = this.drag;
+        if (d) {
+            // Второй палец, пока первый ещё не поднят: быстрые тапы двумя
+            // большими пальцами перекрываются. Первый был тапом — он и
+            // сработал; если им несут или держат кнопку — второй ни при чём.
+            if (d.pid !== e.pointerId && (d.kind === 'go' || (d.kind === 'unstick' ? d.far : d.far >= this.TAP_PX))) return;
+            this.drag = null;
+            this.dropTap(d);
+        }
+        this._pid = e.pointerId;
+        if (inId('kt-go')) { this.goDown(e); return; }
+        const where = item && item.dataset.where;
+        if (where === 'board') {
+            const entry = this.onBoard.find(o => o.el === item);
+            if (!entry) return;
+            // Ещё летит сюда — разворот; уже лежит — в руку.
+            if (this._air.has(entry.key)) { e.preventDefault(); this.sendHome(entry); }
+            else this.grabFromBoard(e, entry);
+            return;
+        }
+        if (where) {
+            const n = this.nearestOnShelf(item, e);
+            if (n.dataset.where === 'fridge') { this.grabFromShelf(e, n); return; }
+            e.preventDefault();
+            const entry = this.onBoard.find(o => o.ghost === n);
+            if (entry) this.sendHome(entry); else this.recall(n.dataset.key);
+            return;
+        }
+        // Мимо мест, но по самому летящему.
+        const f = this.airNear(this.toStage(e));
+        if (f) { if (f.to === 'board') this.sendHome(f.entry); else this.recall(f.key); return; }
+        // Доску с продуктами никуда не тянут: с неё всё время цеплялся
+        // продукт. Дальше ведёт кнопка — касание доски на неё кивает.
+        if (inId('kt-board')) { this.goNod(); return; }
+        // Тап по открытой дверце закрывает холодильник — тем же жестом,
+        // которым открывали.
+        if (inId('kt-door-main') || inId('kt-door-freezer')) this.closeFridge();
+    },
 
     // На тесной полке зоны касания соседей перекрываются, и верхний в
     // разметке забирал чужое: берём того, чья середина ближе к пальцу.
     nearestOnShelf(item, e) {
         const p = this.toScene(e), row = Array.from(this.el('kt-loose').children)
-            .filter(n => n.dataset.where === 'fridge' && n.dataset.type === item.dataset.type);
+            .filter(n => n.dataset.where && n.dataset.type === item.dataset.type);
         const far = n => Math.abs(this.nodePos(n).x - p.x);
         return row.reduce((a, b) => far(b) < far(a) ? b : a, item);
+    },
+
+    // ---------- В РУКУ ----------
+    // Копия появляется РОВНО на месте продукта и оттуда догоняет палец,
+    // вырастая до GRAB_ZOOM: под пальцем он иначе прячется. Тап отпускает
+    // её раньше, чем она успела сдвинуться, — рывка нет.
+    liftFromShelf(p, node, key) {
+        const h = this.homeAt(node), f = this.airTake(key, node, h);
+        f.to = 'hand';
+        f.hand = { x: p.x, y: p.y, s: +(node.dataset.scale || KITCHEN_ART.SHELF_SCALE) * this.GRAB_ZOOM };
+        this.frost(node, key);
+        this.drag = { kind: 'shelf', key, source: node, air: f, from: p, far: 0, pid: this._pid };
+        this.shelfSync();
+        this.airRun();
+    },
+    grabFromBoard(e, entry) {
+        e.preventDefault();
+        const p = this.toStage(e), f = this.airTake(entry.key, entry.ghost, this.slotAt(entry));
+        f.to = 'hand';
+        f.entry = entry;
+        f.hand = { x: p.x, y: p.y, s: this.boardScale(entry.type) * this.GRAB_ZOOM };
+        entry.el.style.visibility = 'hidden';
+        this.drag = { kind: 'unboard', entry, air: f, from: p, far: 0, pid: this._pid };
+        this.airRun();
+    },
+    handMove(d, p) {
+        d.far = Math.max(d.far, Math.hypot(p.x - d.from.x, p.y - d.from.y));
+        d.air.hand.x = p.x; d.air.hand.y = p.y;
+    },
+    dropTap(d) {
+        if (d.kind === 'shelf') this.tossToBoard(d);
+        else if (d.kind === 'unboard') this.sendHome(d.entry);
+        else if (d.kind === 'unstick') this.unstrain(d);
     },
 
     // ---------- С ПОЛКИ — ОДИН ----------
@@ -71,64 +153,171 @@ Object.assign(GluttonyMinigame, {
 
     // ---------- НА ДОСКУ ----------
     dropFromShelf(d, p) {
-        if (this.overBoard(p) && d.far >= this.TAP_PX) {
-            const i = this.makeRoom(d.key);
-            this.putOnBoard(d.key, d.source, p, i);
-            d.node.remove();
-            return;
-        }
-        if (d.far < this.TAP_PX || p.y - d.from.y > this.TOSS_DOWN) { this.tossToBoard(d); return; }
-        this.flyHome(d);
+        const tap = d.far < this.TAP_PX;
+        if (tap || this.overBoard(p) || p.y - d.from.y > this.TOSS_DOWN || d.air.vy > this.FLING) { this.tossToBoard(d); return; }
+        this.flyTo(d.air, 'home');
+        this.shelfSync();
+    },
+    tossToBoard(d) {
+        this.makeRoom(d.key);
+        this.flyTo(d.air, 'board', this.putOnBoard(d.key, d.source, true));
+    },
+    // Передумал, пока летел домой, — обратно на доску с того же места.
+    recall(key) {
+        const f = this._air.get(key);
+        if (!f || f.to !== 'home') return;
+        this.makeRoom(key);
+        this.flyTo(f, 'board', this.putOnBoard(key, f.src, true));
+        if (typeof Haptics !== 'undefined') Haptics.tick();
     },
 
     // Место под продукт: кто с ним не уживается, уходит домой. На доске —
     // по одному каждого типа; пищеблок лежит только один.
     makeRoom(key) {
         const type = KITCHEN.ingredients[key].type;
-        const out = this.onBoard.filter(o => type === 'block' || o.type === 'block' || o.type === type);
-        const i = out.length ? this.onBoard.indexOf(out[0]) : this.onBoard.length;
-        out.forEach(o => this.sendHome(o, true));
-        return Math.min(i, this.onBoard.length);
+        this.onBoard.filter(o => type === 'block' || o.type === 'block' || o.type === type)
+            .forEach(o => this.sendHome(o));
     },
 
-    // Полёт дугой. На доске продукт числится сразу — следующий тап уже
-    // видит занятое гнездо, — а виден становится, когда долетел.
-    tossToBoard(d) {
-        const i = this.makeRoom(d.key), g = this.putOnBoard(d.key, d.source, null, i);
-        const type = g.dataset.type, spot = this.boardSpot(i, type), B = KITCHEN_ART.FG.board.fridge;
-        g.classList.remove('kt-plop');
-        // visibility, а не opacity: у прозрачности продукта есть переход, и
-        // он светился на доске раньше, чем прилетал, а сев — мигал.
-        g.style.visibility = 'hidden';
-        const n = d.node, a = this.nodePos(n), b = { x: B.x + spot.x, y: B.y + spot.y }, s = this.boardScale(type);
-        n.classList.remove('kt-dragging');
-        n.classList.add('kt-toss');
-        this.moveTo(n, b, 0, s);
-        if (n.animate) {
-            const at = (x, y, k) => ({ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${k.toFixed(3)})` });
-            const top = Math.min(a.y, b.y) - 26, k = d.grab;
-            n.animate([
-                Object.assign(at(a.x, a.y - 8, k * 0.92), { easing: 'cubic-bezier(0.2, 0.7, 0.6, 1)' }),
-                Object.assign(at(a.x + (b.x - a.x) * 0.34, top, k * 0.9), { offset: 0.34, easing: 'cubic-bezier(0.5, 0, 0.9, 0.7)' }),
-                at(b.x, b.y, s)
-            ], { duration: this.TOSS_MS });
+    // ---------- ДОМОЙ ----------
+    // С доски (или из полёта к ней, или из руки) на свою полку. С доски
+    // продукт снят сразу: полка оттаивает, пока он ещё в воздухе.
+    sendHome(entry) {
+        const i = this.onBoard.indexOf(entry), src = entry.ghost;
+        if (i !== -1) this.onBoard.splice(i, 1);
+        const at = this.slotAt(entry);
+        entry.el.remove();
+        if (src) {
+            src.dataset.where = 'lifted';
+            this.flyTo(this._air.get(entry.key) || this.airTake(entry.key, src, at), 'home');
         }
-        let done = false;
-        const land = () => {
-            if (done) return;
-            done = true;
-            this._toss = this._toss.filter(f => f !== land);
-            n.remove();
+        this.goSync();
+        this.touched();
+        if (typeof Haptics !== 'undefined') Haptics.tick();
+    },
+    dropFromBoard(d, p) {
+        if (d.far < this.TAP_PX || !this.overBoard(p)) { this.sendHome(d.entry); return; }
+        this.flyTo(d.air, 'board', d.entry);
+    },
+
+    // ================= ПОЛЁТ =================
+    // Один продукт — один узел и один полёт. Узел ведёт цикл кадров, а не
+    // css: переход по svg-атрибуту в Safari не едет, а прыгает (ловушка
+    // 195) — возврата на полку на телефоне не было видно вовсе. И только
+    // так продукт можно развернуть с любого места: новый полёт начинается
+    // с той же точки и С ТОЙ ЖЕ СКОРОСТЬЮ, поэтому разворот — дуга, а не рывок.
+    //
+    // Путь — кривая Эрмита: откуда и с какой скоростью → куда и с какой.
+    // Садится всегда сверху (fall), поэтому и вниз, и вверх выходит дуга.
+    // Цель спрашивается каждый кадр: доска в это время сама может ехать.
+    homeAt(src) {
+        const h = JSON.parse(src.dataset.home), q = this.sceneToStage(h);
+        return { x: q.x, y: q.y, s: +(src.dataset.scale || KITCHEN_ART.SHELF_SCALE) * this.camScale() };
+    },
+    slotAt(entry) {
+        const b = this.nodePos(this.el('kt-board')), q = this.boardSpot(0, entry.type);
+        return { x: b.x + q.x, y: b.y + q.y, s: this.boardScale(entry.type) };
+    },
+    airTake(key, src, at) {
+        let f = this._air.get(key);
+        if (!f) {
+            const node = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            node.setAttribute('class', 'kt-item kt-fly');
+            node.innerHTML = KITCHEN_ART.ingredient(key);
+            f = { key, node, x: at.x, y: at.y, s: at.s, r: 0, vx: 0, vy: 0, t: 0 };
+            this._air.set(key, f);
+            this.airPose(f);
+            // Под кнопкой: летящий не должен её закрывать.
+            this.fgEl.insertBefore(node, this.el('kt-go').parentNode);
+        }
+        f.src = src;
+        return f;
+    },
+    flyTo(f, to, entry) {
+        const F = this.FLY, was = f.to, v = Math.hypot(f.vx, f.vy), k = v > F.vmax ? F.vmax / v : 1;
+        f.to = to;
+        f.entry = entry || null;
+        const b = this.airGoal(f), d = Math.hypot(b.x - f.x, b.y - f.y);
+        f.t = 0;
+        f.T = Math.min(F.max, F.min + d * F.perPx);
+        // С места — подскок; в воздухе и с броска скорость уже есть.
+        f.a = { x: f.x, y: f.y, s: f.s, vx: f.vx * k, vy: f.vy * k - ((!was || was === 'hand') && v < this.FLING ? F.hop : 0) };
+        this.airRun();
+    },
+    airGoal(f) {
+        return f.to === 'board' ? this.slotAt(f.entry) : this.homeAt(f.src);
+    },
+    airPose(f) {
+        this.moveTo(f.node, f, Math.abs(f.r) > 0.3 ? +f.r.toFixed(1) : 0, +f.s.toFixed(3));
+    },
+    airNear(p) {
+        let best = null, r = 46;
+        this._air.forEach(f => {
+            const d = f.to === 'hand' ? 99 : Math.hypot(f.x - p.x, f.y - p.y);
+            if (d < r) { r = d; best = f; }
+        });
+        return best;
+    },
+    airRun() {
+        if (this._airRaf) return;
+        this._airLast = 0;
+        const step = (t) => {
+            this._airRaf = 0;
+            // Кадр пропал — полёт чуть дольше, а не прыжок.
+            const dt = this._airLast ? Math.min(0.04, Math.max(0.001, (t - this._airLast) / 1000)) : 1 / 60;
+            this._airLast = t;
+            Array.from(this._air.values()).forEach(f => this.airFrame(f, dt));
+            if (this._air.size) this._airRaf = requestAnimationFrame(step);
+        };
+        this._airRaf = requestAnimationFrame(step);
+    },
+    airFrame(f, dt) {
+        const F = this.FLY, px = f.x, py = f.y;
+        if (f.to === 'hand') {
+            const k = 1 - Math.exp(-dt * 34), z = 1 - Math.exp(-dt * 16);
+            f.x += (f.hand.x - f.x) * k;
+            f.y += (f.hand.y - f.y) * k;
+            f.s += (f.hand.s - f.s) * z;
+            f.vx += ((f.x - px) / dt - f.vx) * 0.5;
+            f.vy += ((f.y - py) / dt - f.vy) * 0.5;
+        } else {
+            f.t += dt;
+            const u = Math.min(1, f.t / f.T), T = f.T, a = f.a, b = this.airGoal(f);
+            const u2 = u * u, u3 = u2 * u, fall = f.to === 'board' ? F.fallBoard : F.fallHome;
+            const h0 = 2 * u3 - 3 * u2 + 1, h1 = u3 - 2 * u2 + u, h2 = 3 * u2 - 2 * u3, h3 = u3 - u2;
+            f.x = a.x * h0 + a.vx * T * h1 + b.x * h2;
+            f.y = a.y * h0 + a.vy * T * h1 + b.y * h2 + fall * T * h3;
+            f.s = a.s + (b.s - a.s) * h2;
+            const d0 = (6 * u2 - 6 * u) / T, d1 = 3 * u2 - 4 * u + 1, d3 = 3 * u2 - 2 * u;
+            f.vx = (a.x - b.x) * d0 + a.vx * d1;
+            f.vy = (a.y - b.y) * d0 + a.vy * d1 + fall * d3;
+            if (u >= 1) { this.airLand(f); return; }
+        }
+        // Клонится по ходу, к посадке выпрямляется.
+        const lean = Math.max(-F.tilt, Math.min(F.tilt, f.vx * 0.02));
+        f.r += (lean - f.r) * (1 - Math.exp(-dt * 14));
+        this.airPose(f);
+    },
+    airLand(f) {
+        this._air.delete(f.key);
+        f.node.remove();
+        if (f.to === 'board') {
+            const g = f.entry.el;
             g.style.visibility = '';
-            if (!g.isConnected) return;
             g.classList.add('kt-land');
             setTimeout(() => g.classList.remove('kt-land'), 500);
-            this.boardPuff(b);
+            if (this.phase === 'fridge') this.boardPuff(this.slotAt(f.entry));
             if (typeof Haptics !== 'undefined') Haptics.impact('light');
-        };
-        this._toss.push(land);
-        setTimeout(land, this.TOSS_MS);
+        } else if (f.src && f.src.isConnected && f.src.dataset.where === 'lifted') this.unfrost(f.src, f.key);
+        if (this._goWait && !this._air.size) { this._goWait = false; this.goToChop(); }
     },
+    // Всех, кто в воздухе, — сразу на место: этап меняют из-под полёта.
+    landAll() {
+        this._goWait = false;
+        if (this.drag && (this.drag.air || this.drag.kind === 'unstick')) this.drag = null;
+        Array.from(this._air.values()).forEach(f => { if (f.to === 'hand') f.to = f.entry ? 'board' : 'home'; this.airLand(f); });
+    },
+
     // Шлепок о доску: кольцо воздуха от подошвы и несколько крошек.
     boardPuff(at) {
         const ns = 'http://www.w3.org/2000/svg', C = PALETTE.kitchenRoom, y = at.y + KITCHEN_ART.FOOD_SOLE * this.BOARD_ITEM * KITCHEN_ART.ITEM;
@@ -152,35 +341,6 @@ Object.assign(GluttonyMinigame, {
             ], { duration: 380, easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)', fill: 'both' });
         });
         setTimeout(() => g.remove(), 420);
-    },
-    // Всех, кто в воздухе, — на место: доска уезжает или набор меняют.
-    landAll() { this._toss.slice().forEach(f => f()); },
-
-    // ---------- ДОМОЙ ----------
-    // С доски на свою полку. node — копия, если продукт уже в руке.
-    sendHome(entry, swap, node) {
-        this.landAll();
-        const src = entry.ghost;
-        if (!node && src) {
-            const b = this.nodePos(this.el('kt-board')), at = this.nodePos(entry.el);
-            node = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-            node.setAttribute('class', 'kt-item');
-            node.innerHTML = KITCHEN_ART.ingredient(entry.key);
-            this.moveTo(node, { x: b.x + at.x, y: b.y + at.y }, 0, this.boardScale(entry.type));
-            this.fgEl.appendChild(node);
-            void node.getBoundingClientRect();
-        }
-        if (src) src.dataset.where = 'lifted';
-        this.takeOffBoard(entry, swap);
-        if (src) this.flyHome({ node, source: src, key: entry.key });
-        else if (node) node.remove();
-        if (typeof Haptics !== 'undefined') Haptics.tick();
-    },
-
-    dropFromBoard(d, p) {
-        if (d.far < this.TAP_PX || !this.overBoard(p)) { this.sendHome(d.entry, false, d.node); return; }
-        d.entry.el.style.visibility = '';
-        d.node.remove();
     },
 
     // ---------- КНОПКА ----------
@@ -219,7 +379,7 @@ Object.assign(GluttonyMinigame, {
     goDown(e) {
         e.preventDefault();
         this.el('kt-go').classList.add('down');
-        this.drag = { kind: 'go', in: true };
+        this.drag = { kind: 'go', in: true, pid: this._pid };
         if (typeof Haptics !== 'undefined') Haptics.tick();
     },
     goMove(d, e) {
@@ -228,9 +388,11 @@ Object.assign(GluttonyMinigame, {
         this.el('kt-go').classList.toggle('down', d.in);
     },
     goUp(d) {
-        this.el('kt-go').classList.remove('down');
-        if (!d.in || !this._goOn) return;
+        if (!d.in || !this._goOn) { this.el('kt-go').classList.remove('down'); return; }
         if (typeof Haptics !== 'undefined') Haptics.impact('medium');
+        // Кто-то ещё в воздухе — доска уедет, когда он сядет (доли секунды);
+        // кнопка до тех пор нажата.
+        if (this._air.size) { this._goWait = true; return; }
         this.goToChop();
     }
 });

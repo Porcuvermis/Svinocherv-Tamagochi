@@ -16,7 +16,7 @@ Object.assign(GluttonyMinigame, {
     // Касание кирпича: тянуть ещё не начали.
     startUnstick(e, node, key) {
         node.classList.add('kt-strain');
-        this.drag = { kind: 'unstick', key, source: node, from: this.toStage(e), step: 0 };
+        this.drag = { kind: 'unstick', key, source: node, from: this.toStage(e), step: 0, pid: this._pid };
     },
 
     // Палец тянет: кирпич клонится к нему и вытягивается, на каждой трети

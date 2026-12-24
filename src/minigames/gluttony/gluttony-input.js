@@ -26,22 +26,7 @@ Object.assign(GluttonyMinigame, {
         }
 
         if (this.phase === 'fridge') {
-            if (inId('kt-go')) { this.goDown(e); return; }
-            // Продукт можно и бросить на доску тапом, и дотащить. Второй
-            // тап — по нему самому или по его отпечатку на полке — вернёт
-            // (gluttony-pick.js).
-            if (item && item.dataset.where === 'fridge') { this.grabFromShelf(e, this.nearestOnShelf(item, e)); return; }
-            if (item && (item.dataset.where === 'board' || item.dataset.where === 'ghost')) {
-                const entry = this.onBoard.find(o => o.el === item || o.ghost === item);
-                if (entry && entry.el === item) { this.grabFromBoard(e, entry); return; }
-                if (entry) { this.sendHome(entry); return; }
-            }
-            // Доску с продуктами никуда не тянут: с неё всё время цеплялся
-            // продукт. Дальше ведёт кнопка — касание доски на неё кивает.
-            if (inId('kt-board')) { this.goNod(); return; }
-            // Тап по открытой дверце закрывает холодильник — тем же жестом,
-            // которым открывали.
-            if (inId('kt-door-main') || inId('kt-door-freezer')) { this.closeFridge(); return; }
+            this.fridgeDown(e, item, inId);        // gluttony-pick.js
             return;
         }
 
@@ -92,7 +77,7 @@ Object.assign(GluttonyMinigame, {
         }
     },
 
-    // Продукт с полки: под пальцем он ПОДРАСТАЕТ, иначе прячется под ним же.
+    // Продукт с полки — в руку (liftFromShelf, gluttony-pick.js).
     grabFromShelf(e, node) {
         const key = node.dataset.key;
         const pantry = (GameState.data && GameState.data.pantry) || {};
@@ -111,54 +96,6 @@ Object.assign(GluttonyMinigame, {
     knifeToFinger(e) {
         const p = this.toStage(e), o = this.nodePos(this.el('kt-knife')), x = p.x + this.knifeSlip;
         this.knifeStep(Math.atan2(o.y - p.y, Math.max(this.KNIFE_REACH, o.x - x)) * 180 / Math.PI);
-    },
-
-    // p — точка стейджа под пальцем.
-    liftFromShelf(p, node, key) {
-        // В руке — копия на переднем плане: она подпрыгивает и растёт под
-        // пальцем от размера на полке до GRAB_ZOOM (.kt-dragging .kt-body),
-        // тень остаётся внизу — продукт поднят, а не приклеен к пальцу.
-        const ghost = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-        ghost.setAttribute('class', 'kt-item kt-dragging');
-        ghost.dataset.key = key;
-        ghost.dataset.seed = node.dataset.seed;
-        ghost.innerHTML = KITCHEN_ART.ingredient(key);
-        this.fgEl.appendChild(ghost);
-        const grab = +(node.dataset.scale || KITCHEN_ART.SHELF_SCALE) * this.GRAB_ZOOM;
-        this.moveTo(ghost, p, 0, grab);
-        this.frost(node, key);
-        this.drag = { kind: 'shelf', node: ghost, key, source: node, grab, from: p, far: 0 };
-        this.shelfSync();
-    },
-
-    // Промахнулись мимо доски: продукт летит обратно на своё место на полке
-    // и садится туда, иней под ним тает. Раньше он просто исчезал из руки.
-    flyHome(d) {
-        const src = d.source, h = JSON.parse(src.dataset.home), c = this.cam;
-        // kt-dragging снимается: с ним переход выключен, и продукт не летел,
-        // а пропадал из руки и сразу оказывался на полке.
-        d.node.classList.remove('kt-dragging');
-        d.node.classList.add('kt-return');
-        this.moveTo(d.node, { x: c.s * h.x + c.tx, y: c.s * h.y + c.ty }, 0, +src.dataset.scale * c.s);
-        setTimeout(() => {
-            d.node.remove();
-            if (src.isConnected && src.dataset.where === 'lifted') this.unfrost(src, d.key);
-        }, 340);
-    },
-
-    grabFromBoard(e, entry) {
-        e.preventDefault();
-        const ghost = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-        ghost.setAttribute('class', 'kt-item kt-dragging');
-        ghost.dataset.key = entry.key;
-        ghost.dataset.seed = entry.el.dataset.seed;
-        ghost.innerHTML = KITCHEN_ART.ingredient(entry.key);
-        this.fgEl.appendChild(ghost);
-        const grab = +(entry.el.dataset.scale || this.BOARD_ITEM) * this.GRAB_ZOOM, p = this.toStage(e);
-        this.landAll();
-        this.moveTo(ghost, p, 0, grab);
-        entry.el.style.visibility = 'hidden';
-        this.drag = { kind: 'unboard', node: ghost, entry, grab, from: p, far: 0 };
     },
 
     startDrag(e, node, kind) {
@@ -192,6 +129,7 @@ Object.assign(GluttonyMinigame, {
     onMove(e) {
         if (!this.drag) return;
         const d = this.drag;
+        if (d.pid !== undefined && d.pid !== e.pointerId) return;      // чужой палец
 
         if (d.kind === 'knife') { this.knifeToFinger(e); return; }
         if (d.kind === 'cord' || d.kind === 'saw') { this.sawMove(e); return; }
@@ -203,9 +141,7 @@ Object.assign(GluttonyMinigame, {
         if (d.kind === 'go') { this.goMove(d, e); return; }
 
         if (d.kind === 'shelf' || d.kind === 'unboard') {
-            const p = this.toStage(e);
-            d.far = Math.max(d.far, Math.hypot(p.x - d.from.x, p.y - d.from.y));
-            this.moveTo(d.node, p, 0, d.grab);
+            this.handMove(d, this.toStage(e));
             return;
         }
 
@@ -241,6 +177,7 @@ Object.assign(GluttonyMinigame, {
     onUp(e) {
         if (!this.drag) return;
         const d = this.drag;
+        if (d.pid !== undefined && d.pid !== e.pointerId) return;
         this.drag = null;
         this.touched();
         this.el('kt-pot').classList.remove('kt-target');

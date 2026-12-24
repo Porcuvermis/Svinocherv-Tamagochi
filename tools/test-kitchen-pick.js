@@ -50,7 +50,7 @@ const harness = require('./harness');
     seen: Array.from(document.querySelectorAll('#kt-board-items .kt-item')).filter(n => n.style.visibility !== 'hidden').length,
     ghosts: Array.from(document.querySelectorAll('#kt-loose .kt-item')).filter(n => n.dataset.where === 'ghost').map(n => n.dataset.key).join(','),
     loose: Array.from(document.querySelectorAll('#kt-loose .kt-item')).filter(n => n.dataset.where === 'lifted').length,
-    flying: document.querySelectorAll('.kt-toss, .kt-return, .kt-dragging').length,
+    flying: document.querySelectorAll('.kt-fly').length + GluttonyMinigame._air.size,
     go: getComputedStyle(document.getElementById('kt-go')).display !== 'none', phase: GluttonyMinigame.phase
   }));
   // Кто подмёрз: с полки берут один, остальные на ней подмёрзли.
@@ -65,7 +65,7 @@ const harness = require('./harness');
   check(!s.go, 'пустая доска: кнопки нет');
   await tap(await shelfPt('pork'), 60);
   // Полёт — 300 мс, а снимок до него мог и не успеть: спрашиваем разметку.
-  const air = await p.evaluate(() => { const g = document.querySelector('#kt-board-items .kt-item'); return { fly: !!document.querySelector('.kt-toss'), vis: getComputedStyle(g).visibility }; });
+  const air = await p.evaluate(() => { const g = document.querySelector('#kt-board-items .kt-item'); return { fly: !!document.querySelector('.kt-fly'), vis: getComputedStyle(g).visibility }; });
   check(!air.fly || air.vis === 'hidden', 'пока летит — на доске его нет: ' + JSON.stringify(air));
   await shot('0-toss');
   await p.waitForTimeout(600);
@@ -92,6 +92,64 @@ const harness = require('./harness');
   s = await st();
   check(s.on === '' && !s.go && clean(s), 'тап по продукту на доске вернул, кнопка ушла');
   check(await idle() === '', 'доска пуста — оттаяло всё');
+
+  // ---------- ЖИВОЙ ПОЛЁТ ----------
+  // Путь пишется с АТРИБУТА узла, а не с вычисленного стиля: css-переход по
+  // атрибуту Chromium рисует, а Safari — нет, и возврат на полку на телефоне
+  // просто пропадал, пока прогон был зелёным (ловушка 195).
+  await p.evaluate(() => {
+    const G = GluttonyMinigame, log = window.__path = [];
+    const f = () => { G._air.forEach(a => { const q = G.nodePos(a.node); log.push([a.key, q.x, q.y, a.to]); }); window.__rec !== 0 && requestAnimationFrame(f); };
+    requestAnimationFrame(f);
+  });
+  const path = (key, to) => p.evaluate(([k, t]) => window.__path.filter(r => r[0] === k && (!t || r[3] === t)).map(r => [r[1], r[2]]), [key, to]);
+  const jump = a => a.reduce((m, q, i) => i ? Math.max(m, Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1])) : 0, 0);
+  await tap(await shelfPt('pork'));
+  await tap(await shelfPt('pork'));
+  let way = await path('pork', 'home');
+  check((await st()).on === '' && way.length >= 8 && Math.abs(way[0][1] - way[way.length - 1][1]) > 150 && jump(way) < 90,
+    `возврат — настоящий полёт: ${way.length} кадров, скачок не больше ${jump(way).toFixed(0)}`);
+
+  // Разворот в воздухе, туда-сюда по одному месту.
+  await p.evaluate(() => { window.__path.length = 0; });
+  const pk = await shelfPt('pork');
+  await tap(pk, 110); await tap(pk, 110); await tap(pk, 110); await tap(pk, 110); await tap(pk, 900);
+  way = await path('pork');
+  s = await st();
+  check(s.on === 'pork' && s.seen === 1 && clean(s) && jump(way) < 90, `пять тапов на лету: развороты без рывков, скачок не больше ${jump(way).toFixed(0)} — ${s.on}`);
+  check(await p.evaluate(() => window.__path.filter((r, i, a) => i && r[3] !== a[i - 1][3]).length) >= 3, 'разворачивался именно в воздухе');
+  await tap(pk);
+
+  // Шквал: сорок тапов по чему попало, пальцы не ждут ничего.
+  const pts = {};
+  for (const k of ['pork', 'rib', 'potato', 'carrot', 'tomato', 'berry', 'herb', 'pepper', 'block']) pts[k] = await shelfPt(k);
+  const keys = Object.keys(pts);
+  for (let i = 0; i < 40; i++) {
+    const q = pts[keys[(i * 7 + (i >> 2)) % keys.length]];
+    await p.mouse.move(q.x, q.y); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(20 + (i * 13) % 50);
+  }
+  await p.waitForTimeout(1000);
+  s = await st();
+  const books = await p.evaluate(() => {
+    const G = GluttonyMinigame, t = G.onBoard.map(o => o.type), loose = Array.from(document.querySelectorAll('#kt-loose .kt-item'));
+    return { dup: t.length !== new Set(t).size || (t.includes('block') && t.length > 1),
+      els: document.querySelectorAll('#kt-board-items .kt-item').length === G.onBoard.length,
+      ghosts: loose.filter(n => n.dataset.where === 'ghost').map(n => n.dataset.key).sort().join() === G.onBoard.map(o => o.key).sort().join() };
+  });
+  check(!books.dup && books.els && books.ghosts && clean(s) && s.seen === (s.on ? s.on.split(',').length : 0), 'сорок тапов подряд — доска и полки сходятся: ' + s.on + ' ' + JSON.stringify(books));
+  for (const k of s.on.split(',').filter(Boolean)) await tap(pts[k]);
+  check((await st()).on === '', 'разобрали');
+
+  // Два пальца внахлёст: второй коснулся раньше, чем первый поднялся.
+  await p.evaluate(([a, c]) => {
+    const ev = (t, id, q, on) => (on || document.elementFromPoint(q.x, q.y)).dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: q.x, clientY: q.y, bubbles: true, cancelable: true }));
+    ev('pointerdown', 11, a); ev('pointerdown', 12, c); ev('pointerup', 11, a); ev('pointermove', 11, { x: 5, y: 5 }); ev('pointerup', 12, c);
+  }, [pts.rib, pts.pepper]);
+  await p.waitForTimeout(900);
+  s = await st();
+  check(s.on === 'rib,pepper' && clean(s), 'два пальца внахлёст — оба продукта на доске: ' + s.on);
+  await tap(pts.rib); await tap(pts.pepper);
+  await p.evaluate(() => { window.__rec = 0; });
 
   // Быстро, не дожидаясь полёта.
   await tap(await shelfPt('pork'), 60); await tap(await shelfPt('carrot'), 60); await tap(await shelfPt('herb'), 900);
@@ -136,9 +194,15 @@ const harness = require('./harness');
   const go = await p.evaluate(() => KITCHEN_ART.FG.go), gp = await stage(go.x, go.y);
   await drag(gp, { x: gp.x - 110, y: gp.y - 120 });
   check((await st()).phase === 'fridge', 'увёл палец с кнопки — передумал');
-  await tap(gp, 2400);
+  // Последний продукт ещё летит — доска ждёт его и уезжает уже с ним.
+  await tap(await boardPt(2));
+  await tap(await shelfPt('herb'), 30);
+  await tap(gp, 60);
   s = await st();
-  check(s.phase === 'chop' && !s.go && s.on === 'pork,carrot,herb', 'кнопка увела резать — ' + JSON.stringify(s));
+  check(s.phase === 'fridge' && s.flying > 0 || s.phase === 'chop' && s.flying === 0, 'кнопка нажата в полёте: ' + s.phase + ', в воздухе ' + s.flying);
+  await p.waitForTimeout(2600);
+  s = await st();
+  check(s.phase === 'chop' && !s.go && s.seen === 3 && s.on === 'pork,carrot,herb', 'кнопка увела резать — ' + JSON.stringify(s));
   await shot('3-chop');
   await b.close();
   console.log(bad ? `ПРОВАЛОВ: ${bad}` : 'ВСЁ СОШЛОСЬ');

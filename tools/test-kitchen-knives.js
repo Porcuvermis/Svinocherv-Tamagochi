@@ -20,7 +20,7 @@ async function run(browser, lv, items) {
   await p.waitForTimeout(1500);
   await p.evaluate(lv => {
     const d = GameState.data;
-    d.pantry = { pork: 9, carrot: 9, tomato: 9 };
+    d.pantry = { pork: 9, carrot: 9, herb: 9 };
     d.upgrades = Object.assign({}, d.upgrades, { [Backend.upgradeKey('gluttony', 'knife')]: lv });
     GameManager.handleSinAction('gluttony');
   }, lv);
@@ -97,7 +97,7 @@ async function run(browser, lv, items) {
 
 (async () => {
   const browser = await chromium.launch({ executablePath: require('./chrome-path') });
-  const jobs = LEVELS.map(l => [l, ['pork', 'carrot', 'tomato']]);
+  const jobs = LEVELS.map(l => [l, ['pork', 'carrot', 'herb']]);
   if (LEVELS.includes(8)) jobs.push([8, ['block']]);
   if (LEVELS.includes(7)) jobs.push([7, ['carrot', 'pork']]);
   // По четыре вкладки: больше — и таймеры игры начинают голодать.

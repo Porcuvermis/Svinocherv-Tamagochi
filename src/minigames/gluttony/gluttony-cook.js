@@ -187,30 +187,31 @@ Object.assign(GluttonyMinigame, {
     },
 
     // ================= ДОСКА =================
-    // Место и масштаб на доске. Пищеблок — один, крупный и посередине.
+    // Место и масштаб на доске. Место — по ПОЛКЕ, а не по очереди: мясо
+    // слева, овощ в середине, зелень справа. Кто бы ни пришёл и ни ушёл,
+    // лежащие не сдвигаются — иначе цель полёта прыгала бы на лету.
+    // Пищеблок — один, крупный и посередине.
+    boardOrder(type) { return Math.max(0, KITCHEN.CHOP_TYPES.indexOf(type)); },
     boardSpot(i, type) {
         const F = KITCHEN_ART.FG;
-        return type === 'block' ? F.blockSlot : (F.slots[i] || F.slots[0]);
+        return type === 'block' ? F.blockSlot : F.slots[this.boardOrder(type)];
     },
     boardScale(type) {
         return this.BOARD_ITEM * (type === 'block' ? KITCHEN_ART.BLOCK_BOARD : 1);
     },
 
-    // at — точка стейджа, где отпустили палец: продукт падает оттуда и
-    // скатывается в своё гнездо, шлёпаясь с отскоком (.kt-plop).
-    // i — гнездо; без него — следующее свободное.
-    putOnBoard(key, ghostNode, at, i) {
-        const F = KITCHEN_ART.FG, type = KITCHEN.ingredients[key].type;
-        const slot = this.boardSpot(i == null ? this.onBoard.length : i, type), sc = this.boardScale(type);
-        const bp = F.board.fridge;
-        const from = at ? { x: at.x - bp.x, y: at.y - bp.y } : slot;
-        const g = this.spawnItem(key, from, sc, this.el('kt-board-items'));
-        g.classList.add('kt-plop');
-        if (at) requestAnimationFrame(() => requestAnimationFrame(() => this.moveTo(g, slot, 0, sc)));
-        setTimeout(() => g.classList.remove('kt-plop'), 650);
+    // Продукт числится на доске сразу. air — сам он ещё в воздухе и покажется,
+    // когда сядет (airLand); visibility, а не opacity: у прозрачности
+    // продукта есть переход, и он светился на доске раньше, чем прилетал.
+    putOnBoard(key, ghostNode, air) {
+        const type = KITCHEN.ingredients[key].type;
+        const g = this.spawnItem(key, this.boardSpot(0, type), this.boardScale(type), this.el('kt-board-items'));
         g.dataset.where = 'board';
-        g.dataset.type = KITCHEN.ingredients[key].type;
-        this.onBoard.splice(i == null ? this.onBoard.length : i, 0, { key, type: g.dataset.type, el: g, ghost: ghostNode });
+        g.dataset.type = type;
+        if (air) g.style.visibility = 'hidden';
+        const entry = { key, type, el: g, ghost: ghostNode };
+        this.onBoard.push(entry);
+        this.onBoard.sort((a, b) => this.boardOrder(a.type) - this.boardOrder(b.type));
         // На полке остаётся силуэт: видно, ЧТО взяли и что это можно вернуть.
         if (ghostNode) {
             ghostNode.dataset.where = 'ghost';
@@ -225,20 +226,7 @@ Object.assign(GluttonyMinigame, {
         }
         this.goSync(true);
         this.touched();
-        return g;
-    },
-
-    // Передумал — тащим обратно, силуэт снова становится продуктом. swap —
-    // на его место уже летит другой: соседи не сдвигаются.
-    takeOffBoard(entry, swap) {
-        const i = this.onBoard.indexOf(entry);
-        if (i !== -1) this.onBoard.splice(i, 1);
-        entry.el.remove();
-        if (entry.ghost && entry.ghost.dataset.where !== 'lifted') this.unfrost(entry.ghost, entry.key);
-        // Остальные подвигаются в свои гнёзда: дырки в ряду читаются потерей.
-        if (!swap) this.onBoard.forEach((o, n) => this.moveTo(o.el, this.boardSpot(n, o.type), 0, this.boardScale(o.type)));
-        this.goSync();
-        this.touched();
+        return entry;
     },
 
     // Силуэт на полке снова становится продуктом — садится с отскоком.
@@ -283,8 +271,8 @@ Object.assign(GluttonyMinigame, {
         // вместе с камерой — игрок: «прилетают отдельно от камеры».
         const potWas = this.potAt || 'stove';
         // Доска уезжает за край, камера переезжает к столу, и та же доска
-        // въезжает уже там, тормозит и перекатывается за место — продукты на ней съезжают
-        // вперёд и подпрыгивают (gluttony-board.js).
+        // въезжает уже там, тормозит и перекатывается за место — продукты
+        // на ней съезжают вперёд и подпрыгивают (gluttony-board.js).
         this.boardTo(KITCHEN_ART.FG.board.hidden, { exit: true });
         this.setCamera('chop');
         this.whileOut([this.potBox(potWas), this.potBox('sink')], () => { if (this.phase === 'chop') this.potTo('sink', 0); });
