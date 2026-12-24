@@ -9,8 +9,9 @@
 // Стало:
 // * Нож стоит ПОПЕРЁК продукта, рукоятью к игроку, и режет ровно там, где
 //   опускается: линия реза берётся у нарезки (knifeLine). Второй картинки
-//   для этого нет — та же, что лежит на столе, положена косой матрицей
-//   (KNIFE_LAY): длина уходит в глубину доски, высота остаётся отвесной.
+//   для этого нет — та же, что лежит на столе, повёрнута матрицей
+//   (knifeTurn): длина уходит в глубину доски, высота остаётся отвесной.
+//   Толщину даёт стопка силуэтов за рисунком (kitchen-knife-solid.js).
 // * Палец не целится. Тап — удар, водишь как угодно — шинкует, пока
 //   водишь; по кругу, туда-сюда, вверх-вниз — всё равно. Нож сам держится
 //   ближайшего к пальцу недорезанного продукта.
@@ -24,9 +25,11 @@
 // css-перехода: svg-узел с атрибутом transform на айфоне им не едет
 // (ловушка 195). Бензопила живёт отдельно — gluttony-saw.js.
 Object.assign(GluttonyMinigame, {
-    // Куда на экране смотрит длина ножа, когда он стоит поперёк доски:
-    // рукоять — вправо и к игроку, острие — влево и вглубь.
-    KNIFE_LAY: [0.5, 0.5],
+    // На сколько нож повёрнут от «боком» к «поперёк доски» и во сколько раз
+    // глубина доски на экране короче её ширины. Поворот настоящий: рисунок
+    // не сплющивается, а разворачивается, и видна его толщина.
+    KNIFE_YAW: 54,
+    KNIFE_DEEP: 0.577,
     KNIFE_DOWN: -6,         // угол, когда нож сгребает: слегка носом вниз, иначе парит
     KNIFE_STEP: 22,         // столько точек пальца — один удар
     KNIFE_HAND: 55,         // рукоять правее реза: палец держит её, а не продукт
@@ -37,27 +40,36 @@ Object.assign(GluttonyMinigame, {
     // p — вокруг чего качается: 0 — место реза, 1 — острие, −1 — рукоять.
     // hit — когда разрезал; out — с какого места подхватывает следующий удар.
     KNIFE_MOVES: {
-        saw: { hover: { up: 9, a: -9 }, p: 0.5, hit: 0.7, out: 0.76, ticks: true, K: [
-            [0.16, { f: 1, up: 3, a: -5, s: 20 }], [0.34, { f: 0.66, a: -2, s: -18 }],
-            [0.52, { f: 0.33, a: -1, s: 16 }], [0.7, { f: 0, a: 1, s: -12 }]] },
-        rock: { hover: { up: 7, a: -15 }, p: 0.7, hit: 0.56, out: 0.66, K: [
-            [0.3, { f: 1, up: 10, a: -20, s: 6 }], [0.56, { f: 0, a: 0, s: -5 }, 'in'], [0.68, { f: 0, a: 2, s: -9 }]] },
-        slam: { hover: { up: 34, a: 10 }, p: 0, hit: 0.6, out: 0.8, K: [
-            [0.45, { f: 1, up: 86, a: 34, s: 0 }], [0.6, { f: 0, a: 0, s: 0 }, 'in'], [0.8, { f: 0, a: 0, s: 0 }]] },
-        slash: { hover: { up: 20, a: -10 }, p: 0.4, sweep: [0.24, 0.62], out: 0.72 }
+        saw: { hover: { up: 11, a: -5 }, p: 0.5, hit: 0.7, out: 0.76, ticks: true, K: [
+            [0.16, { f: 1, up: 3, a: -4, s: 22 }], [0.34, { f: 0.66, a: -2, s: -20 }],
+            [0.52, { f: 0.33, a: -1, s: 18 }], [0.7, { f: 0, a: 1, s: -14 }]] },
+        rock: { hover: { up: 14, a: -6 }, p: 0.7, hit: 0.56, out: 0.66, K: [
+            [0.3, { f: 1, up: 22, a: -9, s: 8 }], [0.56, { f: 0, a: 0, s: -5 }, 'in'], [0.68, { f: 0, a: 1, s: -10 }]] },
+        slam: { hover: { up: 36, a: 2 }, p: 0, hit: 0.6, out: 0.8, K: [
+            [0.45, { f: 1, up: 98, a: 8, s: 10 }], [0.6, { f: 0, a: 0, s: 0 }, 'in'], [0.8, { f: 0, a: 0, s: 0 }]] },
+        slash: { hover: { up: 20, a: -5 }, p: 0.4, sweep: [0.24, 0.62], out: 0.72 }
     },
 
     // ---------- ПОЗА ----------
     // Место реза на стейдже (x, y — у доски), подъём z, угол a, сдвиг s,
-    // точка качания p и k — насколько нож стоит поперёк (1) или лежит
-    // боком, как нарисован (0).
-    KNIFE_KEYS: ['x', 'y', 'z', 'a', 's', 'p', 'k'],
+    // точка качания p, k — насколько нож стоит поперёк (1) или боком, как
+    // нарисован (0), и v — куда смотрит толщина: 1 — нож стоит на лезвии,
+    // меньше нуля — лежит плашмя, и видно ближнее к игроку ребро.
+    //
+    // Угол a держать малым (до 10°): поперёк доски рисунок сжат вдоль, и на
+    // тридцати градусах он вытягивался в планку вдвое уже себя — вот откуда
+    // было «видно, что он плоский». Замах показывает подъём, а не наклон.
+    KNIFE_KEYS: ['x', 'y', 'z', 'a', 's', 'p', 'k', 'v'],
+    // Поворот k: куда на экране смотрят длина ножа (L) и его толщина (N).
+    knifeTurn(k) {
+        const r = this.KNIFE_YAW * k * Math.PI / 180, D = this.KNIFE_DEEP;
+        return { L: [Math.cos(r), D * Math.sin(r)], N: [Math.sin(r), -D * Math.cos(r)] };
+    },
     knifeMid() { const K = this.knifeKind; return K.grip ? -K.grip : K.box.x * 0.5; },
     poseKnife(q) {
         const K = this.knifeKind, arm = this.el('kt-knife-arm');
         if (!K || !arm) return;
-        const L = this.KNIFE_LAY, k = q.k, mix = (a, b) => a + (b - a) * k;
-        const m00 = mix(1, L[0]), m10 = mix(0, L[1]);
+        const k = q.k, mix = (a, b) => a + (b - a) * k, { L, N } = this.knifeTurn(k), [m00, m10] = L;
         const r = q.a * Math.PI / 180, co = Math.cos(r), si = Math.sin(r);
         const A = [m00 * co, m10 * co + si, -m00 * si, -m10 * si + co];
         const C = [this.knifeMid() + q.s, K.edge], T = q.p < 0 ? [40, 0] : [K.box.x + 10, K.edge * 0.6], pp = Math.abs(q.p);
@@ -68,6 +80,7 @@ Object.assign(GluttonyMinigame, {
         this.moveTo(this.el('kt-knife'), { x: ox, y: oy });
         const f = v => v.toFixed(3);
         arm.setAttribute('transform', `matrix(${f(A[0])} ${f(A[1])} ${f(A[2])} ${f(A[3])} 0 0)`);
+        this.poseSolid(A, N, q.v);
         // Лезвие на экране — для следа в воздухе.
         const at = (x, y) => [ox + A[0] * x + A[2] * y, oy + A[1] * x + A[3] * y];
         this._edge = [at(K.box.x + 8, K.edge * 0.6), at(-14, K.edge)];
@@ -89,10 +102,22 @@ Object.assign(GluttonyMinigame, {
         this.setAttr('kt-knife-shadow', { transform: `matrix(${S.map((v, i) => v.toFixed(i < 4 ? 3 : 1)).join(' ')})`,
             opacity: mix(0.42 - 0.27 * flat, Math.max(0.1, 0.34 - q.z * 0.003)).toFixed(2) });
     },
+    // Толщина: слои стопки разъезжаются вдоль N — в единицах рисунка, то
+    // есть через обратную матрицу руки A.
+    poseSolid(A, N, v) {
+        const D = A[0] * A[3] - A[1] * A[2], nx = N[0], ny = N[1] * v;
+        const x = (A[3] * nx - A[2] * ny) / D, y = (A[0] * ny - A[1] * nx) / D;
+        (this._solid || []).forEach(l => {
+            const s = l.s, u = l.u;
+            l.n.setAttribute('transform', `matrix(1 0 0 ${s} ${(x * u).toFixed(2)} ${(y * u + l.y * (1 - s)).toFixed(2)})`);
+        });
+        const d = this.el('kt-knife-disc');
+        if (d) d.setAttribute('transform', `matrix(${x.toFixed(3)} ${y.toFixed(3)} 0 1 ${d.dataset.x} ${d.dataset.y})`);
+    },
     // Поза боком: начало рисунка (торец рукояти) — в точке, угол a.
-    knifeFlat(x, y, a) {
+    knifeFlat(x, y, a, v) {
         const r = a * Math.PI / 180, cx = this.knifeMid(), cy = this.knifeKind.edge;
-        return { x: x + cx * Math.cos(r) - cy * Math.sin(r), y: y + cx * Math.sin(r) + cy * Math.cos(r), z: 0, a, s: 0, p: 0, k: 0 };
+        return { x: x + cx * Math.cos(r) - cy * Math.sin(r), y: y + cx * Math.sin(r) + cy * Math.cos(r), z: 0, a, s: 0, p: 0, k: 0, v: v == null ? 1 : v };
     },
     knifeMix(A, B, u) {
         const q = {};
@@ -123,15 +148,22 @@ Object.assign(GluttonyMinigame, {
     },
 
     // ---------- ОРУДИЕ В РУКИ И ИЗ РУК ----------
-    // Орудие — по купленной ступени. Рисуется здесь, а не при сборке кухни:
-    // ступень меняется в магазине посреди захода.
+    // Орудие — по купленной ступени: ступень меняется в магазине посреди
+    // захода. Рисунок готовится исподволь (KitchenKnifePaint.warm), а если
+    // нож понадобился раньше — дорисовывается на месте (knifeIn).
     dressKnife() {
         const i = Math.min(KitchenKnifePaint.level(), KitchenKnifePaint.LIST.length - 1);
         this.knifeKind = KitchenKnifePaint.at(i);
+        if (this._knifeDrawn !== i) KitchenKnifePaint.warm(i, () => this.drawKnife());
+    },
+    drawKnife() {
+        const i = KitchenKnifePaint.LIST.indexOf(this.knifeKind), art = this.el('kt-knife-art');
         if (this._knifeDrawn === i) return;
         this._knifeDrawn = i;
         this.el('kt-knife-shadow').innerHTML = KitchenKnifePaint.shadow(i);
-        this.el('kt-knife-art').innerHTML = KITCHEN_ART.knifeArt('kt-fg', i, true);
+        art.innerHTML = KITCHEN_ART.knifeArt('kt-fg', i, true);
+        KitchenKnifePaint._held = null;
+        this._solid = Array.from(art.querySelectorAll('.kt-solid')).map(n => ({ n, u: +n.dataset.u, s: +n.dataset.s, y: +n.dataset.y }));
     },
 
     // Нож — передний план, камере не подчиняется: въезжает из-за правого
@@ -139,6 +171,7 @@ Object.assign(GluttonyMinigame, {
     KNIFE_OFF: { x: 380, y: 70 },
     knifeIn() {
         const knife = this.el('kt-knife');
+        this.drawKnife();
         clearTimeout(this._knifeT);
         knife.classList.remove('kt-done');
         knife.removeAttribute('pointer-events');
@@ -148,13 +181,13 @@ Object.assign(GluttonyMinigame, {
         this.cutNeeds();
         const n = this.kn = { q: null, live: false, fly: null, beat: null, queue: 0, travel: 0, heat: 0, side: 1, o: null, fx: null, trail: [] };
         const to = this.knifeHover();
-        n.q = Object.assign({}, to, { x: to.x + 300, y: to.y + 60, z: to.z + 40, a: 12 });
+        n.q = Object.assign({}, to, { x: to.x + 300, y: to.y + 60, z: to.z + 40, a: 5 });
         this.poseKnife(n.q);
         this.knifeFly(to, 520, { out: true, done: () => { n.live = true; this.knifeRun(); } });
     },
     knifeOut() {
         const n = this.kn, R = KITCHEN_ART.FG.knifeRest, O = this.KNIFE_OFF;
-        if (n) this.knifeFly(this.knifeFlat(R.x + O.x, R.y + O.y, 4), 440);
+        if (n) this.knifeFly(this.knifeFlat(R.x + O.x, R.y + O.y, 8, -0.6), 440);
         clearTimeout(this._knifeT);
         this._knifeT = setTimeout(() => this.hideKnife(), 480);
     },
@@ -235,7 +268,7 @@ Object.assign(GluttonyMinigame, {
         let x = l.x + lean;
         // Катана ждёт у того края, откуда пойдёт.
         if (M.sweep) x = this.knifeEnds()[n.side > 0 ? 1 : 0];
-        return { x, y: l.y, z: l.h + H.up, a: H.a, s: 0, p: M.p, k: 1 };
+        return { x, y: l.y, z: l.h + H.up, a: H.a, s: 0, p: M.p, k: 1, v: 1 };
     },
     knifeEnds() {
         const b = this.knifeOpen().map(o => this.knifeBox(o));
@@ -335,7 +368,7 @@ Object.assign(GluttonyMinigame, {
     knifeSwing(n, B) {
         const M = B.M, l = B.line, u = Math.min(1, B.u), K = M.K;
         // Поза кадра: f — от верха продукта до конца реза.
-        const pose = k => ({ x: l.x, y: l.y, z: l.end + (l.h - l.end) * (k.f || 0) + (k.up || 0), a: k.a, s: k.s || 0, p: M.p, k: 1 });
+        const pose = k => ({ x: l.x, y: l.y, z: l.end + (l.h - l.end) * (k.f || 0) + (k.up || 0), a: k.a, s: k.s || 0, p: M.p, k: 1, v: 1 });
         while (B.i < K.length && u >= K[B.i][0]) {
             B.i++;
             if (M.ticks && B.i < K.length && typeof Haptics !== 'undefined') Haptics.tick();
@@ -355,11 +388,11 @@ Object.assign(GluttonyMinigame, {
     // над ним пронеслось.
     knifeSweep(n, B) {
         const M = B.M, u = Math.min(1, B.u), y = B.line.y, [t0, t1] = M.sweep, side = B.a > B.b ? 1 : -1;
-        const A = { x: B.a + side * 10, y, z: B.line.h + 34, a: -16, s: 34, p: M.p, k: 1 };
+        const A = { x: B.a + side * 10, y, z: B.line.h + 34, a: -7, s: 34, p: M.p, k: 1, v: 1 };
         if (u < t0) { const t = u / t0; n.q = this.knifeMix(B.from, A, 1 - (1 - t) * (1 - t)); return; }
         if (u < t1) {
             const t = (u - t0) / (t1 - t0), e = t * t * (3 - 2 * t);
-            n.q = { x: B.a + (B.b - B.a) * e, y, z: (B.line.h + 34) * Math.pow(1 - Math.min(1, t * 3.5), 2), a: -16 + 18 * Math.min(1, t * 3), s: 34 - 68 * e, p: M.p, k: 1 };
+            n.q = { x: B.a + (B.b - B.a) * e, y, z: (B.line.h + 34) * Math.pow(1 - Math.min(1, t * 3.5), 2), a: -7 + 8 * Math.min(1, t * 3), s: 34 - 68 * e, p: M.p, k: 1, v: 1 };
         }
         B.todo = B.todo.filter(o => {
             const b = this.knifeBox(o);
@@ -441,7 +474,7 @@ Object.assign(GluttonyMinigame, {
     },
     // Росчерк катаны: светлая линия вдоль лезвия вспыхивает и гаснет.
     knifeFlash(x, y) {
-        const L = this.KNIFE_LAY, g = document.createElementNS('http://www.w3.org/2000/svg', 'path'), r = 105;
+        const L = this.knifeTurn(1).L, g = document.createElementNS('http://www.w3.org/2000/svg', 'path'), r = 105;
         const X = L[0] * r, Y = L[1] * r;
         g.setAttribute('d', `M${-X} ${-Y} Q5 -5 ${X} ${Y} Q-5 5 ${-X} ${-Y}Z`);
         g.setAttribute('fill', PALETTE.kitchenScene.knife.bladeHi);
@@ -466,7 +499,7 @@ Object.assign(GluttonyMinigame, {
         knife.classList.add('kt-done');
         knife.setAttribute('pointer-events', 'none');
         // Лежит плашмя: он больше не инструмент, а предмет на столе.
-        const rest = this.knifeFlat(R.x, R.y + (this.knifeKind.low || 0), 8);
+        const rest = this.knifeFlat(R.x, R.y + (this.knifeKind.low || 0), 8, -0.6);
         this.knifeFly(rest, 480, { lift: 18 });
         clearTimeout(this._leaveT);
         this._leaveT = setTimeout(() => {

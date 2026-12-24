@@ -219,7 +219,8 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
                         kitchen-ice-paint.js (карта высот, куски кромки),
                         её частицы — kitchen-ice-fx.js; ножи по ступеням —
                         kitchen-knife-paint.js (общее), kitchen-knives-low/
-                        -high.js, kitchen-saw-paint.js; нарезка —
+                        -high.js, kitchen-saw-paint.js, толщина —
+                        kitchen-knife-solid.js; нарезка —
                         gluttony-cut.js, бензопила — gluttony-saw.js;
                         ложка, пар, воронка — kitchen-stir-paint.js;
                         кастрюля и прихватка в кормёжке —

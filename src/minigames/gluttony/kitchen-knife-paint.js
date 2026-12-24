@@ -73,7 +73,7 @@ const KitchenKnifePaint = {
             g.shadowColor = this.A(PALETTE.kitchenRoom.shadow, 1);
             g.shadowBlur = 7 * K;
             g.shadowOffsetX = far * K;
-            g.drawImage(this.sheet(i), b.x - far, b.y, b.w, b.h);
+            g.drawImage(this.held(i), b.x - far, b.y, b.w, b.h);
             return c;
         }, B);
     },

@@ -547,9 +547,7 @@ const KITCHEN_ART = {
             ${KP.knife(level)}${KP.sawChain('kt-saw')}
             <path id="kt-saw-cord" fill="none" stroke="${PALETTE.kitchenScene.knife.saw.black}" stroke-width="2.4" stroke-linecap="round"/>
             <g id="kt-saw-grip" transform="translate(${c.x} ${c.y})">${KP.sawGrip()}</g>`;
-        return `<defs><clipPath id="${id}-blade"><path d="${k.mask || k.blade}"/></clipPath></defs>
-            ${KP.knife(level)}
-            <g clip-path="url(#${id}-blade)"><g id="kt-knife-glint">${KP.glint()}</g></g>`;
+        return KP.solid(level, id);
     },
 
     // ---------- КНОПКА «ДАЛЬШЕ» ----------

@@ -46,6 +46,12 @@ async function run(browser, lv, items) {
   if (lv < 8) {
     // Счётчик движений ножа: сколько раз разрезал и кого.
     await get(() => { const G = GluttonyMinigame, h = G.knifeHit; G._n = 0; G.knifeHit = function (o, l) { this._n++; return h.call(this, o, l); }; });
+    // Насколько рисунок сжат на экране вдоль клинка, пока нож в руке: сильный
+    // наклон вытягивал его в планку, и видно было, что он плоский.
+    await get(() => { const G = GluttonyMinigame, P = G.poseKnife; G._len = [9, 0]; G.poseKnife = function (q) { P.call(this, q);
+      if (q.k < 1) return;
+      const m = /matrix\(([-\d.]+) ([-\d.]+)/.exec(document.getElementById('kt-knife-arm').getAttribute('transform')), l = Math.hypot(+m[1], +m[2]);
+      this._len = [Math.min(this._len[0], l), Math.max(this._len[1], l)]; }; });
     const cuts = () => get(() => GluttonyMinigame.onBoard.map(o => +o.cut.hits.toFixed(2)));
     const still = () => p.waitForFunction(() => !GluttonyMinigame.kn.beat && GluttonyMinigame.kn.queue < 1, null, { timeout: 6000 }).catch(() => {});
     const all = await get(() => !!GluttonyMinigame.knifeKind.all);
@@ -78,6 +84,8 @@ async function run(browser, lv, items) {
     }
     await p.mouse.up();
     const n = await get(() => GluttonyMinigame._n / (GluttonyMinigame.knifeKind.beats || 1) / (GluttonyMinigame.knifeKind.all ? GluttonyMinigame.onBoard.length : 1));
+    const len = await get(() => GluttonyMinigame._len), layers = await get(() => GluttonyMinigame._solid.length);
+    check(len[1] / len[0] < 1.35 && layers > 8, tag + `нож объёмный (${layers} слоёв) и на ударе не сплющивается: ${len.map(v => v.toFixed(2)).join('…')}`);
     check(n === T, tag + `ударов ровно по ступени: ${n} из ${T}`);
   } else {
     const c = await get(() => GluttonyMinigame.sawAt(KitchenKnifePaint.SAW.cord.x, KitchenKnifePaint.SAW.cord.y));
