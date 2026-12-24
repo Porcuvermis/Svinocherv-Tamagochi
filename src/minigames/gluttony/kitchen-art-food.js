@@ -45,7 +45,7 @@ Object.assign(KITCHEN_ART, {
     // инее (KitchenFoodPaint.ghostCanvas). Видно, что именно взяли и что его
     // можно вернуть, а с настоящим продуктом его не спутать — он белый.
     ghost(key) {
-        return `<g transform="scale(${this.ITEM})"><g class="kt-frost">${KitchenFoodPaint.image(key, true)}</g></g>`;
+        return `<g transform="scale(${this.ITEM})">${ktGrab(96, 54)}<g class="kt-frost">${KitchenFoodPaint.image(key, true)}</g></g>`;
     },
 
     // ---------- НАРЕЗАННОЕ ----------

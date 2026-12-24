@@ -121,7 +121,7 @@ Object.assign(GluttonyMinigame, {
         b.px = b.x; b.py = b.y;
         const ax = (vx - (b.fvx || 0)) / dt, ay = (vy - (b.fvy || 0)) / dt;
         b.fvx = vx; b.fvy = vy;
-        const dragging = !!(this.drag && (this.drag.kind === 'boardaway' || this.drag.kind === 'boardup'));
+        const dragging = !!(this.drag && this.drag.kind === 'boardup');
         // Под пальцем сглаживание сильнее: касания приходят рывками, и
         // ускорение по ним — пила.
         const sm = dragging ? 0.25 : 0.5;

@@ -111,7 +111,40 @@
 #gluttony-game .kt-item.kt-return .kt-shade { animation: none; }
 /* Пищеблок тянут, а он вмёрз: тело следует за пальцем инлайн-стилем
    (GluttonyMinigame.strain), без перехода — иначе отстаёт от пальца. */
-#gluttony-game .kt-item.kt-strain .kt-body { transition: none; animation: none; }
+#gluttony-game #kt-loose .kt-item.kt-strain .kt-body { transition: none; animation: none; }
+/* С этой полки уже взяли (GluttonyMinigame.shelfDress): сосед отступает
+   вглубь и подмерзает, волной от взятого (--kt-wave). Обратно — с
+   подскоком: переход с перелётом. Без filter: в svg айфона он либо не
+   работает, либо дорогой, — иней лежит второй картинкой поверх. Только
+   на полках: на доске тело ведёт цикл доски покадрово, переход его тормозил бы. */
+#gluttony-game #kt-loose .kt-item .kt-body { transition: transform 0.42s cubic-bezier(0.3, 1.9, 0.5, 1) var(--kt-wave, 0ms); }
+#gluttony-game #kt-loose .kt-item .kt-shade { transition: opacity 0.3s ease-out var(--kt-wave, 0ms); }
+#gluttony-game #kt-loose .kt-item .kt-tag { transition: opacity 0.3s ease-out var(--kt-wave, 0ms); }
+#gluttony-game #kt-loose .kt-item .kt-rime { opacity: 0; transition: opacity 0.35s ease-out var(--kt-wave, 0ms); }
+#gluttony-game #kt-loose .kt-item.kt-idle .kt-body { transform: translateY(-9px) scale(0.8); transition: transform 0.38s cubic-bezier(0.3, 0.9, 0.4, 1) var(--kt-wave, 0ms); }
+#gluttony-game #kt-loose .kt-item.kt-idle .kt-shade { opacity: 0.35; }
+#gluttony-game #kt-loose .kt-item.kt-idle .kt-tag { opacity: 0.38; }
+#gluttony-game #kt-loose .kt-item.kt-idle .kt-rime { opacity: 0.8; }
+
+/* Летит с полки на доску дугой (GluttonyMinigame.tossToBoard). */
+#gluttony-game .kt-item.kt-toss { pointer-events: none; transition: none; }
+#gluttony-game .kt-item.kt-toss .kt-body { animation: none; }
+#gluttony-game .kt-item.kt-toss .kt-shade { animation: none; opacity: 0; }
+
+/* Кнопка «дальше» у холодильника. Место держит внешняя группа, движется
+   только эта и крышка внутри неё. */
+#gluttony-game #kt-go, #gluttony-game #kt-go-cap { transform-box: fill-box; transform-origin: center; }
+#gluttony-game #kt-go { transform: scale(0.2); opacity: 0; transition: transform 0.2s ease-in, opacity 0.16s ease-in; }
+#gluttony-game #kt-go.on { transform: none; opacity: 1; transition: transform 0.38s cubic-bezier(0.3, 1.7, 0.5, 1), opacity 0.12s ease-out; }
+#gluttony-game #kt-go-cap { transition: transform 0.12s ease-out; }
+#gluttony-game #kt-go.down #kt-go-cap { transform: translateY(4px) scale(0.93); }
+#gluttony-game #kt-go.nod #kt-go-cap { animation: kt-go-nod 0.42s ease-out; }
+@keyframes kt-go-nod {
+    0%, 100% { transform: none; }
+    35% { transform: scale(1.16); }
+    65% { transform: scale(0.95); }
+}
+
 /* Вернулся на полку — садится с отскоком, иней под ним растаял. */
 #gluttony-game .kt-item.kt-land .kt-body { animation: kt-land 0.4s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
 @keyframes kt-land {

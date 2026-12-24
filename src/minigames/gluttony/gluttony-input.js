@@ -26,18 +26,19 @@ Object.assign(GluttonyMinigame, {
         }
 
         if (this.phase === 'fridge') {
-            // Продукт БЕРУТ И ТАЩАТ, а не тапают: тап ничего не сообщает о
-            // том, куда предмет денется, а перетаскивание показывает это
-            // само.
-            if (item && item.dataset.where === 'fridge') { this.grabFromShelf(e, item); return; }
-            if (item && item.dataset.where === 'board') {
-                const entry = this.onBoard.find(o => o.el === item);
-                if (entry) { this.grabFromBoard(e, entry); return; }
+            if (inId('kt-go')) { this.goDown(e); return; }
+            // Продукт можно и бросить на доску тапом, и дотащить. Второй
+            // тап — по нему самому или по его отпечатку на полке — вернёт
+            // (gluttony-pick.js).
+            if (item && item.dataset.where === 'fridge') { this.grabFromShelf(e, this.nearestOnShelf(item, e)); return; }
+            if (item && (item.dataset.where === 'board' || item.dataset.where === 'ghost')) {
+                const entry = this.onBoard.find(o => o.el === item || o.ghost === item);
+                if (entry && entry.el === item) { this.grabFromBoard(e, entry); return; }
+                if (entry) { this.sendHome(entry); return; }
             }
-            // Доску не держат, а ОТОДВИГАЮТ: во всей остальной игре переход
-            // между этапами — это перенос доски или кастрюли, и удержание тут
-            // выбивалось из ряда. Один жест на все переходы.
-            if (inId('kt-board')) { this.startDrag(e, this.el('kt-board'), 'boardaway'); return; }
+            // Доску с продуктами никуда не тянут: с неё всё время цеплялся
+            // продукт. Дальше ведёт кнопка — касание доски на неё кивает.
+            if (inId('kt-board')) { this.goNod(); return; }
             // Тап по открытой дверце закрывает холодильник — тем же жестом,
             // которым открывали.
             if (inId('kt-door-main') || inId('kt-door-freezer')) { this.closeFridge(); return; }
@@ -94,7 +95,6 @@ Object.assign(GluttonyMinigame, {
     // Продукт с полки: под пальцем он ПОДРАСТАЕТ, иначе прячется под ним же.
     grabFromShelf(e, node) {
         const key = node.dataset.key;
-        if (!this.canPutOnBoard(key)) { this.shake(node); return; }
         const pantry = (GameState.data && GameState.data.pantry) || {};
         if (!KITCHEN.ingredients[key].infinite && !(pantry[key] > 0)) { this.shake(node); return; }
         e.preventDefault();
@@ -127,7 +127,8 @@ Object.assign(GluttonyMinigame, {
         const grab = +(node.dataset.scale || KITCHEN_ART.SHELF_SCALE) * this.GRAB_ZOOM;
         this.moveTo(ghost, p, 0, grab);
         this.frost(node, key);
-        this.drag = { kind: 'shelf', node: ghost, key, source: node, grab };
+        this.drag = { kind: 'shelf', node: ghost, key, source: node, grab, from: p, far: 0 };
+        this.shelfSync();
     },
 
     // Промахнулись мимо доски: продукт летит обратно на своё место на полке
@@ -153,10 +154,11 @@ Object.assign(GluttonyMinigame, {
         ghost.dataset.seed = entry.el.dataset.seed;
         ghost.innerHTML = KITCHEN_ART.ingredient(entry.key);
         this.fgEl.appendChild(ghost);
-        const grab = +(entry.el.dataset.scale || this.BOARD_ITEM) * this.GRAB_ZOOM;
-        this.moveTo(ghost, this.toStage(e), 0, grab);
-        entry.el.style.opacity = '0';
-        this.drag = { kind: 'unboard', node: ghost, entry, grab };
+        const grab = +(entry.el.dataset.scale || this.BOARD_ITEM) * this.GRAB_ZOOM, p = this.toStage(e);
+        this.landAll();
+        this.moveTo(ghost, p, 0, grab);
+        entry.el.style.visibility = 'hidden';
+        this.drag = { kind: 'unboard', node: ghost, entry, grab, from: p, far: 0 };
     },
 
     startDrag(e, node, kind) {
@@ -167,7 +169,7 @@ Object.assign(GluttonyMinigame, {
         // в момент нажатия, а порог перехода зависит от того, за какой край
         // его взяли. Взяли за левый край доски — тащить надо было через пол
         // экрана, за правый — она уезжала сразу.
-        const carry = kind === 'boardup' || kind === 'potdown' || kind === 'boardaway';
+        const carry = kind === 'boardup' || kind === 'potdown';
         const scale = +(node.dataset.scale || 1);
         this.drag = {
             node, kind,
@@ -184,7 +186,7 @@ Object.assign(GluttonyMinigame, {
         // в воздухе там, где была кастрюля, и это видно весь перенос.
         if (kind === 'potdown') this.setOpacity('kt-spoon', 0);
         // Доску несут — цикл доски следит за ней: продукты на ней съезжают.
-        if (kind === 'boardaway' || kind === 'boardup') this.boardFollow();
+        if (kind === 'boardup') this.boardFollow();
     },
 
     onMove(e) {
@@ -198,8 +200,12 @@ Object.assign(GluttonyMinigame, {
 
         if (d.kind === 'unstick') { this.strain(d, this.toStage(e)); return; }
 
+        if (d.kind === 'go') { this.goMove(d, e); return; }
+
         if (d.kind === 'shelf' || d.kind === 'unboard') {
-            this.moveTo(d.node, this.toStage(e), 0, d.grab);
+            const p = this.toStage(e);
+            d.far = Math.max(d.far, Math.hypot(p.x - d.from.x, p.y - d.from.y));
+            this.moveTo(d.node, p, 0, d.grab);
             return;
         }
 
@@ -208,15 +214,12 @@ Object.assign(GluttonyMinigame, {
             return;
         }
 
-        if (d.kind === 'boardup' || d.kind === 'potdown' || d.kind === 'boardaway') {
+        if (d.kind === 'boardup' || d.kind === 'potdown') {
             const p = this.toStage(e);
-            const dx = p.x - d.from.x, dy = p.y - d.from.y;
+            const dy = p.y - d.from.y;
             // Предмет едет ровно настолько, насколько увели палец, и только в
-            // ту сторону, куда его несут: доску вправо, доску вверх, кастрюлю
-            // вниз. Обратный ход ничего не двигает — переносят, а не возят.
-            if (d.kind === 'boardaway') {
-                this.moveTo(d.node, { x: d.base.x + Math.max(0, dx), y: d.base.y });
-            } else if (d.kind === 'boardup') {
+            // ту сторону, куда его несут: доску вверх, кастрюлю вниз. Обратный ход ничего не двигает — переносят, а не возят.
+            if (d.kind === 'boardup') {
                 this.moveTo(d.node, { x: d.base.x, y: d.base.y + Math.min(0, dy) });
             } else {
                 // Кастрюля живёт в СЦЕНЕ, а палец меряется в стейдже: делим на
@@ -249,28 +252,9 @@ Object.assign(GluttonyMinigame, {
         if (d.kind === 'unstick') { this.unstrain(d); return; }
         if (d.kind === 'heap') { this.dropHeap(d, e); return; }
 
-        if (d.kind === 'shelf') {
-            const p = this.toStage(e);
-            if (this.overBoard(p)) { this.putOnBoard(d.key, d.source, p); d.node.remove(); return; }
-            this.flyHome(d);
-            return;
-        }
-
-        if (d.kind === 'unboard') {
-            const p = this.toStage(e);
-            if (!this.overBoard(p)) this.takeOffBoard(d.entry);
-            else d.entry.el.style.opacity = '';
-            d.node.remove();
-            return;
-        }
-
-        if (d.kind === 'boardaway') {
-            // Порог — ПУТЬ ПАЛЬЦА, а не место, куда он пришёл: жест один и
-            // тот же, где бы за доску ни взялись.
-            if (this.carried(d, e).dx > this.CARRY_MIN) { this.goToChop(); return; }
-            this.boardTo(KITCHEN_ART.FG.board.fridge);
-            return;
-        }
+        if (d.kind === 'go') { this.goUp(d); return; }
+        if (d.kind === 'shelf') { this.dropFromShelf(d, this.toStage(e)); return; }
+        if (d.kind === 'unboard') { this.dropFromBoard(d, this.toStage(e)); return; }
 
         if (d.kind === 'boardup') {
             // Утащили доску заметно вверх — значит понесли к плите.

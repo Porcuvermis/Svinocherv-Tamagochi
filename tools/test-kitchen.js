@@ -134,14 +134,13 @@ const harness = require('./harness');
     await page.waitForTimeout(400);
   }
 
-  // Доску отодвигают вправо — тем же жестом, что и все остальные переходы.
-  // Доску берут за РУЧКУ справа: середина занята продуктами. Порог — ПУТЬ
-  // пальца, поэтому важно, сколько увели, а не куда пришли.
-  await dragPts(await atStage(boardAt.x + 130, boardAt.y),
-                await atStage(boardAt.x + 190, boardAt.y), 14);
+  // Дальше ведёт кнопка с галочкой на конце доски (gluttony-pick.js).
+  const go = await page.evaluate(() => KITCHEN_ART.FG.go);
+  const goAt = await atStage(go.x, go.y);
+  await page.mouse.click(goAt.x, goAt.y);
   await waitCamera();
   await page.waitForTimeout(900);
-  say('фаза после сдвига доски: ' + await page.evaluate(() => GluttonyMinigame.phase));
+  say('фаза после кнопки: ' + await page.evaluate(() => GluttonyMinigame.phase));
   await page.screenshot({ path: out + '4-chop.png' });
 
   // Нарезка: полный размах ножа — вверх до упора и вниз до доски.
@@ -149,7 +148,9 @@ const harness = require('./harness');
   const k0 = await atStage(kn.x - 60, kn.y);
   await page.mouse.move(k0.x, k0.y);
   await page.mouse.down();
-  for (let i = 0; i < 30; i++) {
+  // Взмах — два хода; сколько их, решает ступень ножа, а не тест.
+  const strokes = 2 * await page.evaluate(() => GluttonyMinigame.CHOPS_TOTAL) + 6;
+  for (let i = 0; i < strokes; i++) {
     const p = await atStage(kn.x - 60, kn.y + (i % 2 ? -140 : 140));
     await page.mouse.move(p.x, p.y, { steps: 4 });
     await page.waitForTimeout(50);

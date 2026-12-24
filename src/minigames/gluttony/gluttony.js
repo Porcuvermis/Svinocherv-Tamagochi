@@ -282,6 +282,8 @@ const GluttonyMinigame = {
         this.setOpacity('kt-knife', 0);
         this.el('kt-knife').classList.remove('kt-done');
         this.el('kt-knife').removeAttribute('pointer-events');
+        this.landAll();
+        this.goSync();
         this.boardPlace(KITCHEN_ART.FG.board.hidden);
         this.boardTurn(false);
         this.setOpacity('kt-table-set', 1);
@@ -483,19 +485,10 @@ const GluttonyMinigame = {
         if (this.phase === 'overview') return { at: KITCHEN_ART.SLOTS.fridgeDoor };
 
         if (this.phase === 'fridge') {
-            if (this.onBoard.length) {
-                // Указываем на РУЧКУ доски: середина занята продуктами, и
-                // кольцо там читалось бы как «тащи вот этот продукт».
-                return {
-                    stage: true,
-                    at: { x: F.board.fridge.x + 150, y: F.board.fridge.y },
-                    dragTo: { x: 380, y: F.board.fridge.y }
-                };
-            }
+            // Только кольцо, без стрелки: и продукт, и кнопка — это тап.
+            if (this.onBoard.length) return { stage: true, at: F.go };
             const first = Array.from(this.el('kt-loose').children).find(n => n.dataset.where === 'fridge');
-            if (first) {
-                return { at: this.nodePos(first), toStage: F.board.fridge };
-            }
+            if (first) return { at: this.nodePos(first) };
             return null;
         }
 
@@ -538,9 +531,6 @@ const GluttonyMinigame = {
     // Сколько увели палец от точки захвата. Порог перехода считается по
     // ПУТИ, а не по конечной точке: жест один и тот же, где бы за предмет ни
     // взялись — за левый край доски или за самую ручку.
-    // 50, а не больше: доску берут за ручку у самого правого края, и места
-    // вправо остаётся меньше полусотни точек. Порог, до которого нельзя
-    // дотянуться, — это тот же тупик, только молчаливый.
     CARRY_MIN: 50,
 
     carried(d, e) {

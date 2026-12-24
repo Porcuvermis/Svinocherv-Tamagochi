@@ -23,6 +23,7 @@ Object.assign(GluttonyMinigame, {
     // пути — щелчок. Двигается только тело, в единицах продукта.
     strain(d, p) {
         const dx = p.x - d.from.x, dy = p.y - d.from.y, dist = Math.hypot(dx, dy);
+        if (dist >= this.TAP_PX) d.far = 1;
         if (dist >= this.UNSTICK_PX) { this.unstick(d, p); return; }
         const k = dist / this.UNSTICK_PX;
         const step = Math.floor(k * 3);
@@ -51,6 +52,15 @@ Object.assign(GluttonyMinigame, {
     // Отпустили, не оторвав: кирпич садится обратно с дрожью.
     unstrain(d) {
         const src = d.source;
+        // Тапнули — отрывается сам и летит на доску, как любой продукт
+        // (gluttony-pick.js). Тянули, но не оторвали — сел обратно.
+        if (!d.far) {
+            this.unstick(d, this.sceneToStage(this.nodePos(src)));
+            const h = this.drag;
+            this.drag = null;
+            this.tossToBoard(h);
+            return;
+        }
         src.classList.remove('kt-strain');
         const body = src.querySelector('.kt-body');
         if (body) body.style.transform = '';

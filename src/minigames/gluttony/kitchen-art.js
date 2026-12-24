@@ -230,6 +230,8 @@ const KITCHEN_ART = {
             // Отработавший нож ложится на стол перед доской.
             knifeRest: { x: at.x + 110, y: at.y + 95 },
             knifePivot: 96,
+            // Кнопка с галочкой у холодильника (gluttony-pick.js).
+            go: { x: at.x + 146, y: 772 - 44 },
             // Телефон выглядывает из нижнего правого угла общего вида.
             phone: { x: 338, y: 800, rot: -24 }
         };
@@ -544,6 +546,29 @@ const KITCHEN_ART = {
             <g clip-path="url(#${id}-blade)"><g id="kt-knife-glint">${KP.glint()}</g></g>`;
     },
 
+    // ---------- КНОПКА «ДАЛЬШЕ» ----------
+    // Выпуклая эмалевая, того же зелёного, что кнопки покупки в телефоне:
+    // во всей кухне зелёное и круглое значит «да, поехали». Зона касания
+    // больше самой кнопки.
+    goButton() {
+        const P = PALETTE.kitchenApp, W = P.card, sh = PALETTE.kitchenRoom.shadow, mix = (a, b, t) => KitchenRoomPaint.mix(a, b, t);
+        const tick = 'M-13 0.5 L-4.5 9.5 L13.5 -10';
+        return `<defs>
+            <radialGradient id="kt-go-face" cx="0.38" cy="0.26" r="0.85"><stop offset="0" stop-color="${mix(P.brand, W, 0.45)}"/>
+                <stop offset="0.45" stop-color="${P.brand}"/><stop offset="1" stop-color="${P.brandLo}"/></radialGradient>
+            <linearGradient id="kt-go-rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${W}"/>
+                <stop offset="1" stop-color="${mix(W, sh, 0.28)}"/></linearGradient></defs>
+            <ellipse cx="3" cy="9" rx="32" ry="29" fill="${sh}" opacity="0.28"/>
+            <g id="kt-go-cap">
+                <circle r="32" fill="url(#kt-go-rim)" stroke="${sh}" stroke-opacity="0.45" stroke-width="1"/>
+                <circle r="26.5" fill="url(#kt-go-face)" stroke="${mix(P.brandLo, sh, 0.35)}" stroke-width="1.2"/>
+                <path d="M-19 -9 A21 21 0 0 1 15 -14.5 A30 30 0 0 0 -19 -9 Z" fill="${W}" opacity="0.6"/>
+                <path d="${tick}" transform="translate(0 2)" fill="none" stroke="${mix(P.brandLo, sh, 0.4)}" stroke-opacity="0.55" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="${tick}" fill="none" stroke="${W}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+            <circle r="44" fill="#000" fill-opacity="0" pointer-events="all"/>`;
+    },
+
     // Доска вдоль у раковины — в этом масштабе: кверху сужается и закрывает
     // бутыли на подоконнике, книзу — кран; правее остаётся кастрюля.
     BOARD_LONG_S: 1.1,
@@ -599,6 +624,10 @@ const KITCHEN_ART = {
                   pointer-events="all"/>
           </g>
         </g>
+
+        <!-- КНОПКА «ДАЛЬШЕ» у холодильника: встаёт на конец доски, где ручка
+             (продуктов там не бывает), когда есть что резать. -->
+        <g transform="translate(${this.FG.go.x} ${this.FG.go.y})"><g id="kt-go" style="display:none">${this.goButton()}</g></g>
 
         <!-- ТЕЛЕФОН. Вход в магазин (KITCHEN.shop), рисунок —
              KitchenShopArt.corner. Зона захвата ШИРЕ корпуса и уходит за

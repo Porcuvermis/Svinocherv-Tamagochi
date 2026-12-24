@@ -70,6 +70,7 @@ Object.assign(GluttonyMinigame, {
     },
 
     closeFridge() {
+        this.landAll();
         this.el('kt-fridge').classList.remove('open');
         this.doors(0);
         this.boardTo(KITCHEN_ART.FG.board.hidden, { exit: true });
@@ -83,6 +84,7 @@ Object.assign(GluttonyMinigame, {
         this.onBoard = [];
         this.showPhone(true);
         this.phase = 'overview';
+        this.goSync();
         this.setCamera('overview');
         // Доска возвращается на стол: передумали — значит и не брали. Пока
         // стол за краем кадра (сразу), и камера привозит его уже с доской.
@@ -185,15 +187,6 @@ Object.assign(GluttonyMinigame, {
     },
 
     // ================= ДОСКА =================
-    // Что уже лежит: по одному продукту каждого типа. Пищеблок — сам по себе
-    // и ни с чем не сочетается: он и есть «еды нет», а не ингредиент.
-    canPutOnBoard(key) {
-        const type = KITCHEN.ingredients[key].type;
-        if (this.onBoard.some(o => o.type === 'block')) return false;
-        if (type === 'block') return this.onBoard.length === 0;
-        return !this.onBoard.some(o => o.type === type);
-    },
-
     // Место и масштаб на доске. Пищеблок — один, крупный и посередине.
     boardSpot(i, type) {
         const F = KITCHEN_ART.FG;
@@ -205,9 +198,10 @@ Object.assign(GluttonyMinigame, {
 
     // at — точка стейджа, где отпустили палец: продукт падает оттуда и
     // скатывается в своё гнездо, шлёпаясь с отскоком (.kt-plop).
-    putOnBoard(key, ghostNode, at) {
+    // i — гнездо; без него — следующее свободное.
+    putOnBoard(key, ghostNode, at, i) {
         const F = KITCHEN_ART.FG, type = KITCHEN.ingredients[key].type;
-        const slot = this.boardSpot(this.onBoard.length, type), sc = this.boardScale(type);
+        const slot = this.boardSpot(i == null ? this.onBoard.length : i, type), sc = this.boardScale(type);
         const bp = F.board.fridge;
         const from = at ? { x: at.x - bp.x, y: at.y - bp.y } : slot;
         const g = this.spawnItem(key, from, sc, this.el('kt-board-items'));
@@ -216,7 +210,7 @@ Object.assign(GluttonyMinigame, {
         setTimeout(() => g.classList.remove('kt-plop'), 650);
         g.dataset.where = 'board';
         g.dataset.type = KITCHEN.ingredients[key].type;
-        this.onBoard.push({ key, type: g.dataset.type, el: g, ghost: ghostNode });
+        this.onBoard.splice(i == null ? this.onBoard.length : i, 0, { key, type: g.dataset.type, el: g, ghost: ghostNode });
         // На полке остаётся силуэт: видно, ЧТО взяли и что это можно вернуть.
         if (ghostNode) {
             ghostNode.dataset.where = 'ghost';
@@ -229,18 +223,21 @@ Object.assign(GluttonyMinigame, {
                 this.setCount(ghostNode, Math.max(0, (pantry[key] || 0) - 1));
             }
         }
+        this.goSync(true);
         this.touched();
         return g;
     },
 
-    // Передумал — тащим обратно, силуэт снова становится продуктом.
-    takeOffBoard(entry) {
+    // Передумал — тащим обратно, силуэт снова становится продуктом. swap —
+    // на его место уже летит другой: соседи не сдвигаются.
+    takeOffBoard(entry, swap) {
         const i = this.onBoard.indexOf(entry);
         if (i !== -1) this.onBoard.splice(i, 1);
         entry.el.remove();
-        if (entry.ghost) this.unfrost(entry.ghost, entry.key);
+        if (entry.ghost && entry.ghost.dataset.where !== 'lifted') this.unfrost(entry.ghost, entry.key);
         // Остальные подвигаются в свои гнёзда: дырки в ряду читаются потерей.
-        this.onBoard.forEach((o, n) => this.moveTo(o.el, this.boardSpot(n, o.type), 0, this.boardScale(o.type)));
+        if (!swap) this.onBoard.forEach((o, n) => this.moveTo(o.el, this.boardSpot(n, o.type), 0, this.boardScale(o.type)));
+        this.goSync();
         this.touched();
     },
 
@@ -254,13 +251,14 @@ Object.assign(GluttonyMinigame, {
         node.classList.add('kt-land');
         setTimeout(() => node.classList.remove('kt-land'), 500);
         this.countFor(node, key);
+        this.shelfSync();
     },
 
     // Продукт взяли с полки: на его месте сразу иней, на бирке — сколько
     // останется. Передумали — unfrost.
     frost(node, key) {
         node.dataset.where = 'lifted';
-        node.classList.remove('kt-appear');
+        node.classList.remove('kt-appear', 'kt-idle');
         node.style.setProperty('--kt-delay', '0ms');
         node.innerHTML = KITCHEN_ART.ghost(key);
         if (KITCHEN.ingredients[key].infinite) this.countFor(node, key);
@@ -272,7 +270,9 @@ Object.assign(GluttonyMinigame, {
 
     // ================= НАРЕЗКА =================
     goToChop() {
+        this.landAll();
         this.phase = 'chop';
+        this.goSync();
         this.el('kt-fridge').classList.remove('open');
         // Полки закрываются дверью, а не пустеют на глазах (fridgeClip).
         this._fridgeGone = true;
@@ -282,9 +282,8 @@ Object.assign(GluttonyMinigame, {
         // стоящей кастрюле. Раньше кастрюля ехала к раковине своим ходом
         // вместе с камерой — игрок: «прилетают отдельно от камеры».
         const potWas = this.potAt || 'stove';
-        // Доска уезжает за край с той скоростью, с какой её отпустили,
-        // камера переезжает к столу, и та же доска въезжает уже там,
-        // тормозит и перекатывается за место — продукты на ней съезжают
+        // Доска уезжает за край, камера переезжает к столу, и та же доска
+        // въезжает уже там, тормозит и перекатывается за место — продукты на ней съезжают
         // вперёд и подпрыгивают (gluttony-board.js).
         this.boardTo(KITCHEN_ART.FG.board.hidden, { exit: true });
         this.setCamera('chop');

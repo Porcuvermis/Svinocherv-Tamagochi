@@ -40,13 +40,15 @@ const harness = require('./harness');
   await dragPts(await atScene(bh.x, bh.y), await atStage(boardAt.x, boardAt.y));
   await page.waitForTimeout(450);
   console.log('пищеблок на доске: ' + await page.evaluate(() => GluttonyMinigame.onBoard.map(o=>o.key).join(',')));
-  await dragPts(await atStage(boardAt.x+130, boardAt.y), await atStage(boardAt.x+190, boardAt.y), 14);
+  const go = await page.evaluate(() => KITCHEN_ART.FG.go), goAt = await atStage(go.x, go.y);
+  await page.mouse.click(goAt.x, goAt.y);
   await waitCamera(); await page.waitForTimeout(900);
   console.log('фаза: ' + await page.evaluate(() => GluttonyMinigame.phase));
   const kn = await page.evaluate(() => KITCHEN_ART.FG.knife);
   const k0 = await atStage(kn.x-60, kn.y);
   await page.mouse.move(k0.x,k0.y); await page.mouse.down();
-  for (let i=0;i<30;i++){ const p=await atStage(kn.x-60, kn.y+(i%2?-110:110)); await page.mouse.move(p.x,p.y,{steps:3}); await page.waitForTimeout(40); }
+  const strokes = 2 * await page.evaluate(() => GluttonyMinigame.CHOPS_TOTAL) + 6;
+  for (let i=0;i<strokes;i++){ const p=await atStage(kn.x-60, kn.y+(i%2?-110:110)); await page.mouse.move(p.x,p.y,{steps:3}); await page.waitForTimeout(40); }
   await page.mouse.up();
   // Финал нарезки (план 35, п. 2.7): нож сгребает горки и ложится на стол,
   // ввод отобран до конца — ждать, а не тянуть доску сразу.

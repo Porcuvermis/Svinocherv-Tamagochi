@@ -156,7 +156,8 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
   продолжение `Object.assign(X, {…})`), карта —
   tools/outline.js. Новый метод кладётся в продолжение своей темы.
   lust/ — lust-wash, lust-tail, lust-finale; gluttony/ — gluttony-cook,
-  gluttony-input, gluttony-ice (пищеблок отрывают от полки), gluttony-board
+  gluttony-input, gluttony-pick (с полки на доску, кнопка «резать»),
+  gluttony-ice (пищеблок отрывают от полки), gluttony-board
   (доска с инерцией, продукты на ней съезжают), gluttony-cut (нарезка:
   ломтики, кусочки, брызги, финал — горки; рисунок срезов и горок —
   kitchen-cut-paint.js),

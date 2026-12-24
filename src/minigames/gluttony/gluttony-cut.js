@@ -86,6 +86,11 @@ Object.assign(GluttonyMinigame, {
             end.setAttribute('class', 'kt-cut-end');
             body.appendChild(end);
             o.cut.end = end;
+            const notch = document.createElementNS(ns, 'path');
+            notch.setAttribute('fill', PALETTE.kitchenRoom.shadow);
+            notch.setAttribute('opacity', '0.62');
+            body.appendChild(notch);
+            o.cut.notch = notch;
             // Пятна сока — под всем, ломтики и кусочки — поверх продукта.
             const stains = document.createElementNS(ns, 'g');
             inner.insertBefore(stains, defs.nextSibling);
@@ -112,11 +117,14 @@ Object.assign(GluttonyMinigame, {
         return this.CHOPS_TOTAL * Math.max(0, Math.min(1, (n - turn.from) / Math.max(1, turn.to - turn.from)));
     },
 
-    // Сколько ломтиков отрезано после n ударов первой половины.
-    cutSlices(o, n) {
+    // Сколько ломтиков отрезано после n ударов первой половины. Дробь —
+    // начатый: у тупого ножа ударов больше, чем ломтиков, и лишние не
+    // пропадают, а углубляют надрез (cutNotch).
+    cutDepth(o, n) {
         const H = this.cutHalf();
-        return Math.min(o.cut.S, Math.round(o.cut.S * Math.min(n, H) / H));
+        return o.cut.S * Math.min(n, H) / H;
     },
+    cutSlices(o, n) { return Math.min(o.cut.S, Math.floor(this.cutDepth(o, n) + 1e-6)); },
     cutHalf() { return Math.max(1, Math.floor(this.CHOPS_TOTAL / 2)); },
 
     // Кусочки после m ударов второй половины: первый удар крошит все
@@ -144,6 +152,7 @@ Object.assign(GluttonyMinigame, {
             const k = this.cutSlices(o, n), kPrev = prev == null ? k : this.cutSlices(o, prev);
             const whole = k < c.S, x = c.P.xR - k * c.w;
             this.cutBody(o, x, whole, k > 0);
+            this.cutNotch(o, x - c.w, whole ? this.cutDepth(o, n) - k : 0);
             // Ломтики (первая половина) или кусочки (вторая).
             const m = n - H, mPrev = prev == null ? m : prev - H;
             let html = '';
@@ -176,6 +185,15 @@ Object.assign(GluttonyMinigame, {
             if (c.end.firstElementChild) c.end.firstElementChild.setAttribute('transform', at);
             else c.end.innerHTML = KC.image('end', o.key, 0, at);
         } else c.end.innerHTML = '';
+    },
+
+    // Надрез по линии следующего ломтика: клин сверху, глубиной в долю f.
+    // Без него половина взмахов огрызком уходила бы в пустоту.
+    cutNotch(o, x, f) {
+        const c = o.cut;
+        if (f < 0.05) { c.notch.setAttribute('d', ''); return; }
+        const q = c.P.col(Math.max(c.P.xL + 2, x)), y = q.t + (q.b - q.t) * Math.min(0.85, 0.12 + f * 0.8);
+        c.notch.setAttribute('d', `M${(x - 1.9).toFixed(1)} ${(q.t - 1).toFixed(1)} L${(x + 1.9).toFixed(1)} ${(q.t - 1).toFixed(1)} L${(x - 0.4).toFixed(1)} ${y.toFixed(1)} Z`);
     },
 
     // Разметка кусочков; тех, кого раньше не было, дописывает в fresh.
