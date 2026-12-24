@@ -40,6 +40,7 @@ async function run(browser, lv, items) {
 
   check(await get(() => GluttonyMinigame.knifeKind === KitchenKnifePaint.at(KitchenKnifePaint.level())
       && !!document.querySelector('#kt-knife-art image')), tag + 'в руках орудие своей ступени');
+  await get(() => { const G = GluttonyMinigame; G._leave = G.chopLeave; G.chopLeave = () => { G._held = true; }; });
   await shot('a');
 
   if (lv < 8) {
@@ -76,7 +77,9 @@ async function run(browser, lv, items) {
     await p.waitForFunction(() => GluttonyMinigame.chops >= GluttonyMinigame.CHOPS_TOTAL, null, { timeout: 9000 }).catch(() => {});
     await p.mouse.up();
   }
-  await p.waitForFunction(() => GluttonyMinigame.chops >= GluttonyMinigame.CHOPS_TOTAL && !GluttonyMinigame.locked && !GluttonyMinigame.sweepT0, null, { timeout: 8000 }).catch(() => {});
+  // Кухня уходит к раковине сама; здесь её придерживают, чтобы рассмотреть
+  // конец нарезки (сам уход без придержки — test-kitchen, -block).
+  await p.waitForFunction(() => GluttonyMinigame._held, null, { timeout: 8000 }).catch(() => {});
   await p.waitForTimeout(600);
   const end = await get(() => {
     const g = GluttonyMinigame, k = document.getElementById('kt-knife'), at = g.nodePos(k), r = KITCHEN_ART.FG.knifeRest;
@@ -85,12 +88,12 @@ async function run(browser, lv, items) {
       rest: Math.abs(at.x - r.x) < 2 && Math.abs(at.y - r.y) < 40, pe: getComputedStyle(k).pointerEvents, saw: !!g.saw, locked: g.locked, phase: g.phase };
   });
   check(end.heaps === end.n && !end.whole, tag + `у каждого продукта горка: ${end.heaps} из ${end.n}`);
-  check(end.rest && end.pe === 'none' && !end.saw && !end.locked && end.phase === 'chop', tag + 'орудие на столе, касаний не ловит');
+  check(end.rest && end.pe === 'none' && !end.saw && end.locked && end.phase === 'chop', tag + 'орудие на столе, касаний не ловит');
   await shot('c');
-  // Доска уходит к раковине тем же жестом при любом орудии.
-  await move(345, 620); await p.mouse.down(); await move(345, 440, 10); await p.mouse.up();
-  await p.waitForTimeout(700);
-  check(await get(() => GluttonyMinigame.phase) === 'sink', tag + 'доска уехала к раковине');
+  // Дальше сама, при любом орудии: пальцем ничего не трогаем.
+  await get(() => GluttonyMinigame._leave());
+  await p.waitForTimeout(1200);
+  check(await get(() => GluttonyMinigame.phase === 'sink' && !GluttonyMinigame.locked), tag + 'доска сама уехала к раковине');
   check(!errors.length, tag + 'без ошибок ' + errors.join('; '));
   await p.close();
 }

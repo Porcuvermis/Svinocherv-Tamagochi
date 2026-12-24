@@ -433,9 +433,9 @@ Object.assign(GluttonyMinigame, {
         }
     },
 
-    // Нож отработал: сам ложится на стол рядом с доской. Пока он едет, ввод
-    // отобран — иначе игрок продолжает возить пальцем по уже нарезанному и не
-    // понимает, кончился этап или нет.
+    // Нож отработал: сам ложится на стол рядом с доской, и этап уходит
+    // дальше (chopLeave). Ввод отобран до самой раковины — иначе игрок
+    // продолжает возить пальцем по уже нарезанному.
     parkKnife() {
         const knife = this.el('kt-knife');
         this.sawStop();
@@ -448,12 +448,33 @@ Object.assign(GluttonyMinigame, {
         this.setKnifeAngle(this.KNIFE_DOWN + 22);
         const rest = KITCHEN_ART.FG.knifeRest;
         this.moveTo(knife, { x: rest.x, y: rest.y + (this.knifeKind.low || 0) }, 0);
-        setTimeout(() => {
+        clearTimeout(this._leaveT);
+        this._leaveT = setTimeout(() => {
             // Нож ложится плашмя: он больше не инструмент, а предмет на столе.
             this.poseKnife(8);
-            this.locked = false;
-            this.touched();
+            this.chopLeave();
         }, 520);
+    },
+
+    // Нарезано — дальше кухня идёт сама (игрок). Раньше доску надо было
+    // утащить вверх: выбирать там нечего, а жест приходилось угадывать.
+    // rest — дать разглядеть горки; dip — доска приседает перед рывком:
+    // видно, что её взяли, а не сменилась картинка.
+    CHOP_LEAVE: { rest: 200, dip: 170, down: 14 },
+    chopLeave() {
+        const L = this.CHOP_LEAVE, B = KITCHEN_ART.FG.board.chop;
+        // Кухню закрыли посреди сгребания или debug уже увёл дальше — не
+        // догонять: закрытая кухня ушла бы к раковине с вибрацией в комнате.
+        const here = () => this.phase === 'chop' && this.chops >= this.CHOPS_TOTAL && this.screenElement.classList.contains('active');
+        const later = (ms, fn) => {
+            clearTimeout(this._leaveT);
+            this._leaveT = setTimeout(() => { if (here()) fn(); }, ms);
+        };
+        later(L.rest, () => {
+            this.boardTo({ x: B.x, y: B.y + L.down });
+            if (typeof Haptics !== 'undefined') Haptics.impact('light');
+            later(L.dip, () => this.goToSink());
+        });
     },
 
     // Налив — gluttony-pour.js.

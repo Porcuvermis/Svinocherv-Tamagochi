@@ -50,12 +50,10 @@ const harness = require('./harness');
   const strokes = 2 * await page.evaluate(() => GluttonyMinigame.CHOPS_TOTAL) + 6;
   for (let i=0;i<strokes;i++){ const p=await atStage(kn.x-60, kn.y+(i%2?-110:110)); await page.mouse.move(p.x,p.y,{steps:3}); await page.waitForTimeout(40); }
   await page.mouse.up();
-  // Финал нарезки (план 35, п. 2.7): нож сгребает горки и ложится на стол,
-  // ввод отобран до конца — ждать, а не тянуть доску сразу.
-  await page.waitForFunction(() => GluttonyMinigame.chops >= GluttonyMinigame.CHOPS_TOTAL && !GluttonyMinigame.locked, null, { timeout: 5000 }).catch(() => {});
+  // Нож сгребает горки, ложится на стол, и кухня сама идёт к раковине.
+  await page.waitForFunction(() => GluttonyMinigame.phase === 'sink', null, { timeout: 7000 })
+    .catch(() => errors.push('после нарезки кухня не ушла к раковине сама'));
   console.log('надрезов: ' + await page.evaluate(() => GluttonyMinigame.chops));
-  await page.waitForTimeout(600);
-  await dragPts(await atStage(345,620), await atStage(345,460), 14);
   await waitCamera(); await page.waitForTimeout(900);
   // вода из крана
   const hose = await page.evaluate(() => KITCHEN_ART.SLOTS.hose);

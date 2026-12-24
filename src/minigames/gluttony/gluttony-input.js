@@ -39,9 +39,7 @@ Object.assign(GluttonyMinigame, {
                     this.knifeSlip = 0;
                     this.knifeToFinger(e);
                 }
-                return;
             }
-            if (inId('kt-board')) { this.startDrag(e, this.el('kt-board'), 'boardup'); return; }
             return;
         }
 
@@ -101,19 +99,17 @@ Object.assign(GluttonyMinigame, {
     startDrag(e, node, kind) {
         e.preventDefault();
         node.classList.add('kt-dragging');
-        // Переносы предметов (доска, кастрюля) считаются ОТ ТОЧКИ ЗАХВАТА, а
-        // не от абсолютного положения пальца: иначе предмет прыгает под палец
-        // в момент нажатия, а порог перехода зависит от того, за какой край
-        // его взяли. Взяли за левый край доски — тащить надо было через пол
-        // экрана, за правый — она уезжала сразу.
-        const carry = kind === 'boardup' || kind === 'potdown';
+        // Перенос кастрюли считается ОТ ТОЧКИ ЗАХВАТА, а не от абсолютного
+        // положения пальца: иначе она прыгает под палец в момент нажатия, а
+        // порог перехода зависит от того, за какой край её взяли.
+        const carry = kind === 'potdown';
         const scale = +(node.dataset.scale || 1);
         this.drag = {
             node, kind,
             home: node.dataset.home ? JSON.parse(node.dataset.home) : null,
             scale,
-            // Пока предмет в руке — он крупный. Доска и кастрюля не в счёт:
-            // их «несут», а не держат, и они и без того во весь экран.
+            // Пока предмет в руке — он крупный. Кастрюля не в счёт: её
+            // «несут», а не держат, и она и без того во весь экран.
             grab: carry ? scale : scale * this.GRAB_ZOOM,
             from: carry ? this.toStage(e) : null,
             base: carry ? this.nodePos(node) : null
@@ -122,8 +118,6 @@ Object.assign(GluttonyMinigame, {
         // Кастрюлю понесли — ложка убирается сразу. Иначе она остаётся висеть
         // в воздухе там, где была кастрюля, и это видно весь перенос.
         if (kind === 'potdown') this.setOpacity('kt-spoon', 0);
-        // Доску несут — цикл доски следит за ней: продукты на ней съезжают.
-        if (kind === 'boardup') this.boardFollow();
     },
 
     onMove(e) {
@@ -150,19 +144,14 @@ Object.assign(GluttonyMinigame, {
             return;
         }
 
-        if (d.kind === 'boardup' || d.kind === 'potdown') {
-            const p = this.toStage(e);
-            const dy = p.y - d.from.y;
-            // Предмет едет ровно настолько, насколько увели палец, и только в
-            // ту сторону, куда его несут: доску вверх, кастрюлю вниз. Обратный ход ничего не двигает — переносят, а не возят.
-            if (d.kind === 'boardup') {
-                this.moveTo(d.node, { x: d.base.x, y: d.base.y + Math.min(0, dy) });
-            } else {
-                // Кастрюля живёт в СЦЕНЕ, а палец меряется в стейдже: делим на
-                // масштаб камеры, иначе она отстаёт от пальца во столько же
-                // раз, во сколько кухня уменьшена наездом.
-                this.moveTo(d.node, { x: d.base.x, y: d.base.y + Math.max(0, dy) / this.camScale() });
-            }
+        if (d.kind === 'potdown') {
+            const dy = this.toStage(e).y - d.from.y;
+            // Кастрюля едет ровно настолько, насколько увели палец, и только
+            // вниз: обратный ход ничего не двигает — переносят, а не возят.
+            // Она живёт в СЦЕНЕ, а палец меряется в стейдже: делим на
+            // масштаб камеры, иначе она отстаёт от пальца во столько же
+            // раз, во сколько кухня уменьшена наездом.
+            this.moveTo(d.node, { x: d.base.x, y: d.base.y + Math.max(0, dy) / this.camScale() });
             return;
         }
 
@@ -192,13 +181,6 @@ Object.assign(GluttonyMinigame, {
         if (d.kind === 'go') { this.goUp(d); return; }
         if (d.kind === 'shelf') { this.dropFromShelf(d, this.toStage(e)); return; }
         if (d.kind === 'unboard') { this.dropFromBoard(d, this.toStage(e)); return; }
-
-        if (d.kind === 'boardup') {
-            // Утащили доску заметно вверх — значит понесли к плите.
-            if (this.carried(d, e).dy < -this.CARRY_MIN) { this.goToSink(); return; }
-            this.boardTo(KITCHEN_ART.FG.board.chop);
-            return;
-        }
 
         if (d.kind === 'potdown') {
             if (this.carried(d, e).dy > this.CARRY_MIN) { this.goToFeed(); return; }

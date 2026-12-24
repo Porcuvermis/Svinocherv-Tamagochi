@@ -1,14 +1,13 @@
 // ================= ЧРЕВОУГОДИЕ: ДОСКА С ИНЕРЦИЕЙ =================
 // План 35, п. 2.4. Доска больше не едет css-переходом «из точки в точку»:
-// она тяжёлая. Отпустили на ходу — летит дальше с той же скоростью;
-// приезжает — тормозит и чуть перекатывается за место (пружина); не
-// дотащили — пружиной возвращается. А то, что на ней лежит, не приклеено:
+// она тяжёлая: приезжает — тормозит и чуть перекатывается за место
+// (пружина). А то, что на ней лежит, не приклеено:
 // на разгоне и торможении продукты съезжают по доске и возвращаются в свои
 // гнёзда, на резком толчке подпрыгивают.
 //
 // ---------- КАК УСТРОЕНО ----------
 // Один цикл rAF, пока что-то движется (анимация — инвариант 1 не про это):
-//   • доска — пружина к цели (boardTo) или палец (во время переноса);
+//   • доска — пружина к цели (boardTo); пальцем её не носят;
 //   • по её положению за кадр считаются скорость и ускорение;
 //   • каждый продукт — грузик на пружине в своём гнезде: ускорение доски
 //     толкает его в обратную сторону, но только сверх трения покоя —
@@ -68,16 +67,6 @@ Object.assign(GluttonyMinigame, {
         return this.bd;
     },
 
-    // Перенос пальцем: доску двигает onMove, цикл только следит.
-    boardFollow() {
-        if (!this.bd) this.boardState();
-        this.bd.spring = null;
-        // Доска идёт за пальцем точка в точку: раньше её вёл css-переход
-        // 0.55 с, и она волочилась за пальцем, как на резинке.
-        this.el('kt-board').classList.add('kt-sim');
-        this.boardRun();
-    },
-
     boardRun() {
         if (this._bdRaf) return;
         const step = (t) => {
@@ -112,30 +101,26 @@ Object.assign(GluttonyMinigame, {
             }
             this.moveTo(node, { x: b.x, y: b.y });
         } else {
-            // Палец: положение берём у доски, скорость — по разности.
+            // Доска уже стоит, дорабатывают продукты на ней.
             const p = this.nodePos(node);
             b.x = p.x; b.y = p.y;
         }
-        // Скорость и ускорение доски по кадру; сглажены — палец дёрганый.
+        // Скорость и ускорение доски по кадру; сглажены — кадры неровные.
         const vx = (b.x - b.px) / dt, vy = (b.y - b.py) / dt;
         b.px = b.x; b.py = b.y;
         const ax = (vx - (b.fvx || 0)) / dt, ay = (vy - (b.fvy || 0)) / dt;
         b.fvx = vx; b.fvy = vy;
-        const dragging = !!(this.drag && this.drag.kind === 'boardup');
-        // Под пальцем сглаживание сильнее: касания приходят рывками, и
-        // ускорение по ним — пила.
-        const sm = dragging ? 0.25 : 0.5;
-        b.ax += (ax - b.ax) * sm; b.ay += (ay - b.ay) * sm;
+        b.ax += (ax - b.ax) * 0.5; b.ay += (ay - b.ay) * 0.5;
         if (!b.spring) { b.vx = vx; b.vy = vy; }
 
-        const moving = this.slideItems(b, dt, dragging);
-        if (b.spring || dragging || moving) return true;
+        const moving = this.slideItems(b, dt);
+        if (b.spring || moving) return true;
         this.boardStop();
         return false;
     },
 
     // Продукты на доске: грузики на пружинах гнёзд.
-    slideItems(b, dt, dragging) {
+    slideItems(b, dt) {
         const host = this.el('kt-board-items'), S = this.SLIDE;
         if (!host) return false;
         let moving = false;
@@ -160,10 +145,9 @@ Object.assign(GluttonyMinigame, {
             const r = Math.hypot(st.ox, st.oy);
             if (r > S.max) { st.ox *= S.max / r; st.oy *= S.max / r; }
             // Подскок — только на торможении доски (ускорение против
-            // скорости) и не под пальцем: под пальцем каждый рывок касания
-            // подбрасывал продукты, и они дрожали всю дорогу.
+            // скорости).
             const now = b.last, braking = b.ax * b.vx + b.ay * b.vy < 0;
-            if (!dragging && braking && a > S.hop && now - st.hopAt > 250 && st.h === 0) {
+            if (braking && a > S.hop && now - st.hopAt > 250 && st.h === 0) {
                 st.hopAt = now;
                 st.vh = -(160 + Math.min(220, (a - S.hop) * 0.03)) * st.f;
             }

@@ -156,9 +156,9 @@ const harness = require('./harness');
     await page.waitForTimeout(50);
   }
   await page.mouse.up();
-  // Финал нарезки (план 35, п. 2.7): нож сгребает горки и ложится на стол,
-  // ввод отобран до конца — ждать, а не тянуть доску сразу.
-  await page.waitForFunction(() => GluttonyMinigame.chops >= GluttonyMinigame.CHOPS_TOTAL && !GluttonyMinigame.locked, null, { timeout: 5000 }).catch(() => {});
+  // Финал нарезки (план 35, п. 2.7): нож сгребает горки и ложится на стол.
+  await page.waitForFunction(() => GluttonyMinigame.chops >= GluttonyMinigame.CHOPS_TOTAL
+    && GluttonyMinigame.onBoard.every(o => o.cut && o.cut.heaped), null, { timeout: 5000 }).catch(() => {});
   say('надрезов: ' + await page.evaluate(() => GluttonyMinigame.chops) +
       '   нож: ' + await page.evaluate(() => {
         const k = document.getElementById('kt-knife');
@@ -167,11 +167,14 @@ const harness = require('./harness');
       }));
   await page.screenshot({ path: out + '5-chopped.png' });
 
-  // Доску тянем вверх — она уходит, камера едет к раковине (план 35, п. 9).
-  await dragPts(await atStage(345, 620), await atStage(345, 460), 14);
+  // Дальше кухня идёт сама: доска уходит, камера едет к раковине — пальцем
+  // ничего не трогаем (решение игрока).
+  await page.waitForFunction(() => GluttonyMinigame.phase === 'sink', null, { timeout: 4000 })
+    .catch(() => errors.push('после нарезки кухня не ушла к раковине сама'));
+  if (await page.evaluate(() => GluttonyMinigame.locked)) errors.push('у раковины ввод остался отобран');
   await waitCamera();
   await page.waitForTimeout(900);
-  say('фаза после подъёма доски: ' + await page.evaluate(() => GluttonyMinigame.phase));
+  say('фаза после нарезки: ' + await page.evaluate(() => GluttonyMinigame.phase));
   await page.screenshot({ path: out + '6-sink.png' });
 
   // Жидкость: держим бутыль над кастрюлей, пока не нальётся.

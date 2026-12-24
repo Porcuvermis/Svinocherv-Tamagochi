@@ -239,6 +239,7 @@ const GluttonyMinigame = {
         this.chops = 0;
         this.sawStop();
         this.sweepT0 = null;
+        clearTimeout(this._leaveT);
         this.knifeAngle = 0;
         this.knifeArmed = false;
         this.liquid = null;
@@ -500,11 +501,7 @@ const GluttonyMinigame = {
                 const k = this.knifeSpot();
                 return { stage: true, at: { x: k.x - 60, y: k.y }, swipe: 'v' };
             }
-            return {
-                stage: true,
-                at: { x: F.board.chop.x + 150, y: F.board.chop.y },
-                dragTo: { x: F.board.chop.x + 150, y: 140 }
-            };
+            return null;               // к раковине кухня уходит сама (chopLeave)
         }
 
         if (this.phase === 'sink') {
@@ -532,7 +529,7 @@ const GluttonyMinigame = {
 
     // Сколько увели палец от точки захвата. Порог перехода считается по
     // ПУТИ, а не по конечной точке: жест один и тот же, где бы за предмет ни
-    // взялись — за левый край доски или за самую ручку.
+    // взялись — за край кастрюли или за самую ручку.
     CARRY_MIN: 50,
 
     carried(d, e) {
