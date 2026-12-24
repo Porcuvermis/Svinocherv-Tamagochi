@@ -400,7 +400,8 @@
    пусто: там стена и до неё никому нет дела. */
 #gluttony-game .glut-stage-feed .glut-gauge-wrap {
     position: absolute;
-    left: 50%; top: 10px;
+    /* Ниже обкусанного края рамки: укусы заходят на сцену до 17 единиц. */
+    left: 50%; top: 26px;
     width: 300px; height: 44px;
     margin: 0;
     z-index: 6;

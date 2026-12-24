@@ -219,9 +219,10 @@ const MgVeil = {
             minigame.open();
             this._entering.opened = true;
             // Пена стоит хотя бы MIN_HOLD, даже если игра дозрела мигом: иначе
-            // заливка и раскрытие сливались в одно мигание.
+            // заливка и раскрытие сливались в одно мигание. Шкурка может
+            // попросить больше (HOLD_MS): у пирога кухни тесто румянится.
             await Promise.all([minigame.veilReady ? minigame.veilReady() : this.nextFrames(2),
-                               new Promise(r => setTimeout(r, this.MIN_HOLD))]);
+                               new Promise(r => setTimeout(r, Math.max(this.MIN_HOLD, skin.HOLD_MS || 0)))]);
             if (run !== this._run) return;
             if (!await this.play('reveal', run)) return;
         } finally {

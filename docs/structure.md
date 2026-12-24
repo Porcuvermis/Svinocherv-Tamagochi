@@ -198,7 +198,9 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
                         wrath-backdrop.js: у каждого режима своё МЕСТО, и оно
                         статическое. За списком живёт не обстановка, а
                         атмосфера (docs/traps.md, п. 86)
-  gluttony/             кухня (план 35, разд. 0): kitchen-room.js — каркас в
+  gluttony/             рамка-пирог и переход — kitchen-pie.js, -veil.js,
+                        картинки pie/ (печёт tools/pie-bake.js, план 36);
+                        кухня (план 35, разд. 0): kitchen-room.js — каркас в
                         метрах и одна камера, из него кадры и места действий;
                         kitchen-room-paint.js (+ -items, -fridge, -table, -sink, -hood, -pot, -stove, -apron, -window) — рисунок
                         поверх каркаса; kitchen-room-layer.js — выпечка под

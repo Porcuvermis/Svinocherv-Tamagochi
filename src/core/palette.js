@@ -379,6 +379,15 @@ const PALETTE = {
     // * свет один: окно на задней стене (дневной, холодноватый) и лампа над
     //   столом (тёплая). Тень — тёплый тёмно-коричневый, не серый и не
     //   чёрный: серая тень на тёплой сцене читается грязью.
+    // Вишнёвый пирог — рамка и переход кухни (kitchen-pie.js). Этими же цветами
+    // печёт картинки tools/pie-bake.js: поменял здесь — перепеки.
+    kitchenPie: {
+        raw: '#f7e6c0', gold: '#eeb35c', brown: '#b9661f', dark: '#7d3a10',
+        crumb: '#fbe9c4', crumbLo: '#e2b878',
+        jam: '#7a0c1c', cherry: '#b3142a', cherryLo: '#7d0f2c',
+        sugar: '#fff6e0', shade: '#28100a'
+    },
+
     kitchenRoom: {
         wall:    { hi: '#f7ecd6', 500: '#efdfc0', lo: '#dcc49e', deep: '#b99c76', stripe: '#e8d4ae' },
         ceiling: { hi: '#fbf4e6', 500: '#f1e5cf', lo: '#dccbae' },

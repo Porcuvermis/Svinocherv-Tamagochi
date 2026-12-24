@@ -149,7 +149,9 @@ const GluttonyMinigame = {
             this.win = MinigameWindow.attach(this.screenElement, {
                 sin: 'gluttony',
                 onLeave: () => this.close(),
-                canLeave: () => this.phase === 'overview' || this.feedFinished
+                canLeave: () => this.phase === 'overview' || this.feedFinished,
+                // Рамка — обкусанный вишнёвый пирог, он же переход.
+                skin: typeof KitchenPie !== 'undefined' ? KitchenPie : null
             });
         }
 
