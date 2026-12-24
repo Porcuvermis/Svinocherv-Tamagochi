@@ -101,7 +101,8 @@ const KitchenRoomSprites = {
                 ? R.corners(b.x - B.r * 1.8, b.x + B.r * 1.8, y, y + 0.002, b.z - B.r * 1.8, b.z + B.r)
                 : R.corners(b.x - B.r * 1.4, b.x + B.r * 1.4, y, y + B.h, b.z - B.r * 1.2, b.z + B.r);
             // Вдвое плотнее: бутыль в руке вырастает вдвое (GRAB_ZOOM).
-            return this.shot(this.rectOf(pts, part === 'cap' ? 2 : 6, b), p => p.bottlePaint(b, key, empty, part), this.K * 2);
+            // Целиком (без part) бутыль стоит только на витрине магазина.
+            return this.shot(this.rectOf(pts, part === 'cap' ? 2 : 6, b), p => p.bottlePaint(b, key, empty, part), this.K * (part ? 2 : 1.2));
         });
     },
     // Устройство бутыли в её собственных координатах (начало — середина,
@@ -194,7 +195,9 @@ const KitchenRoomSprites = {
         return this.memo('fridge', () => {
             const F = KITCHEN_ROOM.FRIDGE;
             const pts = KITCHEN_ROOM.corners(F.x0, F.x1 + 0.04, 0, F.h, F.z0 - 0.08, F.z1);
-            return this.shot(this.rectOf(pts, 6), p => { p.opts = {}; p.fridgePaint(); p.fridgeDoors(0); }, 2);
+            // Поле — под тени (с узким они обрывались ровной кромкой),
+            // плотность — под плитку витрины: шкаф в ней ~120 точек высотой.
+            return this.shot(this.rectOf(pts, 34), p => { p.opts = {}; p.fridgePaint(); p.fridgeDoors(0); }, 0.9);
         });
     }
 };

@@ -19,7 +19,7 @@ Object.assign(GluttonyMinigame, {
             // Телефон проверяется ПЕРВЫМ: на общем виде тап по чему угодно
             // открывает холодильник, и без этой строки телефон нажать
             // нельзя вовсе.
-            if (inId('kt-phone')) { this.pop(this.el('kt-phone')); this.openShop(); return; }
+            if (inId('kt-phone')) { this.openShop(); return; }
             this.pop(this.el('kt-fridge'));
             this.openFridge();
             return;

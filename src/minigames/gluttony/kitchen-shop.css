@@ -1,0 +1,408 @@
+/* ================= МАГАЗИН КУХНИ: ТЕЛЕФОН С ПРИЛОЖЕНИЕМ ================= */
+/* Пародия на приложение доставки еды, и узнаётся она двумя вещами:
+   кислотно-зелёным фирменным цветом и белыми карточками.
+
+   ---------- ПОЧЕМУ ТУТ ВСЁ ПЛОСКОЕ ----------
+   Вся остальная кухня — градиенты, фаски и свет сверху-слева. Здесь их нет:
+   экран телефона обязан выглядеть ЭКРАНОМ. Дай карточкам объём — и
+   приложение станет ещё одним предметом обстановки, а нужен предмет из
+   другого мира, который принесли в комнату. Объёмны только корпус (он —
+   вещь) и сами товары (они — с кухни).
+
+   Цвета — переменные --bf-*, их ставит KitchenShop.paint() из
+   PALETTE.kitchenApp. Своих цветов здесь нет. */
+#gluttony-game .kt-shop {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    visibility: hidden;
+    touch-action: none;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--bf-ink);
+    -webkit-user-select: none;
+    user-select: none;
+}
+#gluttony-game .kt-shop.held { visibility: visible; }
+
+/* Комната гаснет, но не исчезает: игрок держит телефон В КУХНЕ. Затемнение —
+   отдельным слоем: прозрачность на общем узле гасила бы и сам телефон, а он
+   из угла поднимается целым. */
+#gluttony-game .kt-shop::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 50%, rgba(12, 9, 6, 0.42), rgba(12, 9, 6, 0.72));
+    opacity: 0;
+    transition: opacity var(--bf-down) ease;
+}
+#gluttony-game .kt-shop.on::before { opacity: 1; transition-duration: var(--bf-up); }
+
+/* ---------- КОРПУС ---------- */
+/* Лежит в углу (--home, KitchenShop.home) и поднимается к лицу. Пропорции —
+   как у телефона в углу: KitchenShopArt.CORNER. */
+#gluttony-game .kt-shop-phone {
+    position: relative;
+    box-sizing: border-box;
+    width: 314px;
+    height: 660px;
+    padding: 11px;
+    border-radius: 52px;
+    background: linear-gradient(115deg, var(--bf-frame-hi), var(--bf-frame) 22%, var(--bf-frame-hi) 58%, var(--bf-frame-lo));
+    box-shadow: 0 22px 50px rgba(0, 0, 0, 0.5), 0 0 70px rgba(220, 255, 238, 0.16);
+    transform: var(--home);
+}
+/* Переход вниз — только на укладке (.down). Стой он на самом телефоне, под
+   него попадала бы и установка в угол перед подъёмом: телефон ещё ехал на
+   своё место, когда его уже поднимали, и всплывал снизу, а не из угла. */
+#gluttony-game .kt-shop.down .kt-shop-phone { transition: transform var(--bf-down) cubic-bezier(0.5, 0, 0.6, 1); }
+/* Свой слой — только вокруг переезда (docs/traps.md, п. 56): поднятый телефон
+   стоит, и рисовать его надо в полную резкость. */
+#gluttony-game .kt-shop.held:not(.on) .kt-shop-phone { will-change: transform; }
+#gluttony-game .kt-shop.on .kt-shop-phone {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+    transition: transform var(--bf-up) cubic-bezier(0.22, 1.18, 0.36, 1);
+}
+/* Чёрная кромка вокруг экрана. */
+#gluttony-game .kt-shop-phone::before {
+    content: "";
+    position: absolute;
+    inset: 3.5px;
+    border-radius: 48.5px;
+    background: var(--bf-bezel);
+}
+#gluttony-game .kt-shop-key {
+    position: absolute;
+    width: 4px;
+    border-radius: 2px;
+    background: var(--bf-frame);
+}
+#gluttony-game .kt-shop-key.k1 { right: -3px; top: 160px; height: 88px; background: var(--bf-frame-lo); }
+#gluttony-game .kt-shop-key.k2 { left: -3px; top: 128px; height: 52px; }
+#gluttony-game .kt-shop-key.k3 { left: -3px; top: 192px; height: 52px; }
+
+#gluttony-game .kt-shop-screen {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 41px;
+    background: var(--bf-page);
+    overflow: hidden;
+    /* Свой слой: иначе Safari не режет скруглением то, что внутри едет. */
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+}
+#gluttony-game .kt-shop-screen svg { display: block; }
+
+/* ---------- ШАПКА ---------- */
+#gluttony-game .bf-top { flex: 0 0 auto; background: var(--bf-brand); padding: 0 16px 12px; }
+#gluttony-game .bf-status {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 38px;
+    padding: 2px 10px 0;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+#gluttony-game .bf-status svg { width: 40px; height: 11px; }
+#gluttony-game .bf-island {
+    position: absolute;
+    left: 50%;
+    top: 9px;
+    width: 84px;
+    height: 23px;
+    margin-left: -42px;
+    border-radius: 12px;
+    background: var(--bf-bezel);
+}
+#gluttony-game .bf-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 36px;
+}
+
+/* ЛОГОТИП — единственные буквы в игре (инвариант 9, объявленное
+   исключение). Шрифт системный жирный с поджатым трекингом: своего файла
+   шрифта в проекте нет и быть не должно — это запрос в сеть до первого
+   кадра, ровно то, из-за чего экран загрузки написан инлайном. */
+#gluttony-game .bf-brand {
+    font-size: 27px;
+    letter-spacing: -0.045em;
+    white-space: nowrap;
+}
+#gluttony-game .bf-brand span:first-child { color: var(--bf-card); }
+#gluttony-game .bf-brand span:last-child  { color: var(--bf-case); }
+
+#gluttony-game .bf-wallet {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 13px 0 8px;
+    border-radius: 17px;
+    background: var(--bf-card);
+    font-size: 17px;
+    font-variant-numeric: tabular-nums;
+}
+#gluttony-game .bf-wallet .mark-token { width: 22px; height: 22px; display: block; }
+#gluttony-game .bf-wallet .coin-gold { width: 19px; height: 19px; }
+
+/* Отказ показывается ТАМ, ГДЕ ЛЕЖИТ НЕДОСТАЮЩЕЕ (docs/traps.md, п. 91):
+   вздрагивает сам кошелёк, а не строка под пальцем. */
+@keyframes bf-lack {
+    0%, 100% { transform: translateX(0); }
+    15% { transform: translateX(-6px); }
+    35% { transform: translateX(6px); }
+    55% { transform: translateX(-4px); }
+    78% { transform: translateX(2px); }
+}
+#gluttony-game .bf-wallet.lack,
+#gluttony-game .bf-have.lack {
+    animation: bf-lack 0.45s ease;
+    background: var(--bf-lackBg);
+    color: var(--bf-lack);
+}
+
+/* ---------- ВКЛАДКИ ---------- */
+/* Переключатель: белая метка едет под выбранный значок. Значок и есть имя
+   вкладки (инвариант 9). */
+#gluttony-game .bf-tabs {
+    flex: 0 0 auto;
+    position: relative;
+    display: flex;
+    margin: 10px 12px 0;
+    padding: 4px;
+    border-radius: 24px;
+    background: var(--bf-line);
+}
+#gluttony-game .bf-pill {
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    bottom: 4px;
+    width: calc(50% - 4px);
+    border-radius: 20px;
+    background: var(--bf-brand);
+    transform: translateX(calc(var(--i, 0) * 100%));
+}
+#gluttony-game .bf-tabs.ride .bf-pill { transition: transform 0.32s cubic-bezier(0.3, 1.2, 0.5, 1); }
+#gluttony-game .bf-tab {
+    position: relative;
+    flex: 1 1 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 40px;
+    border: 0;
+    padding: 0;
+    background: none;
+    cursor: pointer;
+}
+#gluttony-game .bf-tab svg { width: 40px; height: 28px; transform: scale(0.86); opacity: 0.55; transition: transform 0.24s ease, opacity 0.24s ease; }
+#gluttony-game .bf-tab.on svg { transform: none; opacity: 1; }
+#gluttony-game .bf-tab:active svg { transform: scale(0.8); }
+
+/* ---------- ВИТРИНА ---------- */
+#gluttony-game .bf-list { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+/* На всех узлах: страница сама прокручивается, и до правила на списке браузер
+   не поднимется — забрал бы палец посреди смахивания (pointercancel). */
+#gluttony-game .bf-list, #gluttony-game .bf-list * { touch-action: pan-y; }
+#gluttony-game .bf-track { display: flex; height: 100%; }
+#gluttony-game .bf-list.ride .bf-track { transition: transform 0.32s cubic-bezier(0.25, 0.9, 0.35, 1); }
+/* Соседняя страница спрятана, пока стоит за краем (docs/traps.md, п. 57). */
+#gluttony-game .bf-page {
+    flex: 0 0 100%;
+    box-sizing: border-box;
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    padding: 10px 12px;
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    visibility: hidden;
+    transition: visibility 0s linear 0.34s;
+}
+#gluttony-game .bf-page::-webkit-scrollbar { display: none; }
+#gluttony-game .bf-page.on, #gluttony-game .bf-page.seen { visibility: inherit; transition: none; }
+#gluttony-game .bf-page-gear { grid-auto-rows: 124px; }
+/* То, что режут, — по две в ряд, бутыли — по три: они высокие и узкие. */
+#gluttony-game .bf-page-food { grid-template-columns: repeat(6, 1fr); }
+#gluttony-game .bf-card.is-cut { grid-column: span 3; height: 156px; }
+#gluttony-game .bf-card.is-liquid { grid-column: span 2; height: 226px; }
+
+/* Карточка нажимается ЦЕЛИКОМ. Не по карману или некуда класть — гаснет
+   только цена, а тап всё равно отвечает (docs/traps.md, п. 91). */
+#gluttony-game .bf-card {
+    position: relative;
+    box-sizing: border-box;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    border: 0;
+    border-radius: 20px;
+    padding: 6px;
+    background: var(--bf-card);
+    box-shadow: 0 1px 2px rgba(20, 30, 40, 0.07), 0 4px 10px rgba(20, 30, 40, 0.05);
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.14s ease;
+}
+#gluttony-game .bf-card:active { transform: scale(0.965); }
+#gluttony-game .bf-card.is-gear { flex-direction: row; gap: 13px; }
+
+#gluttony-game .bf-pic {
+    flex: 1 1 0;
+    min-height: 0;
+    display: block;
+    box-sizing: border-box;
+    border-radius: 15px;
+    padding: 5px;
+    background: radial-gradient(circle at 50% 42%, var(--bf-card) 0%, var(--t) 78%);
+    overflow: hidden;
+}
+#gluttony-game .bf-card.is-gear .bf-pic { flex: 0 0 114px; padding: 3px; }
+#gluttony-game .bf-card.is-liquid .bf-pic { padding: 8px 0 6px; }
+#gluttony-game .bf-pic svg { pointer-events: none; }
+
+#gluttony-game .bf-body { flex: 0 0 auto; display: flex; flex-direction: column; min-width: 0; padding: 0 3px 2px; }
+#gluttony-game .bf-card.is-gear .bf-body { flex: 1 1 0; padding: 7px 6px 3px 0; }
+
+/* Что утварь меняет: было → станет. «Обмен через стрелку» — один из трёх
+   приёмов, которые вообще работают без слов (docs/traps.md, п. 82). */
+#gluttony-game .bf-step { display: flex; align-items: center; gap: 7px; height: 26px; font-size: 18px; color: var(--bf-muted); font-variant-numeric: tabular-nums; }
+#gluttony-game .bf-step svg { height: 21px; margin-right: 1px; }
+#gluttony-game .bf-step i { font-style: normal; font-size: 15px; }
+#gluttony-game .bf-step .next { color: var(--bf-ink); font-size: 25px; letter-spacing: -0.03em; }
+
+/* Ступени: сколько залито, столько куплено; следующее деление — бледное. */
+#gluttony-game .bf-pips { display: flex; gap: 3px; margin: 9px 0 0; }
+#gluttony-game .bf-pips i { flex: 1 1 0; height: 6px; border-radius: 3px; background: var(--bf-line); transition: background 0.3s ease; }
+#gluttony-game .bf-pips i.on { background: var(--bf-brand); }
+#gluttony-game .bf-pips i.next { background: var(--bf-brand); opacity: 0.32; }
+
+/* Остаток в кладовой и её потолок: «сколько уже есть» из «сколько влезет».
+   Покупка в полный холодильник — отданное золото за ничто, и узнать об этом
+   игрок обязан ДО тапа. */
+#gluttony-game .bf-have {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    height: 18px;
+    margin: 0 -4px;
+    padding: 0 4px;
+    border-radius: 7px;
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+}
+#gluttony-game .bf-have svg { width: 10px; height: 14px; margin-right: 5px; color: var(--bf-muted); }
+#gluttony-game .bf-have b { display: inline-block; }
+#gluttony-game .bf-have i { font-style: normal; font-size: 12px; font-weight: 700; color: var(--bf-muted); margin: 2px 0 0 2px; }
+#gluttony-game .bf-have i::before { content: "/"; margin-right: 1px; }
+#gluttony-game .bf-have.lack svg, #gluttony-game .bf-have.lack i { color: inherit; }
+#gluttony-game .bf-bar { display: block; height: 4px; margin: 4px 0 8px; border-radius: 2px; background: var(--bf-line); overflow: hidden; }
+#gluttony-game .bf-bar u { display: block; height: 100%; border-radius: 2px; background: var(--bf-brand); transform-origin: 0 50%; transition: transform 0.4s cubic-bezier(0.3, 1.2, 0.5, 1); }
+#gluttony-game .bf-card.full .bf-bar u { background: var(--bf-warn); }
+#gluttony-game .bf-card.full .bf-have, #gluttony-game .bf-card.full .bf-have svg { color: var(--bf-warn); }
+#gluttony-game .bf-card.full .bf-have.lack, #gluttony-game .bf-card.full .bf-have.lack svg { color: var(--bf-lack); }
+
+/* Цена стоит на том, чем платят, и больше нигде (docs/traps.md, п. 83).
+   Значок валюты не повторяется в каждой строке: он один, в шапке, и
+   объясняет всю вкладку разом. */
+#gluttony-game .bf-buy {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    border-radius: 16px;
+    background: var(--bf-brand);
+    color: var(--bf-card);
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+    transition: background 0.2s ease;
+}
+#gluttony-game .bf-card.is-gear .bf-buy { height: 38px; border-radius: 19px; margin-top: auto; font-size: 20px; }
+#gluttony-game .bf-card:active .bf-buy { background: var(--bf-brandLo); }
+#gluttony-game .bf-card.poor .bf-buy { background: var(--bf-tile); color: var(--bf-muted); }
+#gluttony-game .bf-buy svg { position: absolute; width: 22px; height: 18px; opacity: 0; transform: scale(0.3); }
+#gluttony-game .bf-buy.no { animation: bf-lack 0.45s ease; }
+
+/* ---------- ПОКУПКА ---------- */
+/* Цена на миг — галочка, число подпрыгивает, на плитке встаёт следующий
+   такой же товар (прежний улетел в короб — KitchenShop.hop). */
+@keyframes bf-tick { 0% { opacity: 0; transform: scale(0.3); } 22% { opacity: 1; transform: scale(1.25); } 34%, 78% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(0.6); } }
+@keyframes bf-hide { 0% { opacity: 1; } 14%, 78% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes bf-pop { 0% { transform: none; } 30% { transform: translateY(-3px) scale(1.34); } 62% { transform: scale(0.94); } 100% { transform: none; } }
+@keyframes bf-restock { 0%, 26% { opacity: 0; transform: translateY(8px) scale(0.55); } 66% { opacity: 1; transform: translateY(0) scale(1.07); } 100% { opacity: 1; transform: none; } }
+#gluttony-game .bf-card.got .bf-buy { background: var(--bf-brandLo); color: var(--bf-card); }
+#gluttony-game .bf-card.got .bf-buy svg { animation: bf-tick 0.7s ease both; }
+#gluttony-game .bf-card.got .bf-buy b { animation: bf-hide 0.7s ease both; }
+#gluttony-game .bf-card.got .bf-have b,
+#gluttony-game .bf-card.got .bf-step .next { display: inline-block; animation: bf-pop 0.42s ease; }
+#gluttony-game .bf-card.got .bf-pic svg { animation: bf-restock 0.62s ease both; }
+
+/* Выкупленная до потолка утварь уходит с полки. */
+@keyframes bf-leave { 0%, 45% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(0.86); } }
+#gluttony-game .bf-card.leave { animation: bf-leave 0.64s ease both; pointer-events: none; }
+#gluttony-game .bf-card.leave .bf-pic svg { animation: none; opacity: 0; }
+
+#gluttony-game .bf-hop { position: absolute; z-index: 3; pointer-events: none; }
+#gluttony-game .bf-hop canvas { display: block; width: 100%; height: 100%; background: none; }
+
+#gluttony-game .bf-empty { grid-column: 1 / -1; display: flex; justify-content: center; padding: 96px 0; }
+#gluttony-game .bf-empty svg { width: 120px; height: 131px; }
+
+/* ---------- ДОРОГА КУРЬЕРА ---------- */
+#gluttony-game .bf-road {
+    flex: 0 0 56px;
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    margin: 0 12px;
+    padding: 0 8px 7px;
+    box-sizing: border-box;
+    border-radius: 20px;
+    background: var(--bf-card);
+    box-shadow: 0 1px 2px rgba(20, 30, 40, 0.07), 0 4px 10px rgba(20, 30, 40, 0.05);
+}
+#gluttony-game .bf-store svg { width: 36px; height: 32px; }
+#gluttony-game .bf-goal svg { width: 34px; height: 34px; }
+#gluttony-game .bf-way { position: relative; flex: 1 1 0; height: 42px; }
+#gluttony-game .bf-way::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: repeating-linear-gradient(90deg, var(--bf-road) 0 7px, transparent 7px 12px);
+}
+#gluttony-game .bf-courier { position: absolute; left: 0; bottom: 1px; transform-origin: 24% 90%; }
+#gluttony-game .bf-courier svg { width: 50px; height: 38px; }
+@keyframes bf-in { 0% { transform: none; } 30% { transform: translateY(-5px) scale(1.16); } 60% { transform: scale(1.08, 0.92); } 100% { transform: none; } }
+#gluttony-game .bf-goal { transform-origin: 50% 100%; }
+#gluttony-game .bf-goal.in { animation: bf-in 0.42s ease; }
+#gluttony-game .bf-goal.lack { animation: bf-lack 0.45s ease; }
+
+/* ---------- ПОЛОСКА «ДОМОЙ» ---------- */
+#gluttony-game .bf-home { flex: 0 0 26px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+#gluttony-game .bf-home i { width: 104px; height: 5px; border-radius: 3px; background: var(--bf-ink); }
+
+/* Телефон в углу общего вида (KitchenShopArt.corner) появляется и гаснет
+   мгновенно: на его месте в тот же кадр стоит большой. */
+#gluttony-game #kt-phone { transition: transform 0.42s cubic-bezier(0.3, 0.7, 0.25, 1); cursor: pointer; }

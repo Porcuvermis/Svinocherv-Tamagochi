@@ -231,7 +231,7 @@ const KITCHEN_ART = {
             knifeRest: { x: at.x + 110, y: at.y + 95 },
             knifePivot: 96,
             // Телефон выглядывает из нижнего правого угла общего вида.
-            phone: { x: 352, y: 812, rot: -35 }
+            phone: { x: 338, y: 800, rot: -24 }
         };
     },
 
@@ -543,22 +543,12 @@ const KITCHEN_ART = {
     // Доска, нож и телефон в координатах ЭКРАНА: они ближе камеры.
     foreground() {
         const sh = this.FG.shape;
-        const APP = PALETTE.kitchenApp;
         const pt = p => p.x.toFixed(1) + ',' + p.y.toFixed(1);
         // Ручка — правый край доски, полоса шириной 70: единственное место,
         // которое никогда не занято продуктом.
         const gx = Math.max(sh.nr.x, sh.fr.x) - 70;
         const long = KitchenRoomSprites.longShape(this.BOARD_LONG_S);
         return `
-        <defs>
-            <linearGradient id="kt-phone-body" gradientUnits="userSpaceOnUse"
-                            x1="-48" y1="0" x2="48" y2="0">
-                <stop offset="0" stop-color="${ktPal().steel[700]}"/>
-                <stop offset="0.35" stop-color="${ktPal().steel[900]}"/>
-                <stop offset="1" stop-color="${APP.case}"/>
-            </linearGradient>
-        </defs>
-
         <!-- ДОСКА. Та же, что лежит на столе: проекция доски стола камерой
              нарезки, нарисованная тем же художником. Всё, что на неё
              кладут, лежит ВНУТРИ группы и уезжает вместе с ней. Толчок от
@@ -600,49 +590,13 @@ const KITCHEN_ART = {
           </g>
         </g>
 
-        <!-- ТЕЛЕФОН. Вход в магазин (KITCHEN.shop). Нарисован по тем же
-             правилам, что вся кухня: без обводки, объём держит перепад
-             граней. Экран светится — это единственное светлое пятно в углу,
-             и именно оно ловит взгляд.
-
-             Корпус нарисован ЦЕЛИКОМ, хотя видна треть: обрезать его по краю
-             кадра нельзя — на другом соотношении экрана обрезка окажется в
-             другом месте, и телефон превратится в обрубок. -->
+        <!-- ТЕЛЕФОН. Вход в магазин (KITCHEN.shop), рисунок —
+             KitchenShopArt.corner. Зона захвата ШИРЕ корпуса и уходит за
+             край: палец целится в то, что видно, а видна только часть. -->
         <g id="kt-phone" class="kt-phone">
-            <!-- Зона захвата ШИРЕ корпуса и уходит за край: палец целится в
-                 то, что видно, а видно меньше половины. -->
-            <rect x="-62" y="-112" width="124" height="230" rx="20"
+            <rect x="-64" y="-120" width="128" height="240" rx="22"
                   fill="#000" fill-opacity="0" pointer-events="all"/>
-            <!-- корпус -->
-            <rect x="-48" y="-98" width="96" height="196" rx="14" fill="url(#kt-phone-body)"/>
-            <!-- фаска: узкая светлая кромка по левому боку, откуда свет -->
-            <path d="M-48 -84 v168 q0 14 14 14 h6 q-6 -6 -6 -16 v-164 q0 -10 6 -16 h-6 q-14 0 -14 14 Z"
-                  fill="${ktPal().steel[300]}" opacity="0.55"/>
-            <!-- экран -->
-            <rect x="-41" y="-90" width="82" height="180" rx="9" fill="${APP.bg}"/>
-            <!-- шапка приложения: та самая зелёная полоса, по которой его и
-                 узнают, когда откроют -->
-            <path d="M-41 -81 q0 -9 9 -9 h64 q9 0 9 9 v26 h-82 Z" fill="${APP.brand}"/>
-            <circle cx="0" cy="-68" r="9" fill="${APP.bg}" opacity="0.92"/>
-            <!-- вилка в кружке: значок приложения, а не буквы -->
-            <path d="M-3.4 -72.5 v3.6 M0 -72.5 v3.6 M3.4 -72.5 v3.6
-                     M-3.4 -68.9 h6.8 v1.6 q0 1.8 -1.8 1.8 h-0.8 v5 h-1.6 v-5 h-0.8
-                     q-1.8 0 -1.8 -1.8 Z" fill="${APP.brand}"/>
-            <!-- две карточки товара: белые плитки с зелёным кружком цены -->
-            <g opacity="0.95">
-                <rect x="-33" y="-44" width="66" height="26" rx="6" fill="${APP.card}"/>
-                <rect x="-29" y="-40" width="18" height="18" rx="4" fill="${APP.tile}"/>
-                <rect x="-7" y="-38" width="30" height="4" rx="2" fill="${APP.line}"/>
-                <circle cx="25" cy="-26" r="5" fill="${APP.brand}"/>
-
-                <rect x="-33" y="-12" width="66" height="26" rx="6" fill="${APP.card}"/>
-                <rect x="-29" y="-8" width="18" height="18" rx="4" fill="${APP.tile}"/>
-                <rect x="-7" y="-6" width="30" height="4" rx="2" fill="${APP.line}"/>
-                <circle cx="25" cy="6" r="5" fill="${APP.brand}"/>
-            </g>
-            <!-- блик по стеклу: одна косая полоса, иначе экран читается
-                 наклейкой, а не стеклом -->
-            <path d="M-41 20 L41 -18 v22 L-41 42 Z" fill="${APP.glare}" opacity="0.16"/>
+            ${KitchenShopArt.corner()}
         </g>
 
         <!-- УКАЗАТЕЛЬ. Живёт в переднем плане и ПОСЛЕДНИМ: в сцене он

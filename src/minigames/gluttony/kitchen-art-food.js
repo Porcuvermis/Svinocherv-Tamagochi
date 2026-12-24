@@ -105,24 +105,27 @@ Object.assign(KITCHEN_ART, {
     // Утварь — тем же рисунком, каким она стоит на кухне: кастрюля и
     // холодильник — спрайты художника кухни, нож — нож из рук игрока.
     // Холодильник — ШКАФ ЦЕЛИКОМ: по одной дверце он не опознаётся.
+    // Нож — наискось: лёжа он в квадратной плитке вдвое мельче.
     shopGearArt(key) {
         const SP = KitchenRoomSprites;
         const sprite = (sp, pad) => this.shopTile(sp, SP.image(sp), pad);
-        if (key === 'knife') return this.shopTile({ x: -196, y: -24, w: 284, h: 44 },
-            `<g transform="rotate(0)">${this.knifeArt('shop')}</g>`, 8);
-        if (key === 'pot')   return sprite(SP.pot(), 2);
-        if (key === 'fridge') return sprite(SP.fridge(), 4);
+        if (key === 'knife') return this.shopTile({ x: -174, y: -108, w: 240, h: 212 },
+            `<g transform="rotate(38 -54 -2)">${this.knifeArt('shop')}</g>`, 0);
+        if (key === 'pot')   return sprite(SP.pot(), -8);
+        if (key === 'fridge') return sprite(SP.fridge(), -14);
         return '';
     },
 
     // Продукты и жидкости. Продукт нарисован вокруг своего нуля, бутыль —
-    // спрайт со своей рамкой.
+    // спрайт со своей рамкой. Рамка продукта — по самому рисунку с тенью, а
+    // не по гнезду полки: в гнезде две трети поля пустые, и на витрине
+    // перец был размером с ноготь.
     shopFoodArt(key, seed) {
         if (KITCHEN.liquids[key]) {
             const SP = KitchenRoomSprites, sp = SP.bottle(1, key, false);
-            return this.shopTile(sp, SP.image(sp), 2);
+            return this.shopTile(sp, SP.image(sp), 0);
         }
-        return this.shopTile({ x: -56, y: -62, w: 112, h: 118 },
-                             this.ingredient(key, seed || 1), 6);
+        return this.shopTile({ x: -48, y: -31, w: 96, h: 70 },
+                             this.ingredient(key, seed || 1), 0);
     },
 });

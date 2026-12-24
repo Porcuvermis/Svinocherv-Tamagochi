@@ -224,6 +224,7 @@
     <link rel="stylesheet" href="src/minigames/lust/lust.css?v=__BUILD__" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="src/minigames/gluttony/gluttony.css?v=__BUILD__" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="src/minigames/gluttony/kitchen.css?v=__BUILD__" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="src/minigames/gluttony/kitchen-shop.css?v=__BUILD__" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="src/minigames/pride/pride.css?v=__BUILD__" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="src/minigames/envy/envy.css?v=__BUILD__" media="print" onload="this.media='all'">
     <!-- Инспектор персонажа: инструмент, живёт внутри debug-режима. Грузится
@@ -752,21 +753,31 @@
 
              Логотип — единственные буквы в игре, объявленное исключение из
              инварианта 9 (разбор в src/minigames/gluttony/kitchen-shop.js).
-             Закрывается тапом мимо телефона: своего крестика у приложения
-             нет, крестик в окне уже есть и закрывает всю мини-игру. -->
+             Закрывается тапом мимо телефона или полоской «домой»: своего
+             крестика у приложения нет, крестик в окне уже есть и закрывает
+             всю мини-игру. -->
         <div class="kt-shop" id="kt-shop">
             <div class="kt-shop-phone" id="kt-shop-phone">
-                <div class="kt-shop-screen">
+                <i class="kt-shop-key k1"></i><i class="kt-shop-key k2"></i><i class="kt-shop-key k3"></i>
+                <div class="kt-shop-screen" id="bf-screen">
                     <div class="bf-top">
-                        <div class="bf-brand"><span>Bold</span><span>Fuuu</span></div>
-                        <!-- data-cur на всём чипе: по этой метке WalletFx
-                             находит счётчик и сам выбрасывает из него
-                             потраченное. Валюта подставляется по открытой
-                             вкладке (KitchenShop.renderWallet). -->
-                        <div class="bf-wallet" id="bf-wallet" data-cur="gold"></div>
+                        <div class="bf-status"><b id="bf-clock"></b><i class="bf-island"></i><span id="bf-system"></span></div>
+                        <div class="bf-head">
+                            <div class="bf-brand"><span>Bold</span><span>Fuuu</span></div>
+                            <!-- data-cur на всём чипе: по этой метке WalletFx
+                                 находит счётчик и сам выбрасывает из него
+                                 потраченное. Валюта подставляется по открытой
+                                 вкладке (KitchenShop.renderWallet). -->
+                            <div class="bf-wallet" id="bf-wallet" data-cur="gold"></div>
+                        </div>
                     </div>
                     <div class="bf-tabs" id="bf-tabs"></div>
                     <div class="bf-list" id="bf-list"></div>
+                    <!-- Дорога курьера: купленное уезжает по ней на кухню. -->
+                    <div class="bf-road" id="bf-road"></div>
+                    <!-- Полоска «домой», как на настоящем телефоне: нажал —
+                         телефон ложится обратно в угол. -->
+                    <div class="bf-home" id="bf-home"><i></i></div>
                 </div>
             </div>
         </div>
@@ -1140,6 +1151,7 @@
 <script src="src/minigames/gluttony/kitchen-art.js?v=__BUILD__"></script>
 <script src="src/minigames/gluttony/kitchen-art-food.js?v=__BUILD__"></script>
 <script src="src/minigames/gluttony/kitchen-gauge.js?v=__BUILD__"></script>
+<script src="src/minigames/gluttony/kitchen-shop-art.js?v=__BUILD__"></script>
 <script src="src/minigames/gluttony/kitchen-shop.js?v=__BUILD__"></script>
 <script src="src/minigames/gluttony/kitchen-pie.js?v=__BUILD__"></script>
 <script src="src/minigames/gluttony/kitchen-pie-veil.js?v=__BUILD__"></script>

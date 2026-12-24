@@ -215,7 +215,25 @@ const PALETTE = {
         line:   '#e3e5e8',   // разделители и «строки текста» на мелком экране
         muted:  '#9aa0a6',   // недоступное
         case:   '#22262b',   // корпус телефона
-        glare:  '#ffffff'    // блик по стеклу
+        glare:  '#ffffff',   // блик по стеклу
+        page:   '#f4f6f7',   // страница под карточками
+        warn:   '#ff9f2e',   // кладовая полна
+        lack:   '#e5383b',   // не хватило
+        lackBg: '#ffdcdc',
+        // Корпус: титановая рамка и чёрная кромка вокруг экрана.
+        frame:  { hi: '#eef1f3', 500: '#a3acb2', lo: '#59636a' },
+        bezel:  '#0c0e10',
+        // Подложки товара — свой светлый тон у каждого: по цвету плитки
+        // находят товар раньше, чем разглядят рисунок.
+        tints: {
+            knife: '#dfe8f3', pot: '#ffe7c4', fridge: '#d3efe6',
+            herb: '#dcf2cf', pepper: '#ffdad3',
+            broth: '#ffe6b8', milk: '#d6eaf6', wine: '#f0d6e4'
+        },
+        // Курьер и его дорога внизу экрана.
+        road:    '#c6ccd1',
+        courier: { skin: '#f4a6b4', skinLo: '#d97c90', dark: '#2c3338',
+                   metal: '#aab3b9', lamp: '#ffd66b', roof: '#ff8a5c' }
     },
 
     kitchenScene: {

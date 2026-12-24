@@ -21,6 +21,13 @@ const harness = require('./harness');
 //   3. Покупка продукта: золото ушло, в кладовой прибавилось.
 //   4. Покупка утвари: жетон ушёл, число готовки СДВИНУЛОСЬ. Апгрейд,
 //      который ничего не меняет, — это проданная пустота.
+//   6. Телефон поднимается ИЗ УГЛА: первый кадр большого совпадает с местом
+//      маленького. Однажды он всплывал снизу — под переход попадала сама
+//      установка в угол.
+//   7. Купленное уезжает: товар прыгает в короб, курьер едет, и после пачки
+//      быстрых покупок на экране не остаётся забытых узлов.
+//   8. Вкладка листается пальцем и при этом ничего не покупает; полоска
+//      «домой» закрывает; выкупленная до потолка утварь уходит с полки.
 //   5. Оба отказа ВИДНЫ и ничего не списывают: пустой кошелёк и полная
 //      кладовая. Отказ, который ничего не показывает, выглядит как сломанная
 //      игра (docs/traps.md, п. 91 и 99), а проверка на богатом состоянии
@@ -65,8 +72,24 @@ const harness = require('./harness');
   // кадра, и тап туда игрок физически сделать не может.
   const spot = await atStage(phone.x - 26, phone.y - 54);
   await page.screenshot({ path: out + '1-overview.png' });
+  const corner = await page.evaluate(() => {
+    const p = SvgSpace.toClient(document.getElementById('kt-svg'), KITCHEN_ART.FG.phone.x, KITCHEN_ART.FG.phone.y);
+    // Середину большого ловим в кадре, где он уже виден, но ещё не поехал.
+    window.__lift = null;
+    const root = document.getElementById('kt-shop');
+    new MutationObserver((_, o) => {
+      if (!root.classList.contains('held')) return;
+      const b = document.getElementById('kt-shop-phone').getBoundingClientRect();
+      window.__lift = { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width };
+      o.disconnect();
+    }).observe(root, { attributes: true, attributeFilter: ['class'] });
+    return p;
+  });
   await page.mouse.click(spot.x, spot.y);
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(800);
+  const lift = await page.evaluate(() => window.__lift);
+  check(lift && Math.hypot(lift.x - corner.x, lift.y - corner.y) < 3 && lift.w < 200,
+        'большой телефон стартует с места маленького' + (lift ? ` (мимо на ${Math.hypot(lift.x - corner.x, lift.y - corner.y).toFixed(1)})` : ''));
 
   let st = await page.evaluate(() => ({ open: KitchenShop.open, phase: GluttonyMinigame.phase }));
   check(st.open, 'тап по телефону открыл приложение');
@@ -177,12 +200,88 @@ const harness = require('./harness');
   check(full.flash, 'кладовая полна — вздрогнул остаток на карточке');
   check(full.gold === capBefore, 'и золото осталось на месте');
 
+  // ---------- 7. ПАЧКА БЫСТРЫХ ПОКУПОК ----------
+  await page.evaluate(() => {
+    Backend.grantCurrency('gold', 300);
+    GameState.data.pantry.herb = 0;
+    KitchenShop.render();
+  });
+  await page.waitForTimeout(700);
+  const goldWas = await page.evaluate(() => GameState.currency('gold'));
+  card = await page.locator('#bf-list .bf-card[data-key="herb"]').boundingBox();
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.click(card.x + card.width / 2, card.y + card.height / 2);
+    await page.waitForTimeout(110);
+  }
+  const pack = await page.evaluate(() => ({ herb: Backend.pantryCount('herb'), gold: GameState.currency('gold'),
+    price: KITCHEN.shop.food.find(g => g.key === 'herb').price,
+    shown: document.querySelector('.bf-card[data-key="herb"] .bf-have b').textContent,
+    moving: document.querySelectorAll('.bf-hop, .bf-courier').length }));
+  check(pack.herb === 4 && goldWas - pack.gold === 4 * pack.price, 'четыре быстрых тапа — четыре покупки, показ их не держит');
+  check(pack.shown === '4', 'на карточке новое число сразу: ' + pack.shown);
+  check(pack.moving > 1, 'купленное в дороге: узлов ' + pack.moving);
+  await page.screenshot({ path: out + '4b-ride.png' });
+  await page.waitForTimeout(2600);
+  const rest = await page.evaluate(() => [document.querySelectorAll('.bf-hop').length, document.querySelectorAll('.bf-courier').length]);
+  check(rest[0] === 0 && rest[1] === 1, `доехали: прыгунов ${rest[0]}, у магазина ждёт курьеров ${rest[1]}`);
+
+  // ---------- 8. ВКЛАДКУ ЛИСТАЮТ ПАЛЬЦЕМ ----------
+  const goldSwipe = await page.evaluate(() => GameState.currency('gold'));
+  await page.mouse.move(card.x + 10, card.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(card.x + 70, card.y + 34, { steps: 4 });
+  await page.mouse.move(card.x + 170, card.y + 36, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  const swiped = await page.evaluate(() => ({ tab: KitchenShop.tab, gold: GameState.currency('gold'),
+    cur: document.getElementById('bf-wallet').dataset.cur }));
+  check(swiped.tab === 'gear' && swiped.cur === 'glut_token', 'смахнули вправо — вкладка утвари, кошелёк с жетоном');
+  check(swiped.gold === goldSwipe, 'и ничего при этом не купилось');
+
+  // Последняя ступень кастрюли: карточка уходит, соседи остаются.
+  await page.evaluate(() => {
+    const lv = ECONOMY.minigames.gluttony.upgrades.pot.levels;
+    Backend.grantCurrency('glut_token', 200);
+    while (GameState.upgradeLevel(Backend.upgradeKey('gluttony', 'pot')) < lv.length - 1) Backend.buyUpgrade('pot', 'gluttony');
+    KitchenShop.render();
+  });
+  card = await page.locator('#bf-list .bf-card[data-key="pot"]').boundingBox();
+  await page.mouse.click(card.x + card.width / 2, card.y + card.height / 2);
+  await page.waitForTimeout(1300);
+  const shelf = await page.evaluate(() => [...document.querySelectorAll('.bf-page-gear .bf-card')].map(c => c.dataset.key).join());
+  check(shelf === 'knife,fridge', 'выкупленная кастрюля ушла с полки: ' + shelf);
+  await page.screenshot({ path: out + '4c-shelf.png' });
+
+  // Полоска «домой» — тот же выход, что тап мимо.
+  const bar = await page.locator('#bf-home').boundingBox();
+  await page.mouse.click(bar.x + bar.width / 2, bar.y + bar.height / 2);
+  await page.waitForTimeout(500);
+  check(await page.evaluate(() => !KitchenShop.open && !document.getElementById('kt-shop').classList.contains('held')),
+        'полоска «домой» положила телефон в угол');
+
+  // Выкуплено всё — вместо полки пакет с галочкой, а не пустота.
+  await page.evaluate(() => {
+    const up = ECONOMY.minigames.gluttony.upgrades;
+    Backend.grantCurrency('glut_token', 900);
+    up.order.forEach(k => { for (let i = 0; i < up[k].levels.length; i++) Backend.buyUpgrade(k, 'gluttony'); });
+    KitchenShop.show();
+  });
+  await page.waitForTimeout(700);
+  check(await page.evaluate(() => KitchenShop.tab === 'food'), 'утварь выкуплена — открылись продукты');
+  await page.evaluate(() => KitchenShop.go('gear'));
+  await page.waitForTimeout(500);
+  check(await page.evaluate(() => !!document.querySelector('.bf-page-gear .bf-empty svg')), 'на пустой полке — пакет с галочкой');
+  await page.screenshot({ path: out + '4d-empty.png' });
+
   // ---------- ЗАКРЫТИЕ ТАПОМ МИМО ----------
   // Мимо — это ВНУТРИ затемнения, но вне телефона: слева от корпуса, на его
   // же высоте. Точка выше телефона попадает уже в шапку окна мини-игры и
   // проверяет не то.
   const box = await page.locator('#kt-shop-phone').boundingBox();
-  await page.mouse.click(box.x / 2, box.y + box.height / 2);
+  // Середина зазора между краем ОКНА и телефоном: от края экрана при другом
+  // масштабе холста точка попадала в поле мимо окна.
+  const win = await page.locator('#kt-shop').boundingBox();
+  await page.mouse.click((win.x + box.x) / 2, box.y + box.height / 2);
   await page.waitForTimeout(500);
   check(await page.evaluate(() => !KitchenShop.open), 'тап мимо телефона закрыл приложение');
   check(await page.evaluate(() =>

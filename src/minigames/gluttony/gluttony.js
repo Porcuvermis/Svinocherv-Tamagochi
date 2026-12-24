@@ -209,7 +209,7 @@ const GluttonyMinigame = {
     close() {
         // Закрытая мини-игра ничего не оставляет открытым внутри себя:
         // приложение, забытое поднятым, встретит игрока в следующий заход.
-        if (typeof KitchenShop !== 'undefined') KitchenShop.close();
+        if (typeof KitchenShop !== 'undefined') KitchenShop.close(true);
         this.stopFeedTick();
         this.stopPour();
         this.stopWormWalk();
@@ -224,7 +224,7 @@ const GluttonyMinigame = {
     },
 
     resetAll() {
-        if (typeof KitchenShop !== 'undefined') KitchenShop.close();
+        if (typeof KitchenShop !== 'undefined') KitchenShop.close(true);
         this.phase = 'overview';
         // Купленная утварь читается ПРИ КАЖДОМ заходе, а не один раз на
         // старте: магазин открывается прямо отсюда, и нож, купленный минуту
@@ -303,13 +303,14 @@ const GluttonyMinigame = {
     },
 
     // ---------- ТЕЛЕФОН В УГЛУ ----------
-    // Разметка лежит в KITCHEN_ART.FG.phone вместе с самим рисунком: здесь
+    // Место — KITCHEN_ART.FG.phone, рисунок — KitchenShopArt.corner: здесь
     // только «поставь туда, где сказано».
     placePhone() {
         const node = this.el('kt-phone');
         if (!node) return;
         this.moveTo(node, KITCHEN_ART.FG.phone, KITCHEN_ART.FG.phone.rot);
         this.showPhone(true);
+        if (typeof KitchenShop !== 'undefined') KitchenShop.warm();
     },
 
     // Телефон живёт только на общем виде. Дальше начинается готовка, и там
@@ -572,6 +573,8 @@ const GluttonyMinigame = {
 
     showHint() {
         if (this.drag || this.locked || this.phase === 'feed') return;
+        // Под поднятым телефоном указывать не на что; закроется — touched().
+        if (typeof KitchenShop !== 'undefined' && KitchenShop.open) return;
         // На едущей камере кольцо встало бы на цель, которая ещё не доехала.
         if (KitchenRoomLayer.moving) { this._hintTimer = setTimeout(() => this.showHint(), 200); return; }
         const step = this.nextStep();
