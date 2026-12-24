@@ -522,20 +522,9 @@ const GluttonyMinigame = {
             const P = this.potS();
             // Мешают по кругу (gluttony-stir.js) — и подсказка кругом.
             if (this.stirSwings < this.STIR_SWINGS) return { at: P.spoon, swipe: 'o' };
-            return { at: P.pot, to: { x: P.pot.x, y: P.pot.y + 300 } };
+            return null;               // к червю кухня уходит сама (stirLeave)
         }
         return null;
-    },
-
-    // Сколько увели палец от точки захвата. Порог перехода считается по
-    // ПУТИ, а не по конечной точке: жест один и тот же, где бы за предмет ни
-    // взялись — за край кастрюли или за самую ручку.
-    CARRY_MIN: 50,
-
-    carried(d, e) {
-        if (!d.from) return { dx: 0, dy: 0 };
-        const p = this.toStage(e);
-        return { dx: p.x - d.from.x, dy: p.y - d.from.y };
     },
 
     // Во сколько раз кухня уменьшена текущим наездом камеры.

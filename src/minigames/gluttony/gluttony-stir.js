@@ -18,7 +18,8 @@
 // * Цвет супа с каждым помешиванием уходит к цвету того, что в нём сварено;
 //   пар гуще.
 // * Готово — ложку вынимают: черпак выходит из супа мокрым, с него капает,
-//   и она уходит из кадра.
+//   и она уходит из кадра, а следом сама уходит кастрюля — к червю
+//   (stirLeave).
 //
 // Вся живость — в цикле налива (pourTick → stirTick): один rAF на кастрюлю.
 Object.assign(GluttonyMinigame, {
@@ -96,6 +97,31 @@ Object.assign(GluttonyMinigame, {
         this.touched();
     },
 
+    // Ложка ушла — дальше кухня идёт сама, как после нарезки (chopLeave,
+    // игрок): раньше кастрюлю надо было утащить вниз, а выбирать там нечего.
+    // Кастрюля приседает и уходит ВВЕРХ: оттуда её и вносят к червю.
+    // Кадрами, а не css-переходом: svg-узел с атрибутом transform на айфоне
+    // переходом не едет (ловушка 195).
+    STIR_LEAVE: { dip: 150, down: 9, up: 380, rise: 420 },
+    stirLeave() {
+        const L = this.STIR_LEAVE, pot = this.el('kt-pot'), p = KITCHEN_ART.potPlace('stove'), t0 = performance.now();
+        const run = this._potLeave = {};
+        const here = ph => this._potLeave === run && this.phase === ph && this.screenElement.classList.contains('active');
+        if (!here('potzoom')) return;
+        pot.style.transition = 'none';
+        if (typeof Haptics !== 'undefined') Haptics.impact('light');
+        let gone = false;
+        const step = () => {
+            // Кухню закрыли или начали заново — кастрюлю уже поставили.
+            if (!here(gone ? 'feed' : 'potzoom')) return;
+            const t = performance.now() - t0, a = Math.min(1, t / L.dip), b = Math.max(0, Math.min(1, (t - L.dip) / L.up));
+            this.moveTo(pot, { x: p.x, y: p.y + L.down * Math.sin(a * Math.PI / 2) * (1 - b) - L.rise * b * b }, 0, p.k);
+            if (a >= 1 && !gone) { gone = true; this.goToFeed(); }
+            if (b < 1) requestAnimationFrame(step); else pot.style.transition = '';
+        };
+        requestAnimationFrame(step);
+    },
+
     // ---------- ЗАПУСК У ПЛИТЫ ----------
     // Кастрюля встала на огонь: куски всплывают, пар, ложка опускается.
     boilStart() {
@@ -125,11 +151,6 @@ Object.assign(GluttonyMinigame, {
     stirTick(dt, now) {
         const S = this.spoon, live = this.phase === 'potzoom';
         if (!live && !(S && S.anim)) return 0;
-        if (this.drag && this.drag.kind === 'potdown') {
-            // Кастрюлю понесли: ложки в ней уже нет.
-            if (S && S.anim) { S.anim = null; this.setOpacity('kt-spoon', 0); }
-            return 0;
-        }
         const g = this.stirGeo();
         const sw = this.swirl || (this.swirl = { w: 0, a: 0 });
         if (S) this.spoonTick(S, g, dt, now, sw);
@@ -215,6 +236,7 @@ Object.assign(GluttonyMinigame, {
                     // призрак ложки.
                     S.anim = null; S.gone = true; S.op = 0;
                     this.setOpacity('kt-spoon', 0);
+                    this.stirLeave();
                     return;
                 }
             }

@@ -237,10 +237,9 @@ const harness = require('./harness');
   await page.mouse.up();
   say('помешиваний: ' + await page.evaluate(() => GluttonyMinigame.stirSwings));
 
-  // Кастрюлю вниз — приходит червь.
-  const potP = await page.evaluate(() => GluttonyMinigame.potS().pot);
-  const potFrom = await atScene(potP.x, potP.y);
-  await dragPts(potFrom, { x: potFrom.x, y: potFrom.y + 190 }, 14);
+  // Дальше сама: ложку вынули, кастрюля ушла, приходит червь (решение игрока).
+  await page.waitForFunction(() => GluttonyMinigame.phase === 'feed', null, { timeout: 5000 })
+    .catch(() => errors.push('после помешивания кухня не ушла к червю сама'));
   await page.waitForTimeout(900);
   say('фаза: ' + await page.evaluate(() => GluttonyMinigame.phase));
   await page.screenshot({ path: out + '9-feed.png' });

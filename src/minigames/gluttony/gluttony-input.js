@@ -66,12 +66,8 @@ Object.assign(GluttonyMinigame, {
             return;
         }
 
-        if (this.phase === 'potzoom') {
-            if (this.stirSwings < this.STIR_SWINGS) {
-                if (inId('kt-spoon') || inId('kt-pot')) this.stirDown(e);
-                return;
-            }
-            if (inId('kt-pot')) { this.startDrag(e, this.el('kt-pot'), 'potdown'); return; }
+        if (this.phase === 'potzoom' && this.stirSwings < this.STIR_SWINGS) {
+            if (inId('kt-spoon') || inId('kt-pot')) this.stirDown(e);
         }
     },
 
@@ -99,25 +95,15 @@ Object.assign(GluttonyMinigame, {
     startDrag(e, node, kind) {
         e.preventDefault();
         node.classList.add('kt-dragging');
-        // Перенос кастрюли считается ОТ ТОЧКИ ЗАХВАТА, а не от абсолютного
-        // положения пальца: иначе она прыгает под палец в момент нажатия, а
-        // порог перехода зависит от того, за какой край её взяли.
-        const carry = kind === 'potdown';
         const scale = +(node.dataset.scale || 1);
         this.drag = {
             node, kind,
             home: node.dataset.home ? JSON.parse(node.dataset.home) : null,
             scale,
-            // Пока предмет в руке — он крупный. Кастрюля не в счёт: её
-            // «несут», а не держат, и она и без того во весь экран.
-            grab: carry ? scale : scale * this.GRAB_ZOOM,
-            from: carry ? this.toStage(e) : null,
-            base: carry ? this.nodePos(node) : null
+            // Пока предмет в руке — он крупный.
+            grab: scale * this.GRAB_ZOOM
         };
         if (kind === 'bottle' || kind === 'hose') this.el('kt-pot').classList.add('kt-target');
-        // Кастрюлю понесли — ложка убирается сразу. Иначе она остаётся висеть
-        // в воздухе там, где была кастрюля, и это видно весь перенос.
-        if (kind === 'potdown') this.setOpacity('kt-spoon', 0);
     },
 
     onMove(e) {
@@ -141,17 +127,6 @@ Object.assign(GluttonyMinigame, {
 
         if (d.kind === 'heap') {
             this.moveTo(d.node, this.heapGrip(e, d.grab), 0, d.grab);
-            return;
-        }
-
-        if (d.kind === 'potdown') {
-            const dy = this.toStage(e).y - d.from.y;
-            // Кастрюля едет ровно настолько, насколько увели палец, и только
-            // вниз: обратный ход ничего не двигает — переносят, а не возят.
-            // Она живёт в СЦЕНЕ, а палец меряется в стейдже: делим на
-            // масштаб камеры, иначе она отстаёт от пальца во столько же
-            // раз, во сколько кухня уменьшена наездом.
-            this.moveTo(d.node, { x: d.base.x, y: d.base.y + Math.max(0, dy) / this.camScale() });
             return;
         }
 
@@ -181,14 +156,6 @@ Object.assign(GluttonyMinigame, {
         if (d.kind === 'go') { this.goUp(d); return; }
         if (d.kind === 'shelf') { this.dropFromShelf(d, this.toStage(e)); return; }
         if (d.kind === 'unboard') { this.dropFromBoard(d, this.toStage(e)); return; }
-
-        if (d.kind === 'potdown') {
-            if (this.carried(d, e).dy > this.CARRY_MIN) { this.goToFeed(); return; }
-            // Не донёс — кастрюля возвращается на плиту. Ложки в ней уже нет:
-            // её вынули, когда суп размешали (gluttony-stir.js).
-            this.potTo('stove');
-            return;
-        }
 
         if (this.pouring) this.stopPour();
 

@@ -88,8 +88,7 @@ head('1. ВИДИМОСТЬ');
     ok('бутыли левее кастрюли', S.bottles.every(b => st.at(b).x < pq.x - 80), `кастрюля x ${f1(pq.x)}`);
     const pc = cam('pot'), PT = ART.potSlots('stove'), sp = pc.at(PT.spoon), pp = pc.at(PT.pot);
     ok('ложка в кадре кастрюли', onScreen(sp, 30), `${f1(sp.x)}, ${f1(sp.y)}`);
-    // Кастрюлю несут ВНИЗ на CARRY_MIN (50) и дальше: под ней должно быть место.
-    ok('кастрюлю есть куда нести вниз', onScreen(pp, 0) && pp.y < SAFE.y1 - 120, `y ${f1(pp.y)}`);
+    ok('кастрюля в кадре плиты', onScreen(pp, 0), `${f1(pp.x)}, ${f1(pp.y)}`);
     const ov = cam('overview'), fs0 = ov.at(ART.FEED_SPOT);
     ok('место червя на общем виде', fs0.x > 120 && fs0.x < 300 && fs0.y > 500, `${f1(fs0.x)}, ${f1(fs0.y)}`);
 }
