@@ -105,6 +105,8 @@ const harness = require('./harness');
   await page.evaluate(() => { KitchenShop.tab = 'gear'; KitchenShop.render(); });
   await page.waitForTimeout(200);
   let card = await page.locator('#bf-list .bf-card[data-key="knife"]').boundingBox();
+  const knifePic = () => page.evaluate(() => document.querySelector('#bf-list .bf-card[data-key="knife"] .bf-pic image').getAttribute('href'));
+  const picWas = await knifePic();
   await page.mouse.click(card.x + card.width / 2, card.y + card.height / 2);
   await page.waitForTimeout(400);
   const afterGear = await page.evaluate(() => ({
@@ -114,6 +116,7 @@ const harness = require('./harness');
   check(afterGear.tokens < before.tokens,
         `жетоны списаны: ${before.tokens} → ${afterGear.tokens}`);
   check(afterGear.level === before.level + 1, 'ступень ножа выросла на одну');
+  check(await knifePic() !== picWas, 'на витрине уже следующее орудие, а не купленное');
 
   // Число готовки обязано сдвинуться, и не «когда-нибудь», а к закрытию
   // магазина: игрок покупает нож ровно затем, чтобы резать этой готовкой.
@@ -122,6 +125,8 @@ const harness = require('./harness');
   const chopsNow = await page.evaluate(() => GluttonyMinigame.CHOPS_TOTAL);
   check(chopsNow < before.chops,
         `взмахов на нарезку стало меньше: ${before.chops} → ${chopsNow}`);
+  check(await page.evaluate(() => GluttonyMinigame.knifeKind === KitchenKnifePaint.at(KitchenKnifePaint.level())),
+        'в руках — купленное орудие');
   check(await page.evaluate(() => !KitchenShop.open), 'приложение закрылось');
 
   // ---------- 2. ТЕЛЕФОН НЕ ЛОВИТ ПАЛЬЦЫ В ЧУЖОЙ ФАЗЕ ----------

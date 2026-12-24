@@ -182,13 +182,14 @@
 #gluttony-game #kt-board.kt-sim,
 #gluttony-game .kt-item.kt-sim { transition: none; }
 
-/* Короткий толчок доски в такт удару ножа: без него надрез не чувствуется. */
+/* Короткий толчок доски в такт удару ножа: без него надрез не чувствуется.
+   Сила — от орудия (--kt-punch, dressKnife): от тесака доска прыгает. */
 /* На внутренней группе: позицию доски держит внешняя, и толчок её не сбивает. */
 #gluttony-game #kt-board.kt-cut #kt-board-body { animation: kt-cut 0.16s ease-out; }
 
 @keyframes kt-cut {
     0%, 100% { transform: translate(0, 0); }
-    50%      { transform: translate(0, 6px); }
+    50%      { transform: translate(0, var(--kt-punch, 6px)); }
 }
 
 #gluttony-game #kt-knife { transition: opacity 0.3s ease, transform 0.45s cubic-bezier(0.3, 0.75, 0.25, 1); }

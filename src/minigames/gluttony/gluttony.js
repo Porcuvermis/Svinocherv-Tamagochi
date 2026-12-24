@@ -127,6 +127,8 @@ const GluttonyMinigame = {
     chops: 0,
     knifeAngle: 0,
     knifeArmed: false,     // нож поднимали — значит следующий спуск режет
+    knifeKind: null,       // орудие ступени (KitchenKnifePaint.LIST)
+    knifeSlip: 0,          // на сколько ось ушла из-под пальца (короткие)
     liquid: null,
     inPot: [],
     stirSwings: 0,
@@ -212,6 +214,7 @@ const GluttonyMinigame = {
         if (typeof KitchenShop !== 'undefined') KitchenShop.close(true);
         this.stopFeedTick();
         this.stopPour();
+        this.sawStop();
         this.stopWormWalk();
         this.stainsReset();
         // Холсты фона и потока — в ноль: в других играх кухня не должна
@@ -233,6 +236,8 @@ const GluttonyMinigame = {
         this.locked = false;
         this.onBoard = [];
         this.chops = 0;
+        this.sawStop();
+        this.sweepT0 = null;
         this.knifeAngle = 0;
         this.knifeArmed = false;
         this.liquid = null;
@@ -294,6 +299,7 @@ const GluttonyMinigame = {
     applyGear() {
         this.CHOPS_TOTAL = Math.max(2, Backend.upgradeValue('gluttony', 'knife'));
         this.STIR_SWINGS = Math.max(1, Backend.upgradeValue('gluttony', 'pot'));
+        this.dressKnife();
     },
 
     // Магазин живёт в своём модуле (kitchen-shop.js): кухня только открывает
@@ -495,7 +501,9 @@ const GluttonyMinigame = {
 
         if (this.phase === 'chop') {
             if (this.chops < this.CHOPS_TOTAL) {
-                return { stage: true, at: { x: F.knife.x - 60, y: F.knife.y }, swipe: 'v' };
+                if (this.knifeKind.saw) return this.sawHint();
+                const k = this.knifeSpot();
+                return { stage: true, at: { x: k.x - 60, y: k.y }, swipe: 'v' };
             }
             return {
                 stage: true,

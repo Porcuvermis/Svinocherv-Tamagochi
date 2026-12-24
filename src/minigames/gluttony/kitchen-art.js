@@ -522,16 +522,25 @@ const KITCHEN_ART = {
         return out.join('');
     },
 
-    // Шеф-нож: ось у больстера (ноль), клинок влево, рукоять вправо.
-    // Рисунок — холстом (kitchen-knife-paint.js). live — нож в руках: к
-    // картинке добавляются блик под маской клинка (#kt-knife-glint) и тень
-    // на доске (#kt-knife-shadow, вне поворота ножа); их ставит по углу
+    // Нож ступени level: ось в нуле, клинок влево, рукоять вправо. Рисунок —
+    // холстом (kitchen-knife-paint.js). live — нож в руках: к картинке
+    // добавляются блик под маской клинка (#kt-knife-glint) и тень на доске
+    // (#kt-knife-shadow, вне поворота ножа); их ставит по углу
     // GluttonyMinigame.poseKnife. На витрине магазина — одна картинка.
-    knifeArt(id, live) {
-        const KP = KitchenKnifePaint;
-        if (!live) return KP.knife();
-        return `<defs><clipPath id="${id}-blade"><path d="${KP.BLADE}"/></clipPath></defs>
-            ${KP.knife()}
+    // У пилы вместо блика живые цепь и шнур стартера (gluttony-saw.js).
+    knifeArt(id, level, live) {
+        const KP = KitchenKnifePaint, k = KP.at(level), c = KP.SAW.cord;
+        if (!live) return k.saw ? KP.sawWhole(level) : KP.knife(level);
+        // Клуб дыма — мягкий: ровный круг читался мыльным пузырём.
+        const smoke = PALETTE.kitchenScene.knife.saw.smoke;
+        if (k.saw) return `<defs><radialGradient id="kt-saw-smoke">
+                <stop offset="0" stop-color="${smoke}" stop-opacity="0.95"/><stop offset="0.55" stop-color="${smoke}" stop-opacity="0.6"/>
+                <stop offset="1" stop-color="${smoke}" stop-opacity="0"/></radialGradient></defs>
+            ${KP.knife(level)}${KP.sawChain('kt-saw')}
+            <path id="kt-saw-cord" fill="none" stroke="${PALETTE.kitchenScene.knife.saw.black}" stroke-width="2.4" stroke-linecap="round"/>
+            <g id="kt-saw-grip" transform="translate(${c.x} ${c.y})">${KP.sawGrip()}</g>`;
+        return `<defs><clipPath id="${id}-blade"><path d="${k.mask || k.blade}"/></clipPath></defs>
+            ${KP.knife(level)}
             <g clip-path="url(#${id}-blade)"><g id="kt-knife-glint">${KP.glint()}</g></g>`;
     },
 
@@ -574,14 +583,15 @@ const KITCHEN_ART = {
             <g id="kt-board-items"></g>
         </g></g>
 
-        <!-- ШЕФ-НОЖ. Ось вращения — у больстера (нулевая точка группы),
+        <!-- НОЖ. Ось вращения — где кончается рукоять (нулевая точка группы),
              поэтому свайп вверх-вниз поднимает и опускает лезвие, как в
              жизни: режут не всем ножом сразу, а качая его на пятке. Тень —
-             вне поворота: она лежит на доске, а не вертится с ножом. -->
+             вне поворота: она лежит на доске, а не вертится с ножом. Сам
+             рисунок кладёт по ступени GluttonyMinigame.dressKnife. -->
         <g id="kt-knife" opacity="0">
-          <g id="kt-knife-shadow">${KitchenKnifePaint.shadow()}</g>
+          <g id="kt-knife-shadow"></g>
           <g id="kt-knife-arm">
-            ${this.knifeArt('kt-fg', true)}
+            <g id="kt-knife-art"></g>
             <!-- Зона захвата ПОВОРАЧИВАЕТСЯ вместе с ножом, поэтому она
                  заметно выше самого лезвия: на поднятом ноже узкая полоса
                  уходит из-под пальца, и нож перестаёт браться. -->

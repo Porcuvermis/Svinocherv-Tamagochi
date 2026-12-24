@@ -1,29 +1,41 @@
-// ================= КУХНЯ: ШЕФ-НОЖ — РИСУНОК ХОЛСТОМ =================
-// План 35, п. 2.5. Нож нарисован по устройству, а не силуэтом: клинок
-// (обух, плоскость с сатиновой шлифовкой, спуск к кромке, подвод — светлая
-// нитка самой кромки), больстер — стальной воротник между клинком и
-// рукоятью, рукоять — две чёрные накладки на хвостовике (сталь видна
-// полосой по верху и низу) и три заклёпки. Свет слева сверху, как у всей
-// кухни.
+// ================= КУХНЯ: НОЖИ — РИСУНОК ХОЛСТОМ =================
+// План 35, п. 2.5а. Девять ступеней прокачки — девять разных орудий, от
+// сточенного огрызка до бензопилы. Здесь — общее: список, приёмы стали,
+// дерева и латуни, тень и блик. Сами рисунки — kitchen-knives-low.js (0–3),
+// kitchen-knives-high.js (4–7), kitchen-saw-paint.js (8).
 //
-// Единицы — те же, что у прежнего svg-ножа: ноль — ось поворота у
-// больстера, клинок влево, рукоять вправо. Поэтому зоны захвата, ось и
-// углы игры не поменялись.
+// Единицы у всех одни: ноль — ось поворота (там, где кончается рукоять),
+// клинок влево, рукоять вправо. Свет слева сверху, как у всей кухни.
+//
+// У ступени (LIST) записано то, что нужно игре:
+//   box   — рамка картинки;        blade — контур стали (маска блика);
+//   edge  — где режущая кромка посередине клинка, ниже нуля: по ней орудие
+//           ставится на доску (тесак держат выше, чем ножик);
+//   one   — короткое: достаёт до одного продукта, режет их по очереди;
+//           grip — на сколько ось правее середины продукта;
+//   dx    — сдвиг места в руке; low — на сколько ниже ложится на стол;
+//   mask  — где ходит блик, если не по всей blade; punch — сила удара 0…1 (доска, отдача);
+//   shine — сила блика (у ржавого его почти нет); saw — пила, своя механика.
 //
 // Живое (блик по клинку, тень на доске) — отдельные картинки, их двигает
-// игра по углу ножа (GluttonyMinigame.poseKnife): нож рисуется один раз.
+// игра по углу (GluttonyMinigame.poseKnife): орудие рисуется один раз.
 const KitchenKnifePaint = {
     K: 3,                                       // точек холста на единицу
-    BOX: { x: -198, y: -26, w: 294, h: 52 },
-    BLADE: 'M8 -14 H-150 Q-176 -11 -188 -1 Q-160 7 -120 10 Q-60 14 8 14 Z',
+    LIST: [],
     cache: {},
 
     C() { return PALETTE.kitchenScene.knife; },
     A(h, a) { return KitchenRoomPaint.A(h, a); },
     mix(a, b, t) { return KitchenRoomPaint.mix(a, b, t); },
+    rng(s) { return KitchenRoomPaint.rng(s); },
 
-    canvas(box, K) {
-        const B = box || this.BOX, k = K || this.K, c = document.createElement('canvas');
+    // Ступень прокачки → орудие. Список короче лестницы быть не может, но
+    // конфиг правят отдельно от рисунка — лишняя ступень покажет последнее.
+    at(level) { return this.LIST[Math.max(0, Math.min(this.LIST.length - 1, level | 0))]; },
+    level() { return GameState.upgradeLevel(Backend.upgradeKey('gluttony', 'knife')); },
+
+    canvas(B, K) {
+        const k = K || this.K, c = document.createElement('canvas');
         c.width = Math.round(B.w * k); c.height = Math.round(B.h * k);
         const g = c.getContext('2d');
         g.setTransform(k, 0, 0, k, -B.x * k, -B.y * k);
@@ -32,139 +44,144 @@ const KitchenKnifePaint = {
     },
 
     // Адрес картинки — blob:, как у продуктов (KitchenFoodPaint.blob).
-    url(id, fn) {
-        if (!this.cache[id]) this.cache[id] = KitchenFoodPaint.blob(fn.call(this).toDataURL());
+    url(id, make) {
+        if (!this.cache[id]) this.cache[id] = KitchenFoodPaint.blob(make().toDataURL());
         return this.cache[id];
     },
-    image(id, fn, B) {
-        return `<image href="${this.url(id, fn)}" x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}"/>`;
+    image(id, make, B) {
+        return `<image href="${this.url(id, make)}" x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}"/>`;
     },
-    knife() { return this.image('knife', this.draw, this.BOX); },
-    shadow() { return this.image('shadow', this.shade, this.SHADE_BOX); },
-    glint() { return this.image('glint', this.streak, this.GLINT_BOX); },
+    sheet(i) {
+        const k = this.at(i), { c, g } = this.canvas(k.box);
+        k.draw.call(this, g);
+        return c;
+    },
+    knife(i) { return this.image('knife-' + i, () => this.sheet(i), this.at(i).box); },
+    glint() { return this.image('glint', () => this.streak(), this.GLINT_BOX); },
 
+    // ---------- ТЕНЬ ----------
+    // Размытый силуэт самой картинки (ctx.filter в Safari нет): картинка
+    // рисуется за краем, на место ложится только её тень.
+    shadeBox(i) { const b = this.at(i).box, m = 16; return { x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m }; },
+    shadow(i) {
+        const B = this.shadeBox(i);
+        return this.image('shadow-' + i, () => {
+            const K = 1.5, b = this.at(i).box, { c, g } = this.canvas(B, K), far = 4000;
+            g.shadowColor = this.A(PALETTE.kitchenRoom.shadow, 1);
+            g.shadowBlur = 7 * K;
+            g.shadowOffsetX = far * K;
+            g.drawImage(this.sheet(i), b.x - far, b.y, b.w, b.h);
+            return c;
+        }, B);
+    },
+
+    // ---------- БЛИК ----------
+    // Узкая светлая полоса поперёк клинка; игра скашивает её и ведёт вдоль
+    // клинка по углу (poseKnife), под маской стали.
+    GLINT_BOX: { x: -14, y: -44, w: 28, h: 116 },
+    streak() {
+        const B = this.GLINT_BOX, { c, g } = this.canvas(B, 2), k = this.C();
+        g.fillStyle = this.lin(g, -14, 0, 14, 0, [[0, this.A(k.bladeHi, 0)], [0.42, this.A(k.bladeHi, 0.75)],
+            [0.5, this.A(k.bladeHi, 1)], [0.58, this.A(k.bladeHi, 0.75)], [1, this.A(k.bladeHi, 0)]]);
+        g.fillRect(B.x, B.y, B.w, B.h);
+        return c;
+    },
+
+    // ================= ПРИЁМЫ =================
     lin(g, x0, y0, x1, y1, stops) {
         const gr = g.createLinearGradient(x0, y0, x1, y1);
         stops.forEach(s => gr.addColorStop(s[0], s[1]));
         return gr;
     },
-
-    // Контур рукояти: накладки от больстера до торца, снизу — выступ под
-    // палец у больстера, торец скруглён.
-    handlePath() {
-        return new Path2D('M16 -13 C40 -14 62 -14 76 -12.5 Q88 -10.5 88 0 Q88 11 76 13 '
-            + 'C62 14.5 44 15 30 14 Q22 17 16 14 Z');
+    rad(g, x, y, r, stops, fx, fy) {
+        const gr = g.createRadialGradient(x + (fx || 0), y + (fy || 0), 0, x, y, r);
+        stops.forEach(s => gr.addColorStop(s[0], s[1]));
+        return gr;
     },
-    bolsterPath() { return new Path2D('M17 -16.5 H7 Q1.5 -8 2.5 0 Q2 9 7 15.5 H17 Z'); },
+    P(d) { return typeof d === 'string' ? new Path2D(d) : d; },
+    line(g, d, color, w, a) {
+        g.save();
+        g.strokeStyle = a == null ? color : this.A(color, a); g.lineWidth = w;
+        g.stroke(this.P(d)); g.restore();
+    },
+    rim(g, d, w, a) { this.line(g, d, PALETTE.kitchenRoom.shadow, w || 0.8, a || 0.55); },
+    // Рисовать внутри контура.
+    inside(g, d, fn) { g.save(); g.clip(this.P(d)); fn(); g.restore(); },
 
-    draw() {
-        const { c, g } = this.canvas(), k = this.C(), Ch = PALETTE.kitchenScene.chrome, R = PALETTE.kitchenRoom;
-        const blade = new Path2D(this.BLADE);
-        // ---------- КЛИНОК ----------
-        // Плоскость: у обуха темнее, к середине светлеет (свет сверху
-        // отражается от наклонной к кромке плоскости).
-        g.fillStyle = this.lin(g, 0, -14, 0, 14, [[0, k.bladeMid], [0.22, k.blade], [0.5, k.bladeMid], [1, k.bladeLo]]);
-        g.fill(blade);
-        g.save(); g.clip(blade);
-        // Сатиновая шлифовка — продольные волоски.
-        const r = KitchenRoomPaint.rng(17);
-        for (let i = 0; i < 70; i++) {
-            const y = -14 + r() * 28, x0 = -190 + r() * 150, len = 20 + r() * 90;
-            g.strokeStyle = this.A(r() < 0.5 ? k.bladeHi : k.bladeLo, 0.12 + r() * 0.14);
-            g.lineWidth = 0.35;
-            g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + len, y + (r() - 0.5) * 0.4); g.stroke();
-        }
-        // Спуск: от линии спуска к кромке — своя полоса, светлее у линии и
-        // темнее у кромки; линия спуска идёт параллельно кромке.
-        const grind = new Path2D('M8 3 Q-60 4 -118 -0.5 Q-158 -3 -184 -4 L-188 -1 Q-160 7 -120 10 Q-60 14 8 14 Z');
-        g.fillStyle = this.lin(g, 0, 2, 0, 14, [[0, k.bladeHi], [0.35, k.blade], [1, k.bladeLo]]);
-        g.globalAlpha = 0.9; g.fill(grind); g.globalAlpha = 1;
-        g.strokeStyle = this.A(k.bladeLo, 0.55); g.lineWidth = 0.6;
-        g.beginPath(); g.moveTo(8, 3); g.quadraticCurveTo(-60, 4, -118, -0.5); g.quadraticCurveTo(-158, -3, -184, -4); g.stroke();
-        // Широкий косой отсвет — неподвижный: сталь отражает окно.
-        g.fillStyle = this.lin(g, -110, 0, -70, 0, [[0, this.A(k.bladeHi, 0)], [0.5, this.A(k.bladeHi, 0.5)], [1, this.A(k.bladeHi, 0)]]);
-        g.beginPath(); g.moveTo(-100, -16); g.lineTo(-72, -16); g.lineTo(-92, 16); g.lineTo(-120, 16); g.closePath(); g.fill();
-        g.restore();
-        // Подвод — светлая нитка самой кромки, под ней тень.
-        g.strokeStyle = this.A(k.bladeHi, 0.95); g.lineWidth = 0.9;
-        g.beginPath(); g.moveTo(6, 13.2); g.quadraticCurveTo(-60, 13.2, -120, 9.2); g.quadraticCurveTo(-160, 6.2, -186, -1.2); g.stroke();
-        // Обух: светлая грань и тёмная под ней.
-        g.strokeStyle = k.bladeHi; g.lineWidth = 1;
-        g.beginPath(); g.moveTo(6, -13.4); g.lineTo(-150, -13.4); g.quadraticCurveTo(-175, -10.5, -186, -1.8); g.stroke();
-        g.strokeStyle = this.A(k.bladeLo, 0.6); g.lineWidth = 0.6;
-        g.beginPath(); g.moveTo(6, -12.2); g.lineTo(-148, -12.2); g.stroke();
-        g.strokeStyle = this.A(R.shadow, 0.5); g.lineWidth = 0.8; g.stroke(blade);
-
-        // ---------- РУКОЯТЬ ----------
-        const hp = this.handlePath();
-        // Хвостовик: сталь выглядывает между накладками полосой по верху и
-        // низу (накладки ниже по высоте — scale 0.92). Обводкой кругом она
-        // читалась серебряной каймой-наклейкой.
-        g.save(); g.clip(hp);
-        g.fillStyle = Ch[300]; g.fillRect(14, -16, 76, 4.2);
-        g.fillStyle = Ch[700]; g.fillRect(14, 11.8, 76, 5);
-        g.restore();
-        g.fillStyle = this.lin(g, 0, -14, 0, 15, [[0, k.handleHi], [0.3, k.handle], [1, this.mix(k.handle, R.shadow, 0.4)]]);
-        g.save(); g.scale(1, 0.92); g.fill(hp); g.restore();
-        g.save(); g.scale(1, 0.92); g.clip(hp);
-        // Блик по верху накладки — мягкая полоса, ярче к середине.
-        g.fillStyle = this.lin(g, 20, 0, 86, 0, [[0, this.A(k.handleHi, 0)], [0.45, this.A(k.handleHi, 0.85)], [1, this.A(k.handleHi, 0.1)]]);
-        g.beginPath(); g.ellipse(54, -8.5, 32, 2.6, 0, 0, 7); g.fill();
-        g.restore();
-        // Заклёпки: стальное кольцо, плоская шляпка, искра.
-        [30, 50, 70].forEach((x, i) => {
-            const y = 0.4 + i * 0.3;
-            const gr = g.createRadialGradient(x - 1.2, y - 1.4, 0.2, x, y, 4);
-            gr.addColorStop(0, Ch[100]); gr.addColorStop(0.5, k.rivet); gr.addColorStop(1, Ch[700]);
-            g.fillStyle = gr; g.beginPath(); g.arc(x, y, 3.8, 0, 7); g.fill();
-            g.strokeStyle = this.A(R.shadow, 0.7); g.lineWidth = 0.7; g.stroke();
-            g.fillStyle = this.A(Ch[100], 0.95); g.beginPath(); g.arc(x - 1.3, y - 1.4, 0.9, 0, 7); g.fill();
+    // Полированная плоскость: у обуха темнее, к середине светлее (свет
+    // сверху отражается от наклонной к кромке плоскости), продольная
+    // шлифовка волосками, широкий косой отсвет окна.
+    steel(g, d, b, o) {
+        o = o || {};
+        const k = this.C(), r = this.rng(o.seed || 17);
+        const T = o.tones || [[0, k.bladeMid], [0.22, k.blade], [0.55, k.bladeMid], [1, k.bladeLo]];
+        g.fillStyle = this.lin(g, 0, b.y0, 0, b.y1, T);
+        g.fill(this.P(d));
+        this.inside(g, d, () => {
+            for (let i = 0; i < (o.hair == null ? 70 : o.hair); i++) {
+                const y = b.y0 + r() * (b.y1 - b.y0), x0 = b.x0 + r() * (b.x1 - b.x0) * 0.8, len = 16 + r() * 80;
+                g.strokeStyle = this.A(r() < 0.5 ? k.bladeHi : k.bladeLo, 0.12 + r() * 0.14);
+                g.lineWidth = 0.35;
+                g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + len, y + (r() - 0.5) * 0.4); g.stroke();
+            }
+            if (o.flash) this.flash(g, o.flash, b);
         });
-        g.strokeStyle = this.A(R.shadow, 0.6); g.lineWidth = 0.8;
-        g.save(); g.scale(1, 0.92); g.stroke(hp); g.restore();
-
-        // ---------- БОЛЬСТЕР ----------
-        const bp = this.bolsterPath();
-        g.fillStyle = this.lin(g, 0, -16.5, 0, 15.5, [[0, Ch[100]], [0.3, Ch[300]], [0.6, Ch[500]], [1, Ch[700]]]);
-        g.fill(bp);
-        g.save(); g.clip(bp);
-        // Скруглённая передняя грань ловит свет полумесяцем.
-        g.strokeStyle = this.A(Ch[100], 0.95); g.lineWidth = 1.4;
-        g.beginPath(); g.moveTo(7.5, -15.5); g.quadraticCurveTo(3, -8, 3.6, 0); g.stroke();
-        g.fillStyle = this.lin(g, 8, 0, 17, 0, [[0, this.A(Ch[100], 0)], [0.6, this.A(Ch[100], 0.55)], [1, this.A(Ch[100], 0)]]);
-        g.fillRect(8, -17, 9, 33);
-        g.restore();
-        g.strokeStyle = this.A(R.shadow, 0.55); g.lineWidth = 0.8; g.stroke(bp);
-        return c;
+    },
+    // Косой отсвет: x — середина, w — ширина, a — сила.
+    flash(g, f, b) {
+        const k = this.C(), h = b.y1 - b.y0, s = h * 0.55;
+        g.fillStyle = this.lin(g, f.x - f.w, 0, f.x + f.w, 0, [[0, this.A(k.bladeHi, 0)], [0.5, this.A(k.bladeHi, f.a)], [1, this.A(k.bladeHi, 0)]]);
+        g.beginPath(); g.moveTo(f.x - f.w + s, b.y0); g.lineTo(f.x + f.w + s, b.y0);
+        g.lineTo(f.x + f.w - s, b.y1); g.lineTo(f.x - f.w - s, b.y1); g.closePath(); g.fill();
     },
 
-    // ---------- ТЕНЬ ----------
-    // Силуэт ножа, размытый тенью холста (ctx.filter в Safari нет): фигура
-    // рисуется за краем, на место ложится только её тень.
-    SHADE_BOX: { x: -214, y: -40, w: 326, h: 80 },
-    shade() {
-        const B = this.SHADE_BOX, K = 1.5, { c, g } = this.canvas(B, K), far = 4000;
-        g.shadowColor = this.A(PALETTE.kitchenRoom.shadow, 1);
-        g.shadowBlur = 7 * K;
-        g.shadowOffsetX = far * K;
-        g.translate(-far, 0);
-        g.fillStyle = PALETTE.kitchenRoom.shadow;
-        g.fill(new Path2D(this.BLADE));
-        g.fill(this.bolsterPath());
-        g.fill(this.handlePath());
-        return c;
+    // Дерево: объём бруска градиентом, волокна вдоль, мягкий блик сверху.
+    wood(g, d, b, t, o) {
+        o = o || {};
+        const r = this.rng(o.seed || 5);
+        g.fillStyle = this.lin(g, 0, b.y0, 0, b.y1, [[0, this.mix(t.hi, t[500], 0.35)], [0.22, t.hi], [0.55, t[500]], [1, t.lo]]);
+        g.fill(this.P(d));
+        this.inside(g, d, () => {
+            const n = o.grain || 16, h = b.y1 - b.y0;
+            for (let i = 0; i < n; i++) {
+                const y = b.y0 + (i + r()) * h / n, a = (r() - 0.5) * h * 0.16, x0 = b.x0 + r() * 14;
+                g.strokeStyle = this.A(r() < 0.72 ? t.lo : t.hi, 0.16 + r() * 0.26);
+                g.lineWidth = 0.4 + r() * 0.7;
+                g.beginPath(); g.moveTo(x0, y);
+                g.bezierCurveTo(x0 + (b.x1 - x0) * 0.3, y + a, x0 + (b.x1 - x0) * 0.6, y - a, b.x1, y + a * 0.6);
+                g.stroke();
+            }
+            const m = (b.x0 + b.x1) / 2, w = (b.x1 - b.x0) * 0.42;
+            g.fillStyle = this.lin(g, m - w, 0, m + w, 0, [[0, this.A(t.hi, 0)], [0.45, this.A(PALETTE.kitchenScene.knife.bladeHi, o.gloss == null ? 0.42 : o.gloss)], [1, this.A(t.hi, 0)]]);
+            g.beginPath(); g.ellipse(m, b.y0 + h * 0.2, w, h * 0.075, 0, 0, 7); g.fill();
+        });
     },
 
-    // ---------- БЛИК ----------
-    // Узкая светлая полоса поперёк клинка; игра скашивает её и ведёт вдоль
-    // клинка по углу (poseKnife), под маской клинка.
-    GLINT_BOX: { x: -14, y: -18, w: 28, h: 36 },
-    streak() {
-        const B = this.GLINT_BOX, { c, g } = this.canvas(B, 3), k = this.C();
-        g.fillStyle = this.lin(g, -14, 0, 14, 0, [[0, this.A(k.bladeHi, 0)], [0.42, this.A(k.bladeHi, 0.75)],
-            [0.5, this.A(k.bladeHi, 1)], [0.58, this.A(k.bladeHi, 0.75)], [1, this.A(k.bladeHi, 0)]]);
-        g.fillRect(B.x, B.y, B.w, B.h);
-        return c;
+    // Заклёпка: кольцо, шляпка, искра. t — { hi, 100, 500, lo } металла.
+    rivet(g, x, y, r, t) {
+        g.fillStyle = this.rad(g, x, y, r * 1.1, [[0, t.hi], [0.5, t[500]], [1, t.lo]], -r * 0.35, -r * 0.4);
+        g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+        g.strokeStyle = this.A(PALETTE.kitchenRoom.shadow, 0.65); g.lineWidth = 0.7; g.stroke();
+        g.fillStyle = this.A(this.C().bladeHi, 0.9);
+        g.beginPath(); g.arc(x - r * 0.35, y - r * 0.38, r * 0.24, 0, 7); g.fill();
+    },
+    chrome() { const c = PALETTE.kitchenScene.chrome; return { hi: c[100], 100: c[100], 500: c[500], lo: c[700] }; },
+
+    // Металлический поясок (втулка, больстер, кольцо): отражает верх и низ
+    // комнаты полосами — светлая, тёмная, рефлекс снизу.
+    band(g, d, b, t) {
+        g.fillStyle = this.lin(g, 0, b.y0, 0, b.y1, [[0, t[500]], [0.16, t.hi], [0.36, t[100] || t[500]], [0.62, t[500]], [0.86, t.lo], [1, t[500]]]);
+        g.fill(this.P(d));
+        this.rim(g, d, 0.7, 0.55);
+    },
+
+    // Тень детали на соседнюю: узкий перепад у стыка.
+    contact(g, d, x0, x1, a) {
+        const s = PALETTE.kitchenRoom.shadow;
+        this.inside(g, d, () => {
+            g.fillStyle = this.lin(g, x0, 0, x1, 0, [[0, this.A(s, a)], [1, this.A(s, 0)]]);
+            g.fillRect(Math.min(x0, x1), -90, Math.abs(x1 - x0), 180);
+        });
     }
 };
 

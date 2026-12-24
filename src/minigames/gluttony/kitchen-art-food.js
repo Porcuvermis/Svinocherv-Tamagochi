@@ -105,12 +105,21 @@ Object.assign(KITCHEN_ART, {
     // Утварь — тем же рисунком, каким она стоит на кухне: кастрюля и
     // холодильник — спрайты художника кухни, нож — нож из рук игрока.
     // Холодильник — ШКАФ ЦЕЛИКОМ: по одной дверце он не опознаётся.
-    // Нож — наискось: лёжа он в квадратной плитке вдвое мельче.
-    shopGearArt(key) {
+    // Нож — наискось: лёжа он в квадратной плитке вдвое мельче. У него
+    // каждая ступень — своя вещь, и на витрине стоит та, что ПРОДАЁТСЯ.
+    // Поле плитки — по рамке повёрнутого рисунка: огрызок и катана разной
+    // длины, а место на карточке занимают одинаковое.
+    shopGearArt(key, level) {
         const SP = KitchenRoomSprites;
         const sprite = (sp, pad) => this.shopTile(sp, SP.image(sp), pad);
-        if (key === 'knife') return this.shopTile({ x: -174, y: -108, w: 240, h: 212 },
-            `<g transform="rotate(38 -54 -2)">${this.knifeArt('shop')}</g>`, 0);
+        if (key === 'knife') {
+            const b = KitchenKnifePaint.at(level).box, a = (KitchenKnifePaint.at(level).saw ? 24 : 38) * Math.PI / 180;
+            const c = Math.cos(a), s = Math.sin(a), pt = (x, y) => [x * c - y * s, x * s + y * c];
+            const P = [pt(b.x, b.y), pt(b.x + b.w, b.y), pt(b.x, b.y + b.h), pt(b.x + b.w, b.y + b.h)];
+            const X = P.map(p => p[0]), Y = P.map(p => p[1]), x = Math.min(...X), y = Math.min(...Y);
+            return this.shopTile({ x, y, w: Math.max(...X) - x, h: Math.max(...Y) - y },
+                `<g transform="rotate(${(a * 180 / Math.PI).toFixed(0)})">${this.knifeArt('shop', level)}</g>`, -10);
+        }
         if (key === 'pot')   return sprite(SP.pot(), -8);
         if (key === 'fridge') return sprite(SP.fridge(), -14);
         return '';

@@ -46,9 +46,11 @@ Object.assign(GluttonyMinigame, {
 
         if (this.phase === 'chop') {
             if (this.chops < this.CHOPS_TOTAL) {
+                if (this.knifeKind.saw) { this.sawDown(e); return; }
                 if (inId('kt-knife') || inId('kt-board')) {
                     e.preventDefault();
                     this.drag = { kind: 'knife' };
+                    this.knifeSlip = 0;
                     this.knifeToFinger(e);
                 }
                 return;
@@ -107,8 +109,8 @@ Object.assign(GluttonyMinigame, {
     // свайпа давал «завод» за упором; здесь его нет: угол каждый раз
     // заново считается от того, где палец, за упором просто стоит на упоре.
     knifeToFinger(e) {
-        const p = this.toStage(e), o = this.nodePos(this.el('kt-knife'));
-        this.knifeStep(Math.atan2(o.y - p.y, Math.max(this.KNIFE_REACH, o.x - p.x)) * 180 / Math.PI);
+        const p = this.toStage(e), o = this.nodePos(this.el('kt-knife')), x = p.x + this.knifeSlip;
+        this.knifeStep(Math.atan2(o.y - p.y, Math.max(this.KNIFE_REACH, o.x - x)) * 180 / Math.PI);
     },
 
     // p — точка стейджа под пальцем.
@@ -190,6 +192,7 @@ Object.assign(GluttonyMinigame, {
         const d = this.drag;
 
         if (d.kind === 'knife') { this.knifeToFinger(e); return; }
+        if (d.kind === 'cord' || d.kind === 'saw') { this.sawMove(e); return; }
 
         if (d.kind === 'stir') { this.stirMove(e); return; }
 
@@ -241,6 +244,7 @@ Object.assign(GluttonyMinigame, {
         if (d.node) d.node.classList.remove('kt-dragging');
 
         if (d.kind === 'knife') { this.knifeArmed = false; return; }
+        if (d.kind === 'cord' || d.kind === 'saw') { this.sawUp(d); return; }
         if (d.kind === 'stir') return;
         if (d.kind === 'unstick') { this.unstrain(d); return; }
         if (d.kind === 'heap') { this.dropHeap(d, e); return; }

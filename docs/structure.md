@@ -213,7 +213,10 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
                         kitchen-art-food.js (рисунок — холстом,
                         kitchen-food-paint.js — основа; приёмы —
                         kitchen-food-kit.js; продукты — kitchen-food-paint-
-                        meat/-veg/-spice.js), нож — kitchen-knife-paint.js;
+                        meat/-veg/-spice.js), ножи по ступеням —
+                        kitchen-knife-paint.js (общее), kitchen-knives-low/
+                        -high.js, kitchen-saw-paint.js; нарезка —
+                        gluttony-cut.js, бензопила — gluttony-saw.js;
                         ложка, пар, воронка — kitchen-stir-paint.js;
                         кастрюля и прихватка в кормёжке —
                         kitchen-held-paint.js; поток супа на червя

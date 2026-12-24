@@ -1,0 +1,108 @@
+// Девять орудий кухни: каждое — своей картинкой и в своей руке — доводит
+// нарезку до горок настоящим пальцем; бензопила — шнуром и ходом.
+//   python3 -m http.server 8777
+//   NODE_PATH=/opt/node22/lib/node_modules node tools/test-kitchen-knives.js [/tmp/kn-]
+//   LEVELS=0,8 — только эти ступени; по-айфонски — как у всех (SVINO_…).
+const { chromium } = require('playwright');
+const H = require('./harness.js');
+const out = process.argv[2];
+const LEVELS = (process.env.LEVELS || '0,1,2,3,4,5,6,7,8').split(',').map(Number);
+let bad = 0;
+const check = (ok, text) => { console.log((ok ? '  ok  ' : '  ✗ FAIL ') + text); if (!ok) bad++; };
+
+async function run(browser, lv, items) {
+  const p = await browser.newPage(H.viewport());
+  await H.prepare(p);
+  const errors = [], tag = `ступень ${lv} (${items.join('+')}): `;
+  p.on('pageerror', e => errors.push(e.message));
+  await p.goto('http://127.0.0.1:8777/index.html');
+  await p.waitForFunction(() => typeof GluttonyMinigame !== 'undefined' && GameState.data, null, { timeout: 20000 });
+  await p.waitForTimeout(1500);
+  await p.evaluate(lv => {
+    const d = GameState.data;
+    d.pantry = { pork: 9, carrot: 9, tomato: 9 };
+    d.upgrades = Object.assign({}, d.upgrades, { [Backend.upgradeKey('gluttony', 'knife')]: lv });
+    GameManager.handleSinAction('gluttony');
+  }, lv);
+  await p.waitForFunction(() => GluttonyMinigame.phase === 'overview' && GluttonyMinigame.knifeKind, null, { timeout: 15000 });
+  await p.waitForTimeout(2500);
+  await p.evaluate(() => GluttonyMinigame.openFridge());
+  await p.waitForTimeout(1200);
+  await p.evaluate(it => { const g = GluttonyMinigame; it.forEach(k => g.putOnBoard(k, null)); g.goToChop(); }, items);
+  await p.waitForTimeout(2600);
+
+  const move = async (x, y, steps) => {
+    const q = await p.evaluate(([x, y]) => { const q = SvgSpace.toClient(GluttonyMinigame.svgEl, x, y); return { x: q.x, y: q.y }; }, [x, y]);
+    await p.mouse.move(q.x, q.y, { steps: steps || 4 });
+  };
+  const get = fn => p.evaluate(fn);
+  const shot = n => out ? p.screenshot({ path: `${out}${lv}-${n}.png` }) : null;
+
+  check(await get(() => GluttonyMinigame.knifeKind === KitchenKnifePaint.at(KitchenKnifePaint.level())
+      && !!document.querySelector('#kt-knife-art image')), tag + 'в руках орудие своей ступени');
+  await shot('a');
+
+  if (lv < 8) {
+    const k = await get(() => GluttonyMinigame.knifeSpot()), T = await get(() => GluttonyMinigame.CHOPS_TOTAL);
+    await move(k.x - 60, k.y);
+    await p.mouse.down();
+    let swings = 0;
+    while (swings < T + 3 && await get(() => GluttonyMinigame.chops < GluttonyMinigame.CHOPS_TOTAL)) {
+      await move(k.x - 60, k.y - 140, 3);
+      await move(k.x - 60, k.y + 140, 3);
+      swings++;
+      if (swings === Math.floor(T / 2)) await shot('b');
+    }
+    await p.mouse.up();
+    check(swings === T, tag + `взмахов ровно по ступени: ${swings} из ${T}`);
+  } else {
+    const c = await get(() => GluttonyMinigame.sawAt(KitchenKnifePaint.SAW.cord.x, KitchenKnifePaint.SAW.cord.y));
+    await move(c.x, c.y); await p.mouse.down(); await move(c.x, c.y + 50); await p.mouse.up();
+    await p.waitForTimeout(900);
+    check(await get(() => !GluttonyMinigame.saw.on), tag + 'короткий рывок мотор не заводит');
+    await move(100, 640); await p.mouse.down(); await move(60, 640); await p.mouse.up();
+    check(await get(() => !GluttonyMinigame.saw.on && GluttonyMinigame.saw.span.every(s => s.min == null)), tag + 'незаведённая не режет');
+    await move(c.x, c.y); await p.mouse.down(); await move(c.x, c.y + 120, 6);
+    check(await get(() => GluttonyMinigame.saw.on), tag + 'полный рывок заводит');
+    await p.mouse.up(); await p.waitForTimeout(1300);
+    check(await get(() => GluttonyMinigame.saw.span.every(s => s.min == null)), tag + 'на холостом ходу не режет');
+    const h = await get(() => GluttonyMinigame.saw.hand);
+    // Рывок пальца сразу к левому краю: пила обязана пройти всё сама, по порядку.
+    await move(h[1], 500); await p.mouse.down(); await p.waitForTimeout(150); await move(h[0] - 30, 520, 2);
+    await p.waitForTimeout(420);
+    const mid = await get(() => GluttonyMinigame.saw && GluttonyMinigame.saw.span.map(s => s.min != null));
+    check(mid && mid[0] && (mid.length < 2 || !mid[mid.length - 1]), tag + 'режет справа налево, не перескакивая: ' + mid);
+    await shot('b');
+    await p.waitForFunction(() => GluttonyMinigame.chops >= GluttonyMinigame.CHOPS_TOTAL, null, { timeout: 9000 }).catch(() => {});
+    await p.mouse.up();
+  }
+  await p.waitForFunction(() => GluttonyMinigame.chops >= GluttonyMinigame.CHOPS_TOTAL && !GluttonyMinigame.locked && !GluttonyMinigame.sweepT0, null, { timeout: 8000 }).catch(() => {});
+  await p.waitForTimeout(600);
+  const end = await get(() => {
+    const g = GluttonyMinigame, k = document.getElementById('kt-knife'), at = g.nodePos(k), r = KITCHEN_ART.FG.knifeRest;
+    return { heaps: g.onBoard.filter(o => o.cut && o.cut.heaped && o.cut.bits.querySelector('.kt-cut-heap')).length, n: g.onBoard.length,
+      whole: g.onBoard.filter(o => o.cut.img.style.visibility !== 'hidden').length,
+      rest: Math.abs(at.x - r.x) < 2 && Math.abs(at.y - r.y) < 40, pe: getComputedStyle(k).pointerEvents, saw: !!g.saw, locked: g.locked, phase: g.phase };
+  });
+  check(end.heaps === end.n && !end.whole, tag + `у каждого продукта горка: ${end.heaps} из ${end.n}`);
+  check(end.rest && end.pe === 'none' && !end.saw && !end.locked && end.phase === 'chop', tag + 'орудие на столе, касаний не ловит');
+  await shot('c');
+  // Доска уходит к раковине тем же жестом при любом орудии.
+  await move(345, 620); await p.mouse.down(); await move(345, 440, 10); await p.mouse.up();
+  await p.waitForTimeout(700);
+  check(await get(() => GluttonyMinigame.phase) === 'sink', tag + 'доска уехала к раковине');
+  check(!errors.length, tag + 'без ошибок ' + errors.join('; '));
+  await p.close();
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: require('./chrome-path') });
+  const jobs = LEVELS.map(l => [l, ['pork', 'carrot', 'tomato']]);
+  if (LEVELS.includes(8)) jobs.push([8, ['block']]);
+  if (LEVELS.includes(7)) jobs.push([7, ['carrot', 'pork']]);
+  // По четыре вкладки: больше — и таймеры игры начинают голодать.
+  while (jobs.length) await Promise.all(jobs.splice(0, 4).map(j => run(browser, ...j)));
+  await browser.close();
+  console.log(bad ? `ПРОВАЛОВ: ${bad}` : 'ВСЁ СОШЛОСЬ');
+  process.exit(bad ? 1 : 0);
+})();
