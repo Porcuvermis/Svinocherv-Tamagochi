@@ -116,7 +116,7 @@ Object.assign(PrideMinigame, {
         const k = 1 - Math.pow(1 - R.per, streak);
         const to = (v, part) => v * (1 - (1 - part) * k);
         return {
-            r: Math.round(to(p.radius, R.size) * 10) / 10,
+            r: Math.round(Math.max(R.sizeMin, to(p.radius, R.size)) * 10) / 10,
             lifeMs: Math.max(Math.min(R.lifeMin, p.lifeMs), to(p.lifeMs, R.life)),
             gapMs: to(p.spawnMs, R.gap)
         };

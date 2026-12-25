@@ -92,7 +92,7 @@ function zoneAt(streak, z) {
     if (!R) return z;
     const k = 1 - Math.pow(1 - R.per, streak);
     const to = (v, part) => v * (1 - (1 - part) * k);
-    return { r: to(z.r, R.size), gap: to(z.gap, R.gap),
+    return { r: Math.max(R.sizeMin, to(z.r, R.size)), gap: to(z.gap, R.gap),
              life: Math.max(Math.min(R.lifeMin, z.life), to(z.life, R.life)) };
 }
 

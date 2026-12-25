@@ -176,7 +176,7 @@ const { chromium } = require('playwright');
       r: [at(0).r, at(10).r, at(20).r], life: [at(0), at(10), at(20)].map(q => Math.round(q.lifeMs)),
       gap: [at(0), at(10), at(20)].map(q => Math.round(q.gapMs)),
       старт: at(0).r === p.radius && at(0).lifeMs === p.lifeMs && at(0).gapMs === p.spawnMs,
-      предел: far.r >= p.radius * R.size - 0.1 && far.lifeMs >= Math.min(R.lifeMin, p.lifeMs) && far.gapMs >= p.spawnMs * R.gap - 0.1,
+      предел: far.r >= Math.max(R.sizeMin, p.radius * R.size) - 0.1 && far.lifeMs >= Math.min(R.lifeMin, p.lifeMs) && far.gapMs >= p.spawnMs * R.gap - 0.1,
       kept, круг: seen === z.r, inside, outside, back
     };
     M.streak = 0; M.clearTargets(); M.phase = was;
