@@ -511,7 +511,7 @@ Object.assign(LustFoam, {
         }
         if (p >= 1 && mode === 'cover') this._shown.clear();
         if (add) {
-            const now = performance.now();
+            const now = MgVeil.now();
             for (const g of fresh) V.grow.push({ g, t0: now });
             // Доросшие — на холст покрова, как есть: целые пузыри поверх того,
             // что уже лежит, ничего не режут.
@@ -581,7 +581,7 @@ Object.assign(LustFoam, {
         fx.restore();
     },
 
-    // Прогрев (MgVeil.prewarm): по точке из атласа и неподвижной пены — чтобы
+    // Прогрев (MgVeil.rehearseGen): по точке из атласа и неподвижной пены — чтобы
     // их загрузка в видеокарту случилась в простое, а не в миг нажатия
     // (на iPhone перед первой заливкой была заметна пауза).
     veilWarm(ctx) {
@@ -597,7 +597,7 @@ Object.assign(LustFoam, {
 
     // ---------- КОЛЬЦА ЛОПНУВШИХ ----------
     ringsFor(groups, V) {
-        const now = performance.now(), R = this.RING;
+        const now = MgVeil.now(), R = this.RING;
         for (const g of groups) for (const b of g.deep.concat(g.top)) {
             if (b.r < R.minR || V.rings.length >= R.cap) continue;
             V.rings.push({ x: b.x, y: b.y, r: b.r, t0: now + Math.random() * 60 });
@@ -607,7 +607,7 @@ Object.assign(LustFoam, {
     // Кольца — на своём слое покрова (fx), он чистится каждый кадр.
     rings(fx, V) {
         if (!fx || !V.rings.length) return;
-        const now = performance.now(), R = this.RING;
+        const now = MgVeil.now(), R = this.RING;
         fx.strokeStyle = this.pal().foam.hi;
         V.rings = V.rings.filter(k => now - k.t0 < R.ms);
         for (const k of V.rings) {

@@ -31,7 +31,9 @@ const KitchenPrep = {
             clearTimeout(q.t);
             if (!q.on) return;
             if (o.alive && !o.alive()) { q.end(); return; }
-            if (!this.hurry && o.busy && o.busy()) { next(300); return; }
+            // Чужой переход важнее заготовок: рывок на нём виден.
+            const veil = typeof MgVeil !== 'undefined' && MgVeil.busy;
+            if (!this.hurry && (veil || o.busy && o.busy())) { next(300); return; }
             const job = jobs.shift();
             // Сорвалась одна картинка — остальные дорисуются, а экран не ждёт зря.
             try { if (job) job(); else if (o.done) o.done(); } catch (e) { console.error('[Кухня] заготовка «' + name + '»', e); }

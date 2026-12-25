@@ -37,6 +37,8 @@ const KitchenPie = {
         return M;
     },
 
+    veilLoad() { return this.load().done; },
+
     *drawGen(ctx) {
         const M = this.load();
         if (M.ready) ctx.drawImage(M.rim, 0, 0, STAGE_W, STAGE_H);

@@ -116,7 +116,7 @@ const PrideFlash = {
     // Ходы покрова (имена — у core/mg-veil.js), длительности в мс.
     T: { cover: 1050, reveal: 1300, close: 1050, clear: 1300, finish: 950, pop: 120 },
     clock: null,                                      // подмена часов для проб
-    now() { return this.clock ? this.clock() : performance.now(); },
+    now() { return this.clock ? this.clock() : typeof MgVeil !== 'undefined' ? MgVeil.now() : performance.now(); },
     st: null,
     reset() { this.st = { fl: [], seal: { t0: 0, dur: 1, from: 0, to: 0 } }; },
 

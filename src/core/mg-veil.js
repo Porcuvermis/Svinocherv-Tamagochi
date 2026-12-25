@@ -50,9 +50,7 @@ const MgVeil = {
         this.make();
         const host = document.getElementById('game-container') || document.body;
         if (this.el.parentNode !== host) host.appendChild(this.el);
-        const st = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stage-scale')) || 1;
-        this.hiScale = Math.min(2, (window.devicePixelRatio || 1) * st);
-        this.loScale = Math.min(this.MOTION_SCALE, this.hiScale);
+        this.measure();
         this.skin = skin;
         this.setScale(this.loScale);
         this.el.style.display = '';
@@ -101,21 +99,93 @@ const MgVeil = {
         });
     },
 
-    // ---------- ПРОГРЕВ ----------
-    // Окно зовёт, когда шкурка дорисовала всё в простое: холсты покрова
-    // создаются заранее, и шкурка один раз рисует из своих картинок
-    // (skin.veilWarm) — загрузка в видеокарту случается сейчас, а не в миг
-    // нажатия. На iPhone перед первой заливкой была заметна пауза.
-    prewarm(skin) {
-        if (!this.enabled() || !skin || !skin.veilWarm) return;
+    // ---------- ЧАСЫ ХОДА ----------
+    // Все шкурки берут время отсюда, а не у performance.now(). Телефон
+    // задумался на 300 мс (сборка сцены, загрузка картинок в видеокарту) —
+    // настенные часы за это время ушли на треть хода, и игрок видел уже конец
+    // анимации. Эти часы за кадр не уходят дальше STEP_MAX: заминка ход
+    // задерживает, но не съедает (docs/traps.md, п. 201). Между ходами идут как
+    // обычные: вспышки, догорающие под стоящим покровом, догорают.
+    // Телефон, который не тянет вовсе (SLOW_FRAMES медленных кадров за ход), —
+    // это уже не заминка: шаг отпускаем, иначе переход тянулся бы вечно.
+    STEP_MAX: 34, SLOW_FRAMES: 25, STEP_SLOW: 120,
+    _t: 0, _real: 0, _clock: 0,      // _clock — чей ход держит часы (0 — ничей)
+    now() { return this._clock ? this._t : this._t + (performance.now() - this._real); },
+    clockHold(run) { this._t = this.now(); this._real = performance.now(); this._clock = run; },
+    clockStep() {
+        const r = performance.now(), d = r - this._real;
+        this._real = r;
+        if (d > this.STEP_MAX) this._slow++;
+        this._t += Math.min(this._slow > this.SLOW_FRAMES ? this.STEP_SLOW : this.STEP_MAX, d);
+    },
+    clockFree(run) { if (this._clock === run) { this._clock = 0; this._real = performance.now(); } },
+    _slow: 0,
+
+    // ---------- ПРОГОН ВХОЛОСТУЮ ----------
+    // Экран загрузки (src/core/boot-warm.js) проигрывает каждой шкурке все её
+    // ходы невидимо и на подставных часах, по нескольку кадров: всё, что ход
+    // считает или создаёт «в первый раз» (точки вспышек, расписание монет,
+    // слои пирога, холст видеокарты, загрузка картинок в неё), случается
+    // здесь, а не в миг нажатия. Готовить это списком руками пробовали —
+    // забытое находил игрок.
+    //
+    // Генератор: шаг — один кадр. Начался настоящий переход — прогон уступает
+    // и второй раз не начинается: холсты у них общие.
+    REHEARSE: [['burst', 1], ['burst', 2], ['finish', 2], ['cover', 0], ['still', 0], ['reveal', 0], ['close', 0], ['clear', 0]],
+    REHEARSE_AT: [0, 0.3, 0.6, 1],
+    _did: new WeakSet(),             // кто уже прогнан: рамку перерисовали — ходы повторять незачем
+    *rehearseGen(skin) {
+        const free = () => !this.busy && !this.state;
+        if (!this.enabled() || !skin || typeof skin.veil !== 'function' || this._did.has(skin)) return;
+        yield 'veil';                // рамка готова, дальше — переход (ensureSkin здесь останавливается)
+        if (!free()) return;
         this.make();
         const host = document.getElementById('game-container') || document.body;
         if (this.el.parentNode !== host) { this.el.style.display = 'none'; host.appendChild(this.el); }
+        this.measure();
+        // Каждый кадр — целиком в одной задаче: между ними покров снова ничей.
+        const step = (mode, k, p, t) => {
+            const was = [this.skin, this.knocks];
+            this.skin = skin; this.knocks = k;
+            this.clockHold('rehearse');
+            try {
+                if (mode === 'still') { this.still(); return; }
+                if (p === 0) {
+                    this.setScale(this.loScale);
+                    if (skin.veilStart) skin.veilStart(this.ctx(), mode);
+                }
+                this._t += t;
+                this.frame(mode, p);
+            } finally { this.clockFree('rehearse'); [this.skin, this.knocks] = was; }
+        };
+        try {
+            if (skin.veilWarm) { this.setScale(this.loScale); skin.veilWarm(this.cv.getContext('2d')); }
+            yield;
+            for (const [mode, k] of this.REHEARSE) {
+                let at = 0;
+                for (const p of mode === 'still' ? [0] : this.REHEARSE_AT) {
+                    if (!free()) return;
+                    step(mode, k, p, (p - at) * ((skin.VEIL_MS && skin.VEIL_MS[mode]) || 300));
+                    at = p;
+                    yield;
+                }
+            }
+            this._did.add(skin);
+        } finally {
+            // Уступили чужому переходу — убираем только своё, холсты уже его.
+            if (skin.veilHide) skin.veilHide();
+            if (free()) this.wipe();
+        }
+    },
+
+    measure() {
         const st = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stage-scale')) || 1;
         this.hiScale = Math.min(2, (window.devicePixelRatio || 1) * st);
         this.loScale = Math.min(this.MOTION_SCALE, this.hiScale);
-        this.setScale(this.loScale);
-        skin.veilWarm(this.cv.getContext('2d'));
+    },
+    wipe() {
+        for (const c of [this.cv, this.fx]) if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
+        if (this.cv) this.cv.style.opacity = '';
     },
 
     hide() {
@@ -123,9 +193,7 @@ const MgVeil = {
         // видеокарты) убирает их сама: следующий покров может быть чужим.
         if (this.skin && this.skin.veilHide) this.skin.veilHide();
         if (this.el) { this.el.style.display = 'none'; this.el.classList.remove('mg-veil-thru'); }
-        if (this.cv) this.cv.style.opacity = '';
-        if (this.cv) this.cv.getContext('2d').clearRect(0, 0, this.cv.width, this.cv.height);
-        if (this.fx) this.fx.getContext('2d').clearRect(0, 0, this.fx.width, this.fx.height);
+        this.wipe();
         this.state = null;
     },
 
@@ -167,18 +235,23 @@ const MgVeil = {
         // Смена размера холста стирает его — шкурка в veilStart рисует
         // начальное состояние хода заново, в той же задаче, без пустого кадра.
         this.setScale(this.loScale);
+        this.clockHold(run);
+        const t0 = this.now();
+        this._slow = 0;
         if (this.skin.veilStart) this.skin.veilStart(this.ctx(), mode);
+        // Начало хода тоже может задуматься — в счёт времени оно не идёт.
+        this._real = performance.now();
         return new Promise((done) => {
-            const t0 = performance.now();
+            const end = (ok) => { this.clockFree(run); done(ok); };
             const tick = () => {
-                if (run !== this._run) return done(false);
-                const p = Math.min(1, (performance.now() - t0) / ms);
+                if (run !== this._run) return end(false);
+                const p = Math.min(1, (this.now() - t0) / ms);
                 this.frame(mode, p);
                 // Ход кончается, когда кончилось время И шкурка дорисовала всё:
                 // на медленном телефоне лопание растягивается (veilPending),
                 // а не сваливается в один тяжёлый кадр.
-                if (p >= 1 && !(this.skin.veilPending && this.skin.veilPending())) return done(true);
-                requestAnimationFrame(tick);
+                if (p >= 1 && !(this.skin.veilPending && this.skin.veilPending())) return end(true);
+                requestAnimationFrame(() => { if (this._clock === run) this.clockStep(); tick(); });
             };
             tick();
         });

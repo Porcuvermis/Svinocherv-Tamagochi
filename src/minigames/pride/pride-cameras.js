@@ -206,9 +206,27 @@ const PrideCameras = {
             ...this.strip(R, { side: 'bottom', from: -10, to: STAGE_W + 10, whole: true, cut: 0.1, thick: 80, step: 0.98 })
         );
         this._lay = lay;
-        this.fillHoles(lay);
+        // Камеры в дырах найдены заранее (pride-cameras-baked.js): поиск — это
+        // десять проб с чтением пикселей, полторы секунды под экраном загрузки,
+        // а ответ при том же зерне всегда один.
+        this._layKey = this.keyOf(lay);
+        const B = this.baked();
+        if (B) lay.mid.push(...B.fill.map(it => Object.assign({ w: this.MODELS[it.id].w, h: this.MODELS[it.id].h }, it)));
+        else this.fillHoles(lay);
         return lay;
     },
+    // Запечённое годится, только если раскладка и размеры моделей те же, на
+    // которых пекли. Поменялось — считаем вживую, как раньше, а прогон
+    // (tools/pride-cams-bake.js --check) напомнит перепечь.
+    BAKED: null,
+    keyOf(lay) {
+        const s = JSON.stringify([lay.back, lay.front].map(L => L.map(i => [i.id, Math.round(i.x * 10), Math.round(i.y * 10), Math.round(i.rot * 10), Math.round(i.s * 1e4)])))
+            + JSON.stringify([this.MODELS, this.CROSS, this.CROSS_TILT, this.CROSS_H, this.FLASH_UV, this.cross]);
+        let h = 2166136261;
+        for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+        return (h >>> 0).toString(36);
+    },
+    baked() { return this.BAKED && !this.noBaked && this.BAKED.key === this._layKey ? this.BAKED : null; },
 
     // ---------- рисунок ----------
     put(g, it, shadow) {
@@ -283,7 +301,9 @@ const PrideCameras = {
         if (!this.imgs.ready) return;
         const K = 2, cv = document.createElement('canvas');        // двойное разрешение: тонкие щели видны
         cv.width = STAGE_W * K; cv.height = STAGE_H * K;
-        const g = cv.getContext('2d'), I = this.inner(), R = this.rng(this.SEED + 5);
+        // Холст читают после каждой пробы: видеокарта отдаёт пиксели секундами,
+        // поэтому он живёт в обычной памяти.
+        const g = cv.getContext('2d', { willReadFrequently: true }), I = this.inner(), R = this.rng(this.SEED + 5);
         g.scale(K, K);
         const taken = lay.front.slice(-5).map(i => i.id);
         let added = 0;
@@ -324,6 +344,16 @@ const PrideCameras = {
             });
         }
     },
+    veilLoad() { return this.load().done; },
+    // Точки вспышек и спрайты — до перехода: раньше точки считались в миг
+    // нажатия, и вспышки, чьё время за этот счёт вышло, игрок не видел вовсе.
+    *prepareGen() {
+        PrideFlash.bake();
+        yield;
+        if (this.imgs.ready) this.flashPoints();
+        yield;
+    },
+
     // ---------- РАМКА: подложка ----------
     *drawGen(g) {
         this.load();
@@ -446,10 +476,21 @@ const PrideCameras = {
     // не вспыхивает. Считается один раз, вместе с раскладкой.
     flashPoints() {
         if (this._flashPts) return this._flashPts;
-        const L = this.layout(), cams = L.back.concat(L.mid, L.front);
+        const L = this.layout(), cams = L.back.concat(L.mid, L.front), B = this.baked();
+        const pts = B ? B.flash.map(p => Object.assign({ kind: 'cam' }, p)) : this.camPoints(cams);
+        // Посреди экрана: сетка 6 × 9 с разбросом, не ближе 30 ед. к кромке окна.
+        const I = this.inner(), R = this.rng(this.SEED + 77), cx = 6, cy = 9;
+        for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++) {
+            const x0 = I.x0 + 30, y0 = I.y0 + 30, w = (I.x1 - I.x0 - 60) / cx, h = (I.y1 - I.y0 - 60) / cy;
+            pts.push({ x: x0 + (i + 0.15 + R() * 0.7) * w, y: y0 + (j + 0.15 + R() * 0.7) * h, cam: -1, kind: 'screen', fam: 'crowd' });
+        }
+        return (this._flashPts = pts);
+    },
+    // Где вспыхивает каждая камера — по пикселям (долго, поэтому запечено).
+    camPoints(cams) {
         const map = document.createElement('canvas'), tmp = document.createElement('canvas');
         map.width = tmp.width = STAGE_W; map.height = tmp.height = STAGE_H;
-        const g = map.getContext('2d'), t = tmp.getContext('2d');
+        const mem = { willReadFrequently: true }, g = map.getContext('2d', mem), t = tmp.getContext('2d', mem);
         const color = (i) => 'rgb(' + ((i + 1) & 255) + ',' + (((i + 1) >> 8) & 255) + ',7)';
         const stamp = (i, draw) => {
             t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, STAGE_W, STAGE_H);
@@ -477,13 +518,7 @@ const PrideCameras = {
         };
         cams.forEach((it, i) => place(i, this.flashAt(it), 'cam'));
         place(cams.length, this.crossFlashAt(), 'cam');
-        // Посреди экрана: сетка 6 × 9 с разбросом, не ближе 30 ед. к кромке окна.
-        const I = this.inner(), R = this.rng(this.SEED + 77), cx = 6, cy = 9;
-        for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++) {
-            const x0 = I.x0 + 30, y0 = I.y0 + 30, w = (I.x1 - I.x0 - 60) / cx, h = (I.y1 - I.y0 - 60) / cy;
-            pts.push({ x: x0 + (i + 0.15 + R() * 0.7) * w, y: y0 + (j + 0.15 + R() * 0.7) * h, cam: -1, kind: 'screen', fam: 'crowd' });
-        }
-        return (this._flashPts = pts);
+        return pts;
     },
 
     // Для проб: сколько щелей в рамке в покое (камеры в исходных местах).
