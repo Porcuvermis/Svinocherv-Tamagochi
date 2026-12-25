@@ -476,24 +476,38 @@ const PALETTE = {
                alu: '#b9bec0', aluHi: '#eef1f1', aluLo: '#7e868a', wire: '#a9b0b3', wireHi: '#f3f6f6', wireLo: '#5c6468',
                tape: '#2f62b4', tapeHi: '#6f9be0', tapeLo: '#1d3f7c', bulb: '#ffd98a', gum: '#7d786a',
                radio: '#8a4b2c', radioHi: '#b8714a', radioLo: '#592c18', cloth: '#d8c79a', lace: '#fbf7ec', star: '#c8382c' },
-        // Сырое мясо, грязь, кость и янтарь желёз. Нутро тёмное и винное:
-        // продукты на нём обязаны оставаться самыми яркими.
-        flesh: { hi: '#d98a7c', 500: '#a8443f', lo: '#6d2028', deep: '#2c0a14', inside: '#1d070e', shelf: '#6d2028',
-                 night: '#0d0308', dark: '#260811', wine: '#4d1220', red: '#8a2a30', raw: '#bb544c', pink: '#e59a8c', wet: '#fff0e2',
-                 vein: '#5a2a5e', veinHi: '#a06aa0',
-                 bone: { hi: '#f6ebcf', 500: '#d8c39a', lo: '#977a52', deep: '#3f2c1c' },
-                 dim: { hi: '#9a6a55', 500: '#6e3f38', lo: '#431d22', deep: '#17060c' },      // рёбра в глубине
-                 chitin: { hi: '#8d7f78', 500: '#4f4245', lo: '#2b2028', deep: '#10090f' },   // биомеханика
-                 cup: { hi: '#f2b3a4', 500: '#cf6f66', lo: '#8c3338', deep: '#3a0e17' },      // чашечки под продукты
-                 slime: { hi: '#ffe9b0', 500: '#d9983f', lo: '#96531f', deep: '#3b1a10' },
-                 mud: { hi: '#8a6442', 500: '#5d4029', lo: '#3b2617', deep: '#1c110a' },
+        // Сырое мясо, грязь, кость и янтарь желёз. Мясо — той же рампы, что
+        // стейк на полке (food.flesh): холодильник и продукты из одного
+        // набора. Нутро тёмное и винное: продукты обязаны быть самыми яркими.
+        // Каждый материал — { hi, 500, lo, deep }: кисть сама разводит их в
+        // плавный переход, а контур берёт между lo и deep (KitchenRoomPaint.tones).
+        flesh: { hi: '#e08a7c', 500: '#a83c3c', lo: '#6d1a26', deep: '#2c0810', inside: '#1f060d', shelf: '#6d1a26',
+                 night: '#14040a', dark: '#2e0911', wine: '#571321', red: '#8f1f2b', raw: '#c0454a', pink: '#ef9a90', wet: '#fff3ea',
+                 vein: '#5b3566', veinHi: '#9d78ac', artery: '#8e1220',
+                 meat: { hi: '#ee8d86', 500: '#bb3a42', lo: '#7d1a28', deep: '#360a14' },     // мышца
+                 gut: { hi: '#f7c4b0', 500: '#d08a80', lo: '#8f4752', deep: '#3e1524' },      // кишка
+                 fat: { hi: '#fff0cf', 500: '#efd09a', lo: '#c08f58', deep: '#6a4026' },      // жир
+                 skin: { hi: '#fbdcc6', 500: '#e2a893', lo: '#a9656a', deep: '#4d2030' },     // шкура головы
+                 snout: { hi: '#f6bdb0', 500: '#d4857e', lo: '#93444f', deep: '#421421' },
+                 tongue: { hi: '#f29a9a', 500: '#c25a66', lo: '#7d2a40', deep: '#380e1e' },
+                 blood: { hi: '#e2473f', 500: '#a3111d', lo: '#640713', deep: '#2b0208' },
+                 bruise: '#744265', grime: '#4b3524',
+                 bone: { hi: '#fbf2da', 500: '#dfcaa2', lo: '#a08258', deep: '#4b3322' },
+                 dim: { hi: '#a86a58', 500: '#743a38', lo: '#451a22', deep: '#1a070e' },      // рёбра в глубине
+                 cup: { hi: '#f7b9ab', 500: '#d8736c', lo: '#963640', deep: '#42101c' },      // губы, присоски, складки
+                 slime: { hi: '#ffe9b0', 500: '#dba24a', lo: '#a0632a', deep: '#4b2612' },
+                 mud: { hi: '#8f6946', 500: '#62442c', lo: '#3e2919', deep: '#1f130c' },
                  glow: '#ffae3d', glowHi: '#fff0b0', glowLo: '#b84c18',
-                 heart: { hi: '#f08a78', 500: '#c02c35', lo: '#74101f', deep: '#28040d' },
+                 frost: { hi: '#ffffff', 500: '#dcecf5', lo: '#9cc0d6', deep: '#5b87a3' },
+                 heart: { hi: '#e98074', 500: '#b02a34', lo: '#6d0f1f', deep: '#2c050e' },
+                 // Черви: дождевой, бледный, лиловый, глинистый, мотыль, опарыш.
                  worms: [
-                     { hi: '#ffd3c4', 500: '#e39184', lo: '#a34e50', deep: '#43131d', belt: '#f3b8a0', beltLo: '#b9685c' },
-                     { hi: '#fff1d8', 500: '#e6c7a2', lo: '#a97f5e', deep: '#4a2b20', belt: '#f7dcb8', beltLo: '#bd9068' },
-                     { hi: '#f2b0b4', 500: '#bb5f6b', lo: '#742f42', deep: '#300c1a', belt: '#dd8f8c', beltLo: '#8d4450' },
-                     { hi: '#e3a184', 500: '#a4553f', lo: '#632a22', deep: '#280c0c', belt: '#cd7f5e', beltLo: '#7c3b2b' }] }
+                     { hi: '#f9c7b4', 500: '#d28476', lo: '#8f4448', deep: '#40141d', belt: '#eaa68a', beltLo: '#ad6350' },
+                     { hi: '#fdeedb', 500: '#e4bfa4', lo: '#a87866', deep: '#4e2a26', belt: '#f3cfa8', beltLo: '#bd8a66' },
+                     { hi: '#e6aaaa', 500: '#ab5a64', lo: '#6a2b3c', deep: '#2f0c18', belt: '#d18a7e', beltLo: '#8b4748' },
+                     { hi: '#d99c7c', 500: '#9a5440', lo: '#5d2a24', deep: '#280d0d', belt: '#c67f5c', beltLo: '#7e4230' },
+                     { hi: '#f08468', 500: '#c22f2c', lo: '#7a121a', deep: '#33050b', belt: '#d95a44', beltLo: '#8c1f20' },
+                     { hi: '#fffaea', 500: '#f0dfb8', lo: '#bb9a68', deep: '#5e4229', belt: '#f7ecca', beltLo: '#c9aa78' }] }
     },
 
     kitchenRoom: {

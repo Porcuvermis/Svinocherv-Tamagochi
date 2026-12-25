@@ -80,6 +80,7 @@ const KITCHEN_FRIDGES = {
             floor: 0.56,
             ice: { x0: -1.19, x1: -0.7, y0: 1.715, y1: 1.975 },
             rows: [{ type: 'meat', y: 1.41 }, { type: 'veg', y: 1.175 }, { type: 'veg', y: 0.94 }, { type: 'spice', y: 0.705 }],
+            crown: 2.64,
             cam: { top: 100, shelf: 680, cx: 195 },
             brick: 0.98, item: 0.5,
             round: { top: 0.05, bot: 0.03, mid: 0.02 },

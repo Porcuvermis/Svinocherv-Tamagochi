@@ -234,31 +234,39 @@ const KitchenRoomLayer = {
         this.live.style.display = 'none';
         this.liveOn = false;
         this.keep = null;
+        if (KitchenRoomPaint.fleshForget) KitchenRoomPaint.fleshForget();
     },
 
     // Живой слой не нужен, когда двери закрыты, камера стоит и стоит не у
     // холодильника: закрытые двери уже есть в выпечке. Пока камера едет, он
     // нужен — под ним может оказаться кадр холодильника без дверей.
     hideLive() {
+        // Живая дверь шевелится и открытой: у краёв проёма — черви,
+        // мясо вокруг льда сжимается.
+        if (!this.moving && KITCHEN_FRIDGES.at().idle && this.cur && this.cur.name === 'fridge') { this.idle(); return; }
         if (this.moving || this.door > 0 || (this.cur && this.cur.name === 'fridge')) return;
         if (KITCHEN_FRIDGES.at().idle && this.cur && this.cur.name === 'overview') { this.idle(); return; }
         this.liveOn = false;
         this.live.style.display = 'none';
     },
 
-    // Дверь, которая живёт и закрытой (KITCHEN_FRIDGES, idle): на общем виде
-    // живой холст не прячется, а шевелится — 15 раз в секунду, больше
-    // червям не нужно. Холст там размером с сам холодильник, поэтому это
-    // дёшево; в остальных кадрах он спит.
-    IDLE_MS: 66,
+    // Дверь, которая живёт сама (KITCHEN_FRIDGES, idle): на общем виде живой
+    // холст не прячется, а шевелится — 15 раз в секунду, больше червям не
+    // нужно; холст там размером с сам холодильник, поэтому это дёшево. У
+    // открытого холодильника — 20 раз, но рисуются только края клубка: кто
+    // ушёл за кость, не считается. В остальных кадрах он спит.
+    IDLE_MS: { overview: 66, fridge: 50 },
     idle() {
         if (this._idle) return;
         this._idle = true;
-        this.liveAt(this.cur.view);
+        // Номер захода: старый цикл, проспавший выключение и новый запуск,
+        // иначе крутился бы вторым.
+        const id = this._idleId = (this._idleId || 0) + 1, ms = this.IDLE_MS[this.cur.name] || 66;
+        if (!this.liveOn) this.liveAt(this.cur.view);
         let last = 0;
         const step = now => {
-            if (!this._idle || !this.el) return;
-            if (now - last >= this.IDLE_MS && this.el.clientWidth) { last = now; this.drawLive(); }
+            if (!this._idle || this._idleId !== id || !this.el) return;
+            if (now - last >= ms - 4 && this.el.clientWidth) { last = now; this.drawLive(); }
             requestAnimationFrame(step);
         };
         requestAnimationFrame(step);
@@ -387,6 +395,7 @@ const KitchenRoomLayer = {
 
     doors(to, done) {
         cancelAnimationFrame(this._raf);
+        this._idle = false;
         const opening = to > this.door;
         const lo = this.path(this.door, to), hi = this.path(this.doorHi, to);
         const fromLo = this.door, fromHi = this.doorHi;
@@ -399,6 +408,7 @@ const KitchenRoomLayer = {
             this.lamp = to > 0 ? 1 : 0;
             this._lampT0 = to > 0 ? 0 : null;
             this.drawLive();
+            if (KITCHEN_FRIDGES.at().idle && this.liveOn) this.hideLive();
             if (this.onDoor) this.onDoor(this.door, this.doorHi);
             if (done) done();
             return;

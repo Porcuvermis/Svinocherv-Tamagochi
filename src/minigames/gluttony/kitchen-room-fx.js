@@ -184,10 +184,10 @@ const KitchenRoomFx = {
     },
 
     // ---------- ПЛОТЬ: ЧЕРВИ РАСПОЛЗЛИСЬ ----------
-    // Холст дальше стоит, а живёт всё здесь: летят комья и брызги слизи,
-    // бьётся сердце на перемычке, полки дышат светом желёз, из-за костей
-    // свешиваются и покачиваются хвосты, вверх плывут споры. Только
-    // transform и opacity у готовых картинок.
+    // Черви, морозилка и сердце живут на холсте (KitchenRoomLayer.idle), а здесь —
+    // лёгкое: летят комья и брызги, полки дышат светом желёз, вверх плывут
+    // споры, изо льда тянет холодом. Только transform и opacity у готовых
+    // картинок.
     openWave(G, rng) {
         const R = G.R, P = KitchenRoomPaint, S = R.SHELVES, sp = this.sprites(), fl = this.fleshSprites(), pr = (x, y, z) => R.project(x, y, z);
         const F = R.FRIDGE, k = R.CAM.f / (F.z0 - R.CAM.z), cx = (G.ix0 + G.ix1) / 2, tap = G.D.tap, loop = (d, frames, o) => { if (d.animate) d.animate(frames, Object.assign({ iterations: Infinity, easing: 'ease-in-out', fill: 'backwards' }, o)); };
@@ -207,21 +207,6 @@ const KitchenRoomFx = {
             const q = pr(x, s.y - 0.09, G.iz1 - 0.04), w = 0.42 * k;
             loop(this.div(this.group, q.x - w / 2, q.y - w / 2, w, w, fl.glow), [{ opacity: 0.12, transform: 'scale(0.86)' }, { opacity: 0.8, transform: 'scale(1.06)' }, { opacity: 0.12, transform: 'scale(0.86)' }], { duration: 3600, delay: 900 + i * 380 + j * 160 });
         }));
-        // Сердце — поверх нарисованного на холсте, чуть крупнее в ударе.
-        const h = pr(cx, F.split + 0.004, F.z0 + 0.014), w = fl.heart.w * k, hd = this.div(this.group, h.x - w / 2, h.y - w / 2, w, w, fl.heart.url);
-        loop(hd, [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.17)', offset: 0.1 }, { transform: 'scale(1.02)', offset: 0.22 }, { transform: 'scale(1.12)', offset: 0.33 }, { transform: 'scale(1)', offset: 0.5 }, { transform: 'scale(1)', opacity: 1 }], { duration: 1050, delay: 1350, fill: 'none', easing: 'ease-out' });
-        hd.style.opacity = 0;
-        this.heart = hd;
-        if (hd.animate) hd.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: 1250, fill: 'forwards' });
-        // Хвосты из-за костей: висят корнем за рамой и покачиваются.
-        [[G.ix0 - 0.012, 1.6, -52, 1, 0.17], [G.ix1 + 0.012, 1.52, 48, 0, 0.18], [G.ix0 - 0.012, 1.07, -66, 2, 0.13], [G.ix1 + 0.012, 1.0, 62, 1, 0.15], [G.ix1 + 0.012, 0.76, 40, 2, 0.13], [G.ix0 - 0.014, 0.66, -48, 0, 0.12]].forEach(([x, y, rot, v, len], i) => {
-            const q = pr(x, y, F.z0 + 0.01), hh = len * k, ww = hh * 0.5, d = this.div(this.group, q.x - ww / 2, q.y - hh * 0.06, ww, hh, fl.tail[v]);
-            d.style.transformOrigin = '50% 6%';
-            const t = (a, sy) => `rotate(${(rot + a).toFixed(1)}deg) scaleY(${sy})`;
-            if (d.animate) d.animate([{ transform: t(0, 0.05), opacity: 0 }, { transform: t(0, 1), opacity: 1 }], { duration: 520, delay: 900 + i * 110, easing: 'cubic-bezier(0.2, 0.9, 0.4, 1.2)', fill: 'backwards' })
-                .onfinish = () => loop(d, [{ transform: t(0, 1) }, { transform: t(9, 0.93) }, { transform: t(-3, 1.05) }, { transform: t(-10, 0.96) }, { transform: t(0, 1) }], { duration: 2300 + i * 310 });
-            d.style.transform = t(0, 1);
-        });
         // Споры.
         for (let i = 0; i < 9; i++) {
             const x = G.ix0 + (G.ix1 - G.ix0) * (0.08 + rng() * 0.84), y = 0.6 + rng() * 0.75, q = pr(x, y, G.zf), sz = (0.008 + rng() * 0.009) * k, dy = -(0.18 + rng() * 0.2) * k, dx = (rng() - 0.5) * 0.12 * k;
@@ -251,18 +236,10 @@ const KitchenRoomFx = {
         };
         const spot = (stops, r) => make(r * 2, r * 2, g => { const q = g.createRadialGradient(r, r, 0, r, r, r); stops.forEach(s => q.addColorStop(s[0], P.A(s[1], s[2]))); g.fillStyle = q; g.fillRect(0, 0, r * 2, r * 2); });
         const bit = (col, wet) => make(40, 40, () => P.fleshTube([[9, 24, 3], [12, 22, 8], [19, 20, 11], [27, 18, 9], [32, 17, 3]].map(q => ({ x: q[0], y: q[1], r: q[2] })), col, { wet }));
-        const tail = i => make(80, 160, () => {
-            const p = []; for (let j = 0; j <= 18; j++) { const u = j / 18; p.push({ x: 40 + Math.sin(u * 5.4) * 11 * u, y: 8 + u * 142, r: 15 * (1 - u * 0.62) * (u > 0.93 ? 0.6 : 1) }); }
-            P.fleshTube(p, O.worms[i], { rings: 1, wet: 0.72, belt: i ? null : [4, 7] });
-        });
         return this._fl = {
             bits: [bit(O.mud, 0), bit(O.slime, 0.9), bit(O.cup, 0.8)],
             glow: spot([[0, O.glow, 0.5], [0.4, O.glowLo, 0.22], [1, O.glowLo, 0]], 48),
-            spore: spot([[0, O.glowHi, 1], [0.35, O.glow, 0.8], [1, O.glow, 0]], 10),
-            tail: [tail(0), tail(2), tail(3)],
-            // 0.048 м — размер сердца на перемычке (fleshDoors); поле вокруг —
-            // под сосуды и ореол.
-            heart: { w: 0.048 * 5, url: make(300, 300, () => P.fleshHeart(150, 150, 60, 0.6)) }
+            spore: spot([[0, O.glowHi, 1], [0.35, O.glow, 0.8], [1, O.glow, 0]], 10)
         };
     },
 
@@ -290,9 +267,6 @@ const KitchenRoomFx = {
         const g = this.group;
         this.group = null;
         if (!g) return;
-        // Сердце с перемычки уезжает на холсте — здешнее убрать сразу, иначе
-        // пока слой тает, их два.
-        if (this.heart) { this.heart.remove(); this.heart = null; }
         if (!g.animate) { g.remove(); return; }
         g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }).onfinish = () => g.remove();
     },

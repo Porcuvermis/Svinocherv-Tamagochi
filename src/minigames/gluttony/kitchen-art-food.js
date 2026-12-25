@@ -28,7 +28,7 @@ Object.assign(KITCHEN_ART, {
             return `<g transform="rotate(${(rot * 0.8).toFixed(1)})"><g class="kt-swing">
                 <path d="M${-w * 0.3} -7 q2 6 3 12 M${w * 0.3} -7 q-2 6 -3 12" stroke="${K.cup.lo}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
                 <rect x="${x + 0.6}" y="5" width="${w}" height="${h}" rx="9" fill="${K.night}" opacity="0.55"/>
-                <path d="M${x + 7} 3.4 q${w / 2 - 7} -2.4 ${w - 14} 0 q8 0.6 7 9 q-1.6 6 0 13 q0.6 8.6 -8 8.6 q${-w / 2 + 8} 2.4 ${-w + 16} 0 q-8.6 -0.4 -7.6 -9 q1.6 -6 0 -13 q-0.6 -8 7 -8.6 z" fill="${B[500]}" stroke="${B.deep}" stroke-width="1.8"/>
+                <path d="M${x + 7} 3.4 q${w / 2 - 7} -2.4 ${w - 14} 0 q8 0.6 7 9 q-1.6 6 0 13 q0.6 8.6 -8 8.6 q${-w / 2 + 8} 2.4 ${-w + 16} 0 q-8.6 -0.4 -7.6 -9 q1.6 -6 0 -13 q-0.6 -8 7 -8.6 z" fill="${B[500]}" stroke="${B.lo}" stroke-width="1.5"/>
                 <path d="M${x + 7} 5.6 q${w / 2 - 7} -2 ${w - 14} 0" stroke="${B.hi}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
                 ${num(4 + h * 0.76, K.night)}</g></g>`;
         }
