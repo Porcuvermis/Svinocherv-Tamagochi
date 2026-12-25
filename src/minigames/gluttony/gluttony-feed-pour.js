@@ -51,10 +51,11 @@ Object.assign(GluttonyMinigame, {
         st._holdBound = true;
         st.addEventListener('pointerdown', (e) => {
             if (this.phase !== 'feed') return;
+            this.hint.touch();
             this.feedHold(true);
             try { st.setPointerCapture(e.pointerId); } catch (err) { /* не беда */ }
         });
-        const up = () => this.feedHold(false);
+        const up = () => { this.feedHold(false); this.hint.untouch(); };
         st.addEventListener('pointerup', up);
         st.addEventListener('pointercancel', up);
         st.addEventListener('lostpointercapture', up);
@@ -139,7 +140,8 @@ Object.assign(GluttonyMinigame, {
         const fp = this.fp, H = this.FEED_HOLD, P = KitchenHeldPaint.POT;
         const W = this.feedGush.W, Hh = this.feedGush.H;
         const on = H.on[0] + (H.on[1] - H.on[0]) * (1 - fp.fill);
-        const target = fp.hold && !this.feedFinished ? on + H.over : 0;
+        // Подсказка чуть приклоняет кастрюлю в такт руке — не доливая.
+        const target = fp.hold && !this.feedFinished ? on + H.over : on * 0.3 * (this.coachTilt || 0);
         fp.thV += (H.spring * (target - fp.th) - H.damp * fp.thV) * dt;
         fp.th += fp.thV * dt;
         fp.on = on;
@@ -248,7 +250,7 @@ Object.assign(GluttonyMinigame, {
         }
         if (!pouring) fp.mouthLvl = Math.max(0, fp.mouthLvl - dt * 0.6);
         const gulping = fp.gulp > 0.1;
-        const waiting = fp.hold || pouring;
+        const waiting = fp.hold || pouring || this.coachTilt > 0.5;
         const heat = fp.heat, fl = fp.fl;
         let open = gulping ? 0.08 : waiting ? 0.82 + 0.18 * fl : Math.max(0.6 * fl, 0.12 * heat);
         if (this.feedFinished) open = Math.max(0.6 * fl, 0.05);

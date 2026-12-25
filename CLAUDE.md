@@ -121,6 +121,7 @@
 | Поменять размер, объём, свет червя | `src/core/worm-look.js` (пульт) |
 | Показать трату или начисление | `src/core/wallet-fx.js` — само, сообщений не заводить |
 | Убрать слова из экрана | `docs/plan/11-no-words.md` |
+| Подсказка жеста (призрачная рука) в любую игру | брать готовую: `src/core/ghost-coach.js`, `docs/bench/minigame.md` разд. 3а |
 | Деплой, iPhone, Telegram | `docs/deploy-iphone.md` |
 | Мёртвые ветки (не вливать, не брать за основу) | `.github/dead-branches.txt` |
 | Почему сделано так | `docs/progress-log.md` — архив, не читать (запрещено) |

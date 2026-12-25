@@ -461,7 +461,7 @@ Object.assign(GluttonyMinigame, {
         this.knifeThud(o, l);
         const open = this.knifeOpen().length;
         this.chops = this.onBoard.reduce((a, q) => a + Math.floor(q.cut.hits), 0);
-        this.touched();
+        this.hint.kick();
         // Последний удар: ввод отобран сразу, а нож ещё сгребает нарезанное
         // в горки (cutFinale, п. 2.7) и только потом ложится на стол.
         if (!open) {

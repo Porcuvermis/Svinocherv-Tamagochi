@@ -11,7 +11,6 @@ Object.assign(GluttonyMinigame, {
     // понесли), справа приползает червь, рука вносит кастрюлю.
     goToFeed() {
         this.phase = 'feed';
-        this.setOpacity('kt-hint', 0);
         this.showPhone(false);
         this.setCamera('feed');
         // Кастрюля с плиты исчезает (её понесли), когда плита ушла за край
@@ -328,7 +327,7 @@ Object.assign(GluttonyMinigame, {
             // Червь на месте — рука вносит кастрюлю, можно держать палец.
             // Палец ловит весь слой: держать можно где угодно (как полив в
             // саду), а до прихода червя слой сквозной — жать там нечего.
-            if (this.fp) { this.fp.ready = true; this.feedMeasure(true); }
+            if (this.fp) { this.fp.ready = true; this.feedMeasure(true); this.hint.kick(); }
             if (this.stageFeed) this.stageFeed.style.pointerEvents = 'auto';
             return;
         }
@@ -378,6 +377,7 @@ Object.assign(GluttonyMinigame, {
 
     finishFeeding() {
         this.feedFinished = true;
+        this.hint.kick();
         const meta = this.dishMeta();
 
         // Продукты списываются ЗДЕСЬ, а не когда игрок ткнул в холодильник:

@@ -194,7 +194,7 @@ Object.assign(GluttonyMinigame, {
             this.flyTo(this._air.get(entry.key) || this.airTake(entry.key, src, at), 'home');
         }
         this.goSync();
-        this.touched();
+        this.hint.kick();
         if (typeof Haptics !== 'undefined') Haptics.tick();
     },
     dropFromBoard(d, p) {

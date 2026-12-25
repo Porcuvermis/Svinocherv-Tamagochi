@@ -74,7 +74,7 @@ Object.assign(GluttonyMinigame, {
         this.setCamera('sink');
         // Кастрюля уже у раковины (goToChop); сюда — только если нет.
         if (this.potAt !== 'sink') this.potTo('sink', 0);
-        setTimeout(() => this.touched(), 420);
+        setTimeout(() => this.hint.kick(), 420);
         // Камера доехала, игрок ещё тянется к крану — самое тихое место,
         // чтобы испечь доску вдоль (≈20 мс на телефоне).
         // Там же — пустое стекло бутылей (под жидкостью, gluttony-pour.js).
@@ -116,7 +116,7 @@ Object.assign(GluttonyMinigame, {
         this.boardTurn(true);
         this.boardEnter(F.sinkFrom, F.sink, 1500);
         this.boardIn = true;
-        this.touched();
+        this.hint.kick();
     },
 
     // Горка пищеблока крупнее: он на доске один (KITCHEN_ART.BLOCK_LONG).
@@ -161,7 +161,7 @@ Object.assign(GluttonyMinigame, {
         this.inPot.push(entry.key);
         this.el('kt-pot').classList.remove('kt-target');
         this.heapPour(d);
-        this.touched();
+        this.hint.kick();
         // На плиту — когда последние куски долетели и ушли под воду.
         if (!this.onBoard.length) setTimeout(() => this.goToBoil(), this.HEAP_POUR_MS + 900);
     },
@@ -173,7 +173,7 @@ Object.assign(GluttonyMinigame, {
     goToBoil() {
         if (this.phase !== 'sink') return;
         this.phase = 'potzoom';
-        this.touched();
+        this.hint.kick();
         this.boardTo(KITCHEN_ART.FG.board.sinkAway, { exit: true });
         this.setCamera('pot');
         this.potCarry('stove');
@@ -185,6 +185,6 @@ Object.assign(GluttonyMinigame, {
             this.boilStart();
         }, this.POT_MOVE_MS);
         // Ложку опускают в суп (gluttony-stir.js), когда кастрюля встала.
-        setTimeout(() => { this.spoonIn(); this.touched(); }, this.POT_MOVE_MS + 260);
+        setTimeout(() => { this.spoonIn(); this.hint.kick(); }, this.POT_MOVE_MS + 260);
     }
 });

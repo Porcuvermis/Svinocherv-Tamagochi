@@ -140,6 +140,9 @@ src/core/           ядро, общее для всех экранов:
                       ЕДИНСТВЕННОЕ место, где внешность правится не кодом
   svg-space.js        перевод экран ↔ svg. БЕЗ getScreenCTM: учитывает ли он
                       трансформацию предка — вопрос браузера
+  ghost-hand.js       призрачная рука: рисунок, дорожка, след, раскадровка
+  ghost-coach.js      подсказка жеста целиком: когда показать и погасить,
+                      слой, копия вещи в руке. Новая игра берёт её отсюда
   telegram.js         мост в Telegram: разворот окна, запрет свайп-закрытия.
                       Библиотека грузится только внутри Telegram
   stage.js            холст постоянного размера и «поверни телефон»
@@ -173,7 +176,8 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
   суп и куски крутятся, воронка, цвет супа, пар), gluttony-feed (кадр
   у стола, червь приходит), gluttony-feed-pour (кастрюля в прихватке,
   палец, прицел, реакция «обжёгся»), gluttony-feed-stain (пятна супа на
-  частях и румянец — до выхода);
+  частях и румянец — до выхода), gluttony-coach (подсказка жеста: какой
+  жест на каком шаге);
   pride/ — pride-show, pride-room-lit (свет гримёрки, куски для смены
   декораций), pride-run-lit (дорожка на экране: задник, спрайты, кадр
   подвижного), pride-fx (эффекты выхода), pride-store (ячейки, список, окно
@@ -181,7 +185,7 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
   PRIDE_RUN (рисунок дорожки под свет, pride-run.js; силуэты толпы — pride-run-crowd.js; машина — pride-run-car.js, колёса/проём/дверь — pride-run-car-parts.js), PRIDE_ROOM (гримёрка, pride-room.js),
   PRIDE_UI (вид интерфейса гримёрки, pride-ui-art.js);
   sloth/ — sloth-work, sloth-pour (полив), sloth-harvest (сбор), sloth-clear (расчистка), sloth-coach (подсказка жеста), sloth-beats (такты прикопа, прополки, удобрения), garden-art-bed, garden-art-plant,
-  garden-art-ui, garden-badge (значок над грядкой), garden-coach (рука-подсказка), garden-shop-art (лавка), garden-sack (открытый мешок), garden-dig (лопата и копание), garden-sow (перчатка и прикапывание), garden-rake (грабли и прополка), garden-dung (удобрение), garden-can (лейка), garden-harvest (сбор урожая), garden-clear (завал), garden-backdrop-near, garden-backdrop-worm (червь в гамаке),
+  garden-art-ui, garden-badge (значок над грядкой), garden-shop-art (лавка), garden-sack (открытый мешок), garden-dig (лопата и копание), garden-sow (перчатка и прикапывание), garden-rake (грабли и прополка), garden-dung (удобрение), garden-can (лейка), garden-harvest (сбор урожая), garden-clear (завал), garden-backdrop-near, garden-backdrop-worm (червь в гамаке),
   garden-clouds-veil; kitchen-art-food; bath-art-wash; envy/ — envy-play;
   wrath/ — wrath-rogue-screens; core — worm-studio-panel;
   greed/ аппарат: GreedJunk (greed-junk) — +lever, +parts, +top, +top-lamps,

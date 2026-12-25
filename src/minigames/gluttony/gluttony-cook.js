@@ -26,7 +26,7 @@ Object.assign(GluttonyMinigame, {
         setTimeout(() => {
             this.boardEnter(KITCHEN_ART.FG.board.hidden, KITCHEN_ART.FG.board.fridge);
         }, 260);
-        this.touched();
+        this.hint.kick();
     },
 
     // Продукты обрезаются по краю двери: левее — дверь, правее — видно.
@@ -97,7 +97,7 @@ Object.assign(GluttonyMinigame, {
         // стол за краем кадра (сразу), и камера привозит его уже с доской.
         // Проявлялась на 300-й мс посреди кадра — «из воздуха».
         this.whileOut([this.boxOf('kt-table-set')], () => { if (this.phase === 'overview') this.setOpacity('kt-table-set', 1); });
-        this.touched();
+        this.hint.kick();
     },
 
     fillShelves() {
@@ -223,7 +223,7 @@ Object.assign(GluttonyMinigame, {
             }
         }
         this.goSync(true);
-        this.touched();
+        this.hint.kick();
         // Пока выбирают следующий, рисуется нарезка этого — но не во время
         // полётов и ещё полсекунды после: их кидают один за другим.
         KitchenCutPaint.warm([key], () => {
@@ -286,7 +286,7 @@ Object.assign(GluttonyMinigame, {
         setTimeout(() => {
             this.boardEnter(KITCHEN_ART.FG.board.hidden, KITCHEN_ART.FG.board.chop);
             this.knifeIn();
-            this.touched();
+            this.hint.kick();
             // Дорисовать срезы, чего не успели у холодильника: первый удар не
             // должен ждать холста.
             setTimeout(() => KitchenCutPaint.warm(this.onBoard.map(o => o.key), null, true), 60);

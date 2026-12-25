@@ -701,21 +701,6 @@ const KITCHEN_ART = {
                   fill="#000" fill-opacity="0" pointer-events="all"/>
             ${KitchenShopArt.corner()}
         </g>
-
-        <!-- УКАЗАТЕЛЬ. Живёт в переднем плане и ПОСЛЕДНИМ: в сцене он
-             оказывался ПОД доской и ножом. Заодно один слой снимает вопрос
-             масштаба: в сцене кольцо меняло размер вместе с наездом камеры,
-             здесь оно всегда одного размера. -->
-        <g id="kt-hint" opacity="0" pointer-events="none">
-            <path id="kt-hint-line" d="" fill="none" stroke="${ktPal().flame[100]}"
-                  stroke-width="6" stroke-linecap="round" stroke-dasharray="13 16" opacity="0.9"/>
-            <g id="kt-hint-ring">
-              <g id="kt-hint-pulse">
-                <circle r="44" fill="none" stroke="${ktPal().flame[300]}" stroke-width="7" opacity="0.95"/>
-                <circle r="44" fill="none" stroke="${ktPal().flame[100]}" stroke-width="2.5"/>
-              </g>
-            </g>
-        </g>
         `;
     },
 

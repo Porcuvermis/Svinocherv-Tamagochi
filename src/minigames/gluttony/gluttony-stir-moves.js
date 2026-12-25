@@ -233,7 +233,7 @@ Object.assign(GluttonyMinigame, {
                 if (u >= 1) { S.gone = true; S.anim = null; this.setOpacity('kt-spoon', 0); this.stirLeave(); return; }
             }
         }
-        const v = this.flow || 0;
+        const v = Math.max(this.flow || 0, this.coachStir ? 0.3 : 0);
         S.w = 9.5 * v; S.ph += S.w * dt; S.v.x = Math.cos(S.ph) * 6 * v; S.sub = A ? -1 : 1;
         S.E = { x: g.cx, y: g.cy };
         this.put('kt-spoon-pose', 'transform', `translate(${rim.x.toFixed(1)} ${(rim.y + off + (v > 0.2 ? Math.sin(now * 0.05) * 0.3 * v : 0)).toFixed(1)})`);

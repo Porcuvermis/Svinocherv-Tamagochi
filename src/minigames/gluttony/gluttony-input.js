@@ -8,7 +8,7 @@ Object.assign(GluttonyMinigame, {
     // Один обработчик на всю сцену: что взяли, решает предмет под пальцем.
     onDown(e) {
         if (this.phase === 'feed' || this.locked) return;
-        this.touched();
+        this.hint.touch();
 
         const t = e.target;
         const item = t.closest ? t.closest('g.kt-item') : null;
@@ -131,7 +131,6 @@ Object.assign(GluttonyMinigame, {
         const d = this.drag;
         if (d.pid !== undefined && d.pid !== e.pointerId) return;
         this.drag = null;
-        this.touched();
         this.el('kt-pot').classList.remove('kt-target');
         if (d.node) d.node.classList.remove('kt-dragging');
 

@@ -59,7 +59,6 @@ const GluttonyMinigame = {
     // ничего бы не менял, а число оказалось бы описано дважды.
     CHOPS_TOTAL: 1,
     STIR_SWINGS: 0,
-    HINT_DELAY: 1500,
 
     // ---------- ГЕОМЕТРИЯ КАРТИНКИ ЗДЕСЬ НЕ ЖИВЁТ ----------
     // Куда приходит червь, докуда доходит уровень в кастрюле, где выход у
@@ -148,6 +147,8 @@ const GluttonyMinigame = {
         this.camEl = document.getElementById('kt-cam');
         this.fgEl = document.getElementById('kt-fg');
         this.stageFeed = document.getElementById('glut-stage-feed');
+        // Призрачная рука: что делать на каждом шаге (gluttony-coach.js).
+        this.hint = this.coachMake();
         this.feedSceneEl = this.stageFeed ? this.stageFeed.querySelector('.glut-feed-scene') : null;
         this.pourLayer = document.getElementById('glut-pour-layer');
         if (typeof KitchenGauge !== 'undefined') KitchenGauge.build(this.screenElement.querySelector('.glut-gauge-wrap'));
@@ -187,8 +188,11 @@ const GluttonyMinigame = {
 
         this.svgEl.addEventListener('pointerdown', (e) => this.onDown(e));
         window.addEventListener('pointermove', (e) => this.onMove(e));
-        window.addEventListener('pointerup', (e) => this.onUp(e));
-        window.addEventListener('pointercancel', (e) => this.onUp(e));
+        // Подсказка узнаёт об отпускании ПОСЛЕ того, как жест разобран: по
+        // сделанному она решает, промах это или пауза (gluttony-coach.js).
+        const up = e => { this.onUp(e); if (!this.drag) this.hint.untouch(); };
+        window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', up);
     },
 
     open() {
@@ -211,13 +215,14 @@ const GluttonyMinigame = {
         // держать два десятка мегабайт (вылеты по памяти, план 23, разд. 0).
         if (typeof KitchenRoomLayer !== 'undefined') KitchenRoomLayer.release();
         if (this.feedGush) { this.feedGush.cv.width = 0; this.feedGush.cv.height = 0; }
-        clearTimeout(this._hintTimer);
+        this.hint.reset();
         this.screenElement.classList.remove('active');
         if (this.winOverlay) this.winOverlay.classList.remove('show', 'fade-out');
     },
 
     resetAll() {
         if (typeof KitchenShop !== 'undefined') KitchenShop.close(true);
+        this.hint.reset();
         this.phase = 'overview';
         // Купленная утварь читается ПРИ КАЖДОМ заходе, а не один раз на
         // старте: магазин открывается прямо отсюда, и нож, купленный минуту
@@ -285,7 +290,7 @@ const GluttonyMinigame = {
         if (typeof KitchenRoomLayer !== 'undefined') KitchenRoomLayer.start();
         this.setCamera('overview', true);
         if (typeof KitchenDebug !== 'undefined') KitchenDebug.render();
-        this.touched();
+        this.hint.kick();
     },
 
     // Значения купленной утвари → в числа этой сессии (как режет нож —
@@ -414,18 +419,8 @@ const GluttonyMinigame = {
         // Группу сцены и холсты фона двигает один цикл кадров
         // (kitchen-room-layer.js, «КАМЕРА — ОДНИ ЧАСЫ»).
         KitchenRoomLayer.go(name, this.cam, instant);
-        // Указатель — в переднем плане, кухня под ним уезжает. Гаснущий
-        // плавно, он треть секунды висел на месте, где цели уже нет.
-        if (!instant) this.hintOff();
-    },
-
-    hintOff() {
-        const h = this.el('kt-hint');
-        if (!h) return;
-        h.style.transition = 'none';
-        this.setOpacity('kt-hint', 0);
-        void h.getBoundingClientRect();
-        h.style.transition = '';
+        // Кухня уезжает из-под руки-подсказки.
+        if (!instant) this.hint.moved();
     },
 
     // ---------- ЧТО В КАДРЕ ----------
@@ -481,60 +476,6 @@ const GluttonyMinigame = {
         return { x: (q.x - c.tx) / c.s, y: (q.y - c.ty) / c.s };
     },
 
-    // ================= УКАЗАТЕЛЬ =================
-    touched() {
-        this.setOpacity('kt-hint', 0);
-        clearTimeout(this._hintTimer);
-        this._hintTimer = setTimeout(() => this.showHint(), this.HINT_DELAY);
-    },
-
-    // Одна таблица на всю игру. Если шаг некуда показать — значит шага нет, и
-    // это видно здесь, а не выясняется на живом игроке.
-    nextStep() {
-        const S = KITCHEN_ART.SLOTS, F = KITCHEN_ART.FG;
-        if (this.phase === 'overview') return { at: KITCHEN_ART.SLOTS.fridgeDoor };
-
-        if (this.phase === 'fridge') {
-            // Только кольцо, без стрелки: и продукт, и кнопка — это тап.
-            if (this.onBoard.length) return { stage: true, at: F.go };
-            const first = Array.from(this.el('kt-loose').children).find(n => n.dataset.where === 'fridge');
-            if (first) return { at: this.nodePos(first) };
-            return null;
-        }
-
-        if (this.phase === 'chop') {
-            if (this.chops < this.CHOPS_TOTAL) {
-                if (this.knifeKind.saw) return this.sawHint();
-                // «Потри туда-сюда» — под рукоятью, а не поперёк продуктов.
-                const B = F.board.chop, n = this.kn, x = n ? n.q.x : B.x;
-                return { stage: true, at: { x: Math.max(120, Math.min(270, x + this.KNIFE_HAND)), y: B.y + 84 }, swipe: 'h' };
-            }
-            return null;               // к раковине кухня уходит сама (chopLeave)
-        }
-
-        if (this.phase === 'sink') {
-            const pot = this.potS().pot;
-            if (!this.liquid) {
-                const bottle = this.el('kt-bottles').querySelector('.kt-bottle:not([data-empty])');
-                return { at: bottle ? this.nodePos(bottle) : S.hose, to: pot };
-            }
-            // Горка на доске — в точках стейджа: доска в переднем плане.
-            if (this.boardIn && this.onBoard.length) {
-                const b = this.nodePos(this.el('kt-board')), h = this.nodePos(this.onBoard[0].el);
-                return { stage: true, at: { x: b.x + h.x, y: b.y + h.y + 30 }, dragTo: this.sceneToStage(pot) };
-            }
-            return null;
-        }
-
-        if (this.phase === 'potzoom') {
-            const P = this.potS();
-            // Моторы держат: кольцо без стрелки. Мешают по кругу — кругом.
-            if (this.stirSwings < this.STIR_SWINGS) return this.stirWay.show || this.stirWay.auto ? { at: P.pot } : { at: P.spoon, swipe: 'o' };
-            return null;               // к червю кухня уходит сама (stirLeave)
-        }
-        return null;
-    },
-
     // Во сколько раз кухня уменьшена текущим наездом камеры.
     camScale() { return this.cam ? this.cam.s : 1; },
 
@@ -543,9 +484,8 @@ const GluttonyMinigame = {
         return m ? { x: +m[1], y: +m[2] } : { x: 0, y: 0 };
     },
 
-    // Указатель переехал в передний план, поэтому переводить надо в другую
-    // сторону: точки сцены (полки, кастрюля, кран) — в координаты стейджа.
-    // Это чистая арифметика камеры, без матриц: q = s·p + t.
+    // Точка сцены (полка, кастрюля, кран) — в координаты стейджа: чистая
+    // арифметика камеры, без матриц: q = s·p + t.
     sceneToStage(pt) {
         const c = this.cam;
         if (!c) return pt;
@@ -564,48 +504,6 @@ const GluttonyMinigame = {
     },
 
     sceneToWorm(pt) { return this.stageToWorm(this.sceneToStage(pt)); },
-
-    showHint() {
-        if (this.drag || this.locked || this.phase === 'feed') return;
-        // Под поднятым телефоном указывать не на что; закроется — touched().
-        if (typeof KitchenShop !== 'undefined' && KitchenShop.open) return;
-        // На едущей камере кольцо встало бы на цель, которая ещё не доехала.
-        if (KitchenRoomLayer.moving) { this._hintTimer = setTimeout(() => this.showHint(), 200); return; }
-        const step = this.nextStep();
-        const hint = this.el('kt-hint');
-        if (!step || !hint) return;
-
-        const at = step.stage ? step.at : this.sceneToStage(step.at);
-        this.moveTo(this.el('kt-hint-ring'), at);
-        const line = this.el('kt-hint-line');
-
-        let to = null;
-        if (step.to) to = this.sceneToStage(step.to);
-        else if (step.toStage) to = step.toStage;
-        else if (step.dragTo) to = step.dragTo;
-
-        if (to) {
-            // Дуга выгибается ПЕРПЕНДИКУЛЯРНО переносу и тем сильнее, чем он
-            // длиннее. Раньше горб всегда задирался вверх на 140: короткий
-            // перенос вправо (доска на нарезку) выгибался чуть не через весь
-            // экран и читался как «тащи вверх».
-            const dx = to.x - at.x, dy = to.y - at.y;
-            const len = Math.hypot(dx, dy) || 1;
-            const bow = Math.min(70, len * 0.3);
-            const mx = (at.x + to.x) / 2 - (dy / len) * bow;
-            const my = (at.y + to.y) / 2 - (dx / len) * bow;
-            line.setAttribute('d', `M${at.x} ${at.y} Q${mx} ${my} ${to.x} ${to.y}`);
-        } else if (step.swipe === 'v') {
-            line.setAttribute('d', `M${at.x} ${at.y - 100} V${at.y + 100}`);
-        } else if (step.swipe === 'h') {
-            line.setAttribute('d', `M${at.x - 100} ${at.y} H${at.x + 100}`);
-        } else if (step.swipe === 'o') {
-            line.setAttribute('d', `M${at.x - 80} ${at.y} a80 32 0 1 0 160 0 a80 32 0 1 0 -160 0`);
-        } else {
-            line.setAttribute('d', '');
-        }
-        this.setOpacity('kt-hint', 1);
-    },
 };
 
 // Запуск — в конце gluttony-feed.js: он подключается последним из продолжений,

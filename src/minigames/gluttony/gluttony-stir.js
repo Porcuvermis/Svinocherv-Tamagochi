@@ -116,7 +116,7 @@ Object.assign(GluttonyMinigame, {
         const S = this.spoonState();
         S.anim = { kind: 'out', t: 0 }; S.act = null; S.stuck = 0;
         this.stirArc(1);
-        this.touched();
+        this.hint.kick();
     },
 
     // Ложка ушла — дальше кухня идёт сама, как после нарезки (chopLeave,
@@ -207,7 +207,8 @@ Object.assign(GluttonyMinigame, {
     spoonTick(S, g, dt, now, sw) {
         if (S.gone) return;
         const A = S.anim, W = this.stirWay, tool = this.stirTool, deep = tool.sub;
-        const stirring = this.drag && this.drag.kind === 'stir' && !this.stirDone;
+        // coachStir — ложку водит рука-подсказка: ходит, но не засчитывает.
+        const stirring = (this.drag && this.drag.kind === 'stir' || this.coachStir) && !this.stirDone;
         // Раскрученную ложку суп водит по кругу сам (way.coast).
         if (!stirring && !this.stirDone && W.coast && W.orbit && this.flow > 0.12) {
             const a = Math.atan2(S.n.y, S.n.x) + 0.75 * (sw.w < 0 ? -1 : 1), r = Math.max(0.55, Math.hypot(S.n.x, S.n.y));

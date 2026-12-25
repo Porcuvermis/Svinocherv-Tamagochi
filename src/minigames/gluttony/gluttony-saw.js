@@ -70,7 +70,7 @@ Object.assign(GluttonyMinigame, {
         e.preventDefault();
         this.drag = { kind: 'saw', pid: e.pointerId };
         w.held = true;
-        if (w.on) { KitchenWreckShow.held = true; this.touched(); return; }
+        if (w.on) { KitchenWreckShow.held = true; this.hint.kick(); return; }
         if (typeof Haptics !== 'undefined') Haptics.tick();
         this.sawRun();
     },
@@ -78,7 +78,7 @@ Object.assign(GluttonyMinigame, {
         const w = this.saw;
         if (!w) return;
         w.held = false;
-        if (w.on) { KitchenWreckShow.held = false; this.touched(); return; }
+        if (w.on) { KitchenWreckShow.held = false; this.hint.kick(); return; }
         // Не додержал: чих, облачко — и тишина.
         if (w.crank < 0.08) return;
         w.crank = 0; w.tug = 0; w.revs = 0.45; w.kick = 0.8;
@@ -122,7 +122,6 @@ Object.assign(GluttonyMinigame, {
     sawStart() {
         const w = this.saw, B = KITCHEN_ART.FG.board.chop;
         w.on = true;
-        this.setOpacity('kt-hint', 0);
         const items = this.onBoard.map((o, i) => {
             const at = this.boardSpot(i, o.type);
             return { o, key: o.key, x: B.x + at.x, y: B.y + at.y, s: this.boardScale(o.type) * KITCHEN_ART.ITEM };
@@ -132,7 +131,7 @@ Object.assign(GluttonyMinigame, {
         // две пилы успевали двоиться.
         this.el('kt-knife').style.visibility = 'hidden';
         if (typeof Haptics !== 'undefined') Haptics.burst('rigid', 7, 45);
-        this.touched();
+        this.hint.kick();
     },
     sawStop() { this.saw = null; this.el('kt-knife').style.visibility = ''; },
     // Въезжает из-за края, как и нож; тронули раньше — дальше ведёт запуск.
@@ -186,7 +185,7 @@ Object.assign(GluttonyMinigame, {
         this.drag = null;
         if (this.saw) { this.saw.dead = true; this.saw.held = false; }
         if (typeof Haptics !== 'undefined') Haptics.burst('heavy', 5, 60);
-        this.touched();
+        this.hint.kick();
     },
     // Пыль села: пила — снова узел svg, лежит на столе, кухня идёт дальше.
     sawFinish() {
@@ -218,13 +217,5 @@ Object.assign(GluttonyMinigame, {
                 { transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(2.3)`, opacity: 0 }
             ], { duration: 620 + Math.random() * 380, delay: i * 26, easing: 'ease-out' }).onfinish = () => c.remove();
         }
-    },
-
-    sawHint() {
-        const w = this.saw;
-        // Бросил посреди разгрома — кольцо на пиле зовёт держать дальше.
-        if (!w || w.dead || w.held) return null;
-        const q = w.on ? KitchenWreckShow.pose : w;
-        return { stage: true, at: { x: q.x + (w.on ? 0 : 45), y: q.y } };
     }
 });

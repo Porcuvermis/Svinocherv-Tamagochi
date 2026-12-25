@@ -46,6 +46,10 @@ const GameState = {
             // тратятся каждой готовкой. Ключ — ингредиент или жидкость из
             // src/config/kitchen.js, значение — штук.
             pantry: {},
+            // Опыт жестов: грех → шаг → сколько раз удался. По нему
+            // подсказка (ghost-hand.js) решает, спешить ли. У сада свой,
+            // более ранний: garden.learn.
+            learn: {},
             // Боевая прокачка гнева: ветка → купленный уровень (0 = не
             // куплено). В отличие от снаряжения, не снимается.
             upgrades: {},
@@ -330,7 +334,7 @@ const GameState = {
             }
         }
 
-        ['currencies', 'inventory', 'pantry', 'equipment', 'wardrobe', 'cosmetics',
+        ['currencies', 'inventory', 'pantry', 'equipment', 'wardrobe', 'cosmetics', 'learn',
          'upgrades', 'unlocks', 'daily_counters', 'counters', 'runs'].forEach(key => {
             if (!d[key] || typeof d[key] !== 'object' || Array.isArray(d[key])) d[key] = {};
         });

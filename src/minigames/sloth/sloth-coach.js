@@ -1,6 +1,7 @@
 // ================= ЛЕНЬ: ПОДСКАЗКА ЖЕСТА =================
 // Продолжение SlothMinigame: призрачная рука показывает, КАКОЕ движение
-// ждёт инструмент, — направление и размах. Рисунок — garden-coach.js.
+// ждёт инструмент, — направление и размах. Рисунок и часы — общие на все
+// игры: src/core/ghost-hand.js.
 //
 // ---------- ЗАЧЕМ ----------
 // Игроки, которым давали сад, либо тыкали в лопату, либо возили пальцем в
@@ -33,17 +34,11 @@
 // не гасит: пока палец на экране, рука-призрак продолжает показывать, только
 // инструмент не водит (им водит палец).
 Object.assign(SlothMinigame, {
-    COACH: {
+    // Часы и задержки — общие с кухней (GhostHand.T).
+    COACH: Object.assign({
         amp: 1.3,             // показанный размах — доля cfg.min (запас на неточность)
-        ampPull: 1.15,        // то же у рывка
-        appear: 240, press: 150, run: 440, dwell: 90, runs: 4, release: 220,
-        pull: 620, top: 200, hold: 1500,
-        gap: 600, gapLong: 1800, longAfter: 3,     // пауза между показами, со скольких — длинная
-        // Задержки показа по опыту: [ни разу, один раз, два и больше].
-        start: [250, 300, 450],
-        miss: [150, 150, 200],
-        idle: [900, 1100, 1600]
-    },
+        ampPull: 1.15         // то же у рывка
+    }, GhostHand.T),
 
     // Взвести показ. why — start / miss / idle. Уже взведённый или идущий
     // показ НЕ откладывается (keep): тычки по экрану не должны отодвигать
@@ -142,23 +137,22 @@ Object.assign(SlothMinigame, {
                  from: (w.action === 'sow' || w.action === 'fertilize') ? 1 : 0 };
     },
 
-    // Раскадровка одного показа: отрезки по времени.
+    // Раскадровка одного показа (GhostHand.at): u — место на дорожке.
     coachSegs(plan) {
-        const C = this.COACH, P = [plan.a, plan.b], s = [];
-        const p0 = plan.kind === 'swipe' ? P[plan.from] : plan.a;
-        s.push({ k: 'appear', ms: C.appear, at: p0 }, { k: 'press', ms: C.press, at: p0 });
+        const C = this.COACH, u0 = plan.kind === 'swipe' ? plan.from : 0;
+        const s = [{ k: 'appear', ms: C.appear, u: u0 }, { k: 'press', ms: C.press, u: u0 }];
         if (plan.kind === 'swipe') {
-            let cur = plan.from;
+            let cur = u0;
             for (let r = 0; r < C.runs; r++) {
-                s.push({ k: 'run', ms: C.run, from: P[cur], to: P[1 - cur] }, { k: 'dwell', ms: C.dwell, at: P[1 - cur] });
+                s.push({ k: 'run', ms: C.run, from: cur, to: 1 - cur }, { k: 'dwell', ms: C.dwell, u: 1 - cur });
                 cur = 1 - cur;
             }
-            s.push({ k: 'release', ms: C.release, at: P[cur] });
+            s.push({ k: 'release', ms: C.release, u: cur });
         } else if (plan.kind === 'pull') {
-            s.push({ k: 'run', ms: C.pull, from: plan.a, to: plan.b, ease: 'in' }, { k: 'dwell', ms: C.top, at: plan.b },
-                   { k: 'release', ms: C.release + 140, at: plan.b, spring: true });
+            s.push({ k: 'run', ms: C.pull, from: 0, to: 1, ease: 'in' }, { k: 'dwell', ms: C.top, u: 1 },
+                   { k: 'release', ms: C.release + 140, u: 1, spring: true });
         } else {
-            s.push({ k: 'hold', ms: C.hold, at: p0 }, { k: 'release', ms: C.release, at: p0 });
+            s.push({ k: 'hold', ms: C.hold, u: 0 }, { k: 'release', ms: C.release, u: 0 });
         }
         return s;
     },
@@ -172,7 +166,7 @@ Object.assign(SlothMinigame, {
         if (w.done !== this.coachArmDone || (w.action === 'water' && w.holding)) { this.coachArm('idle'); return; }
         const plan = this.coachPlan(w);
         const segs = this.coachSegs(plan);
-        this.coach = { w, plan, segs, total: segs.reduce((a, s) => a + s.ms, 0), t0: performance.now(), cycles: 0,
+        this.coach = { w, plan, segs, total: GhostHand.total(segs), t0: performance.now(), cycles: 0,
                        gap: this.COACH.gap, phase0: w.phase == null ? 0.5 : w.phase, raf: 0, done0: w.done };
         const step = (now) => {
             const c = this.coach;
@@ -188,51 +182,27 @@ Object.assign(SlothMinigame, {
     },
 
     coachFrame(c, now) {
-        const C = this.COACH, w = c.w, plan = c.plan, G = GARDEN_ART;
-        let t = now - c.t0;
-        if (t >= c.total + c.gap) {
-            c.t0 += c.total + c.gap;
-            c.cycles++;
-            c.gap = c.cycles >= C.longAfter ? C.gapLong : C.gap;
-            t = now - c.t0;
-        }
-        const ease = (q) => q < 0.5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2;
-        let seg = null, acc = 0;
-        for (const s of c.segs) { if (t < acc + s.ms) { seg = s; break; } acc += s.ms; }
+        const w = c.w, plan = c.plan, G = GARDEN_ART;
+        const t = GhostHand.beat(c, now), st = GhostHand.at(c.segs, t);
         const L = this.coachLayer();
         if (!L) return;
         L.setAttribute('transform', `translate(${G.bedX(w.i)} 0)`);
-        if (!seg) {
+        if (!st) {
             // Пауза между показами: пусто, инструмент в настоящей позе.
             if (c.shown) { L.innerHTML = ''; c.shown = false; if (!this.coachDown) { this.renderWork(); if (w.action === 'harvest') this.harvestApply(w); } }
             return;
         }
-        const q = Math.max(0, Math.min(1, (t - acc) / seg.ms));
-        let tip = seg.at || seg.from, press = 1, alpha = 1, hover = 0, from = null, dir = 0, holdQ = -1;
-        if (seg.k === 'appear') { press = 0; alpha = q; hover = 1 - q; }
-        else if (seg.k === 'press') { press = q; }
-        else if (seg.k === 'run') {
-            const e = seg.ease === 'in' ? q * q * (2 - q * 0.6) / 1.4 : ease(q);
-            tip = { x: seg.from.x + (seg.to.x - seg.from.x) * e, y: seg.from.y + (seg.to.y - seg.from.y) * e };
-            from = seg.from;
-            const along = plan.axis === 'y' ? seg.to.y - seg.from.y : seg.to.x - seg.from.x;
-            dir = along > 0 ? 1 : -1;
-        } else if (seg.k === 'hold') { holdQ = q; }
-        else if (seg.k === 'release') { press = 1 - q; alpha = 1 - q; hover = q; }
-        // Круг касания — от начала нажатия.
-        const pressAt = c.segs[0].ms;
-        const rq = (t - pressAt) / 380;
+        const { seg, q, press, dir } = st, path = GhostHand.line(plan.a, plan.b || plan.a), tip = path.at(st.u);
 
         // ---- инструмент в такт руке ---- (пока палец на экране — им
         // водит палец, рука-призрак только показывает)
         if (plan.kind !== 'hold' && !this.coachDown) {
             const cfg = w.cfg, v = Object.assign({}, w);
             if (plan.kind === 'swipe') {
-                const p0 = plan.axis === 'y' ? c.segs[0].at.y : c.segs[0].at.x;
-                const pos = plan.axis === 'y' ? tip.y : tip.x;
+                const along = u => path.at(u)[plan.axis], p0 = along(c.segs[0].u), pos = along(st.u);
                 v.phase = Math.max(0, Math.min(1, c.phase0 + (pos - p0) / cfg.min));
-                if (from) {
-                    const run = Math.abs(pos - (plan.axis === 'y' ? from.y : from.x));
+                if (dir) {
+                    const run = Math.abs(pos - along(st.from));
                     v.swing = Math.min(1, run / cfg.min) * dir;
                 } else v.swing = 0;
                 // Подъёмы и наклоны, которые в работе сглаживает палец
@@ -252,13 +222,7 @@ Object.assign(SlothMinigame, {
         }
 
         // ---- рука, дорожка, след ----
-        const out = [];
-        if (plan.kind !== 'hold') out.push(G.coachTrack(plan.a, plan.b, plan.kind === 'swipe', dir, t));
-        if (from) out.push(G.coachComet(from, tip));
-        if (holdQ >= 0) out.push(G.coachHold(tip.x, tip.y, holdQ));
-        out.push(G.coachRipple(tip.x, tip.y, rq), G.coachDot(tip.x, tip.y, press));
-        out.push(`<g transform="translate(${(tip.x + hover * 7).toFixed(1)} ${(tip.y - hover * 9).toFixed(1)})">${G.ghostHand(press)}</g>`);
-        L.innerHTML = `<g opacity="${(0.94 * alpha).toFixed(2)}">${out.join('')}</g>`;
+        L.innerHTML = GhostHand.frame(st, path, plan.kind === 'swipe' ? 'both' : plan.kind === 'pull' ? 'one' : null, t, 'gdc-comet');
         c.shown = true;
     }
 });

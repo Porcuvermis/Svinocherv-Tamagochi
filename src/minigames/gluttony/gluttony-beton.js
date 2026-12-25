@@ -24,7 +24,7 @@ Object.assign(GluttonyMinigame, {
         this.betonHeld = true;
         if (KitchenBetonShow.game) KitchenBetonShow.held = true;
         if (typeof Haptics !== 'undefined') Haptics.tick();
-        this.touched();
+        this.hint.kick();
         this.pourLoop();
     },
     betonUp() {
@@ -35,11 +35,11 @@ Object.assign(GluttonyMinigame, {
         const S = this.spoon;
         if (!S || this.phase !== 'potzoom' || this.stirDone) { this.betonOn = false; return; }
         S.gone = true; S.sub = -1;
-        this.setOpacity('kt-spoon', 0); this.setOpacity('kt-hint', 0); this.setOpacity('kt-steam', 0); this.setOpacity('kt-bubbles', 0);
+        this.setOpacity('kt-spoon', 0); this.setOpacity('kt-steam', 0); this.setOpacity('kt-bubbles', 0);
         this.soupColors(0);
         KitchenBetonShow.start(this);
         KitchenBetonShow.held = this.betonHeld;
-        this.touched();
+        this.hint.kick();
     },
     // Вырвался: ввод отобран до самой кормёжки.
     betonLoose() {
@@ -48,7 +48,7 @@ Object.assign(GluttonyMinigame, {
         this.betonHeld = false;
         this.stirSwings = this.STIR_SWINGS;
         this.soupTo = 1;
-        this.touched();
+        this.hint.kick();
     },
     // Кастрюля: середина дна в точках стейджа и наклон.
     betonPot(p, k, away) {

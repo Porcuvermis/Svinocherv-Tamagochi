@@ -151,7 +151,7 @@ const KitchenShop = {
         this.home();
         this.root.classList.remove('down');
         this.root.classList.add('held');
-        if (this.host) { this.host.showPhone(false); this.host.hintOff(); }
+        if (this.host) { this.host.showPhone(false); this.host.hint.stop(); }
         requestAnimationFrame(() => requestAnimationFrame(() => {
             if (this.open) this.root.classList.add('on');
         }));
@@ -176,7 +176,7 @@ const KitchenShop = {
         this.closeTimer = setTimeout(laid, this.DOWN_MS + 20);
         // Купленная утварь меняет числа ЭТОЙ готовки: нож, оплаченный
         // секунду назад, обязан резать быстрее уже сейчас.
-        if (this.host) { this.host.applyGear(); this.host.touched(); }
+        if (this.host) { this.host.applyGear(); this.host.hint.kick(); }
     },
 
     // Место телефона в углу — сдвигом, размером и поворотом большого.

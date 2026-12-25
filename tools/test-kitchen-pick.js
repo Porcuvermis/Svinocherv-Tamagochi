@@ -39,7 +39,9 @@ const harness = require('./harness');
     const G = GluttonyMinigame, F = KITCHEN_ART.FG, s = G.boardSpot(n, G.onBoard[n].type);
     return SvgSpace.toClient(document.getElementById('kt-svg'), F.board.fridge.x + s.x, F.board.fridge.y + s.y);
   }, i);
-  const tap = async (pt, wait) => { await p.mouse.move(pt.x, pt.y); await p.mouse.down(); await p.waitForTimeout(40); await p.mouse.up(); await p.waitForTimeout(wait == null ? 750 : wait); };
+  // Под нагрузкой кадры редкие и полёт длиннее 750 мс: ждём посадки.
+  const landed = () => p.waitForFunction(() => !GluttonyMinigame._air.size, null, { timeout: 3000 }).catch(() => {});
+  const tap = async (pt, wait) => { await p.mouse.move(pt.x, pt.y); await p.mouse.down(); await p.waitForTimeout(40); await p.mouse.up(); await p.waitForTimeout(wait == null ? 750 : wait); if (wait == null) await landed(); };
   const drag = async (a, c) => {
     await p.mouse.move(a.x, a.y); await p.mouse.down();
     await p.mouse.move(c.x, c.y, { steps: 10 });
