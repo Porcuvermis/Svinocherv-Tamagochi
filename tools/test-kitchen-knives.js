@@ -44,8 +44,8 @@ async function run(browser, lv, items) {
   await shot('a');
 
   if (lv < 8) {
-    // Счётчик движений ножа: сколько раз разрезал и кого.
-    await get(() => { const G = GluttonyMinigame, h = G.knifeHit; G._n = 0; G.knifeHit = function (o, l) { this._n++; return h.call(this, o, l); }; });
+    // Счётчик движений ножа.
+    await get(() => { const G = GluttonyMinigame, b = G.knifeBeat; G._n = 0; G.knifeBeat = function (n) { const q = n.beat; b.call(this, n); if (n.beat && n.beat !== q) this._n++; }; });
     // Насколько рисунок сжат на экране вдоль клинка, пока нож в руке: сильный
     // наклон вытягивал его в планку, и видно было, что он плоский.
     await get(() => { const G = GluttonyMinigame, P = G.poseKnife; G._len = [9, 0]; G.poseKnife = function (q) { P.call(this, q);
@@ -54,9 +54,16 @@ async function run(browser, lv, items) {
       this._len = [Math.min(this._len[0], l), Math.max(this._len[1], l)]; }; });
     const cuts = () => get(() => GluttonyMinigame.onBoard.map(o => +o.cut.hits.toFixed(2)));
     const still = () => p.waitForFunction(() => !GluttonyMinigame.kn.beat && GluttonyMinigame.kn.queue < 1, null, { timeout: 6000 }).catch(() => {});
-    const all = await get(() => !!GluttonyMinigame.knifeKind.all);
+    // Правило групп (план 35, п. 2.8): что даёт одно движение и сколько их
+    // выйдет на эту доску; и сходится ли число в магазине с этим правилом.
+    const way = await get(() => GluttonyMinigame.cutWay), all = !!way.all;
+    const moves = S => { let n = 0; if (way.turns > 1) return S * way.turns; for (let h = 0; h < S; n++) h += way.slices[n % way.slices.length]; return n; };
+    const first = +(way.turns > 1 ? 1 / way.turns : way.slices[0]).toFixed(2), tap = way.turns > 1 ? 1 : first;
+    check(await get(() => Backend.upgradeValue('gluttony', 'knife')) === moves(5) * (all ? 1 : 3), tag + 'число в магазине — движений на три продукта по пять ломтиков');
+    check([way.turns > 1 && !all, way.turns === 1 && !all, way.turns === 1 && all][Math.floor(lv / 3)], tag + `своя группа: ${JSON.stringify(way)}`);
     check((await cuts()).every(h => h === 0), tag + 'сам нож не режет');
-    // Тап по продукту — один удар, и именно по нему.
+    // Тап по продукту — целый ломтик, сколько бы движений он ни стоил, и
+    // именно по нему.
     const last = items.length - 1;
     for (const i of [0, last]) {
       const was = await cuts();
@@ -64,11 +71,11 @@ async function run(browser, lv, items) {
       await move(b.x, b.y, 1); await p.mouse.down(); await p.mouse.up();
       await p.waitForTimeout(120); await still(); await p.waitForTimeout(60);
       const now = await cuts(), diff = now.map((h, j) => +(h - was[j]).toFixed(2));
-      check(diff.every((d, j) => d === (all || j === i ? 1 : 0)), tag + `тап по «${items[i]}» — один удар по нему: ${diff}`);
+      check(diff.every((d, j) => d === (all || j === i ? tap : 0)), tag + `тап по «${items[i]}» — ломтик от него: ${diff}`);
     }
     // Водим по кругу под доской — шинкует; палец встал — нож встал.
     await move(270, 690); await p.mouse.down();
-    const T = await get(() => GluttonyMinigame.CHOPS_TOTAL), done = () => get(() => GluttonyMinigame.chops >= GluttonyMinigame.CHOPS_TOTAL);
+    const T = (await get(() => GluttonyMinigame.onBoard.map(o => o.cut.need))).map(moves).reduce((a, n) => all ? Math.max(a, n) : a + n, 0), done = () => get(() => GluttonyMinigame.chops >= GluttonyMinigame.CHOPS_TOTAL);
     let held = lv > 5, t0 = Date.now();
     for (let i = 0; !(await done()) && Date.now() - t0 < 25000; i++) {
       const a = i * 0.5;
@@ -83,10 +90,10 @@ async function run(browser, lv, items) {
       }
     }
     await p.mouse.up();
-    const n = await get(() => GluttonyMinigame._n / (GluttonyMinigame.knifeKind.beats || 1) / (GluttonyMinigame.knifeKind.all ? GluttonyMinigame.onBoard.length : 1));
+    const n = await get(() => GluttonyMinigame._n), spent = Date.now() - t0;
     const len = await get(() => GluttonyMinigame._len), layers = await get(() => GluttonyMinigame._solid.length);
     check(len[1] / len[0] < 1.35 && layers > 8, tag + `нож объёмный (${layers} слоёв) и на ударе не сплющивается: ${len.map(v => v.toFixed(2)).join('…')}`);
-    check(n === T, tag + `ударов ровно по ступени: ${n} из ${T}`);
+    check(n === T, tag + `движений ровно по ступени: ${n} из ${T}, ${(spent / 1000).toFixed(1)} с`);
   } else {
     const c = await get(() => GluttonyMinigame.sawAt(KitchenKnifePaint.SAW.cord.x, KitchenKnifePaint.SAW.cord.y));
     await move(c.x, c.y); await p.mouse.down(); await move(c.x, c.y + 50); await p.mouse.up();

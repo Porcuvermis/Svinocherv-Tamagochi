@@ -8,7 +8,7 @@ Object.assign(KitchenKnifePaint, {
     // Мясницкий: чёрная кованая плита со следами молота, широкая светлая
     // фаска, дыра под крюк. Рубит весом — доска подпрыгивает.
     cleaver: {
-        box: { x: -160, y: -40, w: 262, h: 92 }, edge: 40, move: 'slam', ms: 290, punch: 0.75, shine: 0.7,
+        box: { x: -160, y: -40, w: 262, h: 92 }, edge: 40, move: 'slam', punch: 0.75, shine: 0.7,
         blade: 'M8 -27 H-140 Q-151 -27 -151 -16 L-147 33 Q-146 41 -138 41.5 C-100 44 -50 43 -15 40 Q-8 39 -8 32 V15 Q-8 11 -3 11 H8 Z',
         draw(g) {
             const S = KitchenKnifePaint.cleaver, k = this.C(), F = k.forge, W = k.walnut, sh = PALETTE.kitchenRoom.shadow, r = this.rng(41);
@@ -65,7 +65,7 @@ Object.assign(KitchenKnifePaint, {
     // стали волнами, у кромки чистая закалённая полоса. Чёрное дерево
     // гранями, кольцо бирюзы между двумя латунными.
     damask: {
-        box: { x: -212, y: -28, w: 316, h: 56 }, edge: 18, move: 'rock', beats: 2, ms: 150, punch: 0.4, shine: 1,
+        box: { x: -212, y: -28, w: 316, h: 56 }, edge: 18, move: 'rock', punch: 0.4, shine: 1,
         blade: 'M8 -20 H-160 L-204 13 C-160 20 -110 20.5 -58 20 L-8 19 L-6 10 Q-5 7.5 -1 7.5 H8 Z',
         draw(g) {
             const S = KitchenKnifePaint.damask, k = this.C(), E = k.ebony, B = k.brass, T = k.stone;
@@ -133,7 +133,7 @@ Object.assign(KitchenKnifePaint, {
     // латунная муфта, чёрная гарда с золотым ободом, оплётка ромбами по
     // коже ската.
     katana: {
-        box: { x: -238, y: -48, w: 344, h: 80 }, edge: 6, dx: 8, move: 'slash', all: true, ms: 340, punch: 0.3, shine: 1,
+        box: { x: -238, y: -48, w: 344, h: 80 }, edge: 6, dx: 8, move: 'slash', punch: 0.3, shine: 1,
         blade: 'M4 -9.5 C-70 -7.5 -150 -14 -226 -40 C-222 -29 -212 -20 -198 -14.5 C-150 1 -80 7.5 4 7 Z',
         draw(g) {
             const S = KitchenKnifePaint.katana, k = this.C(), B = k.brass, N = k.silk, Y = k.ray, I = k.forge, sh = PALETTE.kitchenRoom.shadow, r = this.rng(8);
@@ -200,7 +200,7 @@ Object.assign(KitchenKnifePaint, {
     // Топор не режет, а рубит: голова на конце древка бьёт по одному
     // продукту. Полумесяц кромки, золотая насечка, рубин в обухе.
     axe: {
-        box: { x: -178, y: -44, w: 286, h: 112 }, one: true, grip: 108, edge: 57, move: 'slam', ms: 420, punch: 1, shine: 0.9,
+        box: { x: -178, y: -44, w: 286, h: 112 }, one: true, grip: 108, edge: 57, move: 'quake', punch: 1, shine: 0.9,
         // Блик — только по полотну: на рубине он читался бы бельмом.
         mask: 'M-83 14 C-77 24 -68 31 -52 38 C-68 66 -148 66 -166 38 C-150 31 -140 24 -134 14 Z',
         blade: 'M-88 -13 C-87 6 -78 24 -52 38 C-68 66 -148 66 -166 38 C-140 24 -130 6 -129 -13 Z',

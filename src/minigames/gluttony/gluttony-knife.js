@@ -15,11 +15,14 @@
 // * Палец не целится. Тап — удар, водишь как угодно — шинкует, пока
 //   водишь; по кругу, туда-сюда, вверх-вниз — всё равно. Нож сам держится
 //   ближайшего к пальцу недорезанного продукта.
+// * Единица — ПРОПИЛ, отрезанный ломтик (план 35, п. 2.8): первой трети
+//   ножей на него нужно несколько движений, второй — одно, третья режет
+//   сразу всё, что на доске. Числа — cut в economy-gluttony.js.
 // * Режет без остановки — разгоняется (heat): удары чаще, брызг больше.
 // * У каждого орудия своё движение (KNIFE_MOVES; какое — в списке
-//   KitchenKnifePaint.LIST, поля move, beats, ms): тупое и хлебное пилят и
-//   вязнут, поварские шинкуют, качаясь на острие, тяжёлые рубят с замаха,
-//   катана проносится через всю доску.
+//   KitchenKnifePaint.LIST, поле move): тупое и хлебное пилят туда-сюда,
+//   дешёвый ножик давит, поварские шинкуют, качаясь на острие, тесак рубит
+//   с замаха, катана проносится через доску, от секиры лопается вся доска.
 //
 // Поза — семь чисел (poseKnife). Все переходы — кадрами, ни одного
 // css-перехода: svg-узел с атрибутом transform на айфоне им не едет
@@ -34,21 +37,32 @@ Object.assign(GluttonyMinigame, {
     KNIFE_STEP: 22,         // столько точек пальца — один удар
     KNIFE_HAND: 55,         // рукоять правее реза: палец держит её, а не продукт
 
-    // Движение одного удара. K — кадры: [доля времени, поза]; f — где
-    // лезвие между верхом продукта (1) и концом реза (0), up — ещё выше,
-    // a — угол (минус — рукоять выше острия), s — сдвиг вдоль лезвия.
+    // Одно движение ножа. K — кадры: [доля времени, поза]; f — где лезвие:
+    // 1 — откуда начинает (верх продукта или дно надреза), 0 — докуда
+    // дойдёт; up — ещё выше, a — угол (минус — рукоять выше острия), s —
+    // сдвиг вдоль лезвия, r — к какому из двух ломтиков сдвинулось (0…1).
     // p — вокруг чего качается: 0 — место реза, 1 — острие, −1 — рукоять.
-    // hit — когда разрезал; out — с какого места подхватывает следующий удар.
+    // hit — когда разрезал; out — с какого места подхватывает следующее.
+    // set — как встаёт на новый ломтик; только у тех, кому на пропил нужно
+    // несколько движений: внутри пропила они из надреза не выходят.
+    // K2, hit2 — то же движение, когда за него отходят два ломтика.
     KNIFE_MOVES: {
-        saw: { hover: { up: 11, a: -5 }, p: 0.5, hit: 0.7, out: 0.76, ticks: true, K: [
-            [0.16, { f: 1, up: 3, a: -4, s: 22 }], [0.34, { f: 0.66, a: -2, s: -20 }],
-            [0.52, { f: 0.33, a: -1, s: 18 }], [0.7, { f: 0, a: 1, s: -14 }]] },
+        saw: { hover: { up: 11, a: -5 }, p: 0.5, hit: 0.86, out: 0.88, ticks: true, set: { f: 1, up: 4, a: -4, s: 20 }, K: [
+            [0.42, { f: 0.62, a: -2, s: 22 }], [0.86, { f: 0, a: 1, s: -18 }]] },
+        press: { hover: { up: 12, a: -6 }, p: 0.8, hit: 0.76, out: 0.86, ticks: true, set: { f: 1, up: 6, a: -7, s: 6 }, K: [
+            [0.4, { f: 1, up: 7, a: -8, s: 6 }], [0.76, { f: 0, a: 1, s: -5 }, 'in']] },
         rock: { hover: { up: 14, a: -6 }, p: 0.7, hit: 0.56, out: 0.66, K: [
-            [0.3, { f: 1, up: 22, a: -9, s: 8 }], [0.56, { f: 0, a: 0, s: -5 }, 'in'], [0.68, { f: 0, a: 1, s: -10 }]] },
+            [0.3, { f: 1, up: 22, a: -9, s: 8 }], [0.56, { f: 0, a: 0, s: -5 }, 'in'], [0.68, { f: 0, a: 1, s: -10 }]],
+            hit2: [0.44, 0.74], K2: [
+            [0.24, { f: 1, up: 22, a: -9, s: 8, r: 0 }], [0.44, { f: 0, a: 0, s: -3, r: 0 }, 'in'],
+            [0.58, { f: 0.5, a: -7, s: 2, r: 0.7 }], [0.74, { f: 0, a: 1, s: -8, r: 1 }, 'in']] },
         slam: { hover: { up: 36, a: 2 }, p: 0, hit: 0.6, out: 0.8, K: [
             [0.45, { f: 1, up: 98, a: 8, s: 10 }], [0.6, { f: 0, a: 0, s: 0 }, 'in'], [0.8, { f: 0, a: 0, s: 0 }]] },
+        quake: { hover: { up: 40, a: 2 }, p: 0, hit: 0.52, wave: 0.07, out: 0.84, K: [
+            [0.38, { f: 1, up: 108, a: 9, s: 12 }], [0.52, { f: 0, a: 0, s: 0 }, 'in'], [0.84, { f: 0, a: 0, s: 0 }]] },
         slash: { hover: { up: 20, a: -5 }, p: 0.4, sweep: [0.24, 0.62], out: 0.72 }
     },
+    KNIFE_SET: 0.4,         // на новый ломтик — столько лишнего времени
 
     // ---------- ПОЗА ----------
     // Место реза на стейдже (x, y — у доски), подъём z, угол a, сдвиг s,
@@ -154,6 +168,8 @@ Object.assign(GluttonyMinigame, {
     dressKnife() {
         const i = Math.min(KitchenKnifePaint.level(), KitchenKnifePaint.LIST.length - 1);
         this.knifeKind = KitchenKnifePaint.at(i);
+        const B = ECONOMY.minigames.gluttony.upgrades.knife;
+        this.cutWay = (i ? B.levels[i - 1] : B).cut || null;      // у пилы нет: режет ходом
         if (this._knifeDrawn !== i) KitchenKnifePaint.warm(i, () => this.drawKnife());
     },
     drawKnife() {
@@ -243,28 +259,31 @@ Object.assign(GluttonyMinigame, {
         const far = o => { const b = this.knifeBox(o); return n.fx == null ? -b.c : Math.max(0, Math.abs(n.fx - b.c) - b.w) - (o === own ? 14 : 0); };
         return (n.o = open.slice().sort((a, b) => far(a) - far(b))[0]);
     },
-    // Линия следующего удара: где и на какую глубину. Недорезанный ломтик —
-    // лезвие застревает на глубине надреза (cutNotch), дорезанный — до доски.
-    MINCE: [0.7, 0.2, -0.35, -0.8, -0.1, 0.45, -0.6, 0.05],
-    knifeLine(o) {
-        const c = o.cut, T = this.CHOPS_TOTAL, b = this.knifeBox(o), sole = KITCHEN_ART.FOOD_SOLE, KC = KitchenCutPaint;
-        const n0 = T * c.hits / c.need, n1 = T * Math.min(c.need, c.hits + 1 / (this.knifeKind.beats || 1)) / c.need;
-        const at = (x, h, deep) => ({ o, x: b.x + x * b.s, y: b.y + sole * b.s, h: h * b.s, end: h * b.s * (1 - deep) });
-        if (n0 >= this.cutHalf() - 1e-6) {
-            // Кусочки: лезвие ходит по всей кучке.
-            const i = Math.round(c.hits * (this.knifeKind.beats || 1));
-            return at((c.P.xL + c.P.xR) / 2 + this.MINCE[i % this.MINCE.length] * 40, 20, 1);
-        }
-        const d = this.cutDepth(o, n1), k0 = this.cutSlices(o, n0), k = this.cutSlices(o, n1), berry = o.key === 'berry';
-        const x = berry ? KC.REST_ORDER[Math.max(0, k > k0 ? k - 1 : k)]
-            : k > k0 ? c.xs[Math.ceil((k0 + 1 + k) / 2)] : Math.max(c.P.xL + 2, c.xs[k + 1] + (c.slices[k].bone ? 3 : 0));
-        return at(x, sole - c.P.col(x).t, k > k0 ? 1 : Math.min(0.85, 0.12 + (d - k) * 0.8));
+    // Сколько ломтиков даст продукту следующее движение (дробь — надрез).
+    knifeGain(o) {
+        const W = this.cutWay;
+        return W.turns > 1 ? 1 / W.turns : W.slices[o.cut.n % W.slices.length];
     },
-    // Поза ожидания: над линией следующего реза, чуть подавшись к пальцу.
+    // Линия следующего движения: x — ближний рез, x2 — дальний (когда
+    // ломтиков два), h — верх продукта, at — откуда лезвие начнёт (верх или
+    // дно надреза), end — докуда дойдёт, cut — сколько ломтиков отойдёт.
+    knifeLine(o) {
+        const c = o.cut, b = this.knifeBox(o), sole = KITCHEN_ART.FOOD_SOLE, was = c.hits, now = Math.min(c.need, was + this.knifeGain(o));
+        const k0 = Math.min(c.S - 1, Math.floor(was + 1e-6)), k = Math.floor(now + 1e-6);
+        const at = j => o.key === 'berry' ? KitchenCutPaint.REST_ORDER[j] : Math.max(c.P.xL + 2, c.xs[j + 1] + (c.slices[j].bone ? 3 : 0));
+        const xs = [];
+        for (let j = k0; j < Math.max(k0 + 1, k); j++) xs.push(at(j));
+        const h = Math.max(...xs.map(x => sole - c.P.col(x).t)) * b.s, X = xs.map(x => b.x + x * b.s);
+        return { o, x: X[0], x2: X[X.length - 1], xs: X, y: b.y + sole * b.s, h, cut: k - k0,
+                 at: h * (1 - this.cutDeep(was - k0)), end: k > k0 ? 0 : h * (1 - this.cutDeep(now - k0)) };
+    },
+    // Поза ожидания: над линией следующего реза, чуть подавшись к пальцу;
+    // ломтик начат — лезвие так и стоит в надрезе.
     knifeHover() {
         const n = this.kn, o = this.knifePick(), M = this.KNIFE_MOVES[this.knifeKind.move], H = M.hover;
         if (!o) return Object.assign({}, n.q);
         const l = this.knifeLine(o), lean = n.fx == null ? 0 : Math.max(-9, Math.min(9, (n.fx - l.x) * 0.12));
+        if (l.at < l.h) return { x: l.x, y: l.y, z: l.at, a: 0, s: 0, p: M.p, k: 1, v: 1 };
         let x = l.x + lean;
         // Катана ждёт у того края, откуда пойдёт.
         if (M.sweep) x = this.knifeEnds()[n.side > 0 ? 1 : 0];
@@ -283,14 +302,17 @@ Object.assign(GluttonyMinigame, {
         this.kn.fx = p.x - this.KNIFE_HAND * u;
     },
     knifeTouch(e) {
-        const n = this.kn, b = this.knifeKind.beats || 1;
+        const n = this.kn, T = this.cutWay.turns;
         if (!n) return;
         e.preventDefault();
         const p = this.toStage(e);
         this.drag = { kind: 'knife', pid: e.pointerId, at: p, far: 0 };
         this.knifeAimAt(p);
         n.travel = 0;
-        n.queue = Math.min(n.queue + b, 2 * b);
+        // Тап — целый ломтик, сколько бы движений он ни стоил: стучать
+        // тупым ножом по четыре раза на ломтик — работа, а не игра.
+        const o = this.knifePick(), left = o ? Math.round((1 - o.cut.hits % 1) * T) : 0;
+        n.queue = Math.min(n.queue + (n.queue || n.beat ? T : left), 2 * T);
         this.knifeRun();                       // ещё въезжает — удар подождёт
     },
     knifeMove(e) {
@@ -302,7 +324,7 @@ Object.assign(GluttonyMinigame, {
         n.travel += way;
         // Очередь короткая: палец встал — нож встал.
         if (n.travel >= this.KNIFE_STEP) {
-            n.queue = Math.min(this.knifeKind.beats || 1, Math.max(n.queue, Math.floor(n.travel / this.KNIFE_STEP)));
+            n.queue = Math.max(n.queue, 1);
             n.travel %= this.KNIFE_STEP;
         }
         this.knifeRun();
@@ -351,8 +373,15 @@ Object.assign(GluttonyMinigame, {
         if (!o) { n.queue = 0; return; }
         const M = this.KNIFE_MOVES[this.knifeKind.move];
         n.queue--;
-        n.beat = { M, o, line: this.knifeLine(o), from: Object.assign({}, n.q), u: 0, i: 0, hit: false,
-                   dur: this.knifeKind.ms / 1000 * (1 - 0.3 * n.heat) };
+        const l = this.knifeLine(o), set = M.set && l.at >= l.h ? this.KNIFE_SET : 0, two = M.K2 && l.cut > 1;
+        const late = t => (t + set) / (1 + set), gain = this.knifeGain(o);
+        n.beat = { M, o, line: l, from: Object.assign({}, n.q), u: 0, i: 0, done: false,
+                   dur: this.cutWay.ms / 1000 * (1 - 0.3 * n.heat) * (1 + set), out: late(M.out),
+                   K: (set ? [[late(0), M.set]] : []).concat((two ? M.K2 : M.K || []).map(k => [late(k[0])].concat(k.slice(1)))),
+                   hits: two ? M.hit2.map(t => ({ t, o, add: 1 })) : [{ t: late(M.hit), o, add: gain }] };
+        // Секира бьёт одного, а лопается вся доска: от удара волной.
+        if (M.wave) this.knifeOpen().filter(q => q !== o).sort((p, q) => Math.abs(this.knifeBox(p).c - l.x) - Math.abs(this.knifeBox(q).c - l.x))
+            .forEach((q, i) => n.beat.hits.push({ t: M.hit + M.wave * (i + 1), o: q, add: this.knifeGain(q) }));
         if (M.sweep) {
             const E = this.knifeEnds();
             Object.assign(n.beat, { a: E[n.side > 0 ? 1 : 0], b: E[n.side > 0 ? 0 : 1], todo: this.knifeOpen() });
@@ -363,17 +392,22 @@ Object.assign(GluttonyMinigame, {
         B.u += dt / B.dur;
         if (M.sweep) this.knifeSweep(n, B); else this.knifeSwing(n, B);
         // Есть следующий — подхватывает, не возвращаясь в ожидание.
-        if (n.beat === B && (B.u >= 1 || (B.done && n.queue > 0 && B.u >= M.out))) n.beat = null;
+        if (n.beat === B && (B.u >= 1 || (B.done && n.queue > 0 && B.u >= B.out))) n.beat = null;
     },
     knifeSwing(n, B) {
-        const M = B.M, l = B.line, u = Math.min(1, B.u), K = M.K;
-        // Поза кадра: f — от верха продукта до конца реза.
-        const pose = k => ({ x: l.x, y: l.y, z: l.end + (l.h - l.end) * (k.f || 0) + (k.up || 0), a: k.a, s: k.s || 0, p: M.p, k: 1, v: 1 });
+        const M = B.M, l = B.line, u = Math.min(1, B.u), K = B.K, R = this.knifeKind.reach || 1;
+        const pose = k => ({ x: l.x + (l.x2 - l.x) * (k.r == null ? 1 : k.r), y: l.y, z: l.end + (l.at - l.end) * k.f + (k.up || 0), a: k.a, s: k.s * R, p: M.p, k: 1, v: 1 });
         while (B.i < K.length && u >= K[B.i][0]) {
             B.i++;
             if (M.ticks && B.i < K.length && typeof Haptics !== 'undefined') Haptics.tick();
         }
-        if (!B.hit && u >= M.hit) { B.hit = true; this.knifeHit(B.o, l); B.done = true; B.back = this.knifeOpen().length ? this.knifeHover() : null; }
+        while (B.hits.length && u >= B.hits[0].t) {
+            const h = B.hits.shift();
+            this.knifeHit(h.o, h.o === B.o ? l : this.knifeLine(h.o), h.add);
+            if (B.hits.length) continue;
+            B.done = true;
+            B.back = this.knifeOpen().length ? this.knifeHover() : null;
+        }
         const i = B.i, t0 = i ? K[i - 1][0] : 0, A = i ? pose(K[i - 1][1]) : B.from;
         if (i >= K.length && !B.back) { n.q = A; return; }          // последний рез: стоит в доске
         const Z = i < K.length ? pose(K[i][1]) : B.back, t1 = i < K.length ? K[i][0] : 1;
@@ -381,7 +415,7 @@ Object.assign(GluttonyMinigame, {
         const e = i < K.length && K[i][2] === 'in' ? t * t * t : i ? t * t * (3 - 2 * t) : 1 - (1 - t) * (1 - t);
         n.q = this.knifeMix(A, Z, e);
         // Через полдоски — дугой, а не по продуктам.
-        if (!i) n.q.z += Math.min(40, Math.abs(l.x - B.from.x) * 0.22) * Math.sin(Math.PI * t);
+        if (!i) n.q.z += Math.min(60, Math.abs(l.x - B.from.x) * 0.3) * Math.sin(Math.PI * t);
     },
 
     // Катана: одним махом через всю доску; продукт расходится, когда лезвие
@@ -395,10 +429,9 @@ Object.assign(GluttonyMinigame, {
             n.q = { x: B.a + (B.b - B.a) * e, y, z: (B.line.h + 34) * Math.pow(1 - Math.min(1, t * 3.5), 2), a: -7 + 8 * Math.min(1, t * 3), s: 34 - 68 * e, p: M.p, k: 1, v: 1 };
         }
         B.todo = B.todo.filter(o => {
-            const b = this.knifeBox(o);
-            if (u < t1 && (n.q.x - b.c) * side > 0) return true;
-            this.knifeFlash(b.c, y);
-            this.knifeHit(o, this.knifeLine(o));
+            const l = this.knifeLine(o);
+            if (u < t1 && (n.q.x - l.x) * side > 0) return true;
+            this.knifeHit(o, l, this.knifeGain(o));
             return false;
         });
         if (u < t1) return;
@@ -414,18 +447,20 @@ Object.assign(GluttonyMinigame, {
     },
 
     // ---------- РАЗРЕЗАЛ ----------
-    knifeHit(o, l) {
-        const c = o.cut, T = this.CHOPS_TOTAL, K = this.knifeKind, was = T * c.hits / c.need, n = this.kn;
-        c.hits = Math.min(c.need, c.hits + 1 / (K.beats || 1));
-        if (c.need - c.hits < 1e-6) c.hits = c.need;
-        n.heat = Math.min(1, n.heat + 0.12 / (K.beats || 1) + 0.03);
-        this.cutOne(o, T * c.hits / c.need, was);
+    // add — сколько ломтиков (дробь — надрез глубже).
+    knifeHit(o, l, add) {
+        const c = o.cut, was = c.hits, n = this.kn, W = this.cutWay;
+        c.hits = Math.min(c.need, was + add);
+        if (Math.abs(c.hits - Math.round(c.hits)) < 1e-6) c.hits = Math.round(c.hits);
+        c.n++;
+        n.heat = Math.min(1, n.heat + 0.12 / W.turns + 0.03);
+        this.cutOne(o, c.hits, was);
+        // Больше одного реза за движение — каждый со своим росчерком: иначе
+        // не видно, что отошли сразу два.
+        if (W.all || (add > 1 && l.xs.length > 1)) l.xs.forEach(x => this.knifeFlash(x, l.y, W.all ? 1 : 0.7));
         this.knifeThud(o, l);
-        // Сколько взмахов сделано — по всем продуктам; катана режет всех
-        // сразу, у неё взмах один на доску.
-        const sum = this.onBoard.reduce((a, q) => a + q.cut.hits / (K.all ? this.onBoard.length : 1), 0);
         const open = this.knifeOpen().length;
-        this.chops = open ? Math.min(T - 1, Math.floor(sum + 1e-6)) : T;
+        this.chops = this.onBoard.reduce((a, q) => a + Math.floor(q.cut.hits), 0);
         this.touched();
         // Последний удар: ввод отобран сразу, а нож ещё сгребает нарезанное
         // в горки (cutFinale, п. 2.7) и только потом ложится на стол.
@@ -444,7 +479,7 @@ Object.assign(GluttonyMinigame, {
         const go = (n, F, ms) => { if (n && n.animate) n.animate(F.map(t => ({ transform: t })), { duration: ms, easing: 'ease-out' }); };
         go(this.el('kt-board-body'), ['translate(0px, 0px)', `translate(0px, ${(2.5 + 8 * p).toFixed(1)}px)`, 'translate(0px, 0px)'], 130 + 60 * p);
         go(o.cut.body, ['scale(1, 1)', `scale(1.03, ${(0.95 - 0.08 * p).toFixed(2)})`, 'scale(1, 1)'], 150);
-        if (p > 0.7) {
+        if (p > 0.7 && o === (this.kn.beat || {}).o) {
             this.onBoard.forEach(q => { if (q !== o) [q.cut.body, q.cut.bits].forEach(n => go(n, ['translate(0px, 0px)', `translate(0px, ${-9 * p}px)`, 'translate(0px, 0px)'], 240)); });
             this.iceShake(1.5, 4 * p);
             this.cutSpray(o, null, Math.round(8 + 8 * p));
@@ -472,9 +507,9 @@ Object.assign(GluttonyMinigame, {
         }
         if (html) w.innerHTML = html; else wipe();
     },
-    // Росчерк катаны: светлая линия вдоль лезвия вспыхивает и гаснет.
-    knifeFlash(x, y) {
-        const L = this.knifeTurn(1).L, g = document.createElementNS('http://www.w3.org/2000/svg', 'path'), r = 105;
+    // Росчерк реза: светлая линия вдоль лезвия вспыхивает и гаснет.
+    knifeFlash(x, y, k) {
+        const L = this.knifeTurn(1).L, g = document.createElementNS('http://www.w3.org/2000/svg', 'path'), r = 105 * (k || 1);
         const X = L[0] * r, Y = L[1] * r;
         g.setAttribute('d', `M${-X} ${-Y} Q5 -5 ${X} ${Y} Q-5 5 ${-X} ${-Y}Z`);
         g.setAttribute('fill', PALETTE.kitchenScene.knife.bladeHi);

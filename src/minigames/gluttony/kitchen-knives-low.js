@@ -10,7 +10,7 @@ Object.assign(KitchenKnifePaint, {
     // кромкой, в зазубринах и ржавчине. Рукоять рассохлась, треснула и
     // замотана изолентой; стоит она под углом к клинку.
     stub: {
-        box: { x: -126, y: -32, w: 218, h: 66 }, one: true, grip: 48, edge: 5, move: 'saw', ms: 400, punch: 0.1, shine: 0.16,
+        box: { x: -126, y: -32, w: 218, h: 66 }, one: true, grip: 48, edge: 5, move: 'saw', punch: 0.1, shine: 0.16,
         blade: 'M10 -6.5 C-12 -8 -34 -4.6 -56 -6 C-78 -7.6 -98 -11.6 -116 -21 C-110 -11 -97 -4 -83 -1.2 '
             + 'L-80 -3.4 L-76.5 0.3 C-66 2 -58 2.6 -51.5 2.4 L-48.5 -0.4 L-45 2.7 C-36 3 -28 5 -21 7.2 '
             + 'L-17.6 4.6 L-14.5 8.6 C-8 10 0 10.6 10 10.6 Z',
@@ -85,7 +85,7 @@ Object.assign(KitchenKnifePaint, {
     // Новый, но самый дешёвый: тонкая ровная полоска стали без спуска и
     // толстая жёлтая ручка из пластмассы — глянцевая, со швом литья.
     paring: {
-        box: { x: -138, y: -26, w: 236, h: 52 }, one: true, grip: 58, edge: 9, move: 'rock', ms: 330, punch: 0.15, shine: 0.8,
+        box: { x: -138, y: -26, w: 236, h: 52 }, one: true, grip: 58, edge: 9, move: 'press', punch: 0.15, shine: 0.8,
         blade: 'M8 -9 L-58 -10 C-94 -9.6 -116 -3 -131 5 C-106 9.4 -60 10 8 10 Z',
         draw(g) {
             const S = KitchenKnifePaint.paring, k = this.C(), P = k.plastic, sh = PALETTE.kitchenRoom.shadow;
@@ -125,7 +125,7 @@ Object.assign(KitchenKnifePaint, {
     // ---------- 2. ХЛЕБНЫЙ ----------
     // Длинный, ровный, с тупым носом — и крупная волна зубьев по кромке.
     bread: {
-        box: { x: -212, y: -24, w: 312, h: 48 }, edge: 13, move: 'saw', ms: 300, punch: 0.25, shine: 0.9,
+        box: { x: -212, y: -24, w: 312, h: 48 }, edge: 13, move: 'saw', reach: 1.7, punch: 0.25, shine: 0.9,
         blade: (() => {
             let d = 'M10 -13 H-176 C-194 -13 -205 -7 -207 2 C-207.5 7 -205 11 -201 13.5';
             for (let x = -201; x < -9; x += 12) d += ` Q${x + 6} 6.5 ${x + 12} 13.5`;
@@ -166,7 +166,7 @@ Object.assign(KitchenKnifePaint, {
     // Широкий японский: обух у носа опускается к кромке, над кромкой — ряд
     // лунок, чтобы не липло. Светлая круглая рукоять, втулка из рога.
     santoku: {
-        box: { x: -186, y: -34, w: 286, h: 64 }, edge: 22, move: 'rock', ms: 260, punch: 0.35, shine: 1,
+        box: { x: -186, y: -34, w: 286, h: 64 }, edge: 22, move: 'rock', punch: 0.35, shine: 1,
         blade: 'M8 -23 H-116 C-152 -22 -171 -4 -179 15 C-154 20.5 -112 22.5 -60 22.5 L-7 22 L-5 11 Q-4 8 0 8 L8 8 Z',
         draw(g) {
             const S = KitchenKnifePaint.santoku, k = this.C(), M = k.maple, N = k.horn, sh = PALETTE.kitchenRoom.shadow;

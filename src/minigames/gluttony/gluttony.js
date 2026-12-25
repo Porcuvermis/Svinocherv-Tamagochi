@@ -52,11 +52,12 @@ const GluttonyMinigame = {
     // «гуашью», была плоской («на жидкость не похожа» — игрок).
 
     // ---------- ЧИСЛА, КОТОРЫЕ ДВИГАЕТ КУПЛЕННАЯ УТВАРЬ ----------
-    // Взмахов на полную нарезку и качелей ложкой. Значения тут НЕ стоят:
+    // Ломтиков на доске (ставит cutSetup, когда продукты размечены) и
+    // качелей ложкой. Значения тут НЕ стоят:
     // база и ступени лежат в ECONOMY.minigames.gluttony.upgrades, а сюда
     // приезжают в resetAll() через Backend.upgradeValue. Иначе купленный нож
     // ничего бы не менял, а число оказалось бы описано дважды.
-    CHOPS_TOTAL: 0,
+    CHOPS_TOTAL: 1,
     STIR_SWINGS: 0,
     HINT_DELAY: 1500,
 
@@ -223,6 +224,7 @@ const GluttonyMinigame = {
         this.locked = false;
         this.onBoard = [];
         this.chops = 0;
+        this.CHOPS_TOTAL = 1;
         this.sawStop();
         this.sweepT0 = null;
         clearTimeout(this._leaveT);
@@ -281,11 +283,10 @@ const GluttonyMinigame = {
         this.touched();
     },
 
-    // Значения купленной утвари → в числа этой сессии. Пол в двойке и
-    // единице: ступень с нулём взмахов означала бы этап, который проходится
+    // Значения купленной утвари → в числа этой сессии (как режет нож —
+    // dressKnife). Пол в единице: ступень с нулём взмахов означала бы этап, который проходится
     // сам, а такой этап надо убирать, а не покупать.
     applyGear() {
-        this.CHOPS_TOTAL = Math.max(2, Backend.upgradeValue('gluttony', 'knife'));
         this.STIR_SWINGS = Math.max(1, Backend.upgradeValue('gluttony', 'pot'));
         this.dressKnife();
     },

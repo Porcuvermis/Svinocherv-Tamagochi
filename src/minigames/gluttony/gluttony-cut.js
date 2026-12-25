@@ -1,18 +1,16 @@
 // ================= ЧРЕВОУГОДИЕ: НАРЕЗКА =================
 // План 35, п. 2.6. Продолжение GluttonyMinigame.
 //
-// Удар достаётся одному продукту — тому, что под ножом (gluttony-knife.js);
-// у каждого своя доля ударов (cutTurns), вместе — ступень прокачки. Катана
-// (all в KitchenKnifePaint.LIST) одним махом режет всё, что на доске.
+// Единица работы — ПРОПИЛ: один отрезанный ломтик (решение игрока, план 35,
+// п. 2.8). Сколько движений ножа на пропил или пропилов за движение и
+// режет ли оно всё сразу — ступень ножа (cut в economy-gluttony.js).
+// Продукт укорачивается справа (видна мякоть торца), ломтики отваливаются
+// и ложатся внахлёст туда, где только что был продукт. На кусочки они
+// крошатся уже в финале, когда нож сгребает горки (cutFinale).
 // Бензопила режет не ударами, а ходом — gluttony-saw.js.
-// Первая половина ударов — ломтики: продукт укорачивается
-// справа (видна мякоть торца), ломтики отваливаются и ложатся внахлёст
-// туда, где только что был продукт. Вторая половина — ломтики крошатся на
-// кусочки, и с каждым ударом кусочки мельчают.
 //
-// Всё положение нарезки — функция числа ударов (cutOne): удар только
-// дорисовывает переход от прошлого вида к новому (падение, разлёт, брызги).
-// Поэтому debug «нарезано» и обычная игра приходят в одну и ту же картинку.
+// Всё положение нарезки — функция числа пропилов (cutOne): удар только
+// дорисовывает переход от прошлого вида к новому (падение, брызги).
 //
 // Узлы — внутри группы продукта (единицы продукта, ITEM): нарезка уезжает
 // вместе с доской и дрожит вместе с ней, без пересчёта координат.
@@ -122,81 +120,59 @@ Object.assign(GluttonyMinigame, {
             inner.insertBefore(tail, bits.nextSibling);
             o.cut.stains = stains; o.cut.bits = bits; o.cut.tail = tail;
         });
+        this.CHOPS_TOTAL = this.onBoard.reduce((a, o) => a + o.cut.S, 0) || 1;
     },
 
-    // ---------- ЧЕЙ СЕЙЧАС УДАР ----------
-    // Удары делятся между продуктами поровну; порядок (справа налево) —
-    // для сгребания и debug, а режет игрок в каком хочет. Катана и пила
-    // режут всех сразу: каждому достаются все удары.
-    cutTurns() {
-        const T = this.CHOPS_TOTAL, N = this.onBoard.length;
-        const K = this.knifeKind;
-        if (!K || K.all || K.saw || N < 2) return this.onBoard.map(o => ({ o, from: 0, to: T }));
-        const x = o => this.boardSpot(this.onBoard.indexOf(o), o.type).x;
-        return this.onBoard.slice().sort((a, b) => x(b) - x(a))
-            .map((o, i) => ({ o, from: Math.round(i * T / N), to: Math.round((i + 1) * T / N) }));
-    },
-    // Доли — в разметку нарезки: hits из need. Ставится, когда нож вошёл.
+    // ---------- СЧЁТ: ПРОПИЛЫ ----------
+    // hits — отрезано ломтиков (дробь — начатый), need — сколько всего,
+    // n — сколько движений ножа продукт уже видел. Ставится, когда нож вошёл.
     cutNeeds() {
-        this.cutTurns().forEach(t => { t.o.cut.hits = 0; t.o.cut.need = Math.max(1, t.to - t.from); });
+        this.onBoard.forEach(o => { Object.assign(o.cut, { hits: 0, need: o.cut.S, n: 0 }); this.cutOne(o, 0); });
     },
-    // Сколько ударов «видел» продукт после n общих: своя доля растянута на
-    // всю нарезку, чтобы и два удара секиры дошли от целого до кусочков.
-    cutShare(turn, n) {
-        return this.CHOPS_TOTAL * Math.max(0, Math.min(1, (n - turn.from) / Math.max(1, turn.to - turn.from)));
+    // Продукты слева направо — в этом порядке их сгребают.
+    cutOrder() {
+        const x = o => this.boardSpot(this.onBoard.indexOf(o), o.type).x;
+        return this.onBoard.slice().sort((a, b) => x(a) - x(b));
     },
+    // На какую долю высоты вошло лезвие, когда ломтик надрезан на f.
+    // До доски не доходит никогда: дошло — это уже отрезанный ломтик.
+    cutDeep(f) { return f < 0.05 ? 0 : Math.min(0.85, 0.12 + f * 0.8); },
 
-    // Сколько ломтиков отрезано после n ударов первой половины. Дробь —
-    // начатый: у тупого ножа ударов больше, чем ломтиков, и лишние не
-    // пропадают, а углубляют надрез (cutNotch).
-    cutDepth(o, n) {
-        const H = this.cutHalf();
-        return o.cut.S * Math.min(n, H) / H;
-    },
-    cutSlices(o, n) { return Math.min(o.cut.S, Math.floor(this.cutDepth(o, n) + 1e-6)); },
-    cutHalf() { return Math.max(1, Math.floor(this.CHOPS_TOTAL / 2)); },
-
-    // Кусочки после m ударов второй половины: первый удар крошит все
-    // ломтики пополам, остальные — поровну делят оставшиеся уровни.
-    cutPieces(o, m) {
-        const M = this.CHOPS_TOTAL - this.cutHalf(), L = o.cut.levels;
-        const leaves = new Map();
-        const apply = ev => { leaves.delete(ev.p.id); ev.kids.forEach(k => leaves.set(k.id, Object.assign({ from: ev.p }, k))); };
-        if (m <= 0) return [];
-        L[0].forEach(apply);
-        const rest = [].concat(...L.slice(1)), n = M <= 1 ? rest.length : Math.max(0, Math.round(rest.length * (m - 1) / (M - 1)));
-        rest.slice(0, n).forEach(apply);
-        return Array.from(leaves.values());
-    },
-
-    // Вид одного продукта после n ударов (в долях всей нарезки); prev —
-    // после скольких был виден (для переходов: что упало, что раскрошилось).
+    // Вид одного продукта после n пропилов; prev — после скольких был виден
+    // (для переходов: что упало).
     cutOne(o, n, prev) {
-        const c = o.cut, H = this.cutHalf();
+        const c = o.cut;
         if (!c) return;
-        const k = this.cutSlices(o, n), kPrev = prev == null ? k : this.cutSlices(o, prev);
-        const whole = k < c.S, x = c.xs[k];
+        const kOf = v => Math.min(c.S, Math.floor(v + 1e-6)), k = kOf(n), kPrev = prev == null ? 0 : kOf(prev);
+        const whole = k < c.S, x = c.xs[k], fresh = [];
         this.cutBody(o, x, whole, k > 0);
-        this.cutNotch(o, k, whole ? this.cutDepth(o, n) - k : 0);
-        if (!whole && kPrev < c.S) this.cutTail(o);
-        // Ломтики (первая половина) или кусочки (вторая).
-        const m = n - H, mPrev = prev == null ? m : prev - H;
-        let html = '';
-        const fresh = [];
-        if (m <= 1e-6) {
-            for (let j = 0; j < k; j++) {
-                const s = c.slices[j];
-                html += `<g data-id="${s.id}">${this.cutSliceHTML(o, s)}</g>`;
-                if (j >= kPrev) fresh.push({ id: s.id, dx: s.cut + s.w / 2 - s.x, dy: (s.top + s.bot) / 2 - s.y, fall: true });
-            }
-        } else {
-            html = this.cutChunks(o, this.cutPieces(o, m), mPrev > 1e-6 ? this.cutPieces(o, mPrev) : [], fresh);
+        this.cutNotch(o, k, whole ? n - k : 0);
+        if (prev != null && !whole && kPrev < c.S) this.cutTail(o);
+        // Дописываем только новые ломтики: пересборка всей кучки обрывала
+        // падение прошлого — удары идут чаще, чем он успевает лечь.
+        if (prev == null) c.bits.innerHTML = '';
+        const spray = Array.from(c.bits.children).find(q => !q.dataset.id) || null;
+        for (let j = kPrev; j < k; j++) {
+            const s = c.slices[j], g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            g.dataset.id = s.id;
+            g.innerHTML = this.cutSliceHTML(o, s);
+            c.bits.insertBefore(g, spray);
+            fresh.push({ id: s.id, dx: s.cut + s.w / 2 - s.x, dy: (s.top + s.bot) / 2 - s.y, fall: true });
         }
-        c.bits.innerHTML = html;
-        if (prev != null) this.cutAnimate(o, fresh, m <= 1e-6 ? x : null);
+        if (prev != null) this.cutAnimate(o, fresh, k > kPrev ? x : c.xs[k + 1]);
     },
-    // Вся доска после n ударов подряд, справа налево, — для debug и снимков.
-    cutView(n) { this.cutTurns().forEach(t => this.cutOne(t.o, this.cutShare(t, n))); },
+
+    // Ломтики разом рассыпаются на кусочки — нож прошёлся по ним, сгребая.
+    // Кусочек вылетает из своего ломтика. После пилы кусочки уже есть.
+    cutCrumble(o) {
+        const c = o.cut;
+        if (!c || c.heaped || c.sawn) return;
+        const from = {}, fresh = [];
+        c.slices.forEach(s => { from[s.id] = s; });
+        const list = [].concat(...c.levels[this.CUT_LEVELS - 1].map(e => e.kids)).map(p => Object.assign({ from: from[p.id.slice(0, 2)] }, p));
+        c.bits.innerHTML = this.cutChunks(o, list, [], fresh);
+        this.cutAnimate(o, fresh, null);
+    },
 
     cutSliceHTML(o, s) {
         const KC = KitchenCutPaint, at = `translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`;
@@ -241,14 +217,14 @@ Object.assign(GluttonyMinigame, {
     },
 
     // Надрез по линии следующего ломтика: клин сверху, глубиной в долю f.
-    // Без него половина взмахов огрызком уходила бы в пустоту.
+    // Тупому ножу на ломтик нужно несколько движений: каждое — глубже.
     cutNotch(o, k, f) {
         const c = o.cut;
         if (f < 0.05) { c.notch.setAttribute('d', ''); return; }
         // Кость пилят у самого мяса, ягоду — посередине.
         const berry = o.key === 'berry', B = KitchenCutPaint.REST_ORDER;
         const x = berry ? B[k] : Math.max(c.P.xL + 2, c.xs[k + 1] + (c.slices[k].bone ? 3 : 0)), q = c.P.col(x);
-        const h = berry ? 27 : q.b - q.t, y = q.t + h * Math.min(0.85, 0.12 + f * 0.8);
+        const h = berry ? 27 : q.b - q.t, y = q.t + h * this.cutDeep(f);
         c.notch.setAttribute('d', `M${(x - 1.9).toFixed(1)} ${(q.t - 1).toFixed(1)} L${(x + 1.9).toFixed(1)} ${(q.t - 1).toFixed(1)} L${(x - 0.4).toFixed(1)} ${y.toFixed(1)} Z`);
     },
 
@@ -377,16 +353,18 @@ Object.assign(GluttonyMinigame, {
 
     // Вид без переходов — для debug «нарезано» и для возврата в игру.
     // Нарезано до конца — значит, и сгребено: так кончается каждый забег.
-    renderCut(n) {
+    renderCut() {
         this.cutSetup();
-        this.cutView(n);
-        if (n >= this.CHOPS_TOTAL) this.onBoard.forEach((o, i) => o.cut && this.cutHeapView(o, i));
+        this.cutNeeds();
+        this.onBoard.forEach((o, i) => { o.cut.hits = o.cut.need; this.cutOne(o, o.cut.need); this.cutHeapView(o, i); });
+        this.chops = this.CHOPS_TOTAL;
     },
 
     // ================= ФИНАЛ НАРЕЗКИ (п. 2.7) =================
     // Нож ложится плашмя, заходит за кучки и проходит по доске к ближнему
     // краю — нарезанное сгребается, у каждого продукта своя горка. Потом нож
-    // отходит на стол (parkKnife). Горки по одной на продукт, а не общая:
+    // отходит на стол (parkKnife). Ломтики под ним рассыпаются на кусочки
+    // (cutCrumble) — чуть раньше, чем поедут в горку. Горки по одной на продукт, а не общая:
     // у раковины их с той же доски кидают в кастрюлю по одной
     // (gluttony-sink.js) — в руке та же картинка (KITCHEN_ART.chopped).
     //
@@ -396,16 +374,17 @@ Object.assign(GluttonyMinigame, {
     // ЧТО случилось (горка, нож на столе); кадры только рисуют позу — если
     // кадры встанут (вкладка в фоне), финал всё равно дойдёт до конца.
     CUT_SWEEP: [[0], [230, 6, -26, 5], [600, 0, 14, 0], [760, -4, 10, 16]],
-    CUT_GATHER_AT: 290,
+    CUT_GATHER_AT: 330,
+    CUT_CRUMBLE: 240,      // за столько до сгребания
     cutFinale() {
         const knife = this.el('kt-knife');
         if (!knife || this.phase !== 'chop') return;
         const D = this.KNIFE_DOWN, t0 = performance.now();
-        const turns = this.cutTurns().reverse(), walk = this.knifeKind.one && turns.length > 1;
-        const FG = this.knifeSpot(turns[0].o);
-        const step = 130, len = walk ? this.knifeSpot(turns[turns.length - 1].o).x - FG.x : 0;
+        const row = this.cutOrder(), walk = this.knifeKind.one && row.length > 1;
+        const FG = this.knifeSpot(row[0]);
+        const step = 130, len = walk ? this.knifeSpot(row[row.length - 1]).x - FG.x : 0;
         const K = walk
-            ? [[0], [230, -10, -20, 5], [230 + step * turns.length, len, 6, 0], [390 + step * turns.length, len - 4, 4, 16]]
+            ? [[0], [230, -10, -20, 5], [230 + step * row.length, len, 6, 0], [390 + step * row.length, len - 4, 4, 16]]
             : this.CUT_SWEEP;
         // Откуда бы ни застали: орудие подходит к проходу с той позы, где
         // кончило резать, — нож из стойки поперёк доски ложится боком, пила
@@ -427,8 +406,12 @@ Object.assign(GluttonyMinigame, {
         };
         this.sweepT0 = t0;
         requestAnimationFrame(frame);
-        const gather = (list, ms) => setTimeout(() => { if (this.sweepT0 === t0) this.cutGather(list); }, ms);
-        if (walk) turns.forEach((t, i) => gather([t.o], 260 + step * i));
+        const at = (ms, go) => setTimeout(() => { if (this.sweepT0 === t0) go(); }, ms);
+        const gather = (list, ms) => {
+            at(ms - this.CUT_CRUMBLE, () => list.forEach(o => this.cutCrumble(o)));
+            at(ms, () => this.cutGather(list));
+        };
+        if (walk) row.forEach((o, i) => gather([o], 280 + step * i));
         else gather(this.onBoard, this.CUT_GATHER_AT);
         setTimeout(() => {
             if (this.sweepT0 !== t0 || this.phase !== 'chop') return;

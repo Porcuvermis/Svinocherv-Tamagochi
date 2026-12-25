@@ -99,7 +99,8 @@ const harness = require('./harness');
   // ---------- 4. УТВАРЬ: ЖЕТОН УШЁЛ, ЧИСЛО СДВИНУЛОСЬ ----------
   const before = await page.evaluate(() => ({
     tokens: GameState.currency('glut_token'),
-    chops: GluttonyMinigame.CHOPS_TOTAL,
+    chops: Backend.upgradeValue('gluttony', 'knife'),
+    way: JSON.stringify(GluttonyMinigame.cutWay),
     level: GameState.upgradeLevel(Backend.upgradeKey('gluttony', 'knife'))
   }));
   await page.evaluate(() => { KitchenShop.tab = 'gear'; KitchenShop.render(); });
@@ -122,9 +123,9 @@ const harness = require('./harness');
   // магазина: игрок покупает нож ровно затем, чтобы резать этой готовкой.
   await page.evaluate(() => KitchenShop.close());
   await page.waitForTimeout(400);
-  const chopsNow = await page.evaluate(() => GluttonyMinigame.CHOPS_TOTAL);
-  check(chopsNow < before.chops,
-        `взмахов на нарезку стало меньше: ${before.chops} → ${chopsNow}`);
+  const [chopsNow, wayNow] = await page.evaluate(() => [Backend.upgradeValue('gluttony', 'knife'), JSON.stringify(GluttonyMinigame.cutWay)]);
+  check(chopsNow < before.chops && wayNow !== before.way,
+        `движений на нарезку стало меньше: ${before.chops} → ${chopsNow} (${before.way} → ${wayNow})`);
   check(await page.evaluate(() => GluttonyMinigame.knifeKind === KitchenKnifePaint.at(KitchenKnifePaint.level())),
         'в руках — купленное орудие');
   check(await page.evaluate(() => !KitchenShop.open), 'приложение закрылось');
