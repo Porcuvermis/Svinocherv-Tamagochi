@@ -1,17 +1,17 @@
 // ================= КУХНЯ: НУТРО ХОЛОДИЛЬНИКА ИЗ ПЛОТИ =================
-// Грудная клетка изнутри, одна от дна до арки: хребет посередине, рёбра
-// сходятся к нему сводами, между ними мокрая плёнка. Полки — растянутая мышца на кости; под каждым
-// продуктом присоска. Внизу — земля, кишки и черви.
+// Выращенный механизм: изнанка туши, у которой рёбра с шарнирами, вдоль
+// хребта — шланги с холодом, а полки — решётки из тонких костей. Кисть
+// деталей — kitchen-fridge-flesh-bio.js. Внизу — земля, кишки и черви.
 //
 // ---------- ПОЧЕМУ НИШИ БЛЕДНЫЕ ----------
-// Сперва всё нутро было мясным, и продукты в нём терялись: красное на
-// красном, пёстрое на пёстром («с первого взгляда не выделить, где декор, а
-// где интерактивное», игрок). Тело хранит запасы в сале — вот и кладовая:
-// ниши за продуктами выстланы нутряным салом (suet), бледным и спокойным,
-// рёбра под ним только угадываются. Мясо, кровь и черви остались рамой по
-// краям. Правило: за продуктом — ничего насыщенного и ничего мелкого.
+// Нутро было мясным, и продукты терялись: красное на красном, пёстрое на
+// пёстром («с первого взгляда не выделить, где декор, а где интерактивное»,
+// игрок). Теперь за продуктом — кость и плёнка почти без цвета, мясо и черви —
+// рамой по краям. Правило: за продуктом — ничего насыщенного.
 //
-// Вне ниш всё тёмное и винное, рёбра — цвета dim, а не bone. Шевелится это в живом слое (fleshLive, -maw.js).
+// Вторая попытка была бледной россыпью долей сала: «белые овалы ни на что не
+// похожи». Фон без цвета обязан держаться на УЗНАВАЕМОЙ форме — ребро, хребет,
+// решётка, — а не на фактуре.
 //
 // Продолжение KitchenRoomPaint; кисть — kitchen-fridge-flesh.js.
 Object.assign(KitchenRoomPaint, {
@@ -19,6 +19,8 @@ Object.assign(KitchenRoomPaint, {
         const { R, D, zp, x0, x1, y0, ya, zb, cx } = G, O = this.C.fridge, c = this.ctx, B = this.front(zb - 0.002), split = D.body.split;
         c.save();
         this.clipHoles([this.fleshHole(G)]);
+        // Свод над дальней стенкой: без него под аркой сквозила кухня.
+        this.fill(this.quad(this.front(zp), x0 - 0.02, y0 - 0.02, x1 + 0.02, ya + 0.03), this.lin([0, ya, zp], [0, split, zp], [[0, O.dark], [1, O.night]]));
         this.fill(this.quad(this.front(zb), x0 - 0.05, y0 - 0.05, x1 + 0.1, ya + 0.05), this.lin([0, split, zb], [0, y0, zb], [[0, O.wine], [0.55, O.dark], [1, O.night]]));
         this.fill(this.quad(this.top(y0), x0 - 0.02, zp, x1 + 0.1, zb), this.lin([0, y0, zp], [0, y0, zb], [[0, O.mud.lo], [1, O.night]]));
         // Мышцы спины веером от хребта, за рёбрами.
@@ -39,14 +41,22 @@ Object.assign(KitchenRoomPaint, {
         this.ao(this.front(zb - 0.003), x1 - 0.12, y0, x1 + 0.02, ya, 'a1', 0.65);
 
         this.fleshSide(G);
-        this.fleshSuet(G);
+        this.fleshCarcass(G);
         this.fleshHeap(G);
-        R.SHELVES.slice().reverse().forEach((r, i) => this.fleshShelf(G, r.y, i));
+        const S = R.SHELVES.slice().reverse();
+        S.forEach((r, i) => this.fleshRack(G, r.y, i));
+        this.fleshTrim(G);
+        S.forEach((r, i) => this.fleshShelf(G, r.y, i));
         this.fleshMaw(G);
         // Мясо портала заворачивается внутрь: тень и мокрый край.
         const hole = this.fleshHole(G);
-        // Слоями по чуть-чуть: на бледном сале три широких видны полосами.
+        // По бокам — градиентом: на бледной стенке слои видны полосками; под
+        // аркой темно, там их не различить.
+        const E = this.front(zp), up = split - 0.02;
+        [[x0, 1], [x1, -1]].forEach(([x, s]) => this.fill(this.quad(E, Math.min(x, x + s * 0.05), y0 - 0.02, Math.max(x, x + s * 0.05), up), this.lin(E(x, 1), E(x + s * 0.05, 1), [[0, this.A(O.night, 0.72)], [0.3, this.A(O.night, 0.4)], [0.65, this.A(O.night, 0.12)], [1, this.A(O.night, 0)]])));
+        c.save(); this.path(this.quad(E, x0 - 0.02, up, x1 + 0.02, ya + 0.05)); c.clip();
         for (let i = 1; i <= 14; i++) { this.path(hole); c.strokeStyle = this.A(O.night, 0.085); c.lineWidth = this.rz(0.075 * i / 14, zp); c.stroke(); }
+        c.restore();
         c.restore();
     },
 
@@ -64,46 +74,69 @@ Object.assign(KitchenRoomPaint, {
         this.fill(this.quad(F, zp, y0 - 0.02, zb, y1), this.lin([x0, 0, zp], [x0, 0, zb], [[0, this.A(O.night, 0.15)], [1, this.A(O.night, 0.7)]]));
     },
 
-    // Доля сала: мягкая подушка. Контраст нарочно слабый — фон обязан молчать.
-    // x, y, полуоси — на экране; dim 0…1 — насколько она в тени.
-    suetLobe(x, y, rx, ry, rot, dim) {
-        const U = this.C.fridge.suet, c = this.ctx, m = (a, b) => this.mix(a, b, dim || 0);
-        c.save(); c.translate(x, y); c.rotate(rot); c.scale(1, ry / rx);
-        c.beginPath(); c.arc(-rx * 0.03, rx * 0.07, rx * 1.03, 0, 7); c.fillStyle = this.A(m(this.mix(U.lo, U.deep, 0.2), U.deep), 0.4); c.fill();
-        const g = c.createRadialGradient(rx * 0.3, -rx * 0.4, rx * 0.1, 0, 0, rx * 1.02);
-        g.addColorStop(0, m(U.hi, U.lo)); g.addColorStop(0.55, m(this.mix(U.hi, U[500], 0.7), U.lo)); g.addColorStop(0.88, m(this.mix(U[500], U.lo, 0.12), this.mix(U.lo, U.deep, 0.25))); g.addColorStop(1, m(this.mix(U[500], U.lo, 0.6), this.mix(U.lo, U.deep, 0.45)));
-        c.beginPath(); c.arc(0, 0, rx, 0, 7); c.fillStyle = g; c.fill(); c.restore();
+    // Стенка за продуктами — изнанка туши: бледные рёбра сходятся к хребту, всё
+    // затянуто белой плёнкой. Рёбра идут одной дугой по левому боку, через
+    // угол и по дальней стенке, поэтому угла коробки не видно.
+    // Плёнка (veil) — ручка спокойствия: гуще — рёбра тише. Доли сала
+    // (россыпь белых овалов) стояли здесь раньше и не читались ничем: у
+    // фактуры нет силуэта, а у рёбер есть.
+    // План груди сверху: от края (t = 0) к хребту (1), s — бок. Один на рёбра
+    // и полки: полка обязана лечь в ту же округлость.
+    chestAt(G, t, s) {
+        const a = t * Math.PI / 2, X = s > 0 ? G.x0 : G.x1 + 0.03;
+        return [X + (G.cx - s * 0.02 - X) * (1 - Math.pow(Math.cos(a), 0.62)), G.zp + 0.02 + (G.zb - G.zp - 0.02) * Math.pow(Math.sin(a), 0.55)];
     },
-    // Сало за продуктами: дальняя стенка и левый бок, от нижней полки до
-    // морозилки. Доли лежат внахлёст, верхние на нижних; угла между стенками
-    // не видно — его закрывают доли же. Прямой угол и тонкие белые прожилки
-    // читались мраморной плиткой. Под каждой полкой — тень: на ней видны бирки.
-    fleshSuet(G) {
-        const { R, D, zp, x0, x1, zb } = G, O = this.C.fridge, U = O.suet, c = this.ctx, B = this.front(zb - 0.003), W = this.side(x0 + 0.002), r = this.rng(501), top = D.body.split;
-        const ys = R.SHELVES.map(q => q.y).sort((a, b) => a - b), dusk = this.mix(U.deep, O.wine, 0.5);
-        const back = this.quad(B, x0 - 0.02, ys[0] - 0.02, x1 + 0.1, top), side = this.quad(W, zp, ys[0] - 0.02, zb, top);
-        const lay = (F, a0, a1, step, sx, z) => {
-            for (let y = ys[0] - 0.02, j = 0; y < top + 0.03; y += 0.058, j++) for (let a = a0 + (j % 2) * step * 0.5; a < a1 + step; a += step) {
-                const q = this.P(F(a + (r() - 0.5) * step * 0.5, y + (r() - 0.5) * 0.024)), k = this.rz(1, z == null ? a : z), w = 0.046 + r() * r() * 0.05;
-                this.suetLobe(q.x, q.y, w * sx * k, (0.032 + r() * 0.02) * k, (r() - 0.5) * 0.5);
-            }
+    fleshCarcass(G) {
+        const { R, D, zp, x0, x1, zb, cx } = G, O = this.C.fridge, U = O.suet, c = this.ctx, B = this.front(zb - 0.003), W = this.side(x0 + 0.002), top = D.body.split;
+        const y0 = Math.min(...R.SHELVES.map(q => q.y)) - 0.19, dusk = this.mix(U.deep, O.wine, 0.5), pulp = this.mix(this.mix(U.lo, U.deep, 0.28), O.pink, 0.1), dip = this.mix(U.deep, O.wine, 0.25), tube = { hi: U[500], 500: U.lo, lo: this.mix(U.lo, U.deep, 0.6), deep: U.deep }, shade = { hi: dip, 500: dip, lo: dip, deep: dip };
+        const wall = [W(zp, y0), W(zb, y0), B(x1 + 0.1, y0), B(x1 + 0.1, top), W(zb, top), W(zp, top)];
+        c.save(); this.path(wall); c.clip();
+        this.fill(wall, pulp);
+        const rib = (y, s) => {
+            const L = [], n = 22;
+            for (let i = 0; i <= n; i++) { const t = i / n, [x, z] = this.chestAt(G, t, s), q = this.P([x, y + 0.17 * Math.pow(t, 1.25), z - 0.004]); L.push({ x: q.x, y: q.y, r: this.rz(0.0215 * (1.06 - 0.36 * t), z) }); }
+            return L;
         };
-        c.save(); this.path(back); c.clip(); this.fill(back, U[500]); lay(B, x0 - 0.02, x1 + 0.08, 0.098, 1.15, zb); c.restore();
-        c.save(); this.path(side); c.clip(); this.fill(side, U.lo); lay(W, zp, zb, 0.13, 0.62); c.restore();
-        // Угол между стенками.
-        for (let y = ys[0] - 0.02; y < top; y += 0.052) { const q = this.P(B(x0 + (r() - 0.4) * 0.03, y)), k = this.rz(1, zb); this.suetLobe(q.x, q.y, (0.042 + r() * 0.02) * k, (0.034 + r() * 0.01) * k, (r() - 0.5) * 0.6, 0.18); }
-        // Редкие сосудики в сале: оно живое. Бледные и у краёв.
-        ys.forEach((y, i) => { this.fleshVein(B, zb, x1 + 0.06, y + 0.17, 2.9, 0.2, 0.0045, 560 + i, 0.3, 1); this.fleshVein(W, zp + 0.2, zp + 0.08, y + 0.15, -0.4, 0.2, 0.004, 570 + i, 0.28, i % 2); });
-        this.fill(this.quad(B, x1 - 0.1, ys[0], x1 + 0.1, top), this.lin(B(x1 + 0.03, 1), B(x1 - 0.1, 1), [[0, this.A(dusk, 0.6)], [1, this.A(dusk, 0)]]));
-        this.fill(this.quad(W, zp, ys[0], zp + 0.24, top), this.lin(W(zp, 1), W(zp + 0.24, 1), [[0, this.A(dusk, 0.8)], [1, this.A(dusk, 0)]]));
+        for (let y = y0 - 0.03; y < top + 0.05; y += 0.094) [1, -1].forEach(s => {
+            const L = rib(y, s);
+            // Ложбина под ребром — мягкой тенью; в ней вдоль ребра — две
+            // трубки: ряды одинаковых линий и делают из туши механизм.
+            [[1.75, 0.2], [1.4, 0.3]].forEach(([m, al]) => { c.globalAlpha = al; this.fleshTube(L.map(q => ({ x: q.x - q.r * 0.1, y: q.y + q.r * 0.42, r: q.r * m })), shade, { n: 2, edge: 0 }); });
+            c.globalAlpha = 1;
+            [[1.62, 0.23], [2.2, 0.17]].forEach(([d, w]) => this.fleshTube(L.map(q => ({ x: q.x, y: q.y + q.r * d, r: q.r * w })), tube, { n: 4, edge: 0.3 }));
+            this.fleshTube(L.map((q, i) => ({ x: q.x, y: q.y, r: q.r * (0.84 + 0.32 * Math.exp(-Math.pow((i - 13) / 1.5, 2))) })), U, { n: 9, edge: 0.4 });
+            this.bioClamp(L.map(q => ({ x: q.x, y: q.y, r: q.r * 0.92 })), [0.53, 0.68], U, 1.12);
+        });
+        // Два гофрошланга вдоль хребта: по ним холод идёт вниз от морозилки.
+        [-0.062, 0.058].forEach((d, i) => this.bioHoseAt(B, zb, [0, 1, 2, 3, 4].map(j => [cx + d + 0.004 * Math.sin(j * 2 + i), y0 - 0.03 + (top + 0.08 - y0) * j / 4, 0.0165]), tube, { cast: 0.3 }));
+        // Хребет столбом: хрящ сплошной, позвонки вплотную.
+        this.fleshTubeAt(B, zb, [0, 1, 2, 3].map(i => [cx, y0 - 0.03 + (top + 0.08 - y0) * i / 3, 0.021]), { hi: U[500], 500: U.lo, lo: dip, deep: U.deep }, { cast: 0.22, edge: 0.4 });
+        this.fleshSpine(B, zb, [[cx, y0 - 0.03], [cx, top + 0.05]], 0.044, 0.034, U, [0.3, 0.3]);
+        // Плёнка поверх.
+        this.fill(wall, this.A(this.mix(U[500], U.hi, 0.4), 0.26));
+        this.fill(this.quad(B, x1 - 0.12, y0, x1 + 0.1, top), this.lin(B(x1 + 0.03, 1), B(x1 - 0.12, 1), [[0, this.A(dusk, 0.65)], [1, this.A(dusk, 0)]]));
+        // Градиент строго поперёк экрана: по точкам стенки он шёл наискось и
+        // внизу обрывался вертикальной чертой.
+        const a = this.P(W(zp, 1)).x, b = this.P(W(zp + 0.3, 1)).x, g = c.createLinearGradient(a, 0, b, 0);
+        [[0, 0.85], [0.5, 0.3], [1, 0]].forEach(([u, m]) => g.addColorStop(u, this.A(dusk, m)));
+        this.fill(this.quad(W, zp, y0, zp + 0.3, top), g);
+        // Низ уходит в темноту, к кишкам.
+        this.fill(wall, this.lin(B(0, y0), B(0, y0 + 0.13), [[0, O.night], [0.35, this.A(O.night, 0.7)], [1, this.A(O.night, 0)]]));
+        c.restore();
         this.suetDusk(G, top, 0.15);
-        // Мясо по краям ниш: сало видно в разрезе, как в туше. От мяса в сало
-        // уходят белые жилы — ими оно и держится.
-        const E = this.front(G.zf + 0.03);
-        ys.forEach((y, i) => { const t = i < ys.length - 1 ? ys[i + 1] : top, h = t - y; [[x0, 1], [x1, -1]].forEach(([x, s], j) => {
-            this.fleshMuscle(E, G.zf + 0.03, [[x - s * 0.012, y - 0.01, 0.018], [x + s * 0.004, y + h * 0.3, 0.02], [x + s * 0.006, y + h * 0.7, 0.024], [x - s * 0.004, t + 0.01, 0.026]], { seed: 590 + i * 2 + j, wet: 0.5, cast: 0.4 });
-            [[0.94, 0.13, 0.62, 0.0052], [0.8, 0.085, 0.42, 0.004], [0.55, 0.06, 0.24, 0.003]].forEach(([a, l, b, w]) => { const q = 0.8 + r() * 0.4; this.fleshTubeAt(E, G.zf + 0.03, this.fleshLine([[x - s * 0.01, y + h * a, w * 1.7], [x + s * l * 0.4 * q, y + h * (a * 0.72 + b * 0.28), w], [x + s * l * q, y + h * b, w * 0.25]], 6), U, { cast: 0.18, wet: 0.5, seed: i + j }); });
-        }); });
+        // Кромка стенки: от многих слоёв под ножницами оставалась светлая нить.
+        const l0 = this.P(wall[0]), l1 = this.P(wall[1]), l2 = this.P(wall[2]); c.beginPath(); c.moveTo(l0.x, l0.y); c.lineTo(l1.x, l1.y); c.lineTo(l2.x, l2.y); c.strokeStyle = O.night; c.lineWidth = 1.4; c.stroke();
+    },
+    // Рама ниш — у передней плоскости, поэтому поверх решёток и под балками.
+    fleshTrim(G) {
+        const { R, D, x0, x1 } = G, O = this.C.fridge, top = D.body.split;
+        // Края ниш: шланг и костяная трубка в хомутах, из мяса рамы.
+        const E = this.front(G.zf + 0.03), ys = R.SHELVES.map(q => q.y).sort((a, b) => a - b), e0 = ys[0] - 0.02;
+        [[x0, 1], [x1, -1]].forEach(([x, s], j) => {
+            const run = (d, w) => [0, 1, 2, 3, 4, 5].map(i => [x + s * (d + 0.0025 * Math.sin(i * 1.9 + j)), e0 + (top - 0.004 - e0) * i / 5, w]);
+            this.fleshTubeAt(E, G.zf + 0.03, this.fleshLine(run(0.027, 0.006), 5), O.husk, { cast: 0.5, wet: 0.6 });
+            this.bioHoseAt(E, G.zf + 0.03, run(0.002, 0.021), O.hose, { cast: 0.5 });
+        });
     },
 
     // Тень под полкой: одна на всю нишу, поверх обеих стенок — своя у каждой
@@ -113,31 +146,33 @@ Object.assign(KitchenRoomPaint, {
         this.fill(this.quad(F, G.x0 - 0.02, y - h, G.x1 + 0.02, y), this.lin(F(0, y), F(0, y - h), [[0, this.A(col, 0.92)], [0.2, this.A(col, 0.66)], [0.45, this.A(col, 0.32)], [0.72, this.A(col, 0.1)], [1, this.A(col, 0)]]));
     },
 
-    // Полка: пласт сала на мышце, ямки под продуктами, кромка — кость в
-    // белых сухожилиях.
-    fleshShelf(G, y, n) {
-        const { zf, x0, x1, zb } = G, O = this.C.fridge, U = O.suet, c = this.ctx, za = zf + 0.012, T = this.top(y), F = this.front(za), B = this.front(zb - 0.004), r = this.rng(60 + n), W = x1 - x0;
-        this.fill(this.quad(B, x0, y, x1 + 0.1, y + 0.03), this.lin(B(x0, y), B(x0, y + 0.03), [[0, this.A(U.deep, 0.55)], [1, this.A(U.deep, 0)]]));
-        const face = this.quad(T, x0 - 0.01, za, x1 + 0.02, zb);
-        this.fill(face, this.lin(T(0, za), T(0, zb), [[0, U.hi], [0.3, U[500]], [1, U.lo]]));
-        c.save(); this.path(face); c.clip();
-        // Подушки сала рядами от стенки к кромке: дальние мельче, глубина
-        // читается по ним.
-        for (let j = 0; j < 5; j++) { const z = zb - 0.02 - (zb - za) * Math.pow(j / 4, 0.8) * 0.96, k = this.rz(1, z), q0 = this.P(T(0, z)), q1 = this.P(T(0, z + 0.06)), ry = Math.max(1.2, Math.abs(q0.y - q1.y) * 1.25); for (let i = 0; i < 8; i++) { const q = this.P(T(x0 - 0.02 + (W + 0.06) * (i + (j % 2) * 0.5 + (r() - 0.5) * 0.4) / 7, z)); this.suetLobe(q.x, q.y, (0.052 + r() * 0.016) * k, ry, 0, 0.12 + 0.2 * (1 - j / 4)); } }
-        c.restore();
-        // Стык со стенкой — валик долей, а не черта.
-        for (let i = 0; i < 10; i++) { const q = this.P(B(x0 - 0.01 + (W + 0.06) * (i + (r() - 0.5) * 0.5) / 9, y + 0.006 + r() * 0.008)), k = this.rz(1, zb); this.suetLobe(q.x, q.y, (0.036 + r() * 0.018) * k, (0.017 + r() * 0.012) * k, (r() - 0.5) * 0.4, 0.1); }
-        this.fleshPads(G).forEach((x, i) => {
-            const z = zf + KITCHEN_ART.SOLE_Z + 0.012, k = this.rz(1, z), ring = [], q = this.P(T(x, z)), e = this.P(T(x, z + 0.06)), ry = Math.max(1.6, Math.abs(q.y - e.y));
-            this.fleshGlow(q.x, q.y + 0.6, 0.08 * k, ry * 1.5, U.deep, 0.6);
-            this.fill(this.ellipse(T, x, z, 0.056, 0.056, 26), this.rad(T(x, z), this.rz(0.056, z), [[0, this.mix(U.deep, U.lo, 0.4)], [0.7, U.lo], [1, U[500]]]));
-            for (let j = 0; j < 30; j++) { const t = j / 30 * 6.2832, s = this.P(T(x + Math.cos(t) * 0.058, z + Math.sin(t) * 0.058)); ring.push({ x: s.x, y: s.y, r: 0.0062 * k * (0.9 + 0.16 * Math.sin(j * 1.9 + i) + 0.22 * Math.sin(t + 3.6)) }); }
-            this.fleshTube(ring, U, { loop: 1, n: 5 });
+    // Полка — решётка, какая и стоит в холодильниках, только прутья — тонкие
+    // кости: от передней балки к рёбрам. Сплошные полки (сало, плёнка) были
+    // пятном без смысла, а решётку узнают сразу.
+    fleshRack(G, y) {
+        const { zf, x0, x1, zb } = G, O = this.C.fridge, U = O.suet, c = this.ctx, za = zf + 0.012, T = this.top(y);
+        const rear = [], N = 16; for (let i = 0; i <= N; i++) { const [x, z] = this.chestAt(G, i / N, 1); rear.push(T(x, z)); } for (let i = N; i >= 0; i--) { const [x, z] = this.chestAt(G, i / N, -1); rear.push(T(x, z)); }
+        const face = [T(x0 - 0.01, za)].concat(rear, [T(x1 + 0.03, za)]), fold = this.mix(U.deep, O.wine, 0.3);
+
+        this.fill(face, this.lin(T(0, za), T(0, zb), [[0, this.A(fold, 0.78)], [0.5, this.A(fold, 0.62)], [1, this.A(fold, 0.45)]]));
+        const zAt = x => { for (let i = 1; i < rear.length; i++) { const a = rear[i - 1], b = rear[i]; if (x >= a[0] && x <= b[0] && b[0] > a[0]) return a[2] + (b[2] - a[2]) * (x - a[0]) / (b[0] - a[0]); } return za + 0.05; };
+        const bar = { hi: U.hi, 500: U[500], lo: U.lo, deep: U.deep }, stick = (L, w) => this.fleshTube(L.map(p => { const q = this.P(p); return { x: q.x, y: q.y, r: this.rz(w, p[2]) }; }), bar, { n: 5, edge: 0.3 });
+        // Поперечины — под прутьями.
+        // Концы — точно на задней дуге: короче — висели в воздухе.
+        [0.38, 0.74].forEach(t => { const z = za + (zb - za) * t, L = []; for (let i = 0; i <= 240; i++) { const x = x0 + (x1 + 0.03 - x0) * i / 240; if (zAt(x) >= z) L.push(x); } if (L.length > 9) stick([0, 0.25, 0.5, 0.75, 1].map(u => T(L[0] + (L[L.length - 1] - L[0]) * u, z)), 0.0045); });
+        for (let i = 0; i <= 20; i++) { const x = x0 + 0.004 + (x1 + 0.016 - x0) * i / 20, z = zAt(x); stick([0, 0.5, 1].map(t => T(x, za + (z - za) * t)), 0.0062); }
+        // Задняя дуга, в неё прутья и вросли.
+        stick(rear.filter((p, i) => i % 2 === 0 || i === rear.length - 1), 0.0085);
+        this.fleshPads(G).forEach(x => {
+            const z = zf + KITCHEN_ART.SOLE_Z + 0.012, k = this.rz(1, z), q = this.P(T(x, z)), e = this.P(T(x, z + 0.06)), ry = Math.max(1.6, Math.abs(q.y - e.y));
+            [[0.1, 1.7, 0.3], [0.072, 1.25, 0.42]].forEach(([w, h, a]) => this.fleshGlow(q.x, q.y + 0.4, w * k, ry * h, fold, a));
         });
+    },
+    // Балка решётки и всё, что на ней висит.
+    fleshShelf(G, y, n) {
+        const { zf, x0, x1 } = G, O = this.C.fridge, za = zf + 0.012, F = this.front(za), r = this.rng(60 + n), W = x1 - x0;
         // Кромка: с неё свисают лоскуты, кровь и слизь.
         if (n) this.suetDusk(G, y - 0.004, 0.13);
-        // Жировой фартук: пласт свисает из-под кости складками, в тени.
-        for (let i = 0; i < 13; i++) { const q = this.P(F(x0 + 0.01 + (W - 0.02) * (i + (r() - 0.5) * 0.4) / 12, y - 0.014 - r() * 0.008)), k = this.rz(1, za); this.suetLobe(q.x, q.y, (0.026 + r() * 0.012) * k, (0.022 + r() * 0.016) * k, (r() - 0.5) * 0.3, 0.75); }
         // Потёков мало и только у концов: красные нитки посередине спорили с
         // продуктами полкой ниже.
         for (let i = 0; i < 4; i++) {
@@ -154,8 +189,11 @@ Object.assign(KitchenRoomPaint, {
             });
         });
         this.fleshBone(F, za, x0 + 0.004, x1 - 0.004, y - 0.006, 0.0125);
-        // Пласт держат сухожилия, перекинутые через кость.
-        for (let i = 0; i < 5; i++) { const x = x0 + W * (0.12 + i * 0.19 + (r() - 0.5) * 0.05), d = (r() - 0.5) * 0.02; this.fleshMuscle(F, za, [[x - d, y + 0.006, 0.0046], [x, y - 0.007, 0.0066], [x + d, y - 0.026, 0.0028]], { seed: 780 + i + n * 7, wet: 0.5, col: U }); }
+        // Балка в хомутах, по концам — шарниры в мясе рамы.
+        const beam = this.fleshPts(F, za, [0, 1, 2, 3, 4].map(i => [x0 + 0.004 + (W - 0.008) * i / 4, y - 0.006, 0.0125]));
+        // Хомуты — между бирками: под биркой видна была бы одна их макушка.
+        const L = this.fleshPads(G); L.slice(1).forEach((x, i) => { const t = ((x + L[i]) / 2 - x0) / W; this.bioClamp(beam, [t - 0.018, t + 0.018], O.husk, 1.2); });
+        [beam[0], beam[4]].forEach(q => this.bioBall(q.x, q.y, this.rz(0.017, za)));
     },
     // Середины мест на полке в метрах — из гнёзд сцены (KITCHEN_ART).
     fleshPads(G) {

@@ -213,7 +213,7 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
                         kitchen-fridges.js — три холодильника: размеры, полки,
                         ход двери; рисунок — kitchen-fridge-old.js (0),
                         kitchen-room-paint-fridge.js (1), kitchen-fridge-flesh.js
-                        (кисть), -flesh-body.js, -flesh-head.js, -flesh-in.js,
+                        (кисть), -flesh-bio.js (шланги, поршни), -flesh-body.js, -flesh-head.js, -flesh-in.js,
                         -flesh-maw.js, -worms.js (2);
                         kitchen-art.js — игровой слой (что живое, что
                         интерактивно, гнёзда — проекцией каркаса), продукты —

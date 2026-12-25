@@ -148,7 +148,14 @@ Object.assign(KitchenRoomPaint, {
             c.beginPath(); for (let i = 1; i < n - 1; i++) { const e = at(i); if (i > 1) c.lineTo(e[0], e[1]); else c.moveTo(e[0], e[1]); }
             c.strokeStyle = this.A(this.C.fridge.wet, 0.16 * q.wet); c.lineWidth = R * 0.42; c.stroke();
         }
-        c.beginPath(); let h = ((q.seed || 1) * 0.7548777) % 1;
+        let h = ((q.seed || 1) * 0.7548777) % 1;
+        // В выпечке блики — линзами разной длины: ровный пунктир одинаковых
+        // штрихов читался дорожной разметкой. Живым хватает штриха.
+        if (!q.live) {
+            for (let i = 0.6 + h; i < n - 2.2;) { h = (h * 5.31 + 0.217) % 1; const l = 0.7 + h * h * 3.4, m = Math.min(n - 1.6, i + l); this.crease([0, 0.33, 0.67, 1].map(t => at(i + (m - i) * t)), Math.max(R * (0.16 + 0.12 * h), 0.7 / this.k), this.C.fridge.wet, 0.75 * q.wet); i = m + 0.5 + ((h * 7.3) % 1) * 3; }
+            return;
+        }
+        c.beginPath();
         for (let i = 1; i < n - 2; i += 0.7 + h * 1.5) { h = (h * 5.31 + 0.217) % 1; const a = at(i), m = Math.min(n - 1.2, i + 0.35 + h * 0.8), b = at(m); c.moveTo(a[0], a[1]); if (m - i > 0.7) { const e = at((i + m) / 2); c.lineTo(e[0], e[1]); } c.lineTo(b[0], b[1]); }
         c.strokeStyle = this.A(this.C.fridge.wet, 0.8 * q.wet); c.lineWidth = Math.max(R * 0.13, 0.5 / this.k); c.stroke();
     },
@@ -287,7 +294,7 @@ Object.assign(KitchenRoomPaint, {
         let rest = 0, k = 1;
         for (let i = 1; i < line.length; i++) {
             const p = line[i - 1], q = line[i], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
-            for (let t = rest; t < l; t += step) this.fleshVertebra(F, z, p[0] + dx * t / l, p[1] + dy * t / l, ang, s, col, side, k++);
+            for (let t = rest; t < l; t += step) { const y = p[1] + dy * t / l; this.fleshVertebra(F, z, p[0] + dx * t / l, y, ang, s, col, typeof side === 'function' ? side(y) : side, k++); }
             rest = (Math.ceil((l - rest) / step) * step + rest) - l;
         }
     },

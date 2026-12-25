@@ -46,7 +46,7 @@ Object.assign(KitchenRoomPaint, {
         fill(neck, lin(30, 20, -20, 66, [[0, O.meat[500]], [0.5, O.meat.lo], [1, O.meat.deep]]), E(O.meat), 2.4);
         inside(neck, () => {
             for (let i = 0; i < 24; i++) { const x = -44 + i * 3.8; this.crease([[x, 26], [x + 2 * Math.sin(i), 42], [x + 3 * Math.sin(i * 2.1), 64]], 1.6, i % 3 ? O.meat.deep : O.meat.hi, 0.5); }
-            for (let i = 0; i < 12; i++) this.crease([[-44 + i * 7.6, 42 + 5 * Math.sin(i * 1.9)], [-40 + i * 7.6, 45 + 5 * Math.sin(i * 1.9)], [-36 + i * 7.6, 43 + 5 * Math.sin(i * 2.3)]], 2.8, O.fat[500], 0.75);
+            for (let i = 0; i < 12; i++) this.crease([[-44 + i * 7.6, 42 + 5 * Math.sin(i * 1.9)], [-40 + i * 7.6, 45 + 5 * Math.sin(i * 1.9)], [-36 + i * 7.6, 43 + 5 * Math.sin(i * 2.3)]], 1.6, O.cup.hi, 0.6);
             this.fleshGlow(0, 30, 48, 20, O.night, 0.75);
         });
 
