@@ -84,6 +84,18 @@ function accuracyAt(radius, lifeMs, base) {
     return 1 - Math.min(0.98, miss * byRadius * byLife);
 }
 
+// ---------- РАЗГОН ВНУТРИ СЕРИИ ----------
+// Та же формула, что PrideMinigame.zoneAt: чем длиннее стрик, тем мельче,
+// короче и чаще следующие зоны. Точность считается на зоне, какая она есть.
+function zoneAt(streak, z) {
+    const R = CFG.ramp;
+    if (!R) return z;
+    const k = 1 - Math.pow(1 - R.per, streak);
+    const to = (v, part) => v * (1 - (1 - part) * k);
+    return { r: to(z.r, R.size), gap: to(z.gap, R.gap),
+             life: Math.max(Math.min(R.lifeMin, z.life), to(z.life, R.life)) };
+}
+
 // Мешок зон — ТОТ ЖЕ, что в игре: из `of` зон ровно `kisses` поцелуйных,
 // тянем без возврата. Доля теперь фиксированная, но мешок остался: он
 // заметно ровнее монетки на коротком выходе в тридцать зон.
@@ -116,11 +128,11 @@ function drawBag() {
 // Цена разрыва после этого не задаётся коэффициентом, а получается сама: и
 // снесённые зоны, и пауза до следующего спавна, и то, что часть снесённых
 // игрок всё равно не успел бы закрыть.
-function run(interval, cap, accuracy, lifeMs) {
+function run(cap, zone) {
     const tapEvery = 1000 / TAP_RATE;
     const need = CFG.streak.needForKiss;
     let live = [], streak = 0, kisses = 0, bag = [];
-    let tSpawn = interval, tTap = tapEvery;
+    let tSpawn = zone(0).gap, tTap = tapEvery;
     const wipe = () => { streak = 0; bag = []; live = []; };
     for (;;) {
         const tDie = live.length ? live[0].die : Infinity;
@@ -132,20 +144,21 @@ function run(interval, cap, accuracy, lifeMs) {
         if (t === tTap) {
             tTap = t + tapEvery;
             if (!live.length) continue;              // тыкать не во что — палец ждёт
-            if (Math.random() > accuracy) { wipe(); continue; }
+            if (Math.random() > live[0].acc) { wipe(); continue; }
             const z = live.shift();
             if (z.kiss) kisses += Math.min(cap, Math.max(1, streak));
             else streak += CFG.streak.perHit;
             continue;
         }
 
-        tSpawn = t + interval;
+        const now = zone(streak);
+        tSpawn = t + now.gap;
         if (live.length >= CFG.maxTargets) continue;
         // Пока стрик нулевой, мешок НЕ трогаем: поцелуйных зон в это время не
         // бывает, и выпавший впустую поцелуй съедал бы долю уже открытого
         // периода (в игре так же — pride.js, spawnTarget).
         const kiss = streak >= need ? (bag.length ? bag : (bag = drawBag())).pop() : false;
-        live.push({ die: t + lifeMs, kiss });
+        live.push({ die: t + now.life, kiss, acc: now.acc });
         live.sort((a, b) => a.die - b.die);
     }
     return kisses;
@@ -162,9 +175,20 @@ function avg(lv, base) {
     const key = lv.crowd + ':' + lv.car + ':' + lv.carpet + ':' + base;
     if (AVG_CACHE.has(key)) return AVG_CACHE.get(key);
     const interval = spawnAt(lv.crowd + lv.car + lv.carpet);
-    const acc = accuracyAt(RADIUS[lv.crowd], LIFE[lv.carpet], base);
+    // Зона зависит только от длины серии — считаем её один раз на клетку, а
+    // не на каждом появлении: степени в горячем цикле растягивали калькулятор
+    // на минуты.
+    const start = { r: RADIUS[lv.crowd], life: LIFE[lv.carpet], gap: interval }, zones = [];
+    const zone = (streak) => {
+        if (!zones[streak]) {
+            const z = zoneAt(streak, start);
+            z.acc = accuracyAt(z.r, z.life, base);
+            zones[streak] = z;
+        }
+        return zones[streak];
+    };
     let sum = 0;
-    for (let i = 0; i < RUNS; i++) sum += run(interval, CARS[lv.car], acc, LIFE[lv.carpet]);
+    for (let i = 0; i < RUNS; i++) sum += run(CARS[lv.car], zone);
     const v = sum / RUNS;
     AVG_CACHE.set(key, v);
     return v;

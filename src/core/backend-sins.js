@@ -79,6 +79,7 @@ Object.assign(LocalBackend, {
                                     breakOnMiss: true, breakOnMissclick: true },
                                   cfg.streak || {}),
             spawnMs: spawn,
+            ramp: cfg.ramp || null,
             steps,
             radius: this.upgradeValue('pride', 'crowd'),
             multCap: this.upgradeValue('pride', 'car'),

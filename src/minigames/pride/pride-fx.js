@@ -88,8 +88,8 @@ Object.assign(PrideMinigame, {
     },
 
     // ---------- СОБЫТИЯ ----------
-    fxFlashHit(x, y) {
-        const C = PALETTE.redCarpet, r = this.params ? this.params.radius : 50;
+    fxFlashHit(x, y, r) {
+        const C = PALETTE.redCarpet;
         this.fxAdd({ k: 'halo', x, y, r0: r * 0.6, r1: r * 2.4, life: 380 });
         this.fxAdd({ k: 'star', x, y, size: r * 1.5, rot: Math.random() * 0.6, vr: 2.4, life: 340, color: C.flash[300] });
         this.fxAdd({ k: 'ring', x, y, r0: r * 0.8, r1: r * 1.7, w: 3, life: 300, color: C.flash[500], add: true });
@@ -103,8 +103,8 @@ Object.assign(PrideMinigame, {
         this.fxAdd({ k: 'screen', a: 0.13, life: 140, color: C.flash[300] });
     },
 
-    fxKissHit(x, y, gain) {
-        const C = PALETTE.redCarpet, r = this.params ? this.params.radius : 50;
+    fxKissHit(x, y, gain, r) {
+        const C = PALETTE.redCarpet;
         this.fxAdd({ k: 'ring', x, y, r0: r * 0.5, r1: r * 1.5, w: 4, life: 340, color: C.kiss[300], add: true });
         this.fxAdd({ k: 'lips', x, y, size: r * 0.06, life: 620 });
         for (let i = 0; i < 6; i++) {
@@ -131,8 +131,8 @@ Object.assign(PrideMinigame, {
     },
 
     // Зона сорвана (разрыв) или погасла сама — пшик на её месте.
-    fxFizzle(x, y, kiss) {
-        const C = PALETTE.redCarpet, r = this.params ? this.params.radius : 50;
+    fxFizzle(x, y, kiss, r) {
+        const C = PALETTE.redCarpet;
         this.fxAdd({ k: 'ring', x, y, r0: r, r1: r * 0.4, w: 2.5, life: 260, color: kiss ? C.kiss[500] : C.glow[300] });
         for (let i = 0; i < 4; i++) {
             const a = Math.random() * Math.PI * 2;

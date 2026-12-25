@@ -144,6 +144,51 @@ const { chromium } = require('playwright');
               (wipe.before && !wipe.after ? 'экран чистится'
                                           : '✗ ЗОНЫ ПЕРЕЖИЛИ РАЗРЫВ'));
 
+  // ---------- РАЗГОН ВНУТРИ СЕРИИ ----------
+  // Мельче, короче и чаще — только СЛЕДУЮЩИЕ зоны; у разгона есть предел,
+  // срыв возвращает стартовые числа. И главное: тап засчитывается ровно по
+  // видимому кругу — зона мельче стартовой обязана промахиваться там, где
+  // стартовая ещё попала бы.
+  const ramp = await page.evaluate(() => {
+    const M = PrideMinigame, was = M.phase, R = ECONOMY.minigames.pride.ramp;
+    if (!R) return { off: true };
+    M.params = Backend.prideRun(); M.phase = 'run';
+    const at = (n) => M.zoneAt(n), p = M.params;
+    const spawn = (n) => { M.streak = n; M.spawnTarget(); return M.targets[M.targets.length - 1]; };
+    const tap = (t, d) => {
+      const c = SvgSpace.toClient(M.svgEl, t.x + (t.x < 195 ? d : -d), t.y);
+      M.onDown({ preventDefault() {}, target: M.svgEl, clientX: c.x, clientY: c.y });
+    };
+    M.clearTargets();
+    const old = spawn(0), oldR = old.r;
+    M.streak = 20;
+    const kept = old.r === oldR && old.r === p.radius && old.lifeMs === p.lifeMs;
+    M.clearTargets();
+    const z = spawn(20), seen = +z.el.querySelector('.pr-ring').getAttribute('r');
+    const hits = M.hits;
+    tap(z, z.r - 2); const inside = M.hits === hits + 1;
+    M.clearTargets();
+    const z2 = spawn(20); tap(z2, z2.r + 2);
+    const outside = M.hits === hits + 1 && M.streak === 0;
+    const back = spawn(0).r === p.radius;
+    const far = at(500);
+    const out = {
+      r: [at(0).r, at(10).r, at(20).r], life: [at(0), at(10), at(20)].map(q => Math.round(q.lifeMs)),
+      gap: [at(0), at(10), at(20)].map(q => Math.round(q.gapMs)),
+      старт: at(0).r === p.radius && at(0).lifeMs === p.lifeMs && at(0).gapMs === p.spawnMs,
+      предел: far.r >= p.radius * R.size - 0.1 && far.lifeMs >= Math.min(R.lifeMin, p.lifeMs) && far.gapMs >= p.spawnMs * R.gap - 0.1,
+      kept, круг: seen === z.r, inside, outside, back
+    };
+    M.streak = 0; M.clearTargets(); M.phase = was;
+    return out;
+  });
+  const down = (a) => a[0] > a[1] && a[1] > a[2];
+  const rampBad = ramp.off ? [] : ['старт', 'предел', 'kept', 'круг', 'inside', 'outside', 'back'].filter(k => !ramp[k])
+    .concat(['r', 'life', 'gap'].filter(k => !down(ramp[k])));
+  console.log(ramp.off ? 'разгон серии выключен' :
+    `разгон (серия 0 → 10 → 20): радиус ${ramp.r.join(' → ')}   висит ${ramp.life.join(' → ')} мс   ` +
+    `раз в ${ramp.gap.join(' → ')} мс   ` + (rampBad.length ? '✗ НЕ ТО: ' + rampBad.join(', ') : 'ок'));
+
   console.log(`стрик доходил до ${maxStreak}   поцелуйных зон замечено ${kissSeen}   ` +
               (closedWithKiss ? `✗ ПОЦЕЛУЙ ПРИ НУЛЕВОМ СТРИКЕ: ${closedWithKiss} кадров`
                               : 'при нулевом стрике поцелуев не было — правило держится'));
@@ -353,6 +398,7 @@ const { chromium } = require('playwright');
   if (!exch.okGrant) bad.push('поцелуи не сложились в жетоны 10 к 1');
   if (!exch.okMig) bad.push('миграция не перевела старые поцелуи в жетоны');
   if (!res.purse) bad.push('нет жетона-шкалы в кошельке');
+  if (rampBad.length) bad.push('разгон внутри серии: ' + rampBad.join(', '));
   if (!invOk) bad.push('список гнезда: не те строки или «ничего» не последняя');
 
   console.log(bad.length ? 'ПРОВАЛ:\n  ' + bad.join('\n  ') : 'ВСЁ СОШЛОСЬ');

@@ -690,10 +690,11 @@ const PrideMinigame = {
             if (this.runLoad) this.runLoad(dt * 1000);
 
             this.spawnAcc += dt * 1000;
-            if (this.spawnAcc >= this.params.spawnMs) {
+            const gap = this.zoneAt(this.streak).gapMs;
+            if (this.spawnAcc >= gap) {
                 // Не больше одной зоны за кадр, даже если накопилось на
                 // несколько: пачка, вылетевшая разом, читается багом.
-                this.spawnAcc = Math.min(this.spawnAcc - this.params.spawnMs, this.params.spawnMs);
+                this.spawnAcc = Math.min(this.spawnAcc - gap, gap);
                 this.spawnTarget();
             }
             this.tickTargets(now);
