@@ -18,17 +18,19 @@ Object.assign(KITCHEN_ART, {
     //
     // Ширина — по числу цифр: на бумажке под две цифры «128» и «999»
     // вылезали за края. У старого холодильника бирка — тетрадный клочок на
-    // бельевой прищепке, у витрины — табло на самой полке.
+    // бельевой прищепке, у холодильника из плоти — костяная пластинка.
     tag(n, rot) {
         const C = PALETTE.kitchenRoom, St = PALETTE.kitchenScene.steel, art = KITCHEN_FRIDGES.at().art;
         const len = String(n).length, w = [0, 34, 38, 52][Math.min(3, len)], h = 31, x = -w / 2, num = (y, fill) => `<text class="kt-count" x="0" y="${y}" fill="${fill}">${n}</text>`;
-        if (art === 'hex') {
-            const H = PALETTE.kitchenFridges.hex;
-            return `<g class="kt-swing kt-lit">
-                <rect x="${x - 3}" y="1" width="${w + 6}" height="${h + 2}" rx="${(h + 2) / 2}" fill="${H.night}"/>
-                <rect x="${x - 3}" y="1" width="${w + 6}" height="${h + 2}" rx="${(h + 2) / 2}" fill="none" stroke="${H.led}" stroke-width="1.8" opacity="0.85"/>
-                <rect x="${x + 6}" y="4" width="${w - 12}" height="5" rx="2.5" fill="${H.ledHi}" opacity="0.18"/>
-                ${num(4 + h * 0.75, H.ledHi)}</g>`;
+        if (art === 'flesh') {
+            // Костяная пластинка на жиле: цифра вырезана и залита грязью.
+            const K = PALETTE.kitchenFridges.flesh, B = K.bone;
+            return `<g transform="rotate(${(rot * 0.8).toFixed(1)})"><g class="kt-swing">
+                <path d="M${-w * 0.3} -7 q2 6 3 12 M${w * 0.3} -7 q-2 6 -3 12" stroke="${K.cup.lo}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                <rect x="${x + 0.6}" y="5" width="${w}" height="${h}" rx="9" fill="${K.night}" opacity="0.55"/>
+                <path d="M${x + 7} 3.4 q${w / 2 - 7} -2.4 ${w - 14} 0 q8 0.6 7 9 q-1.6 6 0 13 q0.6 8.6 -8 8.6 q${-w / 2 + 8} 2.4 ${-w + 16} 0 q-8.6 -0.4 -7.6 -9 q1.6 -6 0 -13 q-0.6 -8 7 -8.6 z" fill="${B[500]}" stroke="${B.deep}" stroke-width="1.8"/>
+                <path d="M${x + 7} 5.6 q${w / 2 - 7} -2 ${w - 14} 0" stroke="${B.hi}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+                ${num(4 + h * 0.76, K.night)}</g></g>`;
         }
         if (art === 'old') {
             const O = PALETTE.kitchenFridges.old, T = C.board;

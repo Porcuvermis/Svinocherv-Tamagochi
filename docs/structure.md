@@ -210,6 +210,10 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
                         слоем; kitchen-room-fx.js — дымка и блики
                         холодильника (Web Animations); kitchen-room-sprites.js — живые предметы
                         (кастрюля, бутыли, доска, кран) тем же рисунком;
+                        kitchen-fridges.js — три холодильника: размеры, полки,
+                        ход двери; рисунок — kitchen-fridge-old.js (0),
+                        kitchen-room-paint-fridge.js (1), kitchen-fridge-flesh.js,
+                        -flesh-in.js, -worms.js (2);
                         kitchen-art.js — игровой слой (что живое, что
                         интерактивно, гнёзда — проекцией каркаса), продукты —
                         kitchen-art-food.js (рисунок — холстом,

@@ -220,7 +220,7 @@ const KITCHEN_ART = {
             // в толще инея. Середина кирпича правее и ниже нуля рисунка.
             freezer: { x: (a.x + b.x) / 2 + 1.5 * u, y: (a.y + b.y) / 2 - 2 * u },
             // Куда указывать на общем виде: середина нижней двери.
-            fridgeDoor: pr((F.x0 + F.x1) / 2, D.wave ? KitchenRoomPaint.HEX_Y : F.split * 0.55, F.z0)
+            fridgeDoor: pr((F.x0 + F.x1) / 2, D.tap || F.split * 0.55, F.z0)
         };
     },
     // Холодильник ступени level: каркас, кадр камеры, места, иней, зоны
@@ -394,8 +394,8 @@ const KITCHEN_ART = {
     },
 
     // ---------- ЗОНЫ «ЗАКРЫТЬ ТАПОМ» ----------
-    // Открытые двери; у холодильника без дверей — светящаяся плитка на
-    // перемычке под морозилкой (та же, что нажимали, открывая) и вся рама.
+    // Открытые двери; у холодильника без дверей — сердце на перемычке
+    // под морозилкой (то же, что нажимали, открывая) и вся рама.
     doorZones() {
         const R = KITCHEN_ROOM, F = R.FRIDGE, D = KITCHEN_FRIDGES.at();
         const poly = p => `<polygon points="${p}" fill="#000" fill-opacity="0" pointer-events="all"/>`;
@@ -403,7 +403,7 @@ const KITCHEN_ART = {
             const q = (x, y) => { const p = R.project(x, y, F.z0); return p.x.toFixed(1) + ',' + p.y.toFixed(1); };
             const rect = (x0, y0, x1, y1) => poly([q(x0, y0), q(x1, y0), q(x1, y1), q(x0, y1)].join(' '));
             const b = R.project((F.x0 + F.x1) / 2, F.split, F.z0 + KitchenRoomPaint.FRIDGE_T);
-            return `<g id="kt-door-freezer"><circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="17" fill="#000" fill-opacity="0" pointer-events="all"/>${rect(F.x0 - 0.1, D.ice.y1 + 0.02, F.x1 + 0.1, F.h + 0.3)}</g>
+            return `<g id="kt-door-freezer"><circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="20" fill="#000" fill-opacity="0" pointer-events="all"/>${rect(F.x0 - 0.1, D.ice.y1 + 0.02, F.x1 + 0.1, F.h + 0.3)}</g>
                 <g id="kt-door-main">${rect(F.x0 - 0.3, 0, F.x0 + F.wall, D.ice.y1 + 0.02)}${rect(F.x1 - F.wall, 0, F.x1 + 0.3, D.ice.y1 + 0.02)}</g>`;
         }
         return `<g id="kt-door-freezer">${D.single ? '' : poly(this.doorZone(F.split + 0.008, F.h))}</g>

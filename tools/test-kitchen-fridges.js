@@ -75,9 +75,19 @@ async function run(browser, lv) {
   const inHand = await p.evaluate(() => GluttonyMinigame.onBoard.map(o => KITCHEN.ingredients[o.key].type).sort().join());
   check(inHand === 'meat,spice,veg', tag + 'по одному каждого типа: ' + inHand);
 
-  // Закрыть: тап по зоне двери — по её середине на экране.
-  const zone = await p.evaluate(() => { const n = document.querySelector('#kt-door-freezer > *') || document.querySelector('#kt-door-main > *'), r = n.getBoundingClientRect(); return { x: Math.max(r.left + r.width / 2, 34), y: r.top + r.height / 2 }; });
-  await tap(zone);
+  // Закрыть: ищем, куда на экране реально достаёт палец, — по сетке точек
+  // стейджа. Зона, спрятанная за край или под доску, не считается.
+  const zone = await p.evaluate(() => {
+    const g = GluttonyMinigame, hit = [];
+    for (let y = 90; y < 760; y += 12) for (let x = 24; x < 370; x += 8) {
+      const t = SvgSpace.toClient(g.svgEl, x, y), e = document.elementFromPoint(t.x, t.y);
+      if (e && e.closest && e.closest('#kt-door-main, #kt-door-freezer')) hit.push(t);
+    }
+    return { n: hit.length, t: hit[hit.length >> 1] };
+  });
+  check(zone.n > 12, tag + `есть куда нажать, чтобы закрыть: точек ${zone.n}`);
+  if (!zone.t) return p.close();
+  await tap(zone.t);
   const closed = await p.waitForFunction(() => GluttonyMinigame.phase === 'overview' && KitchenRoomLayer.door === 0, null, { timeout: 8000 }).then(() => true, () => false);
   check(closed, tag + 'тап по двери закрыл');
   await p.waitForTimeout(500);

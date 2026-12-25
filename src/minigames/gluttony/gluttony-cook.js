@@ -43,18 +43,17 @@ Object.assign(GluttonyMinigame, {
             cp = document.createElementNS(ns, 'clipPath');
             cp.id = 'kt-fridge-clip';
             cp.setAttribute('clipPathUnits', 'userSpaceOnUse');
-            cp.innerHTML = '<rect y="-2000" width="4000" height="1"/><rect width="4000" height="4000"/><circle r="0"/>';
+            cp.innerHTML = '<rect y="-2000" width="4000" height="1"/><rect width="4000" height="4000"/><path/>';
             loose.parentNode.insertBefore(cp, loose);
         }
         const R = KITCHEN_ROOM, F = R.FRIDGE, L = KitchenRoomLayer, [up, low, ring] = cp.children, wave = KITCHEN_FRIDGES.at().wave;
         [up, low].forEach(n => n.setAttribute('width', wave ? 0 : 4000));
         if (wave) {
-            // Фасад расходится волной — за её фронтом продукты и видны.
-            const w = KitchenRoomPaint.hexFront(lo);
-            ring.setAttribute('cx', w.x.toFixed(1)); ring.setAttribute('cy', w.y.toFixed(1)); ring.setAttribute('r', w.r.toFixed(1));
+            // Черви расползаются от середины — в просвете продукты и видны.
+            ring.setAttribute('d', KitchenRoomPaint.fridgeFront(lo));
         } else {
             const ys = R.project(F.x0, F.split, F.z0).y;
-            ring.setAttribute('r', 0);
+            ring.setAttribute('d', '');
             up.setAttribute('x', L.doorCover(hi, true).toFixed(1));
             up.setAttribute('height', (ys + 2000).toFixed(1));
             low.setAttribute('x', L.doorCover(lo, false).toFixed(1));

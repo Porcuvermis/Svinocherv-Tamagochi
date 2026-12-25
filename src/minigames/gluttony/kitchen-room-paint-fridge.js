@@ -1,7 +1,7 @@
 // ================= КУХНЯ: ХОЛОДИЛЬНИК =================
 // Продолжение KitchenRoomPaint. Здесь общее для всех ступеней (плита со
 // скруглёнными углами, поворот двери, короб, шуба инея) и рисунок средней —
-// ретро. Старый и витрина будущего — kitchen-fridge-old.js, -hex.js;
+// ретро. Старый и из плоти — kitchen-fridge-old.js, -flesh.js;
 // размеры и полки всех трёх — kitchen-fridges.js.
 //
 // Корпус и нутро — в выпечке (fridgePaint),
@@ -118,6 +118,8 @@ Object.assign(KitchenRoomPaint, {
     fridgePaint() { this.fridgeCall('Fridge'); },
     fridgeDoors(open, openHi) { this.fridgeCall('Doors', open, openHi); },
     fridgeLight(lamp, open) { this.fridgeCall('Light', lamp, open); },
+    // Просвет холодильника без дверей (wave): контур для обрезки продуктов.
+    fridgeFront(open) { return this[KITCHEN_FRIDGES.at().art + 'Front'](open); },
 
     // Проёмы (точки контуров) — единственное, сквозь что видно нутро. Без
     // обрезки задняя стенка (в перспективе она дальше и правее проёма)

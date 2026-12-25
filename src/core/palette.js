@@ -476,13 +476,24 @@ const PALETTE = {
                alu: '#b9bec0', aluHi: '#eef1f1', aluLo: '#7e868a', wire: '#a9b0b3', wireHi: '#f3f6f6', wireLo: '#5c6468',
                tape: '#2f62b4', tapeHi: '#6f9be0', tapeLo: '#1d3f7c', bulb: '#ffd98a', gum: '#7d786a',
                radio: '#8a4b2c', radioHi: '#b8714a', radioLo: '#592c18', cloth: '#d8c79a', lace: '#fbf7ec', star: '#c8382c' },
-        // Перламутр и золото снаружи, тёмное стекло и холодный свет внутри —
-        // родня последней кастрюле (kitchenPots.smart, gold).
-        hex: { hi: '#ffffff', 500: '#eef0f7', lo: '#c3c9dc', deep: '#8d94b0', inside: '#141b2c', shelf: '#2a3a58',
-               pearl: ['#ffffff', '#f3eefb', '#e4eefc', '#fbefe9', '#e6f7f4'], seam: '#a9aec6',
-               night: '#070b16', nightHi: '#22304d', nightMid: '#111a2e',
-               led: '#59ecff', ledHi: '#dffcff', ledLo: '#0d7fa6', violet: '#9a6bff',
-               gold: '#e9b03a', goldHi: '#ffe694', goldLo: '#a56812', goldDeep: '#5a3207' }
+        // Сырое мясо, грязь, кость и янтарь желёз. Нутро тёмное и винное:
+        // продукты на нём обязаны оставаться самыми яркими.
+        flesh: { hi: '#d98a7c', 500: '#a8443f', lo: '#6d2028', deep: '#2c0a14', inside: '#1d070e', shelf: '#6d2028',
+                 night: '#0d0308', dark: '#260811', wine: '#4d1220', red: '#8a2a30', raw: '#bb544c', pink: '#e59a8c', wet: '#fff0e2',
+                 vein: '#5a2a5e', veinHi: '#a06aa0',
+                 bone: { hi: '#f6ebcf', 500: '#d8c39a', lo: '#977a52', deep: '#3f2c1c' },
+                 dim: { hi: '#9a6a55', 500: '#6e3f38', lo: '#431d22', deep: '#17060c' },      // рёбра в глубине
+                 chitin: { hi: '#8d7f78', 500: '#4f4245', lo: '#2b2028', deep: '#10090f' },   // биомеханика
+                 cup: { hi: '#f2b3a4', 500: '#cf6f66', lo: '#8c3338', deep: '#3a0e17' },      // чашечки под продукты
+                 slime: { hi: '#ffe9b0', 500: '#d9983f', lo: '#96531f', deep: '#3b1a10' },
+                 mud: { hi: '#8a6442', 500: '#5d4029', lo: '#3b2617', deep: '#1c110a' },
+                 glow: '#ffae3d', glowHi: '#fff0b0', glowLo: '#b84c18',
+                 heart: { hi: '#f08a78', 500: '#c02c35', lo: '#74101f', deep: '#28040d' },
+                 worms: [
+                     { hi: '#ffd3c4', 500: '#e39184', lo: '#a34e50', deep: '#43131d', belt: '#f3b8a0', beltLo: '#b9685c' },
+                     { hi: '#fff1d8', 500: '#e6c7a2', lo: '#a97f5e', deep: '#4a2b20', belt: '#f7dcb8', beltLo: '#bd9068' },
+                     { hi: '#f2b0b4', 500: '#bb5f6b', lo: '#742f42', deep: '#300c1a', belt: '#dd8f8c', beltLo: '#8d4450' },
+                     { hi: '#e3a184', 500: '#a4553f', lo: '#632a22', deep: '#280c0c', belt: '#cd7f5e', beltLo: '#7c3b2b' }] }
     },
 
     kitchenRoom: {

@@ -32,7 +32,7 @@ const scope = eval(
     load('src/minigames/gluttony/kitchen-room-paint.js') + '\n' +
     load('src/minigames/gluttony/kitchen-room-paint-fridge.js') + '\n' +
     load('src/minigames/gluttony/kitchen-fridge-old.js') + '\n' +
-    load('src/minigames/gluttony/kitchen-fridge-hex.js') + '\n' +
+    load('src/minigames/gluttony/kitchen-fridge-flesh.js') + '\n' +
     load('src/minigames/gluttony/kitchen-fridges.js') + '\n' +
     load('src/minigames/gluttony/kitchen-room-paint-board.js') + '\n' +
     load('src/minigames/gluttony/kitchen-room-sprites.js') + '\n' +

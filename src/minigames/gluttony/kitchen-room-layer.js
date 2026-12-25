@@ -113,6 +113,7 @@ const KitchenRoomLayer = {
         this.fit();
         cancelAnimationFrame(this._raf);
         this.door = this.doorHi = this.lamp = 0;
+        this._idle = false;
         this._lampT0 = null;
         this.jolt(0);
         if (typeof KitchenRoomFx !== 'undefined') KitchenRoomFx.clear();
@@ -160,6 +161,7 @@ const KitchenRoomLayer = {
         this.base.style.display = '';
         const view = this.viewOf(cam);
         this.cur = { name, view };
+        this._idle = false;
         if (name === 'overview') {
             this.toTop();
         } else {
@@ -226,7 +228,7 @@ const KitchenRoomLayer = {
         clearTimeout(this._t);
         cancelAnimationFrame(this._raf);
         cancelAnimationFrame(this._camRaf);
-        this.moving = false;
+        this.moving = this._idle = false;
         [this.base, ...this.pair, this.live].forEach(c => { c.width = 0; c.height = 0; c.view = null; });
         this.pair.forEach(c => { c.style.display = 'none'; });
         this.live.style.display = 'none';
@@ -239,8 +241,27 @@ const KitchenRoomLayer = {
     // нужен — под ним может оказаться кадр холодильника без дверей.
     hideLive() {
         if (this.moving || this.door > 0 || (this.cur && this.cur.name === 'fridge')) return;
+        if (KITCHEN_FRIDGES.at().idle && this.cur && this.cur.name === 'overview') { this.idle(); return; }
         this.liveOn = false;
         this.live.style.display = 'none';
+    },
+
+    // Дверь, которая живёт и закрытой (KITCHEN_FRIDGES, idle): на общем виде
+    // живой холст не прячется, а шевелится — 15 раз в секунду, больше
+    // червям не нужно. Холст там размером с сам холодильник, поэтому это
+    // дёшево; в остальных кадрах он спит.
+    IDLE_MS: 66,
+    idle() {
+        if (this._idle) return;
+        this._idle = true;
+        this.liveAt(this.cur.view);
+        let last = 0;
+        const step = now => {
+            if (!this._idle || !this.el) return;
+            if (now - last >= this.IDLE_MS && this.el.clientWidth) { last = now; this.drawLive(); }
+            requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
     },
 
     // ---------- ДВЕРИ ----------
@@ -248,7 +269,7 @@ const KitchenRoomLayer = {
     // дверью. Дверь на петлях слева (x0), открывается к камере. hi — верхняя
     // (морозилка). Продукты svg лежат поверх холста с дверями, и этой
     // границей их обрезают — дверь их открывает, а не они выскакивают.
-    // У холодильника без дверей граница — фронт волны (hexFront).
+    // У холодильника без дверей граница — просвет между червями (fridgeFront).
     doorCover(open, hi) {
         const R = KITCHEN_ROOM, F = R.FRIDGE, t = KitchenRoomPaint.FRIDGE_T;
         const th = open * Math.PI * KitchenRoomPaint.FRIDGE_OPEN, w = F.x1 - F.x0 + 0.06;
@@ -309,7 +330,7 @@ const KitchenRoomLayer = {
     // упора ЕЩЁ НА СКОРОСТИ, отскакивает и доводится защёлкой петли.
     // Закрывают с разгоном: удар об уплотнитель, магнит подтягивает. Ровная
     // кривая без отскока читалась слайдом презентации, а не дверью.
-    // У старого и у витрины ход свой (KITCHEN_FRIDGES, path).
+    // У старого и у холодильника из плоти ход свой (KITCHEN_FRIDGES, path).
     path(from, to) {
         if (Math.abs(to - from) < 0.001) return [];
         const own = KITCHEN_FRIDGES.at().path;
@@ -392,7 +413,10 @@ const KitchenRoomLayer = {
             this.drawLive();
             if (this.onDoor) this.onDoor(this.door, this.doorHi);
             if (D.jolt) this.jolt(t < total && (fresh || !opening) ? D.jolt(t, opening) : 0);
-            if (t < total) this._raf = requestAnimationFrame(step);
+            // Свет разгорается от своего начала, а не от начала хода: после
+            // затыка кадров дверь уже стоит, а он ещё нет — и так бы и остался
+            // полутёмным навсегда.
+            if (t < total || (opening && to >= this.LAMP_AT && this.lamp < 1)) this._raf = requestAnimationFrame(step);
             else {
                 this.hideLive();
                 if (done) done();
