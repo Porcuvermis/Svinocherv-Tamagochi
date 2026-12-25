@@ -252,7 +252,7 @@ Object.assign(KitchenRoomPaint, {
     // Тёплый круг лампы на столе и вокруг, ореол абажура. Сложение
     // «screen»: светлит, не выжигая в белое.
     lightPass() {
-        const R = this.R, L = R.LAMP, T = R.TABLE, C = this.C, c = this.ctx;
+        const R = this.R, L = R.LAMP, C = this.C, c = this.ctx;
         c.globalCompositeOperation = 'screen';
         // Лучи из окна: два размытых клина от стекла вниз к камере. Дёшево
         // (две мягкие фигуры), а комната сразу получает воздух.
@@ -267,16 +267,21 @@ Object.assign(KitchenRoomPaint, {
         // Отсвет лампы на столе — только по столешнице: эллипс шире стола,
         // и за его краем, в воздухе на высоте стола, он ложился поверх
         // нижних шкафов светлым пятном с круглым краем.
-        const tc = [(T.x0 + T.x1) / 2, T.h + T.top, (T.z0 + T.z1) / 2];
-        c.save();
-        this.path(this.quad(this.top(tc[1]), T.x0, T.z0, T.x1, T.z1)); c.clip();
-        this.fill(this.ellipse(this.top(tc[1] + 0.001), tc[0], tc[2], 0.75, 0.55, 40), this.rad(tc, this.rz(0.75, tc[2]), [[0, this.A(C.glow, 0.32)], [0.6, this.A(C.glow, 0.1)], [1, this.A(C.glow, 0)]]));
-        c.restore();
+        // У сломанного стола он ложится на половины и едет с ними (scene).
+        if (!this.wreck) this.tableGlow();
         const q = this.P([L.x, L.y, L.z]), rr = this.rz(0.7, L.z);
         const g = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, rr);
         g.addColorStop(0, this.A(C.glow, 0.45)); g.addColorStop(0.3, this.A(C.glow, 0.14)); g.addColorStop(1, this.A(C.glow, 0));
         c.fillStyle = g; c.beginPath(); c.arc(q.x, q.y, rr, 0, 7); c.fill();
         // Тёплый отсвет на полу у стола — в tableShadow(), под тенями.
         c.globalCompositeOperation = 'source-over';
+    },
+    tableGlow() {
+        const T = this.R.TABLE, C = this.C, c = this.ctx, tc = [(T.x0 + T.x1) / 2, T.h + T.top, (T.z0 + T.z1) / 2];
+        c.save();
+        c.globalCompositeOperation = 'screen';
+        this.path(this.quad(this.top(tc[1]), T.x0, T.z0, T.x1, T.z1)); c.clip();
+        this.fill(this.ellipse(this.top(tc[1] + 0.001), tc[0], tc[2], 0.75, 0.55, 40), this.rad(tc, this.rz(0.75, tc[2]), [[0, this.A(C.glow, 0.32)], [0.6, this.A(C.glow, 0.1)], [1, this.A(C.glow, 0)]]));
+        c.restore();
     }
 });

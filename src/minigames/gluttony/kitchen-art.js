@@ -609,6 +609,8 @@ const KITCHEN_ART = {
                 <rect id="kt-board-grip" x="${gx.toFixed(1)}" y="${(sh.fl.y - 20).toFixed(1)}" width="90"
                       height="${(sh.br.y - sh.fl.y + 40).toFixed(1)}" fill="#000" fill-opacity="0" pointer-events="all"/>
             </g>
+            <!-- Огрызок доски после бензопилы (gluttony-saw.js, boardWreck). -->
+            <g id="kt-board-stub" style="display:none"></g>
             <g id="kt-board-items"></g>
         </g></g>
 

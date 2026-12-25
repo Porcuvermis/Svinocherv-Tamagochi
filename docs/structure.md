@@ -221,7 +221,10 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
                         kitchen-knife-paint.js (общее), kitchen-knives-low/
                         -high.js, kitchen-saw-paint.js, толщина —
                         kitchen-knife-solid.js; нарезка —
-                        gluttony-cut.js, бензопила — gluttony-saw.js;
+                        gluttony-cut.js, бензопила — gluttony-saw.js,
+                        её разгром — kitchen-wreck.js (холсты, частицы,
+                        тряска), -paint.js (обломки, дыры), -show.js
+                        (постановка), -room.js (разгром в выпечке кухни);
                         ложка, пар, воронка — kitchen-stir-paint.js;
                         кастрюля и прихватка в кормёжке —
                         kitchen-held-paint.js; поток супа на червя

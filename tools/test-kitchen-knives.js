@@ -1,5 +1,5 @@
 // Девять орудий кухни: каждое — своей картинкой и в своей руке — доводит
-// нарезку до горок настоящим пальцем; бензопила — шнуром и ходом.
+// нарезку до горок настоящим пальцем; бензопилу просто держат.
 //   python3 -m http.server 8777
 //   NODE_PATH=/opt/node22/lib/node_modules node tools/test-kitchen-knives.js [/tmp/kn-]
 //   LEVELS=0,8 — только эти ступени; по-айфонски — как у всех (SVINO_…).
@@ -95,25 +95,35 @@ async function run(browser, lv, items) {
     check(len[1] / len[0] < 1.35 && layers > 8, tag + `нож объёмный (${layers} слоёв) и на ударе не сплющивается: ${len.map(v => v.toFixed(2)).join('…')}`);
     check(n === T, tag + `движений ровно по ступени: ${n} из ${T}, ${(spent / 1000).toFixed(1)} с`);
   } else {
-    const c = await get(() => GluttonyMinigame.sawAt(KitchenKnifePaint.SAW.cord.x, KitchenKnifePaint.SAW.cord.y));
-    await move(c.x, c.y); await p.mouse.down(); await move(c.x, c.y + 50); await p.mouse.up();
-    await p.waitForTimeout(900);
-    check(await get(() => !GluttonyMinigame.saw.on), tag + 'короткий рывок мотор не заводит');
-    await move(100, 640); await p.mouse.down(); await move(60, 640); await p.mouse.up();
-    check(await get(() => !GluttonyMinigame.saw.on && GluttonyMinigame.saw.span.every(s => s.min == null)), tag + 'незаведённая не режет');
-    await move(c.x, c.y); await p.mouse.down(); await move(c.x, c.y + 120, 6);
-    check(await get(() => GluttonyMinigame.saw.on), tag + 'полный рывок заводит');
-    await p.mouse.up(); await p.waitForTimeout(1300);
-    check(await get(() => GluttonyMinigame.saw.span.every(s => s.min == null)), tag + 'на холостом ходу не режет');
-    const h = await get(() => GluttonyMinigame.saw.hand);
-    // Рывок пальца сразу к левому краю: пила обязана пройти всё сама, по порядку.
-    await move(h[1], 500); await p.mouse.down(); await p.waitForTimeout(150); await move(h[0] - 30, 520, 2);
-    await p.waitForTimeout(420);
-    const mid = await get(() => GluttonyMinigame.saw && GluttonyMinigame.saw.span.map(s => s.min != null));
-    check(mid && mid[0] && (mid.length < 2 || !mid[mid.length - 1]), tag + 'режет справа налево, не перескакивая: ' + mid);
+    // Бензопила: палец просто держат (план 35, п. 2.9).
+    const T = () => get(() => KitchenWreckShow.game ? KitchenWreckShow.T : -1);
+    const till = (fn, ms, a) => p.waitForFunction(fn, a, { timeout: ms }).then(() => true, () => false);
+    await move(200, 640); await p.mouse.down(); await p.waitForTimeout(150); await p.mouse.up(); await p.waitForTimeout(500);
+    check(await get(() => !GluttonyMinigame.saw.on && GluttonyMinigame.chops === 0), tag + 'короткое касание не заводит');
+    await p.mouse.down();
+    check(await till(() => GluttonyMinigame.saw.on, 6000), tag + 'держат — завелась сама');
+    check(await till(() => KitchenWreckShow.T > 1.4, 15000), tag + 'и понеслась');
+    check(await get(() => GluttonyMinigame.onBoard.every(o => o.el.style.visibility === 'hidden')), tag + 'продукты разорваны');
+    await p.mouse.up(); await p.waitForTimeout(500);
+    const t1 = await T(); await p.waitForTimeout(500);
+    check(await T() === t1 && await get(() => KitchenWreck.on), tag + 'отпустили — тарахтит, дальше не ломает');
+    // Кто бросил кухню посреди разгрома, находит её целой.
+    if (items.length < 2) {
+      await get(() => GluttonyMinigame.resetAll());
+      check(await get(() => !KitchenWreck.on && !KitchenWreck.cv.width && !KitchenWreck.under.width && !GluttonyMinigame.wreck
+        && document.getElementById('kt-board-turn').style.display === '' && !document.getElementById('kt-knife').style.visibility && !KitchenRoomLayer.el.style.transform), tag + 'прервали — кухня целая');
+      check(!errors.length, tag + 'без ошибок ' + errors.join('; '));
+      return p.close();
+    }
+    await p.mouse.down();
+    check(await till(() => GluttonyMinigame.wreck === 'gone', 15000), tag + 'доска разлетелась');
     await shot('b');
-    await p.waitForFunction(() => GluttonyMinigame.chops >= GluttonyMinigame.CHOPS_TOTAL, null, { timeout: 9000 }).catch(() => {});
+    check(await till(() => GluttonyMinigame.chops >= GluttonyMinigame.CHOPS_TOTAL, 30000), tag + 'стол пополам');
+    // Отпустили на последнем ударе — финал всё равно доигрывает сам.
     await p.mouse.up();
+    check(await till(() => GluttonyMinigame.wreck === 'stub' && document.querySelector('#kt-board-stub image'), 12000), tag + 'прилетел огрызок доски');
+    await till(() => !KitchenWreck.on, 15000);
+    check(await get(() => !KitchenWreck.on && !KitchenWreck.cv.width && KitchenWreck.under.width > 0), tag + 'живой холст убран, разгром на фоне остался');
   }
   // Кухня уходит к раковине сама; здесь её придерживают, чтобы рассмотреть
   // конец нарезки (сам уход без придержки — test-kitchen, -block).
@@ -132,6 +142,12 @@ async function run(browser, lv, items) {
   await get(() => GluttonyMinigame._leave());
   await p.waitForTimeout(1200);
   check(await get(() => GluttonyMinigame.phase === 'sink' && !GluttonyMinigame.locked), tag + 'доска сама уехала к раковине');
+  if (lv === 8) {
+    check(await p.waitForFunction(() => document.getElementById('kt-board-long-art').dataset.kind === 'wreck' && KitchenRoomPaint.wreck && !KitchenWreck.under.width, null, { timeout: 5000 }).then(() => true, () => false), tag + 'у раковины доска обгрызенная, кухня в разгроме');
+    await get(() => GluttonyMinigame.resetAll());
+    check(await get(() => !KitchenRoomPaint.wreck && !KitchenWreck.under.width && !GluttonyMinigame.wreck && document.getElementById('kt-board-turn').style.display === ''
+      && document.getElementById('kt-board-stub').style.display === 'none'), tag + 'новая готовка — всё целое');
+  }
   check(!errors.length, tag + 'без ошибок ' + errors.join('; '));
   await p.close();
 }

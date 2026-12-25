@@ -64,6 +64,9 @@ Object.assign(KitchenRoomPaint, {
             const fx = (xa + xb) / 2, fz = (za + zb) / 2, hw = (xb - xa) / 2;
             let dx = fx - wx, dz = fz - wz;
             const n = Math.hypot(dx, dz); dx /= n; dz /= n;
+            // У сломанного стола ножки разъехались — тень за ними.
+            const off = this.wreck ? this.wreck.legShift(this.P([fx, 0, fz]), sxn) : null;
+            if (off) { c.save(); c.translate(off.x, off.y); }
             const px = -dz, pz = dx;
             // Два вложенных клина: короткий и плотный, длинный и слабый —
             // тень тает и расходится с расстоянием (окно — большой
@@ -79,6 +82,7 @@ Object.assign(KitchenRoomPaint, {
             // стоит, а не висит над пятном.
             this.soft(this.ellipse(F, fx, fz, hw * 1.7, hw * 1.7, 18), this.A(C.shadow, 0.55), this.rz(0.008, fz));
             this.soft(this.ellipse(F, fx, fz, hw * 3, hw * 3, 18), this.A(C.shadow, 0.2), this.rz(0.025, fz));
+            if (off) c.restore();
         });
     },
 

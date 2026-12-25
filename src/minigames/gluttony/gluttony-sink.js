@@ -79,11 +79,16 @@ Object.assign(GluttonyMinigame, {
         // чтобы испечь доску вдоль (≈20 мс на телефоне).
         // Там же — пустое стекло бутылей (под жидкостью, gluttony-pour.js).
         setTimeout(() => { this.warmLongBoard(); this.warmBottles(); }, this.POT_MOVE_MS + 120);
+        if (this.wreck) setTimeout(() => { if (this.phase === 'sink') KitchenWreck.fold(); }, this.POT_MOVE_MS + 320);
     },
 
     warmLongBoard() {
         const host = this.el('kt-board-long-art');
-        if (host && !host.firstChild) host.innerHTML = KitchenRoomSprites.boardLong(KITCHEN_ART.BOARD_LONG_S).svg;
+        // После бензопилы и у раковины доска обгрызенная (п. 2.9).
+        const kind = this.wreck ? 'wreck' : 'whole', s = KITCHEN_ART.BOARD_LONG_S;
+        if (!host || host.dataset.kind === kind) return;
+        host.dataset.kind = kind;
+        host.innerHTML = this.wreck ? KitchenWreckPaint.longSvg(s) : KitchenRoomSprites.boardLong(s).svg;
     },
 
     // Доска вдоль (у раковины) или как при нарезке. Рисунок вдоль — свой
@@ -92,7 +97,8 @@ Object.assign(GluttonyMinigame, {
     boardTurn(on) {
         const L = KitchenRoomSprites.longShape(KITCHEN_ART.BOARD_LONG_S), F = KITCHEN_ART.FG, n = this.onBoard.length;
         this.el('kt-board-long').style.display = on ? '' : 'none';
-        this.el('kt-board-turn').style.display = on ? 'none' : '';
+        this.el('kt-board-turn').style.display = on || this.wreck ? 'none' : '';
+        this.el('kt-board-stub').style.display = !on && this.wreck === 'stub' ? '' : 'none';
         this.onBoard.forEach((o, i) => {
             if (!on) { this.moveTo(o.el, this.boardSpot(i, o.type), 0, this.boardScale(o.type)); return; }
             const p = L.at(n > 1 ? 1 - i / (n - 1) : 0.5);

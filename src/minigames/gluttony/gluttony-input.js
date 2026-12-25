@@ -97,7 +97,7 @@ Object.assign(GluttonyMinigame, {
         if (d.pid !== undefined && d.pid !== e.pointerId) return;      // чужой палец
 
         if (d.kind === 'knife') { this.knifeMove(e); return; }
-        if (d.kind === 'cord' || d.kind === 'saw') { this.sawMove(e); return; }
+        if (d.kind === 'saw') return;                                  // держат — и всё
 
         if (d.kind === 'stir') { this.stirMove(e); return; }
 
@@ -133,7 +133,7 @@ Object.assign(GluttonyMinigame, {
         if (d.node) d.node.classList.remove('kt-dragging');
 
         if (d.kind === 'knife') { this.knifeLet(d); return; }
-        if (d.kind === 'cord' || d.kind === 'saw') { this.sawUp(d); return; }
+        if (d.kind === 'saw') { this.sawUp(); return; }
         if (d.kind === 'stir') return;
         if (d.kind === 'unstick') { this.unstrain(d); return; }
         if (d.kind === 'heap') { this.dropHeap(d, e); return; }

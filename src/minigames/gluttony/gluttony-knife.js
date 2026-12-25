@@ -219,8 +219,8 @@ Object.assign(GluttonyMinigame, {
         this.setOpacity('kt-knife', 0);
     },
 
-    // Забрать нож у игрока: дальше его ведут финал и стол. У пилы своей
-    // записи о позе нет — она заводится с того места, где пила заглохла.
+    // Забрать нож у игрока: дальше его ведут финал и стол. У незаведённой
+    // пилы своей записи о позе нет — она заводится с того места, где пила.
     knifeGrab() {
         const at = this.nodePos(this.el('kt-knife'));
         if (!this.kn) this.kn = { q: this.knifeFlat(at.x, at.y, this.knifeAngle), trail: [] };
@@ -526,7 +526,8 @@ Object.assign(GluttonyMinigame, {
     // Сам ложится на стол рядом с доской, и этап уходит дальше (chopLeave).
     // Ввод отобран до самой раковины — иначе игрок продолжает возить
     // пальцем по уже нарезанному.
-    parkKnife() {
+    // still — уже лежит на месте (пила после разгрома), лететь некуда.
+    parkKnife(still) {
         const knife = this.el('kt-knife'), R = KITCHEN_ART.FG.knifeRest;
         this.knifeGrab();
         this.locked = true;
@@ -535,7 +536,7 @@ Object.assign(GluttonyMinigame, {
         knife.setAttribute('pointer-events', 'none');
         // Лежит плашмя: он больше не инструмент, а предмет на столе.
         const rest = this.knifeFlat(R.x, R.y + (this.knifeKind.low || 0), 8, -0.6);
-        this.knifeFly(rest, 480, { lift: 18 });
+        this.knifeFly(rest, 480, { lift: still ? 0 : 18 });
         clearTimeout(this._leaveT);
         this._leaveT = setTimeout(() => {
             if (this.kn) { this.kn.fly = null; this.kn.q = rest; this.poseKnife(rest); }

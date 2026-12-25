@@ -34,11 +34,15 @@ const KitchenRoomPaint = {
         const o = this.opts, skip = o.game ? this.LIVE : [];
         this.layers.forEach(name => {
             if (skip.indexOf(name) !== -1) return;
-            this.ctx.save(); this[name](); this.ctx.restore();
+            // После бензопилы на месте стола — он же, сломанный, и дыры
+            // вокруг (kitchen-wreck-room.js).
+            const broken = name === 'tablePaint' && this.wreck;
+            this.ctx.save(); if (broken) this.wreck.scene(this); else this[name](); this.ctx.restore();
             if (name === 'fridgePaint' && o.doors) { this.ctx.save(); this.fridgeDoors(0); this.ctx.restore(); }
         });
     },
     LIVE: ['potPaint', 'bottlesPaint'],
+    wreck: null,           // KitchenWreckPaint, пока кухня разгромлена
 
     // Живой слой: то, что двигается поверх выпечки (двери холодильника).
     // Тот же мир и та же камера — поэтому стык с выпечкой не виден.

@@ -165,6 +165,7 @@ const GluttonyMinigame = {
         // Продукты рисуются холстом — заранее, по одному на тик.
         if (typeof KitchenFoodPaint !== 'undefined') KitchenFoodPaint.prepare();
         if (typeof KitchenIcePaint !== 'undefined') { KitchenIcePaint.prepare(); KitchenIceFx.mount(this.svgEl); }
+        if (typeof KitchenWreck !== 'undefined') KitchenWreck.mount(this.svgEl);
         this.fgEl.innerHTML = KITCHEN_ART.foreground();
 
         // Пул шариков заводится ПОСЛЕ отрисовки сцены: до неё слоя ещё нет.
@@ -203,6 +204,7 @@ const GluttonyMinigame = {
         this.stopFeedTick();
         this.stopPour();
         this.sawStop();
+        if (typeof KitchenWreck !== 'undefined') { KitchenWreck.clear(); KitchenWreckPaint.drop(); }
         this.stopWormWalk();
         this.stainsReset();
         // Холсты фона и потока — в ноль: в других играх кухня не должна
@@ -226,6 +228,9 @@ const GluttonyMinigame = {
         this.chops = 0;
         this.CHOPS_TOTAL = 1;
         this.sawStop();
+        // Новая готовка — кухня снова целая.
+        if (typeof KitchenWreck !== 'undefined') KitchenWreck.clear();
+        this.boardWreck(null);
         this.sweepT0 = null;
         clearTimeout(this._leaveT);
         this.liquid = null;
