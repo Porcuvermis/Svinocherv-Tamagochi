@@ -57,20 +57,5 @@ Object.assign(KitchenRoomPaint, {
 
     // Рефлекс жара на кастрюле: та же рамка, что у кастрюли
     // (KitchenRoomSprites.potHeat), — ложится точно на неё.
-    potHeatPaint() {
-        this.round(this.R.POT, () => {
-            const R = this.R, P = R.POT, H = this.C.heat, c = this.ctx;
-            const y = R.COUNTER.h + R.COUNTER.top + 0.004;
-            c.save();
-            this.cylPath(P.x, y, P.z, P.r, P.h); c.clip();
-            const lb = this.P([P.x, y, P.z - P.r]), lt = this.P([P.x, y + P.h * 0.4, P.z - P.r]);
-            const vg = c.createLinearGradient(0, lb.y, 0, lt.y);
-            vg.addColorStop(0, this.A(H.hi, 0.6)); vg.addColorStop(0.35, this.A(H[500], 0.25)); vg.addColorStop(1, this.A(H[500], 0));
-            c.fillStyle = vg; c.fillRect(lb.x - 400, lt.y, 800, lb.y - lt.y + 40);
-            // Отдельной яркой дуги по нижней кромке нет: тонкая — читалась
-            // проволокой, размытая — обрезалась силуэтом и торчала крючком сбоку.
-            // Хватает градиента: у самого дна он и так самый яркий.
-            c.restore();
-        });
-    }
+    potHeatPaint() { KitchenPotPaint.paintHeat(); }
 });

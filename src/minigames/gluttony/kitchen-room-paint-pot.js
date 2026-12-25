@@ -16,24 +16,17 @@ Object.assign(KitchenRoomPaint, {
         return pts;
     },
 
-    potPaint() {
-        // Круглая — «прямо перед камерой» (KITCHEN_ROOM.projectRound).
-        this.round(this.R.POT, () => {
-            const R = this.R, P = R.POT, y = R.COUNTER.h + R.COUNTER.top + 0.004;
-            this.potShadow(P, y);
-            this.potEar(P, y, -1, false); this.potEar(P, y, 1, false);
-            this.potBody(P, y);
-            this.potEar(P, y, -1, true); this.potEar(P, y, 1, true);
-            this.potMouth(P, y);
-        });
-    },
-
-    // Тень: лампы вытяжки почти над кастрюлей — тень короткая, под самым
-    // дном; плотная у стыка и мягкая вокруг.
-    potShadow(P, y) {
-        const C = this.C, T = this.top(y - 0.002);
-        this.soft(this.ellipse(T, P.x + 0.01, P.z - 0.01, P.r * 1.18, P.r * 1.08, 28), this.A(C.shadow, 0.35), this.rz(0.03, P.z));
-        this.soft(this.ellipse(T, P.x, P.z, P.r * 1.02, P.r * 0.98, 28), this.A(C.shadow, 0.6), this.rz(0.006, P.z));
+    // Какая кастрюля стоит — решает прокачка (kitchen-pot-paint.js); здесь
+    // рисунок одной из девяти, нержавейки.
+    potPaint() { KitchenPotPaint.paintRoom(); },
+    steelPot() {
+        // Круглая — «прямо перед камерой» (KITCHEN_ROOM.projectRound): round
+        // уже включил вызывающий, тень — тоже его.
+        const R = this.R, P = R.POT, y = R.COUNTER.h + R.COUNTER.top + 0.004;
+        this.potEar(P, y, -1, false); this.potEar(P, y, 1, false);
+        this.potBody(P, y);
+        this.potEar(P, y, -1, true); this.potEar(P, y, 1, true);
+        this.potMouth(P, y);
     },
 
     // Бок. Цилиндр отражает комнату вертикальными полосами: у левой кромки

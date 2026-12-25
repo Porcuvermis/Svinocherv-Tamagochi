@@ -72,7 +72,15 @@ const KitchenHeldPaint = {
 
     // Кастрюля без содержимого: ручки, тело, кромка, нутро. Суп внутри
     // рисует вызывающий (он лежит по горизонту, а не по кастрюле).
+    // Рисунок — той кастрюли, что куплена (KitchenPotPaint.held): холст
+    // вчетверо плотнее чертежа, поворот его не мылит, а детали девяти
+    // кастрюль каждый кадр вектором не нарисуешь.
     drawPot(ctx) {
+        const q = KitchenPotPaint.held(KitchenPotPaint.now);
+        ctx.drawImage(q.c, q.B.x, q.B.y, q.B.w, q.B.h);
+    },
+    // Нержавейка — прежним вектором.
+    steelPot(ctx) {
         const c = this.build(ctx), st = this.st();
         ctx.lineCap = 'round';
         ctx.fillStyle = c.bodyG; ctx.fill(c.body);
@@ -91,9 +99,9 @@ const KitchenHeldPaint = {
     // Передняя кромка поверх супа: суп лежит ВНУТРИ, и край стенки его
     // перекрывает, иначе жидкость выглядит налитой поверх кастрюли.
     drawLipFront(ctx) {
-        const c = this.build(ctx), st = this.st();
-        ctx.strokeStyle = st[100]; ctx.lineWidth = 2.2;
-        ctx.stroke(c.lipFront);
+        const P = this.POT, k = KitchenPotPaint.at(KitchenPotPaint.now);
+        ctx.strokeStyle = KitchenPotPaint.rimOf(k); ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.ellipse(P.cx, 0.6, P.inner.rx, P.inner.ry, 0, 0, Math.PI); ctx.stroke();
     },
 
     // ---------- ПРИХВАТКА ----------

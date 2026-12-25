@@ -225,6 +225,11 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
                         её разгром — kitchen-wreck.js (холсты, частицы,
                         тряска), -paint.js (обломки, дыры), -show.js
                         (постановка), -room.js (разгром в выпечке кухни);
+                        кастрюли по ступеням — kitchen-pot-paint.js (общее),
+                        kitchen-pots-low/-high.js, мешалки —
+                        kitchen-stirrers.js, -rig.js, повадки —
+                        gluttony-stir-moves.js; строительный миксер —
+                        gluttony-beton.js, kitchen-beton-show.js, -paint.js;
                         ложка, пар, воронка — kitchen-stir-paint.js;
                         кастрюля и прихватка в кормёжке —
                         kitchen-held-paint.js; поток супа на червя

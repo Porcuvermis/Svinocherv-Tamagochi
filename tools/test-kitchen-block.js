@@ -86,7 +86,7 @@ const harness = require('./harness');
   const sp = await page.evaluate(() => GluttonyMinigame.potS().spoon);
   const s0 = await atScene(sp.x, sp.y);
   await page.mouse.move(s0.x,s0.y); await page.mouse.down();
-  for (let i=0;i<16;i++){ const p=await atScene(sp.x+(i%2?-70:70), sp.y); await page.mouse.move(p.x,p.y,{steps:3}); await page.waitForTimeout(50);}
+  for (let i=0;i<400 && !(await page.evaluate(()=>GluttonyMinigame.stirDone));i++){ const p=await atScene(sp.x+(i%2?-70:70), sp.y); await page.mouse.move(p.x,p.y,{steps:3}); await page.waitForTimeout(50);}
   await page.mouse.up();
   await page.waitForFunction(() => GluttonyMinigame.phase === 'feed', null, { timeout: 5000 })
     .catch(() => errors.push('после помешивания кухня не ушла к червю сама'));

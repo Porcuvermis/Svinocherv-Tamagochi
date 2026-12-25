@@ -21,9 +21,11 @@
 //   и она уходит из кадра, а следом сама уходит кастрюля — к червю
 //   (stirLeave).
 //
+// Кастрюль девять, у каждой своя мешалка и своя повадка (п. 2.10): чем они
+// отличаются — gluttony-stir-moves.js (STIR_MOVES). Здесь — общее для всех.
+//
 // Вся живость — в цикле налива (pourTick → stirTick): один rAF на кастрюлю.
 Object.assign(GluttonyMinigame, {
-    SPOON_SUB: 30,          // погружено, единиц кастрюли (черпак и шейка)
     STIR_FOLLOW: 22,        // жёсткость ложки за пальцем, 1/с
     SWIRL_GAIN: 0.85,       // какую долю вращения ложки перенимает суп
     SWIRL_SPIN_UP: 0.35,    // за сколько секунд суп раскручивается
@@ -66,34 +68,54 @@ Object.assign(GluttonyMinigame, {
     // ширину, по вертикали — сплющен в разы, а палец водит кругом: его
     // вертикаль сжимается в круг ложки, а не ловит три единицы высоты.
     stirMove(e) {
-        if (this.stirDone) return;
+        if (this.stirDone || this.stirWay.show) return;
         const g = this.stirGeo(), q = KITCHEN_ART.sceneToPot(this.potAt || 'stove', this.toScene(e));
         let x = (q.x - g.cx) / g.ax, y = (q.y - g.cy) / (g.ax * 0.5);
         const len = Math.hypot(x, y);
         if (len > 1) { x /= len; y /= len; }
         const t = this.stirTarget;
-        // Счёт — по пути пальца в круге: полкруга — одно помешивание. Путь
-        // не урезается: быстрый мах приходит двумя-тремя событиями через весь
-        // круг, и урезанный счёт его не засчитывал (больше диаметра за
-        // событие и так не набрать).
-        if (t) this.stirPath = (this.stirPath || 0) + Math.hypot(x - t.x, y - t.y);
+        // Путь пальца в круге идёт в запас, а расходует его stirAdvance — не
+        // быстрее, чем мешает эта кастрюля. Раньше путь засчитывался сразу, и
+        // весь этап проходился двумя взмахами (игрок, 25.12.2026).
+        if (t) this.stirBank = Math.min(this.STIR_BANK, (this.stirBank || 0) + Math.hypot(x - t.x, y - t.y));
         this.stirTarget = { x, y };
-        const n = Math.min(this.STIR_SWINGS, Math.floor((this.stirPath || 0) / Math.PI));
+    },
+
+    // Помешивание — полкруга (π пути). want — тянет ли сейчас палец; flow —
+    // ход мешалки: у тяжёлых он держится и без пальца (way.coast, секунды).
+    STIR_BANK: 1.5,
+    stirAdvance(dt, S) {
+        const W = this.stirWay;
+        if (this.stirDone || this.phase !== 'potzoom' || !S || S.anim || S.gone || W.show) return;
+        const on = this.drag && this.drag.kind === 'stir', full = Math.PI * 1000 / this.stirMs * dt;
+        const want = !on || S.stuck > 0 ? 0 : W.auto ? 1 : Math.min(1, (this.stirBank || 0) / full);
+        this.flow = (this.flow || 0) + (want - (this.flow || 0)) * (1 - Math.exp(-dt / (want > (this.flow || 0) ? 0.12 : W.coast || 0.1)));
+        const take = full * Math.max(want, W.coast && this.flow > 0.12 ? this.flow : 0);
+        this.stirBank = Math.max(0, (this.stirBank || 0) - take);
+        if (take <= 0) return;
+        this.stirPath = (this.stirPath || 0) + take;
+        const done = Math.min(1, this.stirPath / Math.PI / this.STIR_SWINGS), n = Math.min(this.STIR_SWINGS, Math.floor(this.stirPath / Math.PI + 1e-6));
+        this.stirArc(done);
         if (n > this.stirSwings) {
             this.stirSwings = n;
             this.soupTo = n / this.STIR_SWINGS;
             this.steamLevel(n >= this.STIR_SWINGS ? 3 : n * 2 >= this.STIR_SWINGS ? 2 : 1);
             if (typeof Haptics !== 'undefined') Haptics.tick();
+            if (W.beat) W.beat.call(this, S, n);
             if (n >= this.STIR_SWINGS) this.stirFinish();
         }
     },
+    // Сколько размешано — золотая дуга по ближнему борту: на первых
+    // кастрюлях этап долгий, и без неё не видно, движется ли дело.
+    stirArc(u) { this.put('kt-stir-arc', 'stroke-dasharray', (u * 100).toFixed(1) + ' 200'); this.put('kt-stir-arc', 'opacity', u > 0.003 && u < 1 ? '1' : '0'); },
 
     // Размешано: палец больше ничего не ведёт, ложку вынимают.
     stirFinish() {
         this.stirDone = true;
         if (this.drag && this.drag.kind === 'stir') this.drag = null;
         const S = this.spoonState();
-        S.anim = { kind: 'out', t: 0 };
+        S.anim = { kind: 'out', t: 0 }; S.act = null; S.stuck = 0;
+        this.stirArc(1);
         this.touched();
     },
 
@@ -126,22 +148,24 @@ Object.assign(GluttonyMinigame, {
     // Кастрюля встала на огонь: куски всплывают, пар, ложка опускается.
     boilStart() {
         this.stirDone = false;
-        this.stirPath = 0;
+        this.stirPath = this.stirBank = this.flow = 0;
+        this.stirArc(0);
         this.swirl = { w: 0, a: 0 };
         this.soupT = 0; this.soupTo = 0; this._soupShown = 0;
         this.soupColors(0);
         this.steamLevel(1);
         this.buildChunks();
+        if (this.stirWay.show) KitchenBetonPaint.warm(this.inPot, () => this.soupTint, () => KitchenRoomLayer.keep);
         this.pourLoop();
     },
 
     spoonState() {
-        return this.spoon || (this.spoon = { n: { x: 0.35, y: -0.45 }, v: { x: 0, y: 0 }, sub: -24, anim: null, op: 0, tilt: 0 });
+        return this.spoon || (this.spoon = { n: { x: 0.35, y: -0.45 }, v: { x: 0, y: 0 }, sub: -24, anim: null, op: 0, tilt: 0, ph: 0 });
     },
 
     spoonIn() {
         const S = this.spoonState();
-        S.n = { x: 0.35, y: -0.45 }; S.v = { x: 0, y: 0 }; S.sub = -24; S.op = 0; S.plop = false; S.gone = false;
+        S.n = { x: 0.35, y: -0.45 }; S.v = { x: 0, y: 0 }; S.sub = -24; S.op = 0; S.plop = false; S.gone = false; S.act = null; S.stuck = 0; S.ph = 0; S.arm = 0; S.w = 0;
         S.anim = { kind: 'in', t: 0 };
         this.el('kt-spoon').classList.add('on');
         this.pourLoop();
@@ -153,9 +177,12 @@ Object.assign(GluttonyMinigame, {
         if (!live && !(S && S.anim)) return 0;
         const g = this.stirGeo();
         const sw = this.swirl || (this.swirl = { w: 0, a: 0 });
-        if (S) this.spoonTick(S, g, dt, now, sw);
+        const W = this.stirWay;
+        this.stirAdvance(dt, S);
+        if (S) { if (W.rig) W.rig.call(this, S, g, dt, now, sw); else this.spoonTick(S, g, dt, now, sw); }
+        this.swayTick(dt, S, W);
         // Суп: тянется за ложкой, пока ею мешают, и сам затихает.
-        const stirring = this.drag && this.drag.kind === 'stir' && S;
+        const stirring = (this.drag && this.drag.kind === 'stir' || W.coast && this.flow > 0.12) && S;
         if (stirring) {
             const wt = (S.w || 0) * this.SWIRL_GAIN;
             sw.w += (wt - sw.w) * (1 - Math.exp(-dt / this.SWIRL_SPIN_UP));
@@ -165,6 +192,8 @@ Object.assign(GluttonyMinigame, {
         sw.a += sw.w * dt;
         this.swirlView(g, sw);
         this.chunksTick(g, sw, dt, now);
+        this.hopTick(dt, g);
+        if (W.foam) this.foam(W.foam * Math.min(1, (this.stirPath || 0) / Math.PI / this.STIR_SWINGS * 1.3), g, sw.a * 0.6);
         // Цвет супа плывёт к новому, но перекрашивается ступеньками по 3 %:
         // перекраска заливки — перерисовка всей поверхности.
         if (Math.abs((this.soupTo || 0) - (this.soupT || 0)) > 0.004) {
@@ -177,13 +206,21 @@ Object.assign(GluttonyMinigame, {
     // Ложка: куда идёт, насколько погружена, наклон.
     spoonTick(S, g, dt, now, sw) {
         if (S.gone) return;
-        const A = S.anim;
+        const A = S.anim, W = this.stirWay, tool = this.stirTool, deep = tool.sub;
         const stirring = this.drag && this.drag.kind === 'stir' && !this.stirDone;
+        // Раскрученную ложку суп водит по кругу сам (way.coast).
+        if (!stirring && !this.stirDone && W.coast && W.orbit && this.flow > 0.12) {
+            const a = Math.atan2(S.n.y, S.n.x) + 0.75 * (sw.w < 0 ? -1 : 1), r = Math.max(0.55, Math.hypot(S.n.x, S.n.y));
+            this.stirTarget = { x: Math.cos(a) * r, y: Math.sin(a) * r };
+        }
         const n0 = { x: S.n.x, y: S.n.y };
-        if (stirring && this.stirTarget) {
+        if (S.stuck > 0) {
+            // Заела (way.jam): дрожит на месте, пока не сорвётся.
+            S.stuck -= dt; S.v.x = S.v.y = 0;
+        } else if ((stirring || W.orbit && this.flow > 0.12 && !this.stirDone) && this.stirTarget) {
             // Пружина с затуханием: ложка в супе тяжёлая — догоняет палец
             // плавно и не перелетает.
-            const k = this.STIR_FOLLOW, d = 2 * Math.sqrt(k) * 1.6;
+            const k = W.follow || this.STIR_FOLLOW, d = 2 * Math.sqrt(k) * 1.6;
             S.v.x += (k * k * 0.06 * (this.stirTarget.x - S.n.x) - d * S.v.x) * dt;
             S.v.y += (k * k * 0.06 * (this.stirTarget.y - S.n.y) - d * S.v.y) * dt;
         } else {
@@ -208,7 +245,7 @@ Object.assign(GluttonyMinigame, {
             if (A.kind === 'in') {
                 // Ложку опускают в суп: быстро до поверхности, в супе — мягче.
                 const T = 0.6, t = Math.min(1, A.t / T), e = 1 - Math.pow(1 - t, 3);
-                S.sub = -24 + (this.SPOON_SUB + 24) * e;
+                S.sub = -24 + (deep + 24) * e;
                 S.op = Math.min(1, A.t / 0.15);
                 if (!S.plop && S.sub >= 0) { S.plop = true; this.spoonSplash(E, 1, 4); }
                 if (t >= 1) S.anim = null;
@@ -217,7 +254,7 @@ Object.assign(GluttonyMinigame, {
                 const up = 0.65, hold = 0.45, away = 0.5;
                 if (A.t < up) {
                     const t = A.t / up, e = t * t * (3 - 2 * t);
-                    S.sub = this.SPOON_SUB - (this.SPOON_SUB + 20) * e;
+                    S.sub = deep - (deep + 20) * e;
                     if (!A.e && S.sub < 0) { A.e = true; this.spoonSplash(E, 0.8, 2); }
                 } else if (A.t < up + hold + away) {
                     S.sub = -20;
@@ -244,12 +281,16 @@ Object.assign(GluttonyMinigame, {
         S.E = E;
         // Наклон: верх ручки — к середине кастрюли (рука над ней) и по ходу
         // движения (верх ведёт, черпак тянется в супе).
-        const L = KitchenSpoonPaint.length() - this.SPOON_SUB;
+        const L = tool.len - deep;
         const vx = S.v.x * g.ax;
         S.tilt += (Math.max(-16, Math.min(16, vx * 0.09)) - S.tilt) * Math.min(1, dt * 10);
         const hx = -0.6 * (E.x - g.cx) + S.tilt + Math.sin(now / 640) * 0.9;
-        const th = Math.atan2(hx, L) * 180 / Math.PI + extra;
-        S.th = th;
+        let th = Math.atan2(hx, L) * 180 / Math.PI + extra;
+        // Повадка мешалки: зачерпнуть, взбить, задрожать.
+        const P = !A && W.pose ? W.pose.call(this, S, g, dt, now, stirring) : null;
+        if (!A) S.sub = deep + (P && P.sub || 0);
+        if (P) { th += P.th || 0; E = { x: E.x + (P.x || 0), y: E.y + (P.y || 0) }; }
+        S.E = E; S.th = th;
         this.poseSpoon(E, th, S.sub, S.op);
         // За идущей ложкой — круги.
         const sp = Math.hypot(S.v.x, S.v.y);
@@ -265,7 +306,7 @@ Object.assign(GluttonyMinigame, {
         this.put('kt-spoon-rot', 'transform', `rotate(${th.toFixed(1)})`);
         this.put('kt-spoon-slide', 'transform', `translate(0 ${sub.toFixed(1)})`);
         // Мокрая полоса — от кончика до чуть выше поверхности, где была.
-        const wet = Math.max(this.SPOON_SUB, sub) + 6;
+        const wet = Math.max(this.stirTool.sub, sub) + 6;
         this.put('kt-spoon-wet', 'y', (-wet).toFixed(0));
         this.put('kt-spoon-wet', 'height', (wet + 4).toFixed(0));
         this.put('kt-spoon-men', 'opacity', sub > 0.5 ? '1' : '0');
@@ -302,7 +343,7 @@ Object.assign(GluttonyMinigame, {
             this._swirlKey = key;
             this.setAttr('kt-swirl', { transform: `translate(${b.x.toFixed(1)} ${b.y.toFixed(1)}) scale(${b.rx.toFixed(2)} ${b.ry.toFixed(2)})` });
         }
-        const w = Math.abs(sw.w), op = Math.min(1, w / 4.5);
+        const w = Math.abs(sw.w), op = Math.min(1, w / 4.5 * (this.stirWay.deep || 1));
         if (op < 0.01 && this._swirlOp < 0.01) return;
         // Через кадр, как и куски (в те кадры, где куски не двигаются).
         if (this._chunkFrame === 1) return;
@@ -360,6 +401,7 @@ Object.assign(GluttonyMinigame, {
             if (i % 2 !== half) continue;
             c.t = now;
             dt = cdt;
+            if (c.hop) continue;                 // летит — ведёт hopTick
             c.a += sw.w * (1.2 - 0.6 * c.r) * dt;
             let u = Math.cos(c.a) * c.r, v = Math.sin(c.a) * c.r;
             const du = u - su, dv = v - sv, d = Math.hypot(du, dv);
@@ -391,8 +433,7 @@ Object.assign(GluttonyMinigame, {
         this.setAttr('kt-pot-men', { stroke: C.hi });
         this.setAttr('kt-pot-glint', { fill: C.hi });
         this.setAttr('kt-spoon-men', { fill: C.mid, stroke: C.hi });
-        const wg = this.el('kt-spoon-wet-g');
-        if (wg) wg.querySelectorAll('stop').forEach(s => s.setAttribute('stop-color', C.lo));
+        ['kt-rig-stream', 'kt-rig-rain'].forEach(id => { if (this.el(id)) this.setAttr(id, { stroke: C.mid }); });
         this.sprayInit();
         LiquidSpray.color(this.potSpray, C.hi);
         this.soupTint = C;
@@ -408,11 +449,16 @@ Object.assign(GluttonyMinigame, {
     clearStir() {
         const host = this.el('kt-pot-chunks');
         if (host) host.innerHTML = '';
+        if (this.el('kt-pot-hop')) this.el('kt-pot-hop').innerHTML = '';
         this.chunks = [];
         this.spoon = null;
         this.stirTarget = null;
-        this.stirPath = 0;
+        this.stirPath = this.stirBank = this.flow = 0;
+        this.stirArc(0);
         this.stirDone = false;
+        this.sway = null; this.put('kt-pot-sway', 'transform', '');
+        this.betonReset();
+        this.foam(0);
         this.swirl = { w: 0, a: 0 };
         this._swirlOp = 0;
         this.setAttr('kt-swirl', { opacity: 0 });

@@ -152,13 +152,7 @@ const KITCHEN_ART = {
         const soleAt = (y, sc) => pr(0, y, zf + this.SOLE_Z).y - this.FOOD_SOLE * this.ITEM * (sc || this.SHELF_SCALE);
         const ix0 = F.x0 + F.wall + 0.06, ix1 = F.x1 - F.wall - 0.06;
         const sx0 = pr(ix0, 1, sz).x, sx1 = pr(ix1, 1, sz).x;
-        // Кастрюля — «прямо перед камерой» (KITCHEN_ROOM.projectRound), и всё,
-        // что к ней привязано, считается той же проекцией.
-        const pp = (x, y, z) => R.projectRound(x, y, z, P.x, P.z);
-        const mouth = pp(P.x, top + P.h, P.z);
-        const rpx = pp(P.x + P.r, top + P.h, P.z).x - mouth.x;
-        const bottom = pp(P.x, top, P.z - P.r);
-        this.POT_BASE = pp(P.x, top, P.z);
+        this.POT_BASE = R.projectRound(P.x, top, P.z, P.x, P.z);
         const H = KitchenRoomSprites.hose();
 
         this.SLOTS = {
@@ -181,24 +175,11 @@ const KITCHEN_ART = {
             // Куда указывать на общем виде: середина нижней двери.
             fridgeDoor: pr((F.x0 + F.x1) / 2, F.split * 0.55, F.z0),
 
-            // Места у кастрюли — в координатах её рисунка (кастрюля у плиты).
-            // Где она стоит сейчас, пересчитывает potSlots.
-            // Середина корпуса, а не горловина: над горловиной висит ложка, и
-            // её зона захвата забирала касание «понести кастрюлю».
-            pot: { x: mouth.x, y: (mouth.y + bottom.y) / 2 + 6 },
-            // Зона кастрюли ШИРЕ кастрюли и уходит ЗА ВЕРХ кадра: жидкость
-            // держат над кастрюлей, кучку отпускают сверху — промаха по
-            // вертикали нет. Левая кромка не доходит до бутылей: иначе
-            // бутыль начинала бы лить, стоя на своём месте.
-            potZone: { x: mouth.x - rpx - 22, y: mouth.y - 700, w: 2 * rpx + 60, h: 700 + (bottom.y - mouth.y) + 12 },
-            // Струя целится в САМУ горловину.
-            potMouth: mouth,
-            spoon: { x: mouth.x, y: mouth.y + 4 },
-
             // Бутыли на подоконнике; начало каждой — её середина.
             bottles: R.BOTTLES.map((b, i) => Object.assign(KitchenRoomSprites.bottleAt(i), { s: 1 })),
             hose: H.pivot
         };
+        Object.assign(this.SLOTS, this.potLayout());
         this.BOTTLE_NECK = R.CAM.f * (B.h / 2) / (R.BOTTLES[0].z - R.CAM.z);
         this.HOSE = { pivot: H.pivot, out: H.out, anchor: H.anchor, zoom: 2 };
         this.FEED_SPOT = pr(R.FEED.x, 0, R.FEED.z);
@@ -241,6 +222,54 @@ const KITCHEN_ART = {
             // Телефон выглядывает из нижнего правого угла общего вида.
             phone: { x: 338, y: 800, rot: -24 }
         };
+    },
+
+    // Места у кастрюли — в координатах её рисунка (кастрюля у плиты). Где она
+    // стоит сейчас, пересчитывает potSlots. Кастрюли разного роста, поэтому
+    // считается заново на каждую ступень (dressPot); всё — «прямо перед
+    // камерой» (KITCHEN_ROOM.projectRound), как и её рисунок.
+    potLayout() {
+        const R = KITCHEN_ROOM, P = R.POT, top = R.COUNTER.h + R.COUNTER.top, pp = (x, y, z) => R.projectRound(x, y, z, P.x, P.z);
+        const mouth = pp(P.x, top + P.h, P.z), rpx = pp(P.x + P.r, top + P.h, P.z).x - mouth.x, bottom = pp(P.x, top, P.z - P.r);
+        return {
+            // Середина корпуса, а не горловина: над горловиной висит ложка, и
+            // её зона захвата забирала касание «понести кастрюлю».
+            pot: { x: mouth.x, y: (mouth.y + bottom.y) / 2 + 6 },
+            // Зона кастрюли ШИРЕ кастрюли и уходит ЗА ВЕРХ кадра: жидкость
+            // держат над кастрюлей, кучку отпускают сверху — промаха по
+            // вертикали нет. Левая кромка не доходит до бутылей: иначе
+            // бутыль начинала бы лить, стоя на своём месте. Узкий ковшик
+            // ловит той же ширины, что и нержавейка: целиться не нужно.
+            potZone: { x: mouth.x - Math.max(rpx, 52) - 22, y: mouth.y - 700, w: 2 * Math.max(rpx, 52) + 60, h: 700 + (bottom.y - mouth.y) + 12 },
+            // Струя целится в САМУ горловину.
+            potMouth: mouth,
+            spoon: { x: mouth.x, y: mouth.y + 4 }
+        };
+    },
+    // Кастрюля ступени level: её размеры — в каркас (по ним считаются
+    // горловина, уровень, обрезка), рисунок — в узел. root — узел кухни; без
+    // него меняются только числа. Кадры камеры (FOCUS) остаются прежними:
+    // ковшик на плите и ДОЛЖЕН выглядеть маленьким.
+    dressPot(level, root) {
+        const P = KITCHEN_ROOM.POT, k = KitchenPotPaint.at(level), SP = KitchenRoomSprites;
+        KitchenPotPaint.now = level; P.r = k.r; P.h = k.h;
+        Object.assign(this.SLOTS, this.potLayout());
+        if (typeof KitchenHeldPaint !== 'undefined') { Object.assign(KitchenHeldPaint.POT, KitchenPotPaint.heldGeo(level)); KitchenHeldPaint.cache = null; }
+        if (!root) return;
+        const q = id => root.querySelector('#' + id), m = this.SLOTS.potMouth, b = this.POT_BASE;
+        q('kt-pot-art').innerHTML = SP.image(SP.pot());
+        q('kt-pot-heat').innerHTML = SP.image(SP.potHeat());
+        q('kt-pot-clip').firstElementChild.setAttribute('d', this.potRim());
+        q('kt-pot-grab').innerHTML = this.potGrab();
+        const R = KITCHEN_ROOM, y = R.COUNTER.h + R.COUNTER.top + 0.004 + P.h - 0.004, arc = [];
+        for (let i = 0; i <= 30; i++) { const a = Math.PI * (1.03 + 0.94 * i / 30), p = R.projectRound(P.x + Math.cos(a) * (P.r + 0.004), y, P.z + Math.sin(a) * (P.r + 0.004), P.x, P.z); arc.push(p.x.toFixed(1) + ' ' + p.y.toFixed(1)); }
+        q('kt-stir-arc').setAttribute('d', 'M' + arc.join('L'));
+        q('kt-steam').setAttribute('transform', `translate(${m.x.toFixed(1)} ${(m.y + 4).toFixed(1)})`);
+        q('kt-spoon-rig').innerHTML = this.spoonArt();
+    },
+    potGrab() {
+        const R = KITCHEN_ROOM, P = R.POT, b = this.POT_BASE, m = this.SLOTS.potMouth, r = Math.max(52, R.projectRound(P.x + P.r, R.COUNTER.h + R.COUNTER.top, P.z, P.x, P.z).x - b.x);
+        return ktGrab(r * 1.5, r * 1.25, (m.y + b.y) / 2, b.x);
     },
 
     // Цвет жидкости: бутыли, струи и уровня в кастрюле. Один источник на
@@ -360,8 +389,7 @@ const KITCHEN_ART = {
     scene() {
         const SP = KitchenRoomSprites, S = this.SLOTS, R = KITCHEN_ROOM, F = R.FRIDGE, P = R.POT;
         const s = ktScene(), top = R.COUNTER.h + R.COUNTER.top;
-        const m = S.potMouth, pot = SP.pot();
-        const base = this.POT_BASE, rpx = R.projectRound(P.x + P.r, top, P.z, P.x, P.z).x - base.x;
+        const m = S.potMouth, base = this.POT_BASE;
         const H = this.HOSE;
         return `
         <defs>
@@ -417,8 +445,11 @@ const KITCHEN_ART = {
              (у плиты или у раковины), задаёт перенос и масштаб #kt-pot
              (KITCHEN_ART.potPlace). -->
         <g id="kt-pot" class="kt-hot"><g transform="translate(${(-base.x).toFixed(1)} ${(-base.y).toFixed(1)})">
-            ${SP.image(pot)}
-            <g id="kt-pot-heat">${SP.image(SP.potHeat())}</g>
+            <!-- Кастрюля купленной ступени: рисунок ставит dressPot. Качается
+                 на плите вся целиком, с супом и ложкой, — #kt-pot-sway. -->
+            <g id="kt-pot-sway">
+            <g id="kt-pot-art"></g>
+            <g id="kt-pot-heat"></g>
             <g clip-path="url(#kt-pot-clip)">
                 <path id="kt-pot-fill" d="" fill="url(#kt-fill-g)" opacity="0.95"/>
                 <!-- Блик окна на поверхности и мениск: жидкость чуть
@@ -429,6 +460,8 @@ const KITCHEN_ART = {
                 <!-- Воронка от ложки (п. 12): спирали и впадина в единичном
                      круге, растянутом на поверхность; крутит их помешивание. -->
                 <g id="kt-swirl" opacity="0">${this.swirlArt()}</g>
+                <!-- Пена от венчика и миксера (п. 2.10). -->
+                <g id="kt-foam" opacity="0">${KitchenFoamPaint.image()}</g>
                 <!-- Куски в кипящем супе: всплывают, качаются, кружатся по ходу
                      ложки (gluttony-stir.js). -->
                 <g id="kt-pot-chunks"></g>
@@ -439,11 +472,15 @@ const KITCHEN_ART = {
                 <g id="kt-pot-rings" fill="none" opacity="0.5"></g>
                 <g id="kt-bubbles" opacity="0"></g>
             </g>
+            <path id="kt-stir-arc" d="" pathLength="100" fill="none" stroke="${PALETTE.kitchenPots.gold.hi}" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="0 200" opacity="0"/>
+            <!-- Подброшенные куски: выше борта, поэтому вне обрезки. -->
+            <g id="kt-pot-hop"></g>
             <!-- Ложка стоит В кастрюле: всё, что ниже поверхности, обрезано,
                  поэтому сквозь переднюю стенку её не видно (п. 12). -->
-            ${this.spoonArt()}
+            <g id="kt-spoon" opacity="0"><g id="kt-spoon-rig"></g></g>
+            </g>
             <g id="kt-steam" opacity="0" transform="translate(${m.x.toFixed(1)} ${(m.y + 4).toFixed(1)})">${this.steamArt()}</g>
-            ${ktGrab(rpx * 1.5, rpx * 1.25, (m.y + base.y) / 2, base.x)}
+            <g id="kt-pot-grab">${this.potGrab()}</g>
         </g></g>
 
         <!-- Струя целится в горловину и стоит ПОСЛЕ кастрюли: спрятанная за
@@ -481,34 +518,30 @@ const KITCHEN_ART = {
         `;
     },
 
-    // Деревянная ложка в кастрюле (п. 12). Рисунок — холстом
-    // (KitchenSpoonPaint), позу ставит GluttonyMinigame.poseSpoon:
+    // Мешалка в кастрюле (п. 12). Рисунок — холстом
+    // (KitchenStirrers, у каждой кастрюли своя), позу ставит
+    // GluttonyMinigame.poseSpoon:
     //   #kt-spoon-pose  — точка, где ручка входит в суп;
     //   #kt-spoon-rot   — наклон ручки;
     //   обрезка #kt-spoon-cut — всё ниже этой точки под супом;
-    //   #kt-spoon-slide — насколько ложка погружена (кончик ниже на столько).
-    // Мокрая часть — полоса цвета супа по силуэту ложки; мениск — колечко
-    // супа вокруг ручки, оно и прячет линию обрезки.
+    //   #kt-spoon-slide — насколько мешалка погружена (кончик ниже на столько).
+    // Мокрая часть — та же картинка потемнее, открытая снизу (kt-spoon-wet);
+    // мениск — колечко супа вокруг ручки, оно и прячет линию обрезки.
+    // Механизм на борту (rig) не ходит за пальцем, а стоит: у него своя
+    // постановка (STIR_MOVES.crank).
     spoonArt() {
-        const SP = KitchenSpoonPaint, s = ktScene().broth;
-        return `<g id="kt-spoon" opacity="0">
-    <defs>
-        <clipPath id="kt-spoon-cut"><rect x="-40" y="-300" width="80" height="300"/></clipPath>
-        <clipPath id="kt-spoon-wood"><path d="${SP.path()}" transform="scale(${SP.S})"/></clipPath>
-        <linearGradient id="kt-spoon-wet-g" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="${s.lo}" stop-opacity="0"/>
-            <stop offset="0.45" stop-color="${s.lo}" stop-opacity="0.32"/>
-            <stop offset="1" stop-color="${s.lo}" stop-opacity="0.5"/>
-        </linearGradient>
-    </defs>
-    <g id="kt-spoon-pose">
+        const T = KitchenStirrers, t = T.of(KitchenPotPaint.at(KitchenPotPaint.now)), s = ktScene().broth, call = f => (t[f] ? t[f].call(T, t) : '');
+        const cut = `<defs><clipPath id="kt-spoon-cut"><rect x="-90" y="-300" width="180" height="300"/></clipPath>
+            <clipPath id="kt-spoon-wetcut"><rect id="kt-spoon-wet" x="-60" y="-40" width="120" height="44"/></clipPath></defs>`;
+        if (t.rig) return `${cut}${call('blades')}<g id="kt-spoon-pose">${T.dry(t)}${call('parts')}</g>`;
+        const men = (t.at || [0]).map(x => `<ellipse cx="${x}" rx="${t.men}" ry="${(t.men * 0.29).toFixed(2)}"/>`).join('');
+        return `${cut}<g id="kt-spoon-pose">
         <g id="kt-spoon-rot"><g clip-path="url(#kt-spoon-cut)"><g id="kt-spoon-slide">
-            ${SP.image()}
-            <g clip-path="url(#kt-spoon-wood)"><rect id="kt-spoon-wet" x="-10" y="-40" width="20" height="44" fill="url(#kt-spoon-wet-g)"/></g>
+            ${call('under')}${T.dry(t)}<g clip-path="url(#kt-spoon-wetcut)">${T.wet(t)}</g>${call('parts')}
         </g></g></g>
-        <ellipse id="kt-spoon-men" rx="3.3" ry="0.95" fill="${s[500]}" stroke="${s.hi}" stroke-width="0.45" opacity="0"/>
-    </g>
-</g>`;
+        ${call('top')}
+        <g id="kt-spoon-men" fill="${s[500]}" stroke="${s.hi}" stroke-width="0.45" opacity="0">${men}</g>
+    </g><path id="kt-rig-stream" d="" fill="none" stroke="${s[500]}" stroke-linecap="round" opacity="0"/>`;
     },
 
     // Воронка: картинка спиралей в единичном круге (KitchenSwirlPaint);

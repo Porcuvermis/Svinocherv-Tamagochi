@@ -240,6 +240,28 @@ const KitchenSwirlPaint = {
     }
 };
 
+// ПЕНА — от венчика и миксера. В единичном круге, как воронка: растягивается
+// на поверхность и крутится с супом. Гуще — непрозрачнее, рисунок один.
+const KitchenFoamPaint = {
+    N: 220,
+    cache: null,
+    url() { return this.cache || (this.cache = KitchenFoodPaint.blob(this.draw().toDataURL())); },
+    image() { return `<g id="kt-foam-rot"><image href="${this.url()}" x="-1" y="-1" width="2" height="2"/></g>`; },
+    draw() {
+        const N = this.N, c = document.createElement('canvas'), A = KitchenRoomPaint.A.bind(KitchenRoomPaint), W = PALETTE.kitchenPots.white, r = KitchenRoomPaint.rng(64);
+        c.width = c.height = N;
+        const g = c.getContext('2d'); g.setTransform(N / 2, 0, 0, N / 2, N / 2, N / 2);
+        // Гуще у стенок, к середине — рваные просветы.
+        for (let i = 0; i < 420; i++) {
+            const a = r() * 6.283, d = Math.pow(r(), 0.42) * 0.96, s = 0.025 + r() * r() * 0.075, x = Math.cos(a) * d, y = Math.sin(a) * d, q = g.createRadialGradient(x - s * 0.3, y - s * 0.3, 0, x, y, s);
+            q.addColorStop(0, A(W.spec, 0.95)); q.addColorStop(0.6, A(W.hi, 0.75)); q.addColorStop(0.88, A(W.lo, 0.8)); q.addColorStop(1, A(W.lo, 0));
+            g.fillStyle = q; g.beginPath(); g.arc(x, y, s, 0, 7); g.fill();
+        }
+        return c;
+    }
+};
+
 if (typeof window !== 'undefined') {
+    window.KitchenFoamPaint = KitchenFoamPaint;
     window.KitchenSpoonPaint = KitchenSpoonPaint; window.KitchenSteamPaint = KitchenSteamPaint; window.KitchenSwirlPaint = KitchenSwirlPaint;
 }

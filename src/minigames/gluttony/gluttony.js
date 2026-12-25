@@ -204,7 +204,7 @@ const GluttonyMinigame = {
         this.stopFeedTick();
         this.stopPour();
         this.sawStop();
-        if (typeof KitchenWreck !== 'undefined') { KitchenWreck.clear(); KitchenWreckPaint.drop(); }
+        if (typeof KitchenWreck !== 'undefined') { KitchenWreck.clear(); KitchenWreckPaint.drop(); KitchenBetonPaint.drop(); this.betonReset(); }
         this.stopWormWalk();
         this.stainsReset();
         // Холсты фона и потока — в ноль: в других играх кухня не должна
@@ -293,6 +293,7 @@ const GluttonyMinigame = {
     // сам, а такой этап надо убирать, а не покупать.
     applyGear() {
         this.STIR_SWINGS = Math.max(1, Backend.upgradeValue('gluttony', 'pot'));
+        this.dressPot();
         this.dressKnife();
     },
 
@@ -510,8 +511,8 @@ const GluttonyMinigame = {
 
         if (this.phase === 'potzoom') {
             const P = this.potS();
-            // Мешают по кругу (gluttony-stir.js) — и подсказка кругом.
-            if (this.stirSwings < this.STIR_SWINGS) return { at: P.spoon, swipe: 'o' };
+            // Моторы держат: кольцо без стрелки. Мешают по кругу — кругом.
+            if (this.stirSwings < this.STIR_SWINGS) return this.stirWay.show || this.stirWay.auto ? { at: P.pot } : { at: P.spoon, swipe: 'o' };
             return null;               // к червю кухня уходит сама (stirLeave)
         }
         return null;

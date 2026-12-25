@@ -224,10 +224,12 @@ const KitchenShop = {
         return tab === 'gear' ? KITCHEN_ART.shopGearArt(key, this.onSale(key)) : KITCHEN_ART.shopFoodArt(key, this.SEED);
     },
 
-    // Ступень, которая сейчас продаётся: у ножа каждая — своя вещь.
+    // Ступень, которая сейчас продаётся. У ножа и кастрюли каждая — своя
+    // вещь: куплена одна — на её место встаёт следующая.
+    SETS: ['knife', 'pot'],
     onSale(key) { return GameState.upgradeLevel(Backend.upgradeKey('gluttony', key)) + 1; },
     // Что стоит на полках: по этой подписи build() решает, пересобирать ли.
-    sign() { return JSON.stringify(this.cats().map(c => this.rows(c.key)).concat(this.onSale('knife'))); },
+    sign() { return JSON.stringify(this.cats().map(c => this.rows(c.key)).concat(this.SETS.map(k => this.onSale(k)))); },
 
     // ================= СОДЕРЖИМОЕ =================
     // Что лежит на вкладке. Утварь, выкачанная до потолка, с полки уходит —
@@ -434,7 +436,7 @@ const KitchenShop = {
             this.celebrate(card);
             this.hop(card);
             if (gear && !this.rows('gear').includes(key)) this.leave(card);
-            else if (key === 'knife') this.restock(card);
+            else if (this.SETS.includes(key)) this.restock(card);
             return;
         }
         // ---------- ОТКАЗ БЕЗ СЛОВ ----------
@@ -466,7 +468,7 @@ const KitchenShop = {
     // следующий такой же товар.
     celebrate(card) { this.once(card, 'got', 720); },
 
-    // Нож куплен — на его место встаёт следующий. Меняется одна картинка,
+    // Куплена вещь из набора — на её место встаёт следующая. Меняется одна картинка,
     // и сразу: прошлая уже улетела в короб копией (hop), а новая выезжает
     // общим bf-restock.
     restock(card) {

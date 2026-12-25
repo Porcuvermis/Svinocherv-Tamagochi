@@ -443,6 +443,30 @@ const PALETTE = {
         sugar: '#fff6e0', shade: '#28100a'
     },
 
+    // Лестница кастрюль (kitchen-pot-paint.js, kitchen-pots-*.js) и мешалок
+    // (kitchen-stirrers*.js). Цвет посуды — главный признак ступени: синяя
+    // эмаль, белая с маками, алюминий, чугун, нержавейка, медь, красный
+    // чугун, чёрная керамика, золото. Двух соседних одинаковых нет.
+    kitchenPots: {
+        blue:   { spec: '#eef5ff', hi: '#86ade4', 500: '#3c69ad', lo: '#25467f', deep: '#13264a', speck: '#cddcf2' },
+        white:  { spec: '#ffffff', hi: '#fdfbf6', 500: '#efeae0', lo: '#cfc7ba', deep: '#9b9284' },
+        red:    { hi: '#ff8f75', 500: '#d93527', lo: '#961b17' },
+        poppy:  { hi: '#ff8d6b', 500: '#e23a26', lo: '#a01c17', core: '#2a1614', leafHi: '#93c26c', leaf: '#4f8a3c', leafLo: '#2e5a27' },
+        chip:   { deep: '#1d1a1b', 500: '#383335', hi: '#6a6262', rust: '#8a4a26', rustHi: '#c98650' },
+        alu:    { spec: '#fbfcfd', hi: '#dde1e3', 500: '#b1b7bb', lo: '#838a8f', deep: '#51585d' },
+        iron:   { spec: '#b9bfc4', hi: '#767b80', 500: '#3c3f43', lo: '#222427', deep: '#0f1012' },
+        copper: { spec: '#fff1de', hi: '#f8b688', 500: '#d57642', lo: '#974720', deep: '#54230f' },
+        tin:    { hi: '#f4f1eb', 500: '#cbc8c1', lo: '#8f8c86', deep: '#5d5b57' },
+        flame:  { spec: '#ffe9dc', hi: '#ff9152', 500: '#e2402a', lo: '#a01b17', deep: '#570c0e', cream: '#f8eedd' },
+        smart:  { spec: '#dfe9f2', hi: '#66727d', 500: '#2b323a', lo: '#161b21', deep: '#090c10', led: '#4beeff', ledLo: '#0f7793', ok: '#86ffb4' },
+        gold:   { spec: '#fffce9', hi: '#ffe694', 500: '#e9b03a', lo: '#a56812', deep: '#5a3207' },
+        nos:    { hi: '#8cbcff', 500: '#2a62d8', lo: '#142e78', cap: '#e8323c' },
+        // Строительный миксер: жёлтый пластик инструмента и бетон на венчике.
+        drill:  { spec: '#fff6c9', hi: '#ffdf5e', 500: '#f2b211', lo: '#b57708', deep: '#6b4204', rub: '#23262a', rubHi: '#5d666f', rubLo: '#0f1113', cement: '#b9b4aa', cementLo: '#827d74' },
+        gem:    ['#c4f5ff', '#ff78b4', '#86ffb4', '#b99bff'],
+        jet:    { core: '#ffffff', hi: '#bfefff', 500: '#5cc4ff', lo: '#2a63ff', edge: '#7b35ff' }
+    },
+
     kitchenRoom: {
         wall:    { hi: '#f7ecd6', 500: '#efdfc0', lo: '#dcc49e', deep: '#b99c76', stripe: '#e8d4ae' },
         ceiling: { hi: '#fbf4e6', 500: '#f1e5cf', lo: '#dccbae' },

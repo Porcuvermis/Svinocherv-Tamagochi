@@ -107,7 +107,7 @@ Object.assign(GluttonyMinigame, {
 
     // dropOwed — горки, которые ещё сыплются (gluttony-drop.js): уровень
     // растёт по мере падения кусков, а не скачком.
-    potLevel() { return Math.min(1, ((this.pourLevel || 0) + (this.inPot.length - (this.dropOwed || 0)) * 22) / 140); },
+    potLevel() { return Math.min(1, ((this.pourLevel || 0) + (this.inPot.length - (this.dropOwed || 0)) * 22) / 140) * (1 - (this.potLost || 0)); },
 
     pourTick(now) {
         if (!this.pourLastTick) this.pourLastTick = now;

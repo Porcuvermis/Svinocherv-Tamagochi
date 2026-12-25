@@ -33,6 +33,9 @@ const KitchenRoomPaint = {
         this.begin(canvas, view, opts);
         const o = this.opts, skip = o.game ? this.LIVE : [];
         this.layers.forEach(name => {
+            // Следы строительного миксера: на стене, шкафах и столешнице, но
+            // за столом и кастрюлей (KitchenWreck.keepMess).
+            if (name === 'potPaint' && this.mess) this.ctx.drawImage(this.mess.c, this.mess.v.x, this.mess.v.y, this.mess.v.w, this.mess.v.h);
             if (skip.indexOf(name) !== -1) return;
             // После бензопилы на месте стола — он же, сломанный, и дыры
             // вокруг (kitchen-wreck-room.js).
@@ -45,6 +48,7 @@ const KitchenRoomPaint = {
     shadowPad: 0,          // насколько сдвинут рисунок вправо: иначе сама фигура
                            // (не тень) вылезает у левого края кадра
     wreck: null,           // KitchenWreckPaint, пока кухня разгромлена
+    mess: null,            // { c, v } — следы у плиты: холст и его место
 
     // Живой слой: то, что двигается поверх выпечки (двери холодильника).
     // Тот же мир и та же камера — поэтому стык с выпечкой не виден.

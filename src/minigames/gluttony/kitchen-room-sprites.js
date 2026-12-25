@@ -55,12 +55,15 @@ const KitchenRoomSprites = {
     top() { return KITCHEN_ROOM.COUNTER.h + KITCHEN_ROOM.COUNTER.top; },
 
     // ---------- КАСТРЮЛЯ ----------
-    pot() {
-        return this.memo('pot', () => {
-            const R = KITCHEN_ROOM, P = R.POT, y = this.top();
-            const pts = R.corners(P.x - P.r - 0.06, P.x + P.r + 0.06, y, y + P.h, P.z - P.r - 0.03, P.z + P.r);
-            return this.shot(this.rectOf(pts, 14, P), p => p.potPaint());
-        });
+    // level — ступень (KitchenPotPaint), без него — та, что на кухне. Рамка
+    // своя у каждой: у ковшика длинная ручка.
+    potRect(level) {
+        const R = KITCHEN_ROOM, P = R.POT, y = this.top(), k = KitchenPotPaint.at(level), e = 0.012;
+        return this.rectOf(R.corners(P.x - k.r - k.out[0] - e, P.x + k.r + k.out[1] + e, y, y + k.h, P.z - k.r - 0.03, P.z + k.r), 14, P);
+    },
+    pot(level) {
+        const i = level == null ? KitchenPotPaint.now : level;
+        return this.memo('pot-' + i, () => this.shot(this.potRect(i), () => KitchenPotPaint.paintRoom(i)));
     },
 
     // ---------- НАКАЛ КОНФОРКИ (п. 3.8) ----------
@@ -75,12 +78,9 @@ const KitchenRoomSprites = {
         });
     },
     // Рефлекс жара на кастрюле — в той же рамке, что сама кастрюля.
-    potHeat() {
-        return this.memo('pot-heat', () => {
-            const R = KITCHEN_ROOM, P = R.POT, y = this.top();
-            const pts = R.corners(P.x - P.r - 0.06, P.x + P.r + 0.06, y, y + P.h, P.z - P.r - 0.03, P.z + P.r);
-            return this.shot(this.rectOf(pts, 14, P), p => p.potHeatPaint());
-        });
+    potHeat(level) {
+        const i = level == null ? KitchenPotPaint.now : level;
+        return this.memo('pot-heat-' + i, () => this.shot(this.potRect(i), () => KitchenPotPaint.paintHeat(i)));
     },
 
     // ---------- БУТЫЛЬ ----------

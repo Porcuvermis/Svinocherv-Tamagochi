@@ -62,7 +62,10 @@ Object.assign(GluttonyMinigame, {
         }
 
         if (this.phase === 'potzoom' && this.stirSwings < this.STIR_SWINGS) {
-            if (inId('kt-spoon') || inId('kt-pot')) this.stirDown(e);
+            // Строительный миксер держат где угодно: кастрюля из-под пальца
+            // всё равно ускачет (gluttony-beton.js).
+            if (this.stirWay.show) this.betonDown(e);
+            else if (inId('kt-spoon') || inId('kt-pot')) this.stirDown(e);
         }
     },
 
@@ -134,7 +137,7 @@ Object.assign(GluttonyMinigame, {
 
         if (d.kind === 'knife') { this.knifeLet(d); return; }
         if (d.kind === 'saw') { this.sawUp(); return; }
-        if (d.kind === 'stir') return;
+        if (d.kind === 'stir') { if (this.stirWay.show) this.betonUp(); return; }
         if (d.kind === 'unstick') { this.unstrain(d); return; }
         if (d.kind === 'heap') { this.dropHeap(d, e); return; }
 

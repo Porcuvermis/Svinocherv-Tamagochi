@@ -221,12 +221,13 @@ const harness = require('./harness');
   say('фаза: ' + await page.evaluate(() => GluttonyMinigame.phase));
   await page.screenshot({ path: out + '8-potzoom.png' });
 
-  // Помешивание — слева направо.
+  // Помешивание — слева направо, сколько просит кастрюля: в ковшике это
+  // тридцать помешиваний, и быстрее, чем он мешает, не выйдет.
   const sp = await page.evaluate(() => GluttonyMinigame.potS().spoon);
   const s0 = await atScene(sp.x, sp.y);
   await page.mouse.move(s0.x, s0.y);
   await page.mouse.down();
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 400 && !(await page.evaluate(() => GluttonyMinigame.stirDone)); i++) {
     const p = await atScene(sp.x + (i % 2 ? -70 : 70), sp.y);
     await page.mouse.move(p.x, p.y, { steps: 3 });
     await page.waitForTimeout(50);

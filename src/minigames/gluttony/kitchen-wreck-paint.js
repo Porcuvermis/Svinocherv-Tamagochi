@@ -286,12 +286,11 @@ const KitchenWreckPaint = {
         g.restore();
         g.strokeStyle = M.rim; g.lineWidth = 1.5; g.globalAlpha = 0.9; this.trace(g, P); g.stroke(); g.globalAlpha = 1;
         if (m === 'tile') {
-            // От выбитой плитки по соседним — трещины. Мимо крана: он в фоне
-            // перед кафелем, трещина поверх него читалась палкой.
+            // От выбитой плитки по соседним — трещины.
             for (let i = 0; i < 7; i++) {
                 const s = P[i % 4], q = P[(i + 1) % 4], t = 0.15 + rng() * 0.7, x = s[0] + (q[0] - s[0]) * t, y = s[1] + (q[1] - s[1]) * t, a = Math.atan2(y - b.y - b.h / 2, x - b.x - b.w / 2) + (rng() - 0.5) * 0.9, l = 9 + rng() * 17;
                 const at = k => [x + Math.cos(a) * l * k + (k && k < 1 ? (rng() - 0.5) * 7 : 0), y + Math.sin(a) * l * k + (k && k < 1 ? (rng() - 0.5) * 7 : 0)], E = at(1);
-                if (E[1] > 364 || E[1] < 238 || (E[0] > 114 && E[0] < 172 && E[1] > 272)) continue;
+                if (!this.onTiles(E[0], E[1])) continue;
                 g.strokeStyle = this.A(this.C().upper.deep, 0.9); g.lineWidth = 1.1; g.beginPath(); [at(0), at(0.35), at(0.7), E].forEach((p, k) => g[k ? 'lineTo' : 'moveTo'](p[0], p[1])); g.stroke();
             }
             return;
@@ -307,6 +306,9 @@ const KitchenWreckPaint = {
             }
         });
     },
+    // Есть ли тут кафель. Мимо крана: он в фоне перед плиткой, и трещина
+    // поверх него читалась палкой.
+    onTiles(x, y) { return y <= 364 && y >= 238 && !(x > 114 && x < 172 && y > 272); },
     screw(g, x, y) {
         const C = this.C().cab;
         g.fillStyle = C[500]; g.beginPath(); g.arc(x, y, 7.5, 0, 7); g.fill();
@@ -335,7 +337,7 @@ const KitchenWreckPaint = {
     // Щепки: светлая грань сверху, тёмная снизу. Шесть разных на материал.
     chips(m) {
         return this.memo('chips-' + m, () => {
-            const C = this.C(), rng = KitchenRoomPaint.rng(m.length * 13 + 5), T = { board: [this.fresh(), C.board[500], C.board.edge], table: [this.fresh(), C.table[500], C.table.edge], cab: [C.cab.hi, C.cab[500], C.cab.deep], tile: [C.tile.hi, C.tile[500], C.tile.grout] }[m];
+            const C = this.C(), rng = KitchenRoomPaint.rng(m.length * 13 + 5), T = { board: [this.fresh(), C.board[500], C.board.edge], table: [this.fresh(), C.table[500], C.table.edge], cab: [C.cab.hi, C.cab[500], C.cab.deep], upper: [C.upper.hi, C.upper[500], C.upper.deep], tile: [C.tile.hi, C.tile[500], C.tile.grout] }[m];
             return Array.from({ length: 6 }, (_, i) => this.dot(26, g => {
                 const w = m === 'tile' ? 5 + rng() * 4 : 8 + rng() * 4, h = m === 'tile' ? 4 + rng() * 3 : 1.6 + rng() * 2.6;
                 const P = m === 'tile' ? [[-w, -h * 0.4], [-w * 0.2, -h], [w, -h * 0.5], [w * 0.5, h], [-w * 0.6, h * 0.7]] : [[-w, -0.4], [-w * 0.5, -h], [w * 0.4, -h * 0.8], [w, 0.3], [w * 0.55, h * 0.8], [w * 0.2, h * 0.4], [-w * 0.4, h]];

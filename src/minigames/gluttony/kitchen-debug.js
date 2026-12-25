@@ -120,6 +120,22 @@ const KitchenDebug = {
             return;
         }
 
+        // Ступень кастрюли — так же. Посреди помешивания не меняем.
+        if (act === 'pot') {
+            if (!GameState.data || !g || g.phase === 'potzoom' && (g.stirPath || g.stirDone || g.betonOn)) return;
+            const k = Backend.upgradeKey('gluttony', 'pot'), top = KitchenPotPaint.LIST.length - 1;
+            GameState.data.upgrades = GameState.data.upgrades || {};
+            GameState.data.upgrades[k] = Math.max(0, Math.min(top, GameState.upgradeLevel(k) + (+key)));
+            GameState.save();
+            if (g.screenElement && g.screenElement.classList.contains('active')) {
+                g.applyGear();
+                if (g.inPot.length) g.updatePotLevel();
+                if (g.phase === 'potzoom') g.spoonIn();
+            }
+            this.render();
+            return;
+        }
+
         // Новая кухня из одного каркаса (план 35, разд. 0) — поверх старой,
         // пока та не заменена. Тап по ней — следующий кадр камеры.
         if (act === 'minus') { this.add(key, -1); return; }
@@ -214,6 +230,10 @@ const KitchenDebug = {
                     <button data-act="knife" data-key="-1">−</button>
                     <i>${GameState.upgradeLevel(Backend.upgradeKey('gluttony', 'knife'))}</i>
                     <button data-act="knife" data-key="1">+</button></span>
+                <span class="kt-debug-item"><b>🥄</b>
+                    <button data-act="pot" data-key="-1">−</button>
+                    <i>${GameState.upgradeLevel(Backend.upgradeKey('gluttony', 'pot'))}</i>
+                    <button data-act="pot" data-key="1">+</button></span>
                 <button data-act="chopped">нарезано</button>
                 <button data-act="sink">к раковине</button>
                 <button data-act="feed">к кормёжке</button>

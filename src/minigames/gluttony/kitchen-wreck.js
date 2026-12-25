@@ -24,7 +24,8 @@ const KitchenWreck = {
     MAX: 280,
     G: 1500,
     EYE: { x: 195, y: 440, d: 620 },     // куда сходится полёт в камеру
-    low: 696,                // дальше этой линии щепа не оседает: там ещё доска
+    low: 696, high: 738,     // между этими линиями щепа оседает: дальше — ещё доска
+    lies: null,              // лежит ли упавшее в (x, y); null — на столе нарезки
     DUST: 0.4,               // плотность холстов пыли
     LAG: 0.036,              // кадр длиннее — телефон не успевает (30 к/с в
                              // режиме экономии сюда не попадают)
@@ -49,7 +50,7 @@ const KitchenWreck = {
         if (this.on) return;
         this.on = true;
         this.list = []; this.sparks = []; this.glass = []; this.board = []; this.later = [];
-        this.done = 0; this.broken = false; this.low = 696;
+        this.done = 0; this.broken = false; this.low = 696; this.high = 738; this.lies = null;
         this.power = 0; this.zoom = 0; this.tilt = 0; this.slow = 1; this.slowTo = 1; this.white = 0; this.ph = 0; this.lag = 0;
         const c = this.cv, host = c.parentNode, p = SvgSpace.toLocal(this.svg, 0, 0, host), q = SvgSpace.toLocal(this.svg, 390, 844, host);
         const w = q.x - p.x, h = q.y - p.y, k = Math.min(this.K, Math.max(1, (window.devicePixelRatio || 1) * w / 390));
@@ -94,11 +95,24 @@ const KitchenWreck = {
         this.wipe();
         KitchenRoomLayer.bakeBase();
     },
+    // Плита после строительного миксера (kitchen-beton-show.js). Там ничего не
+    // меняет формы — только следы поверх фона, поэтому холст следов и есть
+    // картинка: ужатый вдвое, он ложится в выпечку любого кадра на своё место.
+    keepMess() {
+        const u = this.under, v = this.bg && this.bg.view;
+        if (!u || !v) return;
+        const c = document.createElement('canvas');
+        c.width = 390; c.height = 844;
+        c.getContext('2d').drawImage(u, 0, 0, 390, 844);
+        KitchenRoomPaint.mess = { c, v };
+        KitchenRoomLayer.bakeBase();
+    },
     // Всё как было: новая готовка (resetAll сразу печёт общий вид заново) или
     // уход с кухни.
     clear() {
         this.rest();
         KitchenRoomPaint.wreck = null;
+        KitchenRoomPaint.mess = null;
         this.wipe();
     },
     wipe() {
@@ -131,7 +145,7 @@ const KitchenWreck = {
             const a = o.dir + (R() - 0.5) * 2 * o.spread, v = o.v * (0.35 + R() * 0.8), im = imgs[Math.floor(R() * imgs.length)], s = (o.s || 1) * (0.55 + R() * 0.75);
             this.add({ img: im, w: im.width / K, h: im.height / K, x: x + (R() - 0.5) * (o.w || 0), y: y + (R() - 0.5) * (o.h || 0), vx: Math.cos(a) * v, vy: Math.sin(a) * v,
                 vz: o.vz ? R() * R() * o.vz : 0, r: R() * 6.3, vr: (R() - 0.5) * 26, flip: 5 + R() * 12, s, g: o.g || this.G, drag: o.drag || 0.5, ttl: (o.ttl || 1.3) * (0.7 + R() * 0.6),
-                floor: o.land && R() < o.land ? this.low + R() * (738 - this.low) : 0 });
+                floor: o.land && R() < o.land ? this.low + R() * (this.high - this.low) : 0 });
         }
     },
     puff(kind, n, x, y, o) {
@@ -276,7 +290,7 @@ const KitchenWreck = {
             if (p.floor && p.y > p.floor && p.vy > 0) {
                 // Долетело до стола — а там дыра: провалилось. У сломанного
                 // дальняя кромка осела, ей лететь ещё немного.
-                if (!KitchenWreckPaint.onWood(p.x, p.y, this.done, this.broken)) { if (!this.broken || p.floor > 776) return false; p.floor += 14; hard.push(p); return true; }
+                if (this.lies ? !this.lies(p.x, p.y) : !KitchenWreckPaint.onWood(p.x, p.y, this.done, this.broken)) { if (!this.broken || p.floor > 776) return false; p.floor += 14; hard.push(p); return true; }
                 p.y = p.floor; p.vy *= -0.3; p.vx *= 0.5; p.vr *= 0.4;
                 if (Math.abs(p.vy) < 60) { this.stamp(p.img, p.x, p.y, p.r, p.s, p.s * 0.8, p.w, p.h); return false; }
             }
