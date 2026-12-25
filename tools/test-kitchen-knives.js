@@ -124,6 +124,17 @@ async function run(browser, lv, items) {
     check(await till(() => GluttonyMinigame.wreck === 'stub' && document.querySelector('#kt-board-stub image'), 12000), tag + 'прилетел огрызок доски');
     await till(() => !KitchenWreck.on, 15000);
     check(await get(() => !KitchenWreck.on && !KitchenWreck.cv.width && KitchenWreck.under.width > 0), tag + 'живой холст убран, разгром на фоне остался');
+    // Живой разгром и выпечка для других камер рисуют одно и то же: разный
+    // порядок следов был виден на отъезде к раковине (порез поверх дыры).
+    const diff = await get(() => {
+      const W = KitchenWreck, B = { x: 12, y: 240, w: 366, h: 318 }, k = W.under.width / 390, now = document.createElement('canvas');
+      const baked = KitchenWreckPaint.bake(B, k, P => KitchenWreckPaint.scene(P)); now.width = baked.width; now.height = baked.height;
+      const g = now.getContext('2d'); [W.bg, W.under].forEach(c => g.drawImage(c, B.x * k, B.y * k, B.w * k, B.h * k, 0, 0, now.width, now.height));
+      const a = g.getImageData(0, 0, now.width, now.height).data, b = baked.getContext('2d').getImageData(0, 0, now.width, now.height).data;
+      let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 90) n++;
+      return +(n / (a.length / 4) * 100).toFixed(2);
+    });
+    check(diff < 0.1, tag + `следы на стене и шкафах те же, что покажет следующая камера: расходится ${diff}%`);
   }
   // Кухня уходит к раковине сама; здесь её придерживают, чтобы рассмотреть
   // конец нарезки (сам уход без придержки — test-kitchen, -block).

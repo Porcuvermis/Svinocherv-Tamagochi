@@ -93,13 +93,13 @@ const KitchenWreckShow = {
             [2.2, () => this.rip(0.7, 1)], [2.34, () => { W.hit(7); this.rip(0.86, 1); }],
             [2.52, () => { W.hit(6); this.rip(0.6, 0.86); }], [2.68, () => { W.hit(7); this.rip(0.34, 0.62); }], [2.84, () => this.boardBoom()],
             [3.17, () => { W.hit(5, { tilt: -1 }); this.knock(163, 483, -1); this.break('cabA', 223, 499, 'cab', 1); }],
-            [3.26, () => { W.slash(...KitchenWreckPaint.SLASH.cab, 5.5, 'cab'); this.break('door', 126, 503, 'cab', 0); this.hang(); this.knock(183, 483, 1); W.hit(9, { tilt: 1.6, stop: 0.04 }); }],
+            [3.26, () => { W.mark('cut0'); this.break('door', 126, 503, 'cab', 0); this.hang(); this.knock(183, 483, 1); W.hit(9, { tilt: 1.6, stop: 0.04 }); }],
             [3.34, () => { this.break('cabB', 40, 530, 'cab', 1); this.knock(69, 528, -1); W.hit(6); }],
             [3.58, () => { this.tile('t1'); W.hit(6, { tilt: -1.4 }); }], [3.63, () => this.tile('t2')], [3.67, () => { this.tile('t5'); }],
             [3.74, () => { this.tile('t6'); W.fire(26, 246, 285, { dir: -2, spread: 1.3, v: 620, ttl: 0.6 }); }],
             [3.8, () => { this.tile('t4'); W.hit(5); }], [3.88, () => { this.tile('t3'); W.fire(34, 252, 377, { dir: -1.7, spread: 1.2, v: 760, ttl: 0.7 }); W.hit(8, { tilt: 1, white: 0.3 }); }],
-            [4.16, () => { this.chunk('edgeR', 320, 742); }], [4.24, () => W.slash(...KitchenWreckPaint.SLASH.table[0], 4, 'table')],
-            [4.42, () => { this.chunk('edgeM', 196, 749); }], [4.52, () => W.slash(...KitchenWreckPaint.SLASH.table[1], 4, 'table')],
+            [4.16, () => { this.chunk('edgeR', 320, 742); }], [4.24, () => W.mark('cut1')],
+            [4.42, () => { this.chunk('edgeM', 196, 749); }], [4.52, () => W.mark('cut2')],
             [4.68, () => { this.chunk('edgeL', 88, 749); }], [4.8, () => { this.break('plank', 56, 663, 'table', 1); W.hit(7); }],
             // Замах: время вязнет, пила воет.
             [4.92, () => { W.slowTo = 0.32; W.puff('smoke', 8, 214, 330, { dir: -1.6, v: 120, s: 44, ttl: 0.9 }); }],
@@ -108,7 +108,7 @@ const KitchenWreckShow = {
             [E + 0.98, () => { W.hit(7); this.thud(300, 742, 10); }],
             [E + 1.2, () => W.hit(2.5)],
             // Опоздавшая ручка от дверцы: дзынь.
-            [E + 0.95, () => { this.knock(150, -30, 0.3, 1); }], [E + 1.6, () => W.hit(1.5)]
+            [E + 0.95, () => { this.knock(128, -30, 0, 1); }], [E + 1.6, () => W.hit(1.5)]
         );
         // С неба: огрызок доски, потом горки.
         const n = this.items.length, B = KITCHEN_ART.FG.board.chop;
@@ -117,9 +117,6 @@ const KitchenWreckShow = {
             const t = E + 1.18 + i * (n > 1 ? 0.19 : 0);
             ev.push([t - 0.42, () => this.rain(q, 0.42)], [t, () => { this.game.sawHeap(q.o); W.hit(4 + i); this.splash(q, 12, this.Y - 14, 330); W.puff('dust', 3, q.x, this.Y + 14, { dir: -1.57, spread: 1.4, v: 120, s: 34, ttl: 0.5 }); }]);
         });
-        // Стружка сыплется из пыли, когда стол уже отыграл: пока он движется,
-        // его перерисовывают целиком.
-        for (let i = 0; i < 14; i++) ev.push([E + 0.86 + i * 0.05, () => { W.litter(6, 195, 740, 370, 84); W.litter(2, 195, 640, 360, 110); }]);
         return ev;
     },
 
@@ -209,6 +206,7 @@ const KitchenWreckShow = {
     boardBoom() {
         const W = KitchenWreck, P = KitchenWreckPaint;
         this.rip(-1, 2, true);
+        W.low = 576;                       // доски нет — стружка ложится по всему столу
         W.hit(12, { zoom: 0.06, tilt: -2, white: 0.35, stop: 0.05 });
         W.wave(170, 620, 380);
         W.spray(P.chips('board'), 40, 170, 630, { dir: -1.57, spread: 1.5, v: 980, vz: 460, w: 240, land: 0.6 });
@@ -219,7 +217,7 @@ const KitchenWreckShow = {
     // Выбить кусок фона: дыра на месте, обломки — в стороны от (x, y).
     break(name, x, y, m, fly) {
         const W = KitchenWreck, P = KitchenWreckPaint, R = Math.random, S = P.bgShards(name, W.bg);
-        W.hole(name);
+        W.mark(name);
         if (fly) S.forEach(q => W.fly(q, { vx: (q.x - x) * 11 + (R() - 0.5) * 300, vy: -420 - R() * 560, vz: 60 + R() * 420, vr: (R() - 0.5) * 18, flip: R() < 0.6 ? 3 + R() * 5 : 0, ph: 0 }));
         W.spray(P.chips(m), 16, x, y, { dir: -1.57, spread: 1.7, v: 620, vz: 300, land: 0.4 });
     },
@@ -232,7 +230,7 @@ const KitchenWreckShow = {
     },
     tile(name) {
         const W = KitchenWreck, P = KitchenWreckPaint, q = P.bgShards(name, W.bg)[0];
-        W.hole(name);
+        W.mark(name);
         W.fly(q, { vx: (Math.random() - 0.5) * 520, vy: -260 - Math.random() * 320, vz: 120 + Math.random() * 420, vr: (Math.random() - 0.5) * 14, flip: 3 + Math.random() * 4, ph: 0 });
         W.spray(P.chips('tile'), 9, q.x, q.y, { dir: 0.4, spread: 2.6, v: 460, vz: 260 });
         W.puff('lime', 2, q.x, q.y, { dir: -1, v: 110, s: 44 });
@@ -243,7 +241,7 @@ const KitchenWreckShow = {
     knock(x, y, side, late) {
         const im = KitchenWreckPaint.knob();
         if (!late && KitchenWreck.ug) KitchenWreckPaint.screw(KitchenWreck.ug, x, y);
-        KitchenWreck.add({ img: im, w: 18, h: 18, x, y, vx: side * (180 + Math.random() * 160), vy: late ? 700 : -520, vz: late ? 0 : 240, vr: 14, ttl: late ? 3 : 1.7, floor: late ? 736 : 0, keep: 1 });
+        KitchenWreck.add({ img: im, w: 18, h: 18, x, y, vx: late ? 0 : side * (180 + Math.random() * 160), vy: late ? 700 : -520, vz: late ? 0 : 240, vr: 14, ttl: late ? 3 : 1.7, floor: late ? 716 : 0, keep: 1 });
     },
     thud(x, y, n) {
         const W = KitchenWreck, P = KitchenWreckPaint;
@@ -254,6 +252,9 @@ const KitchenWreckShow = {
     // Тот самый удар.
     boom() {
         const W = KitchenWreck, P = KitchenWreckPaint;
+        // Дверца откачалась — дальше она часть фона.
+        if (this.door && W.ug) P.drawDoor(W.ug, this.door.q, P.doorAt(9), true);
+        this.door = null;
         W.breakTable();
         W.hit(19, { zoom: 0.13, tilt: 4, white: 1, stop: 0.09 });
         W.wave(192, 700, 640, 0.5); W.at(0.07, () => W.wave(192, 690, 470, 0.45));
@@ -277,7 +278,7 @@ const KitchenWreckShow = {
 
     // ================= РИСУНОК =================
     actors(g, k) {
-        if (this.door) { g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; KitchenWreckPaint.drawDoor(g, this.door.q, KitchenWreckPaint.doorAt(this.door.t)); }
+        if (this.door) { g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; KitchenWreckPaint.drawDoor(g, this.door.q, KitchenWreckPaint.doorAt(this.door.t), true); }
         if (this.stub) {
             const s = this.stub, q = KitchenWreckPaint.stub(), c = Math.cos(s.r) * k, n = Math.sin(s.r) * k;
             g.setTransform(c, n, -n, c, s.x * k, s.y * k); g.globalAlpha = 1; g.drawImage(q.img, q.x + q.box.x, q.y + q.box.y, q.box.w, q.box.h);
@@ -293,9 +294,6 @@ const KitchenWreckShow = {
 
     finish() {
         const W = KitchenWreck;
-        // Дверца перестаёт быть живой: остаётся висеть на фоне.
-        if (this.door && W.ug) KitchenWreckPaint.drawDoor(W.ug, this.door.q, KitchenWreckPaint.doorAt(9));
-        this.door = null;
         const g = this.game;
         this.game = null;
         g.sawFinish();

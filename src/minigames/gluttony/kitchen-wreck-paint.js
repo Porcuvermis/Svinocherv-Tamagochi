@@ -212,9 +212,10 @@ const KitchenWreckPaint = {
         edgeL: { mat: 'table', P: [[54, 784], [50, 749], [65, 735], [77, 706], [97, 729], [113, 717], [124, 744], [119, 785], [99, 769], [79, 783]] },
         plank: { mat: 'table', P: [[14, 668], [38, 643], [54, 659], [83, 634], [101, 652], [97, 675], [70, 668], [50, 690], [29, 679]] },
         // Дверцы: одна повисает на петле, вторая и тумба — пробоины.
-        door:  { mat: 'cab', P: [[82, 434], [170, 434], [170, 566], [82, 566]] },
+        // Дверца во весь рост: за столом её не видно, но стол потом осядет.
+        door:  { mat: 'cab', P: [[82, 434], [170, 434], [170, 720], [82, 720]] },
         cabA:  { mat: 'cab', P: [[193, 482], [205, 456], [219, 470], [232, 452], [247, 474], [244, 500], [252, 526], [234, 536], [222, 556], [208, 534], [196, 520]] },
-        cabB:  { mat: 'cab', P: [[14, 512], [30, 504], [44, 514], [60, 508], [64, 530], [56, 546], [40, 560], [26, 544], [12, 540]] },
+        cabB:  { mat: 'cab', P: [[10, 512], [26, 502], [40, 512], [53, 506], [54, 528], [49, 544], [35, 558], [22, 544], [8, 540]] },
         // Кафель — целыми плитками, по швам.
         t1: { mat: 'tile', P: [[63, 279], [105, 278], [105, 320], [62, 320]] },
         t2: { mat: 'tile', P: [[109, 239], [151, 239], [150, 274], [107, 274]] },
@@ -255,15 +256,18 @@ const KitchenWreckPaint = {
             const D = this.PARTS[name], line = this.outline(name), M = this.MAT(D.mat), k = bg.width / 390, b = this.boundsOf(line), rng = KitchenRoomPaint.rng(name.length * 31 + Math.round(b.x));
             const draw = g => { const m = 16, x = Math.max(0, b.x - m), y = Math.max(0, b.y - m), w = b.w + 2 * m, h = b.h + 2 * m; g.drawImage(bg, x * k, y * k, w * k, h * k, x, y, w, h); };
             // Ручку с дверцы сорвало (knock) — на её месте дырка от винта.
-            if (name === 'door') return [this.shard(g => { draw(g); this.screw(g, 163, 483); }, D.P, M)];
+            // Низ дверцы закрыт столом, поэтому она — с кухни без стола.
+            if (name === 'door') { const c = this.bare(b, k); return [this.shard(g => { g.drawImage(c, b.x, b.y, b.w, b.h); this.screw(g, 163, 483); }, D.P, M)]; }
             if (D.mat === 'tile') return [this.shard(draw, D.P, M)];
             const n = Math.max(2, Math.round(b.w / 34));
             return this.grid((u, v) => [b.x + b.w * u, b.y + b.h * v], { rows: [0, 0.48, 1], cols: n, amp: 0.08, wave: 0.05 }, rng)
                 .map(q => this.shard(g => { this.trace(g, line); g.clip(); draw(g); }, q.poly, M));
         });
     },
-    // Дыра: видна толщина дальней стенки, глубже — темнота, по краю щепа.
-    hole(g, P, m, rng) {
+    // Дыра: видна толщина стенки, глубже — темнота, по краю щепа. Стол
+    // пробит насквозь: through — что под ним (холст behind), либо 'cut' —
+    // вырезать дыру из самой картинки стола.
+    hole(g, P, m, rng, through) {
         const M = this.MAT(m), b = this.boundsOf(P), lin = (y0, y1, a, z) => { const q = g.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, a); q.addColorStop(1, z); return q; };
         g.save();
         this.trace(g, P); g.clip();
@@ -274,7 +278,10 @@ const KitchenWreckPaint = {
             for (let y = b.y + 3; y < b.y + b.h; y += 4.5) { g.beginPath(); g.moveTo(b.x, y + rng() * 2); g.lineTo(b.x + b.w, y + rng() * 2 - 1); g.stroke(); }
             g.fillStyle = lin(b.y, b.y + 7, this.A(this.C().shadow, 0.55), this.A(this.C().shadow, 0)); g.fillRect(b.x, b.y, b.w, 7);
         } else {
-            g.fillStyle = lin(b.y, b.y + b.h, this.dark(), this.C().shadow); this.trace(g, P, 2, M.deep); g.fill();
+            g.fillStyle = lin(b.y, b.y + b.h, this.dark(), this.C().shadow); this.trace(g, P, 2, M.deep);
+            if (through === 'cut') { g.globalCompositeOperation = 'destination-out'; g.fill(); }
+            else if (through) { g.clip(); g.drawImage(through.c, through.x, through.y, through.w, through.h); }
+            else g.fill();
         }
         g.restore();
         g.strokeStyle = M.rim; g.lineWidth = 1.5; g.globalAlpha = 0.9; this.trace(g, P); g.stroke(); g.globalAlpha = 1;
@@ -304,6 +311,15 @@ const KitchenWreckPaint = {
         const C = this.C().cab;
         g.fillStyle = C[500]; g.beginPath(); g.arc(x, y, 7.5, 0, 7); g.fill();
         g.fillStyle = this.dark(); g.beginPath(); g.arc(x, y, 2, 0, 7); g.fill();
+    },
+    // Проём снятой дверцы: ровный, без щепы, внутри темно и полка.
+    doorway(g, P) {
+        const b = this.boundsOf(P), C = this.C(), q = g.createLinearGradient(0, b.y, 0, b.y + 130);
+        q.addColorStop(0, C.shadow); q.addColorStop(1, this.dark());
+        g.fillStyle = q; g.fillRect(b.x, b.y, b.w, b.h);
+        g.fillStyle = this.mix(C.cab.deep, C.shadow, 0.45); g.fillRect(b.x, b.y, 4, b.h); g.fillRect(b.x + b.w - 4, b.y, 4, b.h);
+        g.fillStyle = this.mix(C.cab.lo, C.shadow, 0.3); g.fillRect(b.x + 4, b.y + 92, b.w - 8, 5);
+        g.fillStyle = this.A(C.shadow, 0.6); g.fillRect(b.x + 4, b.y + 97, b.w - 8, 5);
     },
     // Разрез шиной: длинная рваная щель со светлой бахромой.
     slash(g, a, b, w, m, rng) {
@@ -447,6 +463,7 @@ const KitchenWreckPaint = {
         J.push(() => { this.curls(); this.spark(); this.flare(); this.ring(); this.knob(); });
         keys.forEach(k => J.push(() => this.food(k)));
         Object.keys(this.PARTS).forEach(n => J.push(() => this.bgShards(n, bg())));
+        J.push(() => this.behind(bg().width / 390), () => this.fallen(bg().width / 390));
         return J;
     },
     warm(keys, bg) {

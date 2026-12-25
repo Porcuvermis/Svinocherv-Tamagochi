@@ -24,7 +24,7 @@ const KitchenWreck = {
     MAX: 280,
     G: 1500,
     EYE: { x: 195, y: 440, d: 620 },     // куда сходится полёт в камеру
-    FLOOR: [600, 776],       // где оседает щепа: столешница и её торец
+    low: 696,                // дальше этой линии щепа не оседает: там ещё доска
     DUST: 0.4,               // плотность холстов пыли
     LAG: 0.036,              // кадр длиннее — телефон не успевает (30 к/с в
                              // режиме экономии сюда не попадают)
@@ -49,6 +49,7 @@ const KitchenWreck = {
         if (this.on) return;
         this.on = true;
         this.list = []; this.sparks = []; this.glass = []; this.board = []; this.later = [];
+        this.done = 0; this.broken = false; this.low = 696;
         this.power = 0; this.zoom = 0; this.tilt = 0; this.slow = 1; this.slowTo = 1; this.white = 0; this.ph = 0; this.lag = 0;
         const c = this.cv, host = c.parentNode, p = SvgSpace.toLocal(this.svg, 0, 0, host), q = SvgSpace.toLocal(this.svg, 390, 844, host);
         const w = q.x - p.x, h = q.y - p.y, k = Math.min(this.K, Math.max(1, (window.devicePixelRatio || 1) * w / 390));
@@ -80,6 +81,8 @@ const KitchenWreck = {
         cancelAnimationFrame(this._raf); this._raf = 0;
         this.list = []; this.sparks = []; this.glass = []; this.board = []; this.later = []; this.tick = null;
         [this.dustA, this.cv, this.dustB].forEach(c => { if (c) { c.style.display = 'none'; c.width = 0; c.height = 0; } });
+        // Стол уже упал — его картинки больше не нужны.
+        ['behind', 'fallen'].forEach(n => { const q = KitchenWreckPaint.cache[n]; if (q) q.c.width = q.c.height = 0; delete KitchenWreckPaint.cache[n]; });
         (this.shakers || []).forEach(n => { n.style.transform = ''; n.style.willChange = ''; });
         this.shakers = null;
         this.tableNow = null;
@@ -128,7 +131,7 @@ const KitchenWreck = {
             const a = o.dir + (R() - 0.5) * 2 * o.spread, v = o.v * (0.35 + R() * 0.8), im = imgs[Math.floor(R() * imgs.length)], s = (o.s || 1) * (0.55 + R() * 0.75);
             this.add({ img: im, w: im.width / K, h: im.height / K, x: x + (R() - 0.5) * (o.w || 0), y: y + (R() - 0.5) * (o.h || 0), vx: Math.cos(a) * v, vy: Math.sin(a) * v,
                 vz: o.vz ? R() * R() * o.vz : 0, r: R() * 6.3, vr: (R() - 0.5) * 26, flip: 5 + R() * 12, s, g: o.g || this.G, drag: o.drag || 0.5, ttl: (o.ttl || 1.3) * (0.7 + R() * 0.6),
-                floor: o.land && R() < o.land ? this.FLOOR[0] + R() * (this.FLOOR[1] - this.FLOOR[0]) : 0 });
+                floor: o.land && R() < o.land ? this.low + R() * (738 - this.low) : 0 });
         }
     },
     puff(kind, n, x, y, o) {
@@ -171,51 +174,42 @@ const KitchenWreck = {
         if (!g) return;
         g.save(); g.globalAlpha = a == null ? 1 : a; g.translate(x, y); g.rotate(r); g.scale(sx, sy); g.drawImage(img, -w / 2, -h / 2, w, h); g.restore();
     },
-    hole(name) {
-        const P = KitchenWreckPaint;
-        if (this.ug) P.hole(this.ug, P.outline(name), P.PARTS[name].mat, P.seed(name));
-    },
-    slash(a, b, w, m) { if (this.ug) KitchenWreckPaint.slash(this.ug, a, b, w, m, KitchenWreckPaint.seedOf(a, b)); },
-    // Насыпать щепы и стружки сразу — «всё в стружке».
-    litter(n, x, y, w, h) {
-        const P = KitchenWreckPaint, R = Math.random, S = P.chips('board').concat(P.chips('table'), P.curls(), P.curls());
-        for (let i = 0; i < n; i++) { const im = S[Math.floor(R() * S.length)], s = 0.45 + R() * 0.55; this.stamp(im, x + (R() - 0.5) * w, y + (R() - 0.5) * h, R() * 6, s, s * 0.8, im.width / P.K, im.height / P.K); }
+    // Очередной след из KitchenWreckPaint.ORDER. Стены и шкафы — не ниже
+    // дальней кромки стола: он стоит перед ними.
+    mark(name) {
+        const P = KitchenWreckPaint, g = this.ug;
+        this.done = P.ORDER.indexOf(name) + 1;
+        if (!g) return;
+        const table = (P.CUTS[name] || P.PARTS[name]).mat === 'table';
+        g.save();
+        if (!table) { g.beginPath(); g.rect(-200, 0, 800, this.TABLE.y); g.clip(); }
+        P.mark(g, name, table ? P.behind(this.bg.width / 390) : null);
+        g.restore();
     },
 
     // ---------- СТОЛ ПОПОЛАМ ----------
-    // Половины — снимок фона с уже набитыми дырами. Каждая проседает к
-    // середине вокруг своего дальнего края; за ними открывается пол.
+    // Обе половины и то, что под ними, — готовые картинки (fallen, behind),
+    // те же, что потом у выпечки. Каждая проседает к середине вокруг своей
+    // ножки.
     TABLE: { y: 565, h: 279, crack: [[196, 565], [190, 580], [198, 592], [188, 606], [203, 622], [192, 634], [183, 650], [200, 668], [194, 684], [180, 704], [189, 716], [197, 733], [184, 752], [198, 780], [187, 802], [194, 846]] },
     breakTable() {
-        const T = this.TABLE, P = KitchenWreckPaint, bg = this.bg, k = bg ? bg.width / 390 : 1;
         if (!this.ug) return;
-        const B = { x: 0, y: T.y, w: 390, h: T.h };
-        const half = left => {
-            const { c, g } = P.canvas(B, k), X = left ? 0 : 390, poly = T.crack.concat([[X, T.y + T.h], [X, T.y]]);
-            g.save(); P.trace(g, poly); g.clip();
-            g.drawImage(bg, 0, T.y * k, bg.width, T.h * k, 0, T.y, 390, T.h);
-            g.drawImage(this.under, 0, T.y * k, bg.width, T.h * k, 0, T.y, 390, T.h);
-            P.crackEdge(g, T.crack);
-            g.restore();
-            return c;
-        };
-        this.tableNow = { L: half(true), R: half(false), t: 0 };
+        const P = KitchenWreckPaint, k = this.bg.width / 390;
+        this.tableNow = { back: P.behind(k), top: P.fallen(k), t: 0 };
+        this.broken = true;
     },
     tableStep(dt) {
-        const N = this.tableNow, T = this.TABLE, g = this.ug, P = KitchenWreckPaint, C = P.C();
+        const N = this.tableNow, T = this.TABLE, g = this.ug;
         if (!N || !g) return;
         N.t += dt;
         // Рухнул и отыграл: падение с двумя затухающими отскоками.
-        const u = N.t / 0.26, a = u < 1 ? u * u : 1 - 0.2 * Math.exp(-(u - 1) * 2.2) * Math.abs(Math.sin((u - 1) * 3.4));
-        g.clearRect(-2, T.y - 1, 394, 300);
-        const q = g.createLinearGradient(0, T.y, 0, T.y + 130);
-        q.addColorStop(0, P.mix(C.floor.gap, C.shadow, 0.5)); q.addColorStop(0.3, C.floor.lo); q.addColorStop(1, P.dark());
-        g.fillStyle = q; g.fillRect(0, T.y - 1, 390, 300);
-        g.fillStyle = P.A(P.dark(), 0.55); g.fillRect(0, T.y - 1, 390, 9);          // тень под шкафами
-        // Половины ещё и разъезжаются: без этого верх излома смыкался и
-        // стол выглядел прогнутым, а не сломанным.
-        [N.L, N.R].forEach((im, i) => { const H = P.HALVES[i]; g.save(); g.translate(H.x + H.dx * a, 690); g.rotate(H.a * a); g.translate(-H.x, -690); g.drawImage(im, 0, T.y, 390, T.h); g.restore(); });
-        if (u > 3.2) this.tableNow = null;
+        const u = N.t / 0.26, a = u < 1 ? u * u : 1 - 0.2 * Math.exp(-(u - 1) * 2.2) * Math.abs(Math.sin((u - 1) * 3.4)), end = u > 3.2;
+        g.save();
+        g.beginPath(); g.rect(-2, T.y - 1, 394, 300); g.clip();
+        g.drawImage(N.back.c, N.back.x, N.back.y, N.back.w, N.back.h);
+        KitchenWreckPaint.halves(g, N.top, end ? 1 : a);
+        g.restore();
+        if (end) this.tableNow = null;
     },
 
     // ================= ЦИКЛ =================
@@ -280,6 +274,9 @@ const KitchenWreck = {
             p.x += p.vx * d; p.y += p.vy * d; p.z += p.vz * d; p.r += p.vr * d;
             if (p.z > E.d * 0.86) return false;
             if (p.floor && p.y > p.floor && p.vy > 0) {
+                // Долетело до стола — а там дыра: провалилось. У сломанного
+                // дальняя кромка осела, ей лететь ещё немного.
+                if (!KitchenWreckPaint.onWood(p.x, p.y, this.done, this.broken)) { if (!this.broken || p.floor > 776) return false; p.floor += 14; hard.push(p); return true; }
                 p.y = p.floor; p.vy *= -0.3; p.vx *= 0.5; p.vr *= 0.4;
                 if (Math.abs(p.vy) < 60) { this.stamp(p.img, p.x, p.y, p.r, p.s, p.s * 0.8, p.w, p.h); return false; }
             }

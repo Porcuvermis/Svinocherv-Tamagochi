@@ -42,6 +42,8 @@ const KitchenRoomPaint = {
         });
     },
     LIVE: ['potPaint', 'bottlesPaint'],
+    shadowPad: 0,          // насколько сдвинут рисунок вправо: иначе сама фигура
+                           // (не тень) вылезает у левого края кадра
     wreck: null,           // KitchenWreckPaint, пока кухня разгромлена
 
     // Живой слой: то, что двигается поверх выпечки (двери холодильника).
@@ -212,7 +214,7 @@ const KitchenRoomPaint = {
         const c = this.ctx;
         let xmax = -Infinity;
         pts.forEach(p => { xmax = Math.max(xmax, this.P(p).x); });
-        const off = xmax - this.view.x + blur * 3 + 20;
+        const off = xmax - this.view.x + blur * 3 + 20 + this.shadowPad;
         c.save();
         c.shadowColor = color;
         c.shadowBlur = blur * this.k;
