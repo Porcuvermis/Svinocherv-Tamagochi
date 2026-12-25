@@ -36,23 +36,49 @@ const KITCHEN = {
     CHOP_LOOK: 3,        // сколько видов проходит ингредиент: целый → крупно → мелко
     MAX_PICK: 4,         // сколько ингредиентов влезает в кастрюлю за раз
 
+    // ---------- СТОПКА В ХОЛОДИЛЬНИКЕ ----------
+    // Больше стольких штук одного вида не хранится: лишнее при получении
+    // просто не добавляется, без сообщений и возмещения (решение игрока).
+    // Число недостижимое: полный сад растит 15–30 плодов в сутки, и к
+    // девяти сотням весь контент давно открыт.
+    STACK_MAX: 999,
+
     // ---------- ИНГРЕДИЕНТЫ (лежат в холодильнике, режутся на доске) ----------
     // stages — три вида спрайта по ходу нарезки: целый → крупно → мелко.
     // Рисуются кодом (см. kitchen-art.js), здесь только имена состояний.
+    //
+    // tier — с какой ступени холодильника вид существует в игре (нет поля —
+    // с начала). По нему открываются семена в лавке сада и места на полках.
+    //
+    // ---------- ЗАГЛУШКИ ----------
+    // stub — продукт ещё не придуман: рисуется одинаковым свёртком с
+    // цветной наклейкой, режется как like. Что это будут за продукты,
+    // решает игрок (docs/plan/35-gluttony-polish.md, п. 4.3). Придумали —
+    // запись получает своё имя, рисунок (KitchenFoodPaint) и срез
+    // (KitchenCutPaint.PLAN), а stub и like уходят. Ключи заглушек могут
+    // лежать в сейвах — при переименовании нужна миграция.
     ingredients: {
         // Мясо
         pork:    { type: 'meat',  emoji: '🥩', chops: 8 },
         rib:     { type: 'meat',  emoji: '🍖', chops: 8 },
+        meat3:   { type: 'meat',  emoji: '📦', chops: 8, tier: 1, stub: 1, like: 'pork' },
+        meat4:   { type: 'meat',  emoji: '📦', chops: 8, tier: 2, stub: 2, like: 'rib' },
 
         // Овощи из сада
         potato:  { type: 'veg',   emoji: '🥔', chops: 6 },
         carrot:  { type: 'veg',   emoji: '🥕', chops: 6 },
         tomato:  { type: 'veg',   emoji: '🍅', chops: 6 },
         berry:   { type: 'veg',   emoji: '🫐', chops: 6 },
+        veg5:    { type: 'veg',   emoji: '📦', chops: 6, tier: 1, stub: 1, like: 'potato' },
+        veg6:    { type: 'veg',   emoji: '📦', chops: 6, tier: 1, stub: 2, like: 'carrot' },
+        veg7:    { type: 'veg',   emoji: '📦', chops: 6, tier: 2, stub: 3, like: 'tomato' },
+        veg8:    { type: 'veg',   emoji: '📦', chops: 6, tier: 2, stub: 4, like: 'potato' },
 
         // Специи
         herb:    { type: 'spice', emoji: '🌿', chops: 4 },
         pepper:  { type: 'spice', emoji: '🌶', chops: 5 },
+        spice3:  { type: 'spice', emoji: '📦', chops: 5, tier: 1, stub: 1, like: 'pepper' },
+        spice4:  { type: 'spice', emoji: '📦', chops: 5, tier: 2, stub: 2, like: 'pepper' },
 
         // ---------- ПИЩЕБЛОК ----------
         // Лежит в морозилке и есть ВСЕГДА. Это страховка от тупика «нечем

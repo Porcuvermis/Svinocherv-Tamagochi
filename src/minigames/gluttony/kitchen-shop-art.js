@@ -108,7 +108,8 @@ const KitchenShopArt = {
         return this.svg(16, 22, `<rect x="1.4" y="1.4" width="13.2" height="19.2" rx="3.2" ${st}/>
             <path d="M1.4 8.4 h13.2 M5 4.4 v1 M5 11.8 v3.4" ${st}/>`);
     },
-    // Что меняет ступень утвари: удары ножа, качели ложкой, место на полке.
+    // Что меняет ступень утвари: удары ножа, качели ложкой, сколько ВИДОВ
+    // продуктов открыто.
     // Одной картинки товара мало: «12 → 11» у ножа читалось и ценой, и уроном.
     unit(key) {
         const st = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
@@ -117,7 +118,11 @@ const KitchenShopArt = {
         if (key === 'knife') return this.svg(24, 22, `<path fill-rule="evenodd" d="M3.4 2.6 H14 q1.4 0 1.4 1.4 V12.6 q0 1.4 -1.4 1.4 H4.6 Q2 14 2 11.4 V4 q0 -1.4 1.4 -1.4 Z M6.4 4.9 a1.5 1.5 0 1 0 0.01 0 Z" fill="currentColor"/>
             <path d="M16.6 5.4 h5" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M2.4 19.4 h19" ${st}/>`);
         if (key === 'pot') return this.svg(22, 22, `<path d="M18.4 11 a7.4 7.4 0 1 1 -2.6 -5.6 M16.4 1.8 v4 h-4" ${st}/>`);
-        return this.fridge();
+        // Разные продукты кучкой: кусок с косточкой, плод и лист. Просто
+        // холодильник читался «сколько влезет», а он открывает новое.
+        return this.svg(26, 22, `<path d="M1.6 7.4 q0 -5 5.4 -5 q5.2 0 5.2 4.6 q0 4.6 -5 5 q-5.6 0.4 -5.6 -4.6 Z M7 5.6 a1.7 1.7 0 1 0 0.01 0 Z" fill="currentColor" fill-rule="evenodd"/>
+            <path d="M14.6 9.6 q0.6 -7.4 9.6 -7.6 q0.4 8.6 -7.4 8.6 l-2.6 2.4" fill="currentColor"/>
+            <path d="M13 13 q5.4 -1.4 5.4 3.2 q0 5 -5.4 5 q-5.4 0 -5.4 -5 q0 -4.6 5.4 -3.2 Z" fill="currentColor"/>`);
     },
     check() {
         return this.svg(22, 18, `<path d="M3 9.6 l5.6 5.4 L19 3.4" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`);

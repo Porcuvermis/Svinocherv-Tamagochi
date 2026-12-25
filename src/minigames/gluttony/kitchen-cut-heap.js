@@ -255,7 +255,7 @@ Object.assign(KitchenCutPaint, {
         pts.sort((a, b) => a.y - b.y);
         // Кость рульки торчит из горки — по ней её не спутать со
         // свининой. Она позади кусков и вне их света — на самом холсте.
-        const bone = ks.find(k => (this.PLAN[k] || {}).bone);
+        const bone = ks.find(k => this.plan(k).bone);
         if (bone) {
             const q = this.BONE;
             g.save(); g.translate(24, -H * 0.86); g.rotate(-0.75); g.scale(1.15, 1.15); g.drawImage(this.boneRaw(bone), q.x, q.y, q.w, q.h); g.restore();

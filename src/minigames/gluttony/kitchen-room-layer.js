@@ -114,6 +114,7 @@ const KitchenRoomLayer = {
         cancelAnimationFrame(this._raf);
         this.door = this.doorHi = this.lamp = 0;
         this._lampT0 = null;
+        this.jolt(0);
         if (typeof KitchenRoomFx !== 'undefined') KitchenRoomFx.clear();
         this.liveOn = false;
         this.live.style.display = 'none';
@@ -247,6 +248,7 @@ const KitchenRoomLayer = {
     // дверью. Дверь на петлях слева (x0), открывается к камере. hi — верхняя
     // (морозилка). Продукты svg лежат поверх холста с дверями, и этой
     // границей их обрезают — дверь их открывает, а не они выскакивают.
+    // У холодильника без дверей граница — фронт волны (hexFront).
     doorCover(open, hi) {
         const R = KITCHEN_ROOM, F = R.FRIDGE, t = KitchenRoomPaint.FRIDGE_T;
         const th = open * Math.PI * KitchenRoomPaint.FRIDGE_OPEN, w = F.x1 - F.x0 + 0.06;
@@ -263,7 +265,8 @@ const KitchenRoomLayer = {
     liveAt(view) {
         const R = KITCHEN_ROOM, F = R.FRIDGE, t = KitchenRoomPaint.FRIDGE_T;
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-        for (let i = 0; i <= 8; i++) {
+        const wave = KITCHEN_FRIDGES.at().wave;
+        for (let i = 0; i <= (wave ? 0 : 8); i++) {
             const th = i / 8 * Math.PI * KitchenRoomPaint.FRIDGE_OPEN;
             const w = F.x1 - F.x0 + 0.06;
             [[0, 0], [w, 0], [w, t], [0, t]].forEach(([a, n]) => {
@@ -306,8 +309,11 @@ const KitchenRoomLayer = {
     // упора ЕЩЁ НА СКОРОСТИ, отскакивает и доводится защёлкой петли.
     // Закрывают с разгоном: удар об уплотнитель, магнит подтягивает. Ровная
     // кривая без отскока читалась слайдом презентации, а не дверью.
+    // У старого и у витрины ход свой (KITCHEN_FRIDGES, path).
     path(from, to) {
         if (Math.abs(to - from) < 0.001) return [];
+        const own = KITCHEN_FRIDGES.at().path;
+        if (own) return own(from, to);
         if (to > from) {
             const seal = from < 0.01 ? [[110, 0.012, 'out']] : [];
             return seal.concat([[370 * (to - from) + 30, to, 'fling'], [120, to - 0.07, 'out'],
@@ -335,7 +341,7 @@ const KitchenRoomLayer = {
     // Лампа старая, накаливания: вспыхивает, мигает и разгорается.
     FLICKER: [[0, 0], [30, 0.85], [70, 0.3], [115, 1], [150, 0.7], [210, 1]],
     flicker(t) {
-        const F = this.FLICKER;
+        const F = KITCHEN_FRIDGES.at().flicker || this.FLICKER;
         for (let i = 1; i < F.length; i++) {
             if (t < F[i][0]) { const a = F[i - 1], b = F[i]; return a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]); }
         }
@@ -363,7 +369,8 @@ const KitchenRoomLayer = {
         const opening = to > this.door;
         const lo = this.path(this.door, to), hi = this.path(this.doorHi, to);
         const fromLo = this.door, fromHi = this.doorHi;
-        const total = Math.max(lo.reduce((s, p) => s + p[0], 0), hi.reduce((s, p) => s + p[0], 0) + this.DOOR_LAG);
+        const D = KITCHEN_FRIDGES.at(), lag = D.single || D.wave ? 0 : this.DOOR_LAG, fresh = opening && fromLo < 0.01;
+        const total = Math.max(lo.reduce((s, p) => s + p[0], 0), hi.reduce((s, p) => s + p[0], 0) + lag, (D.joltMs || 0) * (fresh || !opening));
         const Fx = typeof KitchenRoomFx !== 'undefined' ? KitchenRoomFx : null;
         if (!opening && Fx) Fx.close();
         if (!this.liveOn || !lo.length) {
@@ -380,10 +387,11 @@ const KitchenRoomLayer = {
             if (!this.el) return;
             const now = performance.now(), t = now - t0;
             this.door = this.sample(lo, fromLo, t);
-            this.doorHi = this.sample(hi, fromHi, t - this.DOOR_LAG);
+            this.doorHi = this.sample(hi, fromHi, t - lag);
             this.lampStep(opening, now);
             this.drawLive();
             if (this.onDoor) this.onDoor(this.door, this.doorHi);
+            if (D.jolt) this.jolt(t < total && (fresh || !opening) ? D.jolt(t, opening) : 0);
             if (t < total) this._raf = requestAnimationFrame(step);
             else {
                 this.hideLive();
@@ -391,6 +399,21 @@ const KitchenRoomLayer = {
             }
         };
         this._raf = requestAnimationFrame(step);
+    },
+
+    // Рывок: дверь залипла, и холодильник дёргается вместе с ней. Сам он
+    // вмёрз в выпечку, поэтому вздрагивает весь кадр — фон и svg на те же
+    // точки. Слои — на время рывков.
+    jolt(x) {
+        const on = Math.abs(x) > 0.05;
+        if (!on && !this._jolted) return;
+        const nodes = [this.el, this.svgCam && this.svgCam.ownerSVGElement];
+        nodes.forEach(n => {
+            if (!n) return;
+            n.style.willChange = on ? 'transform' : '';
+            n.style.transform = on ? `translate(${x.toFixed(2)}px, ${(Math.abs(x) * 0.3).toFixed(2)}px)` : '';
+        });
+        this._jolted = on;
     }
 };
 

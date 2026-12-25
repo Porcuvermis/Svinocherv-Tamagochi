@@ -38,13 +38,18 @@ const KitchenCutPaint = {
         pepper: { S: 6, d: [22, 30], x0: -34 },
         block:  { S: 5, d: [40, 40], x0: -46, x1: 30 }
     },
+    PLAN_STUB: { S: 5, d: [46, 46], x1: 30 },
+    plan(key) { return (KITCHEN.ingredients[key] || {}).stub ? this.PLAN_STUB : this.PLAN[key] || {}; },
 
     F() { return PALETTE.kitchenScene.food; },
     In() { return PALETTE.kitchenScene.inside; },
     FP() { return KitchenFoodPaint; },
     A(h, a) { return KitchenRoomPaint.A(h, a); },
     mix(a, b, t) { return KitchenRoomPaint.mix(a, b, t); },
-    type(key) { return (KITCHEN.ingredients[key] || {}).type === 'meat' ? 'meat' : key; },
+    // Свёрток-заглушка внутри — то, на что похож (KITCHEN.ingredients, like):
+    // снаружи режут его, а ломтики, куски и горка — чужие.
+    of(key) { return (KITCHEN.ingredients[key] || {}).like || key; },
+    type(key) { const k = this.of(key); return (KITCHEN.ingredients[k] || {}).type === 'meat' ? 'meat' : k; },
     // Цвет собственной глубокой тени: у мяса бордовая, у моркови ржавая.
     // Серо-синяя тень кухни, одна на всех, гасила цвет — горки выходили
     // пыльными.
@@ -63,7 +68,8 @@ const KitchenCutPaint = {
         return this.cache[id];
     },
     // Разметка картинки: tf — transform, в единицах продукта.
-    image(kind, key, v, tf) {
+    image(kind, name, v, tf) {
+        const key = String(name).split('+').map(k => this.of(k)).join('+');
         const B = this[kind.toUpperCase()], id = kind + ':' + key + ':' + (v || 0);
         const href = this.url(id, () => kind === 'chunk' ? this.chunkRaw(key, v || 0) : this[kind + 'Canvas'](key, v || 0));
         return `<image href="${href}" x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}"`
@@ -91,7 +97,7 @@ const KitchenCutPaint = {
         let xL = 0, xR = B.w - 1;
         while (xL < B.w - 1 && bot[xL] - top[xL] < 3) xL++;
         while (xR > 0 && bot[xR] - top[xR] < 3) xR--;
-        const P = this.PLAN[key] || {};
+        const P = this.plan(key);
         const col = x => {
             // У льда режется ближняя грань: верх в перспективе — не высота.
             if (key === 'block') return { t: -8, b: 34 };
@@ -173,6 +179,7 @@ const KitchenCutPaint = {
             if (this.hasEnd(k)) jobs.push(() => this.image('end', k));
             jobs.push(() => this.image('slice', k, 0));
         });
+        keys = keys.map(k => this.of(k));
         keys.forEach(k => {
             if (k === 'berry') [1, 2, 3, 4].forEach(n => jobs.push(() => this.restUrl(n)));
             if ((this.PLAN[k] || {}).bone) jobs.push(() => this.image('bone', k));

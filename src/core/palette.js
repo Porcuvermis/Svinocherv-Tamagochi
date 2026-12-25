@@ -467,6 +467,24 @@ const PALETTE = {
         jet:    { core: '#ffffff', hi: '#bfefff', 500: '#5cc4ff', lo: '#2a63ff', edge: '#7b35ff' }
     },
 
+    // Холодильники (kitchen-fridges.js). Средний, ретро, — в kitchenRoom.fridge;
+    // здесь те же ступени цвета для старого и для витрины будущего.
+    kitchenFridges: {
+        // Эмаль пожелтела, пластик внутри позеленел, снизу лезет ржавчина.
+        old: { hi: '#f6edd0', 500: '#e6d8b0', lo: '#c8b27f', deep: '#8f7a4c', inside: '#e3e6d2', shelf: '#cbd2c4',
+               back: '#c9cdb4', stain: '#a08a4e', rust: '#8d4a20', rustHi: '#c37b3c', bare: '#6d6455',
+               alu: '#b9bec0', aluHi: '#eef1f1', aluLo: '#7e868a', wire: '#a9b0b3', wireHi: '#f3f6f6', wireLo: '#5c6468',
+               tape: '#2f62b4', tapeHi: '#6f9be0', tapeLo: '#1d3f7c', bulb: '#ffd98a', gum: '#7d786a',
+               radio: '#8a4b2c', radioHi: '#b8714a', radioLo: '#592c18', cloth: '#d8c79a', lace: '#fbf7ec', star: '#c8382c' },
+        // Перламутр и золото снаружи, тёмное стекло и холодный свет внутри —
+        // родня последней кастрюле (kitchenPots.smart, gold).
+        hex: { hi: '#ffffff', 500: '#eef0f7', lo: '#c3c9dc', deep: '#8d94b0', inside: '#141b2c', shelf: '#2a3a58',
+               pearl: ['#ffffff', '#f3eefb', '#e4eefc', '#fbefe9', '#e6f7f4'], seam: '#a9aec6',
+               night: '#070b16', nightHi: '#22304d', nightMid: '#111a2e',
+               led: '#59ecff', ledHi: '#dffcff', ledLo: '#0d7fa6', violet: '#9a6bff',
+               gold: '#e9b03a', goldHi: '#ffe694', goldLo: '#a56812', goldDeep: '#5a3207' }
+    },
+
     kitchenRoom: {
         wall:    { hi: '#f7ecd6', 500: '#efdfc0', lo: '#dcc49e', deep: '#b99c76', stripe: '#e8d4ae' },
         ceiling: { hi: '#fbf4e6', 500: '#f1e5cf', lo: '#dccbae' },

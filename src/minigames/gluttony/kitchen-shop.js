@@ -224,9 +224,9 @@ const KitchenShop = {
         return tab === 'gear' ? KITCHEN_ART.shopGearArt(key, this.onSale(key)) : KITCHEN_ART.shopFoodArt(key, this.SEED);
     },
 
-    // Ступень, которая сейчас продаётся. У ножа и кастрюли каждая — своя
-    // вещь: куплена одна — на её место встаёт следующая.
-    SETS: ['knife', 'pot'],
+    // Ступень, которая сейчас продаётся. Каждая — своя вещь: куплена одна —
+    // на её место встаёт следующая.
+    SETS: ['knife', 'pot', 'fridge'],
     onSale(key) { return GameState.upgradeLevel(Backend.upgradeKey('gluttony', key)) + 1; },
     // Что стоит на полках: по этой подписи build() решает, пересобирать ли.
     sign() { return JSON.stringify(this.cats().map(c => this.rows(c.key)).concat(this.SETS.map(k => this.onSale(k)))); },
@@ -277,17 +277,16 @@ const KitchenShop = {
     // (ловушка №83).
     //
     // Утварь: что станет («12 → 11», перед числом — чего именно столько) и
-    // деления ступеней. Продукт: сколько уже лежит и каков потолок — покупка
-    // в полный холодильник была бы отданным золотом за ничто, и узнать об
-    // этом было бы неоткуда.
+    // деления ступеней. Продукт: сколько уже лежит. Потолка и полоски до
+    // него нет: он теперь 999 (KITCHEN.STACK_MAX), и полоска всегда была бы
+    // пустой.
     cardHtml(tab, key) {
         const liquid = tab === 'food' && KITCHEN.liquids[key];
         const tint = PALETTE.kitchenApp.tints[key] || PALETTE.kitchenApp.tile;
         const info = tab === 'gear'
             ? `<span class="bf-step">${KitchenShopArt.unit(key)}<b class="now"></b><i>→</i><b class="next"></b></span>
                <span class="bf-pips">${this.pips(key)}</span>`
-            : `<span class="bf-have">${KitchenShopArt.fridge()}<b></b><i></i></span>
-               <span class="bf-bar"><u></u></span>`;
+            : `<span class="bf-have">${KitchenShopArt.fridge()}<b></b></span>`;
         return `
         <button type="button" class="bf-card ${tab === 'gear' ? 'is-gear' : liquid ? 'is-liquid' : 'is-cut'}"
                 data-key="${key}" style="--t:${tint}">
@@ -334,8 +333,6 @@ const KitchenShop = {
                 price = KITCHEN.shop.food.find(g => g.key === key).price;
                 full = have >= cap;
                 this.put(q('.bf-have b'), have);
-                this.put(q('.bf-have i'), cap);
-                q('.bf-bar u').style.transform = `scaleX(${Math.min(1, have / cap).toFixed(3)})`;
             }
             card.classList.toggle('full', full);
             card.classList.toggle('poor', full || GameState.currency(cur) < price);

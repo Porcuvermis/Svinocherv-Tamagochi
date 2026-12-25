@@ -43,15 +43,23 @@ Object.assign(GluttonyMinigame, {
             cp = document.createElementNS(ns, 'clipPath');
             cp.id = 'kt-fridge-clip';
             cp.setAttribute('clipPathUnits', 'userSpaceOnUse');
-            cp.innerHTML = '<rect y="-2000" width="4000" height="1"/><rect width="4000" height="4000"/>';
+            cp.innerHTML = '<rect y="-2000" width="4000" height="1"/><rect width="4000" height="4000"/><circle r="0"/>';
             loose.parentNode.insertBefore(cp, loose);
         }
-        const R = KITCHEN_ROOM, F = R.FRIDGE, L = KitchenRoomLayer;
-        const ys = R.project(F.x0, F.split, F.z0).y, [up, low] = cp.children;
-        up.setAttribute('x', L.doorCover(hi, true).toFixed(1));
-        up.setAttribute('height', (ys + 2000).toFixed(1));
-        low.setAttribute('x', L.doorCover(lo, false).toFixed(1));
-        low.setAttribute('y', ys.toFixed(1));
+        const R = KITCHEN_ROOM, F = R.FRIDGE, L = KitchenRoomLayer, [up, low, ring] = cp.children, wave = KITCHEN_FRIDGES.at().wave;
+        [up, low].forEach(n => n.setAttribute('width', wave ? 0 : 4000));
+        if (wave) {
+            // Фасад расходится волной — за её фронтом продукты и видны.
+            const w = KitchenRoomPaint.hexFront(lo);
+            ring.setAttribute('cx', w.x.toFixed(1)); ring.setAttribute('cy', w.y.toFixed(1)); ring.setAttribute('r', w.r.toFixed(1));
+        } else {
+            const ys = R.project(F.x0, F.split, F.z0).y;
+            ring.setAttribute('r', 0);
+            up.setAttribute('x', L.doorCover(hi, true).toFixed(1));
+            up.setAttribute('height', (ys + 2000).toFixed(1));
+            low.setAttribute('x', L.doorCover(lo, false).toFixed(1));
+            low.setAttribute('y', ys.toFixed(1));
+        }
         loose.setAttribute('clip-path', 'url(#kt-fridge-clip)');
     },
     // Убрать всё, что лежит в холодильнике: продукты, отпечатки, поднятое.
@@ -98,51 +106,39 @@ Object.assign(GluttonyMinigame, {
         const pantry = (GameState.data && GameState.data.pantry) || {};
         const S = KITCHEN_ART.SLOTS;
 
-        // Сначала собираем, ЧТО вообще есть, и только потом раскладываем.
-        // Раскладка знает число продуктов на полке заранее — иначе она не
-        // может ни расставить их по всей полке, ни ужать, когда их много.
-        const shelves = { meat: [], veg: [], spice: [] };
+        // Сначала собираем, ЧТО вообще есть, и только потом раскладываем
+        // (KITCHEN_FRIDGES.spread): раскладка знает число продуктов заранее,
+        // иначе не может ни расставить их по полкам, ни ужать, когда тесно.
+        const all = { meat: [], veg: [], spice: [] }, have = { meat: [], veg: [], spice: [] };
         const frozen = [];
         Object.keys(KITCHEN.ingredients).forEach(key => {
             const item = KITCHEN.ingredients[key];
-            if (!item.infinite && !((pantry[key] || 0) > 0)) return;
-            (item.frozen ? frozen : (shelves[item.type] || [])).push(key);
+            if (item.frozen) { frozen.push(key); return; }
+            if (!all[item.type]) return;
+            all[item.type].push(key);
+            if (item.infinite || (pantry[key] || 0) > 0) have[item.type].push(key);
         });
 
         // Продукты лежат на местах сразу, без отскока: их открывает дверь
         // (fridgeClip). Отскок по очереди, когда дверь уже открыта, читался
         // появлением из воздуха.
-        const put = (key, spot, scale, type) => {
+        const put = (key, spot, scale, edge) => {
             const g = this.spawnItem(key, spot, scale, loose);
             g.dataset.home = JSON.stringify(spot);
             g.dataset.where = 'fridge';
             g.dataset.type = KITCHEN.ingredients[key].type;
             // Бирка — на кромке своей полки, в единицах продукта на полке.
-            if (type) g.dataset.tag = ((S.shelfEdge[type] - spot.y) / scale).toFixed(1);
+            if (edge) g.dataset.tag = ((edge - spot.y) / scale).toFixed(1);
             this.countFor(g, key);
             if (key === 'block') this.iceDress(g);
         };
 
-        // Полка своя у каждого типа: мясо сверху, овощи в середине, зелень
+        // Полки свои у каждого типа: мясо сверху, овощи в середине, зелень
         // внизу. Устройство холодильника читается с одного взгляда.
-        Object.keys(shelves).forEach(type => {
-            const keys = shelves[type];
-            if (!keys.length) return;
-            const L = S.shelf;
-            const step = keys.length < 2
-                ? 0
-                : Math.min(L.gap, (L.x1 - L.x0) / (keys.length - 1));
-            // Тесно — продукты мельчают, а не наползают. Наползающие
-            // невозможно ни разглядеть, ни взять по отдельности.
-            const scale = KITCHEN_ART.SHELF_SCALE * Math.min(1, step ? step / L.tight : 1);
-            const startX = L.cx - step * (keys.length - 1) / 2;
-            keys.forEach((key, i) => {
-                const x = Math.round(startX + step * i);
-                // Высота берётся у ЛИНИИ полки, а не у одного числа: полка
-                // уходит в точку схода, и продукты идут по ней.
-                put(key, { x, y: Math.round(KITCHEN_ART.shelfLineY(type, x)) }, scale, type);
-            });
-        });
+        Object.keys(have).forEach(type => KITCHEN_FRIDGES.spread(type, have[type], all[type]).forEach(p => {
+            const q = KITCHEN_ART.shelfSpot(p);
+            put(p.key, { x: Math.round(q.x), y: +q.y.toFixed(1) }, +q.scale.toFixed(4), q.edge);
+        }));
 
         frozen.forEach(key => put(key, S.freezer, KITCHEN_ART.FREEZER_SCALE));
     },

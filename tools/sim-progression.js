@@ -131,14 +131,17 @@ const INCOME = {
     // опуститься шкала до порога голода (payAt). Золото темп не двигает
     // вовсе — это и проверяет sim-kitchen-shop.js.
     //
-    // Осколков за блюдо тем больше, чем больше РАЗНЫХ типов удалось собрать,
-    // а это упирается в холодильник: с маленькой кладовой три типа
-    // одновременно просто не лежат. Отсюда рост дохода вдоль лестницы: 1.5
-    // осколка за блюдо в начале, 3 (потолок таблицы качества) в конце.
+    // Осколков за блюдо тем больше, чем больше РАЗНЫХ типов удалось собрать.
+    // Решает это не кухня, а сад (овощи, специи) и боссы гнева (мясо): в
+    // первые дни чего-то вечно нет, к концу есть всё. Их лестницы идут
+    // вровень с кухонной, поэтому рост берётся по доле купленных ступеней
+    // кухни: 1.5 осколка за блюдо в начале, 3 (потолок таблицы качества) в
+    // конце. Раньше рост висел на одном холодильнике — на потолке склада, —
+    // но потолок никого не держал: двенадцати штук на вид хватало сразу.
     gluttony(levels, conf) {
-        const fridgeMax = conf.fridge.levels.length;
-        const share = fridgeMax ? Math.min(1, (levels.fridge || 0) / fridgeMax) : 0;
-        const shards = 1.5 + (3 - 1.5) * share;
+        const steps = conf.order.reduce((s, k) => s + (levels[k] || 0), 0);
+        const all = conf.order.reduce((s, k) => s + conf[k].levels.length, 0);
+        const shards = 1.5 + (3 - 1.5) * steps / all;
         const cooksCap = 24 / (ECONOMY.sins.gluttony.drainHours *
                                (1 - ECONOMY.sins.gluttony.payAt / ECONOMY.sins.gluttony.max));
         return Math.min(visits, cooksCap) * shards / ECONOMY.exchange.glut_shard.per;

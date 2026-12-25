@@ -295,6 +295,23 @@ const GluttonyMinigame = {
         this.STIR_SWINGS = Math.max(1, Backend.upgradeValue('gluttony', 'pot'));
         this.dressPot();
         this.dressKnife();
+        this.dressFridge();
+    },
+
+    // Купленный холодильник — в сцену: места на полках, кадр, двери, а
+    // стоящий на кухне перепекается вместе с фоном. Меняется только на общем
+    // виде: полки под рукой у игрока не переезжают.
+    dressFridge() {
+        const i = KITCHEN_FRIDGES.level();
+        if (this._fridgeDrawn === i || !this.camEl) return;
+        const swap = this._fridgeDrawn != null;
+        this._fridgeDrawn = i;
+        KITCHEN_ART.dressFridge(i, this.camEl);
+        KitchenFoodPaint.prepare(true);          // ступень открыла новые продукты
+        if (swap && this.phase === 'overview' && KitchenRoomLayer.el && KitchenRoomLayer.base.width) {
+            KitchenRoomLayer.bakeBase();
+            KitchenRoomFx.arrive();
+        }
     },
 
     // Магазин живёт в своём модуле (kitchen-shop.js): кухня только открывает

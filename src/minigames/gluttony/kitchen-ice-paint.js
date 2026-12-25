@@ -36,9 +36,9 @@ const KitchenIcePaint = {
     // Рамка карты — проём морозилки с запасом: край шубы прячется за обод.
     geo() {
         if (this._geo) return this._geo;
-        const R = KITCHEN_ROOM, F = R.FRIDGE, w = F.wall, zf = F.z0 + KitchenRoomPaint.FRIDGE_T;
+        const R = KITCHEN_ROOM, F = R.FRIDGE, I = KITCHEN_FRIDGES.at().ice, zf = F.z0 + KitchenRoomPaint.FRIDGE_T;
         const h = KITCHEN_ART.SLOTS.freezer, u = KITCHEN_ART.FREEZER_SCALE * KITCHEN_ART.ITEM, m = 2;
-        const a = R.project(F.x0 + w, F.h - w, zf), b = R.project(F.x1 - w, F.split + w, zf);
+        const a = R.project(I.x0, I.y1, zf), b = R.project(I.x1, I.y0, zf);
         const x = (a.x - h.x) / u - m, y = (a.y - h.y) / u - m;
         const W = Math.ceil(((b.x - h.x) / u + m - x) * this.K), H = Math.ceil(((b.y - h.y) / u + m - y) * this.K);
         return this._geo = { x, y, w: W / this.K, h: H / this.K, W, H, at: h, u };
@@ -342,16 +342,29 @@ const KitchenIcePaint = {
     // открывают, когда угодно. Не успели — досчитается на месте.
     prepare() {
         if (this._prep) return;
-        this._prep = true;
+        const run = this._prep = {};
         const jobs = [() => this.bumps(), () => this.field(), () => this.coat(), () => this.url(this.rim()), () => this.parts(),
                       () => this.parts().forEach(p => this.url(p.img)), () => this.url(this.veil()), () => this.shards()];
         const tick = () => {
+            if (this._prep !== run) return;                       // холодильник сменили
             const j = jobs.shift();
             if (!j) { this._f = this._bumps = null; return; }     // карты больше не нужны, это 4 МБ
             j();
             setTimeout(tick, 40);
         };
         setTimeout(tick, 900);
+    },
+
+    // Другой холодильник — другой проём морозилки: всё считается заново.
+    // Картинки прошлого отпускаются: это мегабайты.
+    reset() {
+        this._geo = null;
+        const G = this.geo(), key = [G.x, G.y, G.w, G.h, G.u].map(v => v.toFixed(2)).join();
+        if (this._for === key) return;
+        this._for = key;
+        [this._rim, this._veil].concat((this._parts || []).map(p => p.img)).forEach(c => { if (c && c._url && c._url.startsWith('blob:')) URL.revokeObjectURL(c._url); });
+        this._bumps = this._f = this._coat = this._rim = this._veil = this._parts = this._shards = null;
+        if (this._prep) { this._prep = null; this.prepare(); }
     }
 };
 

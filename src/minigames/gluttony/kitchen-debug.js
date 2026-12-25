@@ -136,6 +136,19 @@ const KitchenDebug = {
             return;
         }
 
+        // Ступень холодильника — только на общем виде: полки под рукой не
+        // переезжают.
+        if (act === 'fridge') {
+            if (!GameState.data || !g || g.phase !== 'overview') return;
+            const k = Backend.upgradeKey('gluttony', 'fridge'), top = KITCHEN_FRIDGES.LIST.length - 1;
+            GameState.data.upgrades = GameState.data.upgrades || {};
+            GameState.data.upgrades[k] = Math.max(0, Math.min(top, GameState.upgradeLevel(k) + (+key)));
+            GameState.save();
+            if (g.screenElement && g.screenElement.classList.contains('active')) g.applyGear();
+            this.render();
+            return;
+        }
+
         // Новая кухня из одного каркаса (план 35, разд. 0) — поверх старой,
         // пока та не заменена. Тап по ней — следующий кадр камеры.
         if (act === 'minus') { this.add(key, -1); return; }
@@ -234,6 +247,10 @@ const KitchenDebug = {
                     <button data-act="pot" data-key="-1">−</button>
                     <i>${GameState.upgradeLevel(Backend.upgradeKey('gluttony', 'pot'))}</i>
                     <button data-act="pot" data-key="1">+</button></span>
+                <span class="kt-debug-item"><b>🧊</b>
+                    <button data-act="fridge" data-key="-1">−</button>
+                    <i>${GameState.upgradeLevel(Backend.upgradeKey('gluttony', 'fridge'))}</i>
+                    <button data-act="fridge" data-key="1">+</button></span>
                 <button data-act="chopped">нарезано</button>
                 <button data-act="sink">к раковине</button>
                 <button data-act="feed">к кормёжке</button>

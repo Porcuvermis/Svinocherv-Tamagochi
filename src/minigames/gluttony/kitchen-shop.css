@@ -311,12 +311,7 @@
 }
 #gluttony-game .bf-have svg { width: 10px; height: 14px; margin-right: 5px; color: var(--bf-muted); }
 #gluttony-game .bf-have b { display: inline-block; }
-#gluttony-game .bf-have i { font-style: normal; font-size: 12px; font-weight: 700; color: var(--bf-muted); margin: 2px 0 0 2px; }
-#gluttony-game .bf-have i::before { content: "/"; margin-right: 1px; }
-#gluttony-game .bf-have.lack svg, #gluttony-game .bf-have.lack i { color: inherit; }
-#gluttony-game .bf-bar { display: block; height: 4px; margin: 4px 0 8px; border-radius: 2px; background: var(--bf-line); overflow: hidden; }
-#gluttony-game .bf-bar u { display: block; height: 100%; border-radius: 2px; background: var(--bf-brand); transform-origin: 0 50%; transition: transform 0.4s cubic-bezier(0.3, 1.2, 0.5, 1); }
-#gluttony-game .bf-card.full .bf-bar u { background: var(--bf-warn); }
+#gluttony-game .bf-have.lack svg { color: inherit; }
 #gluttony-game .bf-card.full .bf-have, #gluttony-game .bf-card.full .bf-have svg { color: var(--bf-warn); }
 #gluttony-game .bf-card.full .bf-have.lack, #gluttony-game .bf-card.full .bf-have.lack svg { color: var(--bf-lack); }
 

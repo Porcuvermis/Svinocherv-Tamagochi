@@ -191,14 +191,16 @@ const KitchenRoomSprites = {
     },
 
     // ---------- ХОЛОДИЛЬНИК (витрина магазина) ----------
-    fridge() {
-        return this.memo('fridge', () => {
+    // level — ступень (KITCHEN_FRIDGES): на витрине стоит та, что продаётся.
+    fridge(level) {
+        const i = level == null ? KITCHEN_FRIDGES.now : level;
+        return this.memo('fridge-' + i, () => KITCHEN_FRIDGES.during(i, () => {
             const F = KITCHEN_ROOM.FRIDGE;
             const pts = KITCHEN_ROOM.corners(F.x0, F.x1 + 0.04, 0, F.h, F.z0 - 0.08, F.z1);
             // Поле — под тени (с узким они обрывались ровной кромкой),
             // плотность — под плитку витрины: шкаф в ней ~120 точек высотой.
             return this.shot(this.rectOf(pts, 34), p => { p.opts = {}; p.fridgePaint(); p.fridgeDoors(0); }, 0.9);
-        });
+        }));
     }
 };
 

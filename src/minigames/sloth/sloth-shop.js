@@ -167,9 +167,10 @@ const SlothShop = {
                 return ladder && ladder.next;
             });
         }
-        // Семена: все виды, кроме бесконечной травы — её покупать не в чем.
+        // Семена: все виды, кроме бесконечной травы — её покупать не в чем —
+        // и тех, под чей плод ещё нет холодильника.
         return Object.keys(GARDEN.species)
-            .filter(key => !GARDEN.species[key].infinite)
+            .filter(key => !GARDEN.species[key].infinite && Backend.gardenSpeciesOpen(key))
             .map(key => ({ key }));
     },
 

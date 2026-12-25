@@ -44,9 +44,11 @@ const KITCHEN_ROOM = {
     // Холодильник у левого угла задней стены. Дверь на петлях СЛЕВА: открытая,
     // она встаёт вдоль левой стены, и камера, которая стоит правее, видит её
     // внутреннюю сторону с полками. Петли справа закрыли бы нутро самой дверью.
-    FRIDGE: { x0: -1.27, x1: -0.62, z0: 2.55, z1: 3.2, h: 1.9, split: 1.28, wall: 0.05 },
-    // Полки внутри, высота от пола: мясо, овощи, зелень; морозилка — своя.
-    SHELVES: { meat: 1.0, veg: 0.68, spice: 0.36, freezer: 1.5 },
+    // Числа — купленной ступени: их ставит KITCHEN_FRIDGES.wear (полки,
+    // SHELVES, и кадр камеры, FRIDGE_CAM, — тоже оттуда).
+    FRIDGE: { x0: 0, x1: 0, z0: 0, z1: 0, h: 0, split: 0, wall: 0 },
+    // Полки сверху вниз: [{ type, y }], высота — от пола.
+    SHELVES: [],
 
     // Гарнитур — буквой Г: вдоль задней стены и крылом вдоль правой.
     COUNTER: { h: 0.88, top: 0.05, lip: 0.03, plinth: 0.08 },
@@ -104,7 +106,7 @@ const KITCHEN_ROOM = {
     // доски в руках), середина проёма — на cx. В кадре «весь холодильник
     // плюс дверь» нутро занимало треть ширины, и продукты на полках были
     // с ноготь (план 35, п. 1.2).
-    FRIDGE_CAM: { top: 84, shelf: 682, cx: 204 },
+    FRIDGE_CAM: { top: 0, shelf: 0, cx: 0 },
     LAMP: { x: 0.0, z: 1.52, y: 2.15, r: 0.2, h: 0.16 },
 
     // Червь ест у левого края стола: стоит на полу перед холодильником (на
@@ -230,8 +232,9 @@ const KITCHEN_ROOM = {
 
     fridgeFrame() {
         // zf — лицо проёма: за дверью толщиной 0.05 (KitchenRoomPaint.FRIDGE_T).
-        const F = this.FRIDGE, w = F.wall, zf = F.z0 + 0.05, K = this.FRIDGE_CAM;
-        const a = this.project((F.x0 + F.x1) / 2, F.h - w, zf), b = this.project((F.x0 + F.x1) / 2, this.SHELVES.spice, zf);
+        const F = this.FRIDGE, zf = F.z0 + 0.05, K = this.FRIDGE_CAM;
+        const S = this.SHELVES, top = KITCHEN_FRIDGES.at().ice.y1;
+        const a = this.project((F.x0 + F.x1) / 2, top, zf), b = this.project((F.x0 + F.x1) / 2, S[S.length - 1].y, zf);
         const s = (K.shelf - K.top) / (b.y - a.y);
         return { x: a.x - K.cx / s, y: a.y - K.top / s, w: 390 / s, h: 844 / s };
     },

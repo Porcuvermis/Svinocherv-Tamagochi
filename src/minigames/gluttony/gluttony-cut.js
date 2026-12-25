@@ -31,7 +31,7 @@ Object.assign(GluttonyMinigame, {
     // задние ряды приподняты — куча растёт на глазах. Случайность — только
     // дрожь в пару единиц и порядок, кто крошится раньше.
     cutPlan(o) {
-        const KC = KitchenCutPaint, P = KC.profile(o.key), N = KC.PLAN[o.key], sole = KITCHEN_ART.FOOD_SOLE;
+        const KC = KitchenCutPaint, P = KC.profile(o.key), N = KC.plan(o.key), sole = KITCHEN_ART.FOOD_SOLE;
         const rng = KitchenRoomPaint.rng(+(o.el.dataset.seed || 7) % 9973 + 1);
         const S = N.S, w = (P.xR - P.xL) / S, slices = [], xs = [P.end];
         // Кость отваливается первым ударом и дальше просто лежит рядом.

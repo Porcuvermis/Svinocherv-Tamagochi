@@ -10,8 +10,9 @@
 // (KITCHEN_ART.ingredient). Отдельного «садового урожая», который потом надо
 // во что-то превращать, нет и не будет: лишнее превращение — лишний экран.
 //
-// Отсюда же берётся потолок склада: сад производит быстрее, чем червь ест
-// (план, раздел 7), и без потолка овощи копятся бесконечно и обесцениваются.
+// Сад производит быстрее, чем червь ест (план, раздел 7), но потолок склада
+// поднят до 999 на вид (KITCHEN.STACK_MAX, решение игрока): излишек не
+// мешает, а новые виды открывает холодильник.
 //
 // ---------- ДВА МАСШТАБА ВРЕМЕНИ ----------
 // Этап 1 — часы, идёт оффлайн, ускоряется УДОБРЕНИЕМ (какашка снимает час).
@@ -271,6 +272,78 @@ const GARDEN = {
             fruit: 'pepper', hay: 1,
             seedPrice: { hay: 7 },
             unlock: { sloth_token: 30 },
+            hue: [44, 84], sat: [38, 58], light: [22, 32],
+            stems: ['arching', 'straight'], leaves: ['pointed', 'heart'],
+            arrangements: ['alternate', 'opposite'],
+            height: [0.58, 0.82], leafCount: [5, 9], leafSize: [0.9, 1.2],
+            thickness: [1.1, 2.1], flower: ['#f6f2e6', '#efe6c8'],
+            stage2: 1.2
+        },
+
+        // ---------- ВИДЫ, КОТОРЫЕ ОТКРЫВАЕТ ХОЛОДИЛЬНИК ----------
+        // На полке лавки появляются, когда куплена ступень холодильника,
+        // указанная у ПЛОДА (KITCHEN.ingredients[fruit].tier), и дальше
+        // выкупаются за жетоны, как все. Пока это заглушки: растение — от
+        // похожего вида, плод — свёрток. Что вырастет, решает игрок.
+        veg5: {
+            fruit: 'veg5', hay: 1,
+            seedPrice: { hay: 7 },
+            unlock: { sloth_token: 14 },
+            hue: [72, 104], sat: [28, 44], light: [24, 34],
+            stems: ['straight', 'zigzag'], leaves: ['oval', 'heart'],
+            arrangements: ['alternate', 'opposite'],
+            height: [0.46, 0.66], leafCount: [7, 12], leafSize: [1.0, 1.35],
+            thickness: [1.2, 2.2], flower: ['#f6e07a', '#f0eaf8'],
+            stage2: 1
+        },
+        veg6: {
+            fruit: 'veg6', hay: 1,
+            seedPrice: { hay: 8 },
+            unlock: { sloth_token: 18 },
+            hue: [96, 132], sat: [34, 52], light: [26, 36],
+            stems: ['straight', 'arching'], leaves: ['fern'],
+            arrangements: ['whorled', 'alternate'],
+            height: [0.6, 0.85], leafCount: [8, 13], leafSize: [0.75, 1.05],
+            thickness: [0.5, 1.1], flower: ['#f4f2e2', '#e8e6d0'],
+            stage2: 1
+        },
+        spice3: {
+            fruit: 'spice3', hay: 1,
+            seedPrice: { hay: 7 },
+            unlock: { sloth_token: 22 },
+            hue: [78, 118], sat: [40, 60], light: [26, 38],
+            stems: ['spiral', 'zigzag'], leaves: ['pointed', 'fern'],
+            arrangements: ['whorled', 'opposite'],
+            height: [0.4, 0.6], leafCount: [10, 15], leafSize: [0.55, 0.85],
+            thickness: [0.4, 1.0], flower: ['#e2ecc0', '#cfe0a2'],
+            stage2: 0.8
+        },
+        veg7: {
+            fruit: 'veg7', hay: 1,
+            seedPrice: { hay: 9 },
+            unlock: { sloth_token: 28 },
+            hue: [100, 138], sat: [36, 56], light: [24, 34],
+            stems: ['arching', 'zigzag'], leaves: ['heart', 'oval'],
+            arrangements: ['alternate', 'opposite'],
+            height: [0.75, 1.0], leafCount: [6, 10], leafSize: [1.05, 1.4],
+            thickness: [1.0, 2.0], flower: ['#e6d8f2', '#cbb8e6'],
+            stage2: 1.2
+        },
+        veg8: {
+            fruit: 'veg8', hay: 1,
+            seedPrice: { hay: 10 },
+            unlock: { sloth_token: 32 },
+            hue: [118, 168], sat: [30, 48], light: [22, 32],
+            stems: ['zigzag', 'spiral'], leaves: ['oval'],
+            arrangements: ['alternate'],
+            height: [0.5, 0.72], leafCount: [9, 14], leafSize: [0.6, 0.9],
+            thickness: [0.6, 1.4], flower: ['#f2f2f6', '#f2d24a'],
+            stage2: 1.2
+        },
+        spice4: {
+            fruit: 'spice4', hay: 1,
+            seedPrice: { hay: 9 },
+            unlock: { sloth_token: 36 },
             hue: [44, 84], sat: [38, 58], light: [22, 32],
             stems: ['arching', 'straight'], leaves: ['pointed', 'heart'],
             arrangements: ['alternate', 'opposite'],

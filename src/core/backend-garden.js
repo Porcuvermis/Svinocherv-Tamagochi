@@ -47,6 +47,13 @@ Object.assign(LocalBackend, {
         return known;
     },
 
+    // Есть ли вид в лавке: виды с новыми плодами открывает холодильник.
+    // Семечко такого вида, уже лежащее в мешке, никуда не девается.
+    gardenSpeciesOpen(key) {
+        const sp = GARDEN.species[key];
+        return !!sp && (!sp.fruit || this.foodOpen(sp.fruit) || this.gardenSeedKeys().indexOf(key) !== -1);
+    },
+
     gardenSeedAdd(key, n) {
         if (!GARDEN.species[key] || GARDEN.species[key].infinite) return 0;
         const seeds = GameState.data.garden.seeds;
@@ -265,6 +272,7 @@ Object.assign(LocalBackend, {
         const sp = GARDEN.species[key];
         if (!sp || sp.infinite) return { ok: false, error: 'unknown_species' };
         if (this.gardenSeedKeys().indexOf(key) !== -1) return { ok: false, error: 'already_open' };
+        if (!this.gardenSpeciesOpen(key)) return { ok: false, error: 'no_fridge' };
 
         const price = sp.unlock || {};
         const short = Object.keys(price).find(cur => GameState.currency(cur) < price[cur]);
@@ -434,9 +442,8 @@ Object.assign(LocalBackend, {
         return (L && L[action]) || 0;
     },
 
-    // Положить в кладовую — ту самую, из которой берёт кухня. Потолок на
-    // каждый вид: сад производит быстрее, чем червь ест, и без потолка овощи
-    // копятся бесконечно и обесцениваются (план, раздел 7).
+    // Положить в кладовую — ту самую, из которой берёт кухня. Потолок —
+    // 999 на вид; что сверх, просто не добавляется (решение игрока).
     //
     // Имя общее, а не «садовое»: с тех пор как боссы забега роняют мясо, в
     // кладовую кладёт не один сад. Возвращает, сколько влезло НА САМОМ ДЕЛЕ —
@@ -451,12 +458,18 @@ Object.assign(LocalBackend, {
         return now - was;                  // сколько влезло на самом деле
     },
 
-    pantryCap() {
-        // Ступени лежат на общем станке прокачки, вместе со своей ценой
-        // (ECONOMY.minigames.gluttony.upgrades.fridge). Своего списка у
-        // кладовой нет: пока он был в GARDEN.PANTRY_CAP, а цена появилась
-        // в конфиге магазина, у одной величины оказалось бы два описания.
-        return this.upgradeValue('gluttony', 'fridge');
+    // Одно число на все виды и на всю игру. Раньше потолок двигал
+    // холодильник; теперь он открывает новые продукты (foodOpen).
+    pantryCap() { return KITCHEN.STACK_MAX; },
+
+    // ---------- ХОЛОДИЛЬНИК ОТКРЫВАЕТ ПРОДУКТЫ ----------
+    // Существует ли уже этот продукт для игрока: ступень холодильника не
+    // ниже той, что записана у продукта. Спрашивают лавка сада и всё, что
+    // выдаёт продукты.
+    fridgeLevel() { return GameState.upgradeLevel(this.upgradeKey('gluttony', 'fridge')); },
+    foodOpen(key) {
+        const item = KITCHEN.ingredients[key];
+        return !!item && (item.tier || 0) <= this.fridgeLevel();
     },
 
     // ---------- МАГАЗИН КУХНИ: ПРОДУКТЫ ----------

@@ -35,7 +35,8 @@ const KitchenFoodPaint = {
     K: 2.6,
     BOX: { x: -72, y: -76, w: 144, h: 122 },  // общий для всех: проще ставить
     SOLE: 34,
-    KEYS: ['pork', 'rib', 'potato', 'carrot', 'tomato', 'berry', 'herb', 'pepper', 'block'],
+    // Что рисуется заранее: продукты, открытые купленным холодильником.
+    keys() { return Object.keys(KITCHEN.ingredients).filter(k => Backend.foodOpen(k)); },
     cache: {},
 
     F() { return PALETTE.kitchenScene.food; },
@@ -77,12 +78,13 @@ const KitchenFoodPaint = {
         } catch (e) { return data; }
     },
 
-    prepare() {
-        if (this._prep) return;
+    // more — открылись новые продукты: дорисовать недостающее.
+    prepare(more) {
+        if (this._prep && !more) return;
         this._prep = true;
-        const queue = [];
-        this.KEYS.forEach(k => { queue.push([k, false]); });
-        this.KEYS.forEach(k => { queue.push([k, true]); });
+        const queue = [], keys = this.keys();
+        keys.forEach(k => { queue.push([k, false]); });
+        keys.forEach(k => { queue.push([k, true]); });
         const tick = () => {
             const job = queue.shift();
             if (!job) return;
@@ -101,9 +103,41 @@ const KitchenFoodPaint = {
 
     draw(key) {
         const { c, g } = this.canvas();
-        const fn = this[key] || this.potato;
-        g.save(); fn.call(this, g); g.restore();
+        const item = KITCHEN.ingredients[key], fn = this[key] || this.potato;
+        g.save();
+        if (item && item.stub) this.stub(g, item); else fn.call(this, g);
+        g.restore();
         return this.toSole(c);
+    },
+
+    // ---------- ЗАГЛУШКА ----------
+    // Продукт, который ещё не придуман: свёрток в крафтовой бумаге с
+    // бечёвкой. Наклейка — цвета типа, точек на ней — какой по счёту:
+    // одинаковых на полке нет, а нарисованным продуктом он не притворяется.
+    stub(g, item) {
+        const B = PALETTE.kitchenRoom.board, F = this.F(), col = { meat: F.meat, veg: F.herb, spice: F.potato }[item.type] || F.block;
+        const P = pts => { const p = new Path2D(); pts.forEach((q, i) => i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1])); p.closePath(); return p; };
+        const face = P([[-36, -14], [28, -14], [27, 34], [-35, 34]]), top = P([[-36, -14], [-24, -27], [38, -27], [28, -14]]), side = P([[28, -14], [38, -27], [37, 19], [27, 34]]);
+        g.fillStyle = this.lin(g, 0, -27, 0, -14, [[0, B.hi], [1, B[500]]]); g.fill(top);
+        g.fillStyle = this.lin(g, 28, 0, 38, 0, [[0, B.lo], [1, B.edge]]); g.fill(side);
+        g.fillStyle = this.lin(g, -36, -14, 20, 34, [[0, B.hi], [0.5, B[500]], [1, B.lo]]); g.fill(face);
+        // Заломы бумаги.
+        g.strokeStyle = this.A(B.edge, 0.55); g.lineWidth = 1.2;
+        [[[-36, -14], [-20, 4], [-35, 22]], [[28, -14], [14, 0]], [[27, 34], [12, 22]], [[-24, -27], [-14, -14]]].forEach(l => { g.beginPath(); l.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke(); });
+        // Бечёвка крестом и бантик.
+        g.strokeStyle = B.edge; g.lineWidth = 2.6;
+        g.beginPath(); g.moveTo(-15, 34); g.lineTo(-15, -14); g.lineTo(-4, -27); g.stroke();
+        g.strokeStyle = this.A(B.hi, 0.7); g.lineWidth = 0.9; g.stroke();
+        g.strokeStyle = B.edge; g.lineWidth = 2.2;
+        g.beginPath(); g.moveTo(-10, -20); g.bezierCurveTo(-24, -34, -28, -22, -10, -20); g.bezierCurveTo(4, -34, 10, -22, -10, -20); g.stroke();
+        // Наклейка.
+        g.fillStyle = this.A(B.edge, 0.4); g.beginPath(); g.arc(8.5, 12, 14, 0, 7); g.fill();
+        g.fillStyle = this.lin(g, -4, -2, 18, 24, [[0, col[4]], [0.5, col[3]], [1, col[2]]]); g.beginPath(); g.arc(7, 10, 14, 0, 7); g.fill();
+        g.strokeStyle = PALETTE.kitchenRoom.frame.hi; g.lineWidth = 1.6; g.beginPath(); g.arc(7, 10, 11.4, 0, 7); g.stroke();
+        const at = [[], [[0, 0]], [[-4, 0], [4, 0]], [[-4, 3], [4, 3], [0, -4]], [[-4, -4], [4, -4], [-4, 4], [4, 4]]][item.stub] || [[0, 0]];
+        g.fillStyle = PALETTE.kitchenRoom.frame.hi;
+        at.forEach(q => { g.beginPath(); g.arc(7 + q[0], 10 + q[1], 2.7, 0, 7); g.fill(); });
+        this.line(g, face, 0.4); this.line(g, top, 0.3); this.line(g, side, 0.35);
     },
 
     // Подошва — по самому рисунку: нижний плотный ряд точек встаёт на SOLE.

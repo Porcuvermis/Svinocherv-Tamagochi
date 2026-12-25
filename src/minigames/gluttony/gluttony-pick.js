@@ -74,7 +74,8 @@ Object.assign(GluttonyMinigame, {
     nearestOnShelf(item, e) {
         const p = this.toScene(e), row = Array.from(this.el('kt-loose').children)
             .filter(n => n.dataset.where && n.dataset.type === item.dataset.type);
-        const far = n => Math.abs(this.nodePos(n).x - p.x);
+        // И по высоте: овощи бывают на двух полках сразу.
+        const far = n => { const q = this.nodePos(n); return Math.hypot(q.x - p.x, q.y - p.y); };
         return row.reduce((a, b) => far(b) < far(a) ? b : a, item);
     },
 

@@ -1,5 +1,10 @@
 // ================= КУХНЯ: ХОЛОДИЛЬНИК =================
-// Продолжение KitchenRoomPaint. Корпус и нутро — в выпечке (fridgePaint),
+// Продолжение KitchenRoomPaint. Здесь общее для всех ступеней (плита со
+// скруглёнными углами, поворот двери, короб, шуба инея) и рисунок средней —
+// ретро. Старый и витрина будущего — kitchen-fridge-old.js, -hex.js;
+// размеры и полки всех трёх — kitchen-fridges.js.
+//
+// Корпус и нутро — в выпечке (fridgePaint),
 // двери — в живом слое (fridgeDoors): они открываются анимацией, а нутро за
 // ними неподвижно. Перепекать весь кадр на каждый шаг двери — 20–100 мс на
 // кадр; рисовать две двери — единицы миллисекунд.
@@ -101,8 +106,32 @@ Object.assign(KitchenRoomPaint, {
         c.fill('evenodd');
     },
 
-    // ---------- КОРПУС И НУТРО (выпечка) ----------
-    fridgePaint() {
+    // ---------- КАКОЙ ХОЛОДИЛЬНИК ----------
+    // Кухня зовёт эти три; рисует — ступень (KITCHEN_FRIDGES, art).
+    // Цвета эмали у каждой свои, а приёмы общие — поэтому на время рисунка
+    // подменяется ветка палитры C.fridge.
+    fridgeCall(part, a, b) {
+        const art = KITCHEN_FRIDGES.at().art, own = PALETTE.kitchenFridges[art], was = this.C;
+        if (own) this.C = Object.assign({}, was, { fridge: own });
+        try { this[art + part](a, b); } finally { this.C = was; }
+    },
+    fridgePaint() { this.fridgeCall('Fridge'); },
+    fridgeDoors(open, openHi) { this.fridgeCall('Doors', open, openHi); },
+    fridgeLight(lamp, open) { this.fridgeCall('Light', lamp, open); },
+
+    // Проёмы (точки контуров) — единственное, сквозь что видно нутро. Без
+    // обрезки задняя стенка (в перспективе она дальше и правее проёма)
+    // вылезала за корпус полосой — «зазор, сквозь который видно нутро»
+    // (игрок, 12.2026). Зовущий сам делает save/restore.
+    clipHoles(holes) {
+        const c = this.ctx;
+        c.beginPath();
+        holes.forEach(h => { h.forEach((p, i) => { const q = this.P(p); if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y); }); c.closePath(); });
+        c.clip();
+    },
+
+    // ---------- РЕТРО: КОРПУС И НУТРО (выпечка) ----------
+    retroFridge() {
         const R = this.R, Fr = R.FRIDGE, C = this.C, t = this.FRIDGE_T;
         const side = this.side(Fr.x1);
         this.soft(this.quad(this.front(Fr.z0 + 0.02), Fr.x0 - 0.04, 0, Fr.x0 + 0.06, Fr.h), this.A(C.shadow, 0.35), 20);
@@ -123,14 +152,14 @@ Object.assign(KitchenRoomPaint, {
         this.ao(side, zf, kt - 0.06, Fr.z1, kt, 'b1', 0.15);
         // Ножки под передними углами — тёмные, в тени корпуса.
         [Fr.x0 + 0.05, Fr.x1 - 0.05].forEach(x => this.fill(this.quad(this.front(zf + 0.02), x - 0.02, 0, x + 0.02, ft + 0.002), this.mix(C.fridge.deep, C.shadow, 0.55)));
-        this.fridgeCavity();
-        this.fridgeKick();
+        this.retroCavity();
+        this.retroKick();
     },
 
     // Панель-решётка под нижней дверью — коробка заподлицо с дверью, корпус
     // сверху. Утопленная на глубину обода, она пряталась бы под дверью:
     // камера смотрит сверху, и дверь (на 5 см ближе) закрывает всё ниже.
-    fridgeKick() {
+    retroKick() {
         const Fr = this.R.FRIDGE, C = this.C, ft = this.FRIDGE_FOOT;
         const z = Fr.z0 + 0.012, zb = Fr.z0 + this.FRIDGE_T, a0 = Fr.x0 + 0.03, a1 = Fr.x1 - 0.012, b1 = 0.064;
         const F = this.front(z), dark = this.mix(C.fridge.deep, C.shadow, 0.45);
@@ -148,20 +177,15 @@ Object.assign(KitchenRoomPaint, {
 
     // Нутро видно, только пока открыты двери, но печётся всегда: закрытые
     // двери живого слоя его просто накрывают.
-    fridgeCavity() {
-        const R = this.R, Fr = R.FRIDGE, S = R.SHELVES, C = this.C, w = Fr.wall, t = this.FRIDGE_T;
+    retroCavity() {
+        const R = this.R, Fr = R.FRIDGE, S = R.SHELVES, low = S[S.length - 1].y, C = this.C, w = Fr.wall, t = this.FRIDGE_T;
         const zf = Fr.z0 + t, ix0 = Fr.x0 + w, ix1 = Fr.x1 - w, iz1 = Fr.z1 - w;
         const inside = C.fridge.inside, dim = this.mix(C.fridge.inside, C.fridge.lo, 0.4);
-        // Всё нутро — только сквозь проёмы обода. Без обрезки задняя стенка
-        // (в перспективе она дальше и правее проёма) вылезала за корпус
-        // полосой — «зазор, сквозь который видно нутро» (игрок, 12.2026).
         const Ff = this.front(zf), c0 = this.ctx;
         const lowTop0 = Fr.split - w, upBot0 = Fr.split + w, upTop0 = Fr.h - w;
         const holeLo = this.rr(Ff, ix0, 0.1, ix1, lowTop0, 0.025, 4), holeHi = this.rr(Ff, ix0, upBot0, ix1, upTop0, 0.025, 4);
         c0.save();
-        c0.beginPath();
-        [holeLo, holeHi].forEach(h => { h.forEach((p, i) => { const q = this.P(p); if (i) c0.lineTo(q.x, q.y); else c0.moveTo(q.x, q.y); }); c0.closePath(); });
-        c0.clip();
+        this.clipHoles([holeLo, holeHi]);
         const cell = (y0, y1, frost) => {
             const wall = frost ? this.mix(inside, C.cool, 0.6) : inside;
             this.fill(this.quad(this.front(iz1), ix0, y0, ix1, y1), this.lin([0, y1, iz1], [0, y0, iz1], [[0, wall], [1, dim]]));
@@ -180,7 +204,7 @@ Object.assign(KitchenRoomPaint, {
         // Сквозь перед видно дно и заднюю стенку (темнее), сверху — толстая
         // кромка с выемкой-ручкой. Плоская полупрозрачная плашка читалась
         // заглушкой.
-        const dz = zf + 0.03, dTop = S.spice - 0.035, mid = (ix0 + ix1) / 2, db = 0.11;
+        const dz = zf + 0.03, dTop = low - 0.035, mid = (ix0 + ix1) / 2, db = 0.11;
         [[ix0 + 0.012, mid - 0.006], [mid + 0.006, ix1 - 0.012]].forEach(([a0, a1]) => {
             const F = this.front(dz), Bk = this.front(iz1 - 0.03);
             // Нутро короба: задняя стенка и дно — сквозь матовый перед.
@@ -224,9 +248,9 @@ Object.assign(KitchenRoomPaint, {
             this.fill(this.quad(F, ix0, y - eh, ix1, y), this.lin([0, y, zf], [0, y - eh, zf], [[0, C.frame.hi], [0.25, C.fridge.hi], [0.7, C.fridge[500]], [1, this.mix(C.fridge.lo, edgeGlass, 0.3)]]));
             this.edge(this.quad(F, ix0, y - eh, ix1, y), zf, 0.25, 0.003);
         };
-        glass(S.spice); glass(S.veg); glass(S.meat);
+        S.slice().reverse().forEach(r => glass(r.y));
 
-        this.fridgeLampLight(ix0, ix1, zf, lowTop);
+        this.retroLampLight(ix0, ix1, zf, lowTop);
         this.freezerCoat();
         c0.restore();
 
@@ -253,8 +277,8 @@ Object.assign(KitchenRoomPaint, {
     // старых холодильниках. Свет тёплый нарочно: нутро белое с голубизной,
     // морозилка ледяная, и только тёплое пятно у лампы делает «включилось»
     // видимым, а холодную дымку отделяет от стенок.
-    // Выпечка всегда со светом; «выключено» — вуаль живого слоя (fridgeLight).
-    fridgeLampLight(ix0, ix1, zf, lowTop) {
+    // Выпечка всегда со светом; «выключено» — вуаль живого слоя (retroLight).
+    retroLampLight(ix0, ix1, zf, lowTop) {
         const C = this.C, c = this.ctx, Sd = this.side(ix0 + 0.001);
         const lp = [ix0 + 0.03, lowTop - 0.08, zf + 0.13];
         const opening = this.quad(this.front(zf), ix0, 0.1, ix1, lowTop);
@@ -298,7 +322,7 @@ Object.assign(KitchenRoomPaint, {
     // lamp 0…1: выключена — нутро нижнего отсека под тёмной вуалью поверх
     // выпечки (в выпечке лампа горит всегда); включена — тёплое пятно на
     // полу перед проёмом, пока дверь открыта.
-    fridgeLight(lamp, open) {
+    retroLight(lamp, open) {
         const Fr = this.R.FRIDGE, C = this.C, w = Fr.wall, zf = Fr.z0 + this.FRIDGE_T;
         const ix0 = Fr.x0 + w, ix1 = Fr.x1 - w, lowTop = Fr.split - w;
         if (lamp < 1) this.fill(this.quad(this.front(zf), ix0, 0.1, ix1, lowTop), this.A(C.glass.lo, 0.4 * (1 - lamp)));
@@ -315,7 +339,7 @@ Object.assign(KitchenRoomPaint, {
     // только грани, повёрнутые к камере, — как у коробок каркаса.
     // openHi — верхняя дверь (морозилка). Двери навешены порознь и
     // открываются со сдвигом: одна плита на всю высоту выглядела картонкой.
-    fridgeDoors(open, openHi) {
+    retroDoors(open, openHi) {
         const R = this.R, Fr = R.FRIDGE, C = this.C;
         const cam = R.CAM, sees = (p, n) => (cam.x - p[0]) * n[0] + (cam.z - p[2]) * n[1] > 0;
         const sp = Fr.split, hi = openHi == null ? open : openHi, Rr = this.FRIDGE_R;
@@ -342,7 +366,7 @@ Object.assign(KitchenRoomPaint, {
             // скруглённые углы одним телом, как бок корпуса.
             const outline = this.rr2(Fo, Fr.x0, d.b0, Fr.x1, d.b1, d.rb, d.rt, 8);
             this.sweep(outline, [Fi(Fr.x0, 0)[0] - Fo(Fr.x0, 0)[0], 0, Fi(Fr.x0, 0)[2] - Fo(Fr.x0, 0)[2]], { fade: 0.15 });
-            if (sees(Fo(Fr.x0, d.b0), Fo.out)) this.doorOuter(Fo, d);
+            if (sees(Fo(Fr.x0, d.b0), Fo.out)) this.retroFace(Fo, d);
             else this.doorInner(Fi, d, [nx, nz], [dx, dz], sees);
         });
     },
@@ -360,7 +384,7 @@ Object.assign(KitchenRoomPaint, {
         return { Fo, Fi, dx, dz, nx, nz };
     },
 
-    doorOuter(F, d) {
+    retroFace(F, d) {
         const R = this.R, Fr = R.FRIDGE, C = this.C, S = PALETTE.kitchenScene.steel, sp = Fr.split;
         const out = F.out, z = F(Fr.x1, d.b0)[2];
         const shape = this.rr2(F, Fr.x0, d.b0, Fr.x1, d.b1, d.rb, d.rt);
@@ -448,9 +472,9 @@ Object.assign(KitchenRoomPaint, {
             this.rime(F, a0, b0, a0 + 0.07, b1, 'a0', 0.5);
             this.rime(F, a1 - 0.07, b0, a1, b1, 'a1', 0.5);
         }
-        const bins = d.low ? [d.b0 + 0.2, d.b0 + 0.52, d.b0 + 0.84] : [d.b0 + 0.16];
+        const bins = d.bins || (d.low ? [d.b0 + 0.2, d.b0 + 0.55, d.b0 + 0.9] : [d.b0 + 0.14]);
         bins.forEach(bb => {
-            if (bb + 0.1 > d.b1 - 0.06) return;
+            if (bb + 0.1 > d.b1 - 0.06) return;      // короб не влез под верх двери
             this.doorBin(F, off, u, sees, a0 + 0.02, a1 - 0.02, bb, z);
         });
     },

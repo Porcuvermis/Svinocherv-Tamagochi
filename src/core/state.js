@@ -22,7 +22,7 @@
 //      а не затереть его.
 const GameState = {
     STORAGE_KEY: 'svinocherv_state_v1',
-    SCHEMA_VERSION: 3,
+    SCHEMA_VERSION: 4,
 
     data: null,
     _listeners: [],
@@ -168,6 +168,17 @@ const GameState = {
             if (!whole) return;
             cur.pride_kiss = kisses - whole * per;
             cur.pride_token = (Number(cur.pride_token) || 0) + whole;
+        },
+
+        // ---------- 3 → 4: ХОЛОДИЛЬНИК — ДВЕ СТУПЕНИ ВМЕСТО ДЕВЯТИ ----------
+        // Перевод в пользу игрока: любая старая покупка (от одного жетона)
+        // даёт первую ступень (она теперь стоит 8), шестая и выше (вложено
+        // от 35 жетонов) — вторую (в сумме 38).
+        3(data) {
+            const up = data.upgrades;
+            if (!up || typeof up !== 'object') return;
+            const was = Math.floor(Number(up.gluttony_fridge) || 0);
+            if (was > 0) up.gluttony_fridge = was >= 6 ? 2 : 1;
         }
     },
 

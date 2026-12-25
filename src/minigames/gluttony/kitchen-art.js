@@ -106,6 +106,7 @@ const KITCHEN_ART = {
     // Игрок (12.2026): «в морозилке крохотный» — он там один на всю полку.
     // Потом: «места осталось мало, чисто под этот пищеблок» — морозилка
     // заросла инеем, ниша в нём ровно по кирпичу (kitchen-ice-paint.js).
+    // У каждого холодильника размер свой (KITCHEN_FRIDGES, brick).
     FREEZER_SCALE: 1.3,
     // Пищеблок на доске — во столько раз крупнее продукта. Он лежит там
     // всегда один (ни с чем не сочетается, canPutOnBoard), а маленьким в
@@ -127,10 +128,6 @@ const KITCHEN_ART = {
     // виде: червь приходит к столу.
     FOCUS: KITCHEN_ROOM.focus(),
 
-    // Глубина, на которой продукты стоят на полке: середина полки, чуть
-    // ближе к двери, — так их не прячет край стекла.
-    SHELF_Z: 0.22,
-
     // Гнёзда в сцене. Считаются один раз при загрузке (layout в конце файла).
     SLOTS: null,
     FG: null,
@@ -144,42 +141,18 @@ const KITCHEN_ART = {
     FEED_SPOT: null,
 
     layout() {
-        const R = KITCHEN_ROOM, F = R.FRIDGE, P = R.POT, B = R.BOTTLE;
+        const R = KITCHEN_ROOM, P = R.POT, B = R.BOTTLE;
         const top = R.COUNTER.h + R.COUNTER.top;
         const pr = (x, y, z) => R.project(x, y, z);
-        const t = KitchenRoomPaint.FRIDGE_T, zf = F.z0 + t;
-        const sz = zf + this.SHELF_Z;
-        const soleAt = (y, sc) => pr(0, y, zf + this.SOLE_Z).y - this.FOOD_SOLE * this.ITEM * (sc || this.SHELF_SCALE);
-        const ix0 = F.x0 + F.wall + 0.06, ix1 = F.x1 - F.wall - 0.06;
-        const sx0 = pr(ix0, 1, sz).x, sx1 = pr(ix1, 1, sz).x;
         this.POT_BASE = R.projectRound(P.x, top, P.z, P.x, P.z);
         const H = KitchenRoomSprites.hose();
 
         this.SLOTS = {
-            // Полки — в метрах (KITCHEN_ROOM.SHELVES). Полка параллельна
-            // камере, поэтому в сцене это ровная горизонталь.
-            // Гнездо — середина продукта: подошва ложится на стекло в SOLE_Z
-            // от кромки. shelfEdge — сама кромка (с неё свисают бирки).
-            shelfY: { meat: soleAt(R.SHELVES.meat), veg: soleAt(R.SHELVES.veg), spice: soleAt(R.SHELVES.spice) },
-            shelfEdge: { meat: pr(0, R.SHELVES.meat, zf + 0.015).y, veg: pr(0, R.SHELVES.veg, zf + 0.015).y,
-                         spice: pr(0, R.SHELVES.spice, zf + 0.015).y },
-            // Полка — отрезок: сколько продуктов, столько мест на нём.
-            // gap — шаг, когда места вдоволь; tight — ниже него продукты мельчают.
-            shelf: { x0: sx0, x1: sx1, cx: (sx0 + sx1) / 2, gap: 46, tight: 38 },
-            // Пищеблок — посреди проёма морозилки, а не на решётке: он сидит
-            // в толще инея. Середина кирпича правее и ниже нуля рисунка.
-            freezer: (() => {
-                const a = pr(F.x0 + F.wall, F.h - F.wall, zf), b = pr(F.x1 - F.wall, F.split + F.wall, zf), u = this.FREEZER_SCALE * this.ITEM;
-                return { x: (a.x + b.x) / 2 + 1.5 * u, y: (a.y + b.y) / 2 - 2 * u };
-            })(),
-            // Куда указывать на общем виде: середина нижней двери.
-            fridgeDoor: pr((F.x0 + F.x1) / 2, F.split * 0.55, F.z0),
-
             // Бутыли на подоконнике; начало каждой — её середина.
             bottles: R.BOTTLES.map((b, i) => Object.assign(KitchenRoomSprites.bottleAt(i), { s: 1 })),
             hose: H.pivot
         };
-        Object.assign(this.SLOTS, this.potLayout());
+        Object.assign(this.SLOTS, this.fridgeLayout(), this.potLayout());
         this.BOTTLE_NECK = R.CAM.f * (B.h / 2) / (R.BOTTLES[0].z - R.CAM.z);
         this.HOSE = { pivot: H.pivot, out: H.out, anchor: H.anchor, zoom: 2 };
         this.FEED_SPOT = pr(R.FEED.x, 0, R.FEED.z);
@@ -222,6 +195,54 @@ const KITCHEN_ART = {
             // Телефон выглядывает из нижнего правого угла общего вида.
             phone: { x: 338, y: 800, rot: -24 }
         };
+    },
+
+    // Места в холодильнике. Считаются заново на каждую ступень (dressFridge).
+    fridgeLayout() {
+        const R = KITCHEN_ROOM, F = R.FRIDGE, D = KITCHEN_FRIDGES.at(), pr = (x, y, z) => R.project(x, y, z);
+        const zf = F.z0 + KitchenRoomPaint.FRIDGE_T;
+        // Края ряда — от ПРОЁМА, а не от полки в глубине: полка дальше
+        // камеры, и её правый конец на экране уже за рамой. Продукты лежат
+        // svg-слоем поверх холста и вылезали на раму. Половину крупного
+        // продукта — с каждой стороны; слева ещё и карманы открытой двери.
+        const m = 0.135 * this.SHELF_SCALE, x0 = pr(F.x0 + F.wall + m + (D.wave ? 0 : 0.03), 1, zf).x, x1 = pr(F.x1 - F.wall - m, 1, zf).x;
+        const I = D.ice, a = pr(I.x0, I.y1, zf), b = pr(I.x1, I.y0, zf), u = this.FREEZER_SCALE * this.ITEM;
+        return {
+            // Полки — в метрах (KITCHEN_ROOM.SHELVES). Полка параллельна
+            // камере, поэтому в сцене это ровная горизонталь. sole — где
+            // стоит подошва продукта (SOLE_Z от кромки), edge — сама кромка
+            // (с неё свисают бирки).
+            rows: R.SHELVES.map(r => ({ type: r.type, sole: pr(0, r.y, zf + this.SOLE_Z).y, edge: pr(0, r.y, zf + 0.015).y })),
+            // Полка — отрезок: сколько продуктов, столько мест на нём.
+            // gap — шаг, когда места вдоволь; tight — ниже него продукты мельчают.
+            shelf: { x0, x1, cx: (x0 + x1) / 2, gap: 46, tight: 38 },
+            // Пищеблок — посреди проёма морозилки, а не на решётке: он сидит
+            // в толще инея. Середина кирпича правее и ниже нуля рисунка.
+            freezer: { x: (a.x + b.x) / 2 + 1.5 * u, y: (a.y + b.y) / 2 - 2 * u },
+            // Куда указывать на общем виде: середина нижней двери.
+            fridgeDoor: pr((F.x0 + F.x1) / 2, D.wave ? KitchenRoomPaint.HEX_Y : F.split * 0.55, F.z0)
+        };
+    },
+    // Холодильник ступени level: каркас, кадр камеры, места, иней, зоны
+    // дверей. root — узел кухни; без него меняются только числа. Фон
+    // перепекает тот, кто зовёт (GluttonyMinigame.dressFridge).
+    dressFridge(level, root) {
+        KITCHEN_FRIDGES.wear(level);
+        const D = KITCHEN_FRIDGES.at();
+        this.FREEZER_SCALE = D.brick;
+        this.SHELF_SCALE = D.item;
+        Object.assign(this.FOCUS.fridge, KITCHEN_ROOM.fridgeFrame());
+        Object.assign(this.SLOTS, this.fridgeLayout());
+        if (typeof KitchenIcePaint !== 'undefined') KitchenIcePaint.reset();
+        if (root) root.querySelector('#kt-fridge').innerHTML = this.doorZones();
+    },
+    // Место продукта на полке: row — номер полки, i из n — где на ней.
+    // Тесно — продукты мельчают, а не наползают: наползающие невозможно ни
+    // разглядеть, ни взять по отдельности.
+    shelfSpot(p) {
+        const L = this.SLOTS.shelf, row = this.SLOTS.rows[p.row], step = p.n < 2 ? 0 : Math.min(L.gap, (L.x1 - L.x0) / (p.n - 1));
+        const scale = this.SHELF_SCALE * Math.min(1, step ? step / L.tight : 1);
+        return { x: L.cx + step * (p.i - (p.n - 1) / 2), y: row.sole - this.FOOD_SOLE * this.ITEM * scale, scale, edge: row.edge };
     },
 
     // Места у кастрюли — в координатах её рисунка (кастрюля у плиты). Где она
@@ -372,10 +393,22 @@ const KITCHEN_ART = {
         return { x: c.x, y: (f.y + n.y) / 2, rx: a.x - c.x, ry: (n.y - f.y) / 2 };
     },
 
-    // Где на полке стоять продукту: полка параллельна камере, высота одна.
-    shelfLineY(type) { return this.SLOTS.shelfY[type]; },
-
-    // Двери холодильника, открытые до конца, — зоны «закрыть тапом».
+    // ---------- ЗОНЫ «ЗАКРЫТЬ ТАПОМ» ----------
+    // Открытые двери; у холодильника без дверей — светящаяся плитка на
+    // перемычке под морозилкой (та же, что нажимали, открывая) и вся рама.
+    doorZones() {
+        const R = KITCHEN_ROOM, F = R.FRIDGE, D = KITCHEN_FRIDGES.at();
+        const poly = p => `<polygon points="${p}" fill="#000" fill-opacity="0" pointer-events="all"/>`;
+        if (D.wave) {
+            const q = (x, y) => { const p = R.project(x, y, F.z0); return p.x.toFixed(1) + ',' + p.y.toFixed(1); };
+            const rect = (x0, y0, x1, y1) => poly([q(x0, y0), q(x1, y0), q(x1, y1), q(x0, y1)].join(' '));
+            const b = R.project((F.x0 + F.x1) / 2, F.split, F.z0 + KitchenRoomPaint.FRIDGE_T);
+            return `<g id="kt-door-freezer"><circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="17" fill="#000" fill-opacity="0" pointer-events="all"/>${rect(F.x0 - 0.1, D.ice.y1 + 0.02, F.x1 + 0.1, F.h + 0.3)}</g>
+                <g id="kt-door-main">${rect(F.x0 - 0.3, 0, F.x0 + F.wall, D.ice.y1 + 0.02)}${rect(F.x1 - F.wall, 0, F.x1 + 0.3, D.ice.y1 + 0.02)}</g>`;
+        }
+        return `<g id="kt-door-freezer">${D.single ? '' : poly(this.doorZone(F.split + 0.008, F.h))}</g>
+            <g id="kt-door-main">${poly(this.doorZone(0.07, D.single ? F.h : F.split - 0.008))}</g>`;
+    },
     doorZone(b0, b1) {
         const R = KITCHEN_ROOM, F = R.FRIDGE, th = Math.PI * KitchenRoomPaint.FRIDGE_OPEN;
         const Fo = (a, b) => R.project(F.x0 + (a - F.x0) * Math.cos(th), b, F.z0 - (a - F.x0) * Math.sin(th));
@@ -387,7 +420,7 @@ const KITCHEN_ART = {
     // Только живое. Порядок = глубина: струя — поверх кастрюли, бутыли —
     // поверх струи (её льют из горлышка), продукты и ложка — поверх всего.
     scene() {
-        const SP = KitchenRoomSprites, S = this.SLOTS, R = KITCHEN_ROOM, F = R.FRIDGE, P = R.POT;
+        const SP = KitchenRoomSprites, S = this.SLOTS, R = KITCHEN_ROOM, P = R.POT;
         const s = ktScene(), top = R.COUNTER.h + R.COUNTER.top;
         const m = S.potMouth, base = this.POT_BASE;
         const H = this.HOSE;
@@ -423,10 +456,7 @@ const KITCHEN_ART = {
              (KitchenRoomLayer). Здесь только зоны открытых дверей: тап по
              дверце закрывает холодильник тем же жестом, что открывал. -->
         <g id="kt-fridge" class="kt-hot">
-            <g id="kt-door-freezer"><polygon points="${this.doorZone(F.split + 0.008, F.h)}"
-                fill="#000" fill-opacity="0" pointer-events="all"/></g>
-            <g id="kt-door-main"><polygon points="${this.doorZone(0.07, F.split - 0.008)}"
-                fill="#000" fill-opacity="0" pointer-events="all"/></g>
+            ${this.doorZones()}
         </g>
 
         <!-- Доска на столе. Как только её забирают в руки, гаснет: лежать

@@ -15,16 +15,38 @@ Object.assign(KITCHEN_ART, {
     // слегка качается. Цифра на бумаге, а не в воздухе: висящее под продуктом
     // оранжевое число читалось подписью интерфейса, а не вещью холодильника.
     // Единицы — продукта на полке (группа ужата на её масштаб).
+    //
+    // Ширина — по числу цифр: на бумажке под две цифры «128» и «999»
+    // вылезали за края. У старого холодильника бирка — тетрадный клочок на
+    // бельевой прищепке, у витрины — табло на самой полке.
     tag(n, rot) {
-        const C = PALETTE.kitchenRoom, St = PALETTE.kitchenScene.steel, w = 36, h = 31;
+        const C = PALETTE.kitchenRoom, St = PALETTE.kitchenScene.steel, art = KITCHEN_FRIDGES.at().art;
+        const len = String(n).length, w = [0, 34, 38, 52][Math.min(3, len)], h = 31, x = -w / 2, num = (y, fill) => `<text class="kt-count" x="0" y="${y}" fill="${fill}">${n}</text>`;
+        if (art === 'hex') {
+            const H = PALETTE.kitchenFridges.hex;
+            return `<g class="kt-swing kt-lit">
+                <rect x="${x - 3}" y="1" width="${w + 6}" height="${h + 2}" rx="${(h + 2) / 2}" fill="${H.night}"/>
+                <rect x="${x - 3}" y="1" width="${w + 6}" height="${h + 2}" rx="${(h + 2) / 2}" fill="none" stroke="${H.led}" stroke-width="1.8" opacity="0.85"/>
+                <rect x="${x + 6}" y="4" width="${w - 12}" height="5" rx="2.5" fill="${H.ledHi}" opacity="0.18"/>
+                ${num(4 + h * 0.75, H.ledHi)}</g>`;
+        }
+        if (art === 'old') {
+            const O = PALETTE.kitchenFridges.old, T = C.board;
+            return `<g transform="rotate(${(rot * 1.7).toFixed(1)})"><g class="kt-swing">
+                <path d="M${x + 1.6} 6 h${w} l1 ${h - 2} l-${w / 3} 2 l-${w / 3} -3 l-${w / 3} 2 z" fill="${C.shadow}" opacity="0.24"/>
+                <path d="M${x} 4 h${w} l1 ${h - 2} l-${w / 3} 2 l-${w / 3} -3 l-${w / 3} 2 z" fill="${O.lace}"/>
+                <path d="M${x + 1} 13 h${w - 2} M${x + 1} 20 h${w - 2} M${x + 1} 27 h${w - 2}" stroke="${O.tapeHi}" stroke-width="0.9" opacity="0.45"/>
+                <path d="M-4.5 -7 h9 l1.4 16 h-11.8 z" fill="${T[500]}"/><path d="M-4.5 -7 h3.6 l-0.6 16 h-4.4 z" fill="${T.hi}"/>
+                <path d="M-6 0 h12" stroke="${O.wireLo}" stroke-width="2"/>${num(4 + h * 0.8, C.shadow)}</g></g>`;
+        }
         return `<g transform="rotate(${rot.toFixed(1)})"><g class="kt-swing">
-            <rect x="${-w / 2 + 1.6}" y="5.6" width="${w}" height="${h}" rx="4" fill="${C.shadow}" opacity="0.22"/>
-            <rect x="${-w / 2}" y="4" width="${w}" height="${h}" rx="4" fill="${C.frame.hi}"/>
-            <rect x="${-w / 2}" y="${4 + h * 0.62}" width="${w}" height="${h * 0.38}" rx="4" fill="${C.frame[500]}"/>
-            <rect x="${-w / 2}" y="4" width="${w}" height="${h}" rx="4" fill="none" stroke="${C.frame.lo}" stroke-width="1.2"/>
+            <rect x="${x + 1.6}" y="5.6" width="${w}" height="${h}" rx="4" fill="${C.shadow}" opacity="0.22"/>
+            <rect x="${x}" y="4" width="${w}" height="${h}" rx="4" fill="${C.frame.hi}"/>
+            <rect x="${x}" y="${4 + h * 0.62}" width="${w}" height="${h * 0.38}" rx="4" fill="${C.frame[500]}"/>
+            <rect x="${x}" y="4" width="${w}" height="${h}" rx="4" fill="none" stroke="${C.frame.lo}" stroke-width="1.2"/>
             <rect x="-6" y="-2" width="12" height="8" rx="2" fill="${St[500]}"/>
             <rect x="-6" y="-2" width="12" height="3" rx="1.5" fill="${St[100]}"/>
-            <text class="kt-count" x="0" y="${4 + h * 0.78}" fill="${C.shadow}">${n}</text>
+            ${num(4 + h * 0.78, C.shadow)}
         </g></g>`;
     },
 
@@ -123,7 +145,7 @@ Object.assign(KITCHEN_ART, {
         // Кастрюля — та, что продаётся: ковшик и казан разного размера, а
         // место на карточке занимают одинаковое.
         if (key === 'pot') return sprite(SP.pot(Math.min(level, KitchenPotPaint.LIST.length - 1)), -12);
-        if (key === 'fridge') return sprite(SP.fridge(), -14);
+        if (key === 'fridge') return sprite(SP.fridge(Math.min(level, KITCHEN_FRIDGES.LIST.length - 1)), -14);
         return '';
     },
 

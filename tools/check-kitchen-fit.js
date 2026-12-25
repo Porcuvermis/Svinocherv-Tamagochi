@@ -11,7 +11,8 @@
 // гарантирует:
 //   1. ВИДИМОСТЬ   — гнездо видно в своём кадре камеры, а не за краем;
 //   2. ЗАЗОР       — то, что берут пальцем, не налезает друг на друга;
-//   3. ПЕРЕКРЫТИЕ  — доска в руках не закрывает продукты в холодильнике;
+//   3. ХОЛОДИЛЬНИКИ — на каждой ступени все открытые продукты на полках, в
+//                    кадре, не на раме и не под доской в руках;
 //   4. ДОСКА НА СТОЛЕ — в нарезке доска в руках совпадает с доской стола
 //                    и лежит в пределах столешницы;
 //   5. ЦЕЛЬ        — зона кастрюли накрывает кастрюлю и не накрывает бутыли;
@@ -30,10 +31,13 @@ const scope = eval(
     load('src/minigames/gluttony/kitchen-room.js') + '\n' +
     load('src/minigames/gluttony/kitchen-room-paint.js') + '\n' +
     load('src/minigames/gluttony/kitchen-room-paint-fridge.js') + '\n' +
+    load('src/minigames/gluttony/kitchen-fridge-old.js') + '\n' +
+    load('src/minigames/gluttony/kitchen-fridge-hex.js') + '\n' +
+    load('src/minigames/gluttony/kitchen-fridges.js') + '\n' +
     load('src/minigames/gluttony/kitchen-room-paint-board.js') + '\n' +
     load('src/minigames/gluttony/kitchen-room-sprites.js') + '\n' +
     load('src/minigames/gluttony/kitchen-art.js') + '\n' +
-    '({ ART: KITCHEN_ART, R: KITCHEN_ROOM, CFG: KITCHEN, SP: KitchenRoomSprites, P: KitchenRoomPaint })');
+    '({ ART: KITCHEN_ART, R: KITCHEN_ROOM, CFG: KITCHEN, FR: KITCHEN_FRIDGES, SP: KitchenRoomSprites, P: KitchenRoomPaint })');
 const ART = scope.ART, R = scope.R;
 
 let bad = 0, total = 0;
@@ -67,15 +71,6 @@ const S = ART.SLOTS, FG = ART.FG;
 
 head('1. ВИДИМОСТЬ');
 {
-    const c = cam('fridge');
-    ['meat', 'veg', 'spice'].forEach(k => {
-        const a = c.at({ x: S.shelf.x0, y: S.shelfY[k] }), b = c.at({ x: S.shelf.x1, y: S.shelfY[k] });
-        ok(`полка «${k}» в кадре холодильника`, onScreen(a, 20) && onScreen(b, 20), `${f1(a.x)}…${f1(b.x)}, y ${f1(a.y)}`);
-    });
-    const fz = c.at(S.freezer);
-    ok('морозилка в кадре холодильника', onScreen(fz, 20), `${f1(fz.x)}, ${f1(fz.y)}`);
-    const o = cam('overview'), d = o.at(S.fridgeDoor);
-    ok('дверь холодильника на общем виде', onScreen(d, 30), `${f1(d.x)}, ${f1(d.y)}`);
     const st = cam('sink'), PS = ART.potSlots('sink');
     S.bottles.forEach((b, i) => { const q = st.at(b); ok(`бутыль ${i + 1} в кадре раковины`, onScreen(q, 20), `${f1(q.x)}, ${f1(q.y)}`); });
     [['кастрюля', PS.pot], ['горловина', PS.mouth], ['лейка крана', S.hose]].forEach(([n, p]) => {
@@ -101,20 +96,36 @@ head('2. ЗАЗОР');
         const gap = (S.bottles[i].x - S.bottles[i - 1].x) * st.s;
         ok(`бутыли ${i}–${i + 1} не слиплись`, gap > bw + 8, `шаг ${f1(gap)} при ширине ${f1(bw)}`);
     }
-    const sh = S.shelf;
-    ok('на полке помещаются три продукта шагом tight', (sh.x1 - sh.x0) >= sh.tight * 2, `${f1(sh.x1 - sh.x0)} ≥ ${sh.tight * 2}`);
     const hq = st.at(S.hose), b0 = st.at(S.bottles[0]);
     ok('лейка крана не на бутыли', Math.abs(hq.x - b0.x) > 30, `${f1(Math.abs(hq.x - b0.x))}`);
 }
 
-head('3. ПЕРЕКРЫТИЕ');
+head('3. ХОЛОДИЛЬНИКИ');
+scope.FR.LIST.forEach((D, lv) => {
+    // У каждой ступени свои полки и свой кадр: на них видны ВСЕ виды
+    // продуктов, открытые к этой ступени, ничто не налезает на раму и не
+    // прячется под доской в руках.
+    ART.dressFridge(lv, null);
+    const c = cam('fridge'), n = `ступень ${lv}: `, F = R.FRIDGE, sh = FG.shape;
+    const kinds = {};
+    Object.keys(scope.CFG.ingredients).forEach(k => { const it = scope.CFG.ingredients[k]; if (!it.frozen && !((it.tier || 0) > lv)) (kinds[it.type] = kinds[it.type] || []).push(k); });
+    const zf = F.z0 + scope.P.FRIDGE_T, left = R.project(F.x0 + F.wall, 1, zf).x, right = R.project(F.x1 - F.wall, 1, zf).x, half = 34 * ART.ITEM;
+    Object.keys(kinds).forEach(type => {
+        const at = scope.FR.spread(type, kinds[type], kinds[type]).map(p => Object.assign({ p }, ART.shelfSpot(p)));
+        ok(n + `«${type}» — всем нашлось место`, at.length === kinds[type].length && new Set(at.map(a => f1(a.x) + ':' + f1(a.y))).size === at.length, `${at.length} видов`);
+        ok(n + `«${type}» в кадре и в проёме`, at.every(a => onScreen(c.at(a), 20) && a.x - half * a.scale > left - 2 && a.x + half * a.scale < right + 2));
+        let gap = Infinity;
+        at.forEach((a, i) => at.slice(i + 1).forEach(b => { if (a.p.row === b.p.row) gap = Math.min(gap, Math.abs(a.x - b.x) * c.s); }));
+        ok(n + `«${type}» — палец не путает соседей`, gap > 40, gap < 1e9 ? `шаг ${f1(gap)}` : 'по одному');
+    });
+    const fz = c.at(S.freezer), low = c.at({ x: S.shelf.cx, y: S.rows[S.rows.length - 1].edge });
+    ok(n + 'морозилка в кадре', onScreen(fz, 20), `${f1(fz.x)}, ${f1(fz.y)}`);
+    ok(n + 'доска в руках ниже нижней полки', FG.board.fridge.y + Math.min(sh.fl.y, sh.fr.y) > low.y + 10, `полка ${f1(low.y)}`);
+    const d = cam('overview').at(S.fridgeDoor);
+    ok(n + 'дверь на общем виде', onScreen(d, 30), `${f1(d.x)}, ${f1(d.y)}`);
+});
 {
-    // Доска в руках в фазе холодильника: её верх не выше нижней полки.
-    const c = cam('fridge'), sh = FG.shape;
-    const boardTop = FG.board.fridge.y + Math.min(sh.fl.y, sh.fr.y);
-    const spice = c.at({ x: S.shelf.cx, y: S.shelfY.spice });
-    ok('доска в руках ниже нижней полки', boardTop > spice.y + 10, `верх доски ${f1(boardTop)}, полка ${f1(spice.y)}`);
-    const nearR = FG.board.fridge.x + Math.max(sh.nr.x, sh.fr.x), nearL = FG.board.fridge.x + Math.min(sh.nl.x, sh.fl.x);
+    const sh = FG.shape, nearR = FG.board.fridge.x + Math.max(sh.nr.x, sh.fr.x), nearL = FG.board.fridge.x + Math.min(sh.nl.x, sh.fl.x);
     ok('доска в руках целиком по ширине экрана', nearL >= 0 && nearR <= 390, `${f1(nearL)}…${f1(nearR)}`);
 }
 

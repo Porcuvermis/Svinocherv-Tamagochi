@@ -26,8 +26,8 @@ const KitchenRoomFx = {
     geo() {
         const R = KITCHEN_ROOM, Fr = R.FRIDGE, w = Fr.wall;
         return {
-            R, zf: Fr.z0 + KitchenRoomPaint.FRIDGE_T, ix0: Fr.x0 + w, ix1: Fr.x1 - w,
-            iz1: Fr.z1 - w, upBot: Fr.split + w
+            R, D: KITCHEN_FRIDGES.at(), zf: Fr.z0 + KitchenRoomPaint.FRIDGE_T, ix0: Fr.x0 + w, ix1: Fr.x1 - w,
+            iz1: Fr.z1 - w, upBot: KITCHEN_FRIDGES.at().ice.y0
         };
     },
 
@@ -123,13 +123,14 @@ const KitchenRoomFx = {
         this.root.appendChild(g);
         this.group = g;
         const G = this.geo(), R = G.R, S = R.SHELVES, rng = KitchenRoomPaint.rng(Math.floor(performance.now()) % 997 + 1);
-        const span = G.ix1 - G.ix0;
+        const span = G.ix1 - G.ix0, lip = G.D.floor + 0.04;
+        if (G.D.wave) { this.openWave(G, rng); return; }
         // Нижний отсек: вал холодного воздуха переваливает через порог,
         // стекает по цоколю и расползается по полу к игроку.
         // Клубы широкие и внахлёст — сливаются в пелену, а не в комки.
         for (let i = 0; i < 8; i++) {
             const x = G.ix0 + span * (i + 0.5) / 8 + (rng() - 0.5) * 0.04;
-            this.puff({ from: [x, 0.14, G.zf - 0.02], to: [x + (i - 3.5) * 0.06 + (rng() - 0.5) * 0.06, 0.01, G.zf - 0.4 - rng() * 0.25],
+            this.puff({ from: [x, lip, G.zf - 0.02], to: [x + (i - 3.5) * 0.06 + (rng() - 0.5) * 0.06, 0.01, G.zf - 0.4 - rng() * 0.25],
                 w: 0.42, h: 0.17, s0: 0.5, s1: 2.0, ms: 1800 + rng() * 700, delay: i * 40 + rng() * 120,
                 peak: 0.85, v: i, rot: (rng() - 0.5) * 16 });
         }
@@ -142,7 +143,7 @@ const KitchenRoomFx = {
         // Пока открыто — тонкая струйка, без конца (видеокарта, без таймеров).
         [0, 1, 2].forEach(i => {
             const x = G.ix0 + span * (0.25 + i * 0.25);
-            this.puff({ from: [x, 0.13, G.zf - 0.02], to: [x + (i - 1) * 0.08, 0.01, G.zf - 0.45],
+            this.puff({ from: [x, lip, G.zf - 0.02], to: [x + (i - 1) * 0.08, 0.01, G.zf - 0.45],
                 w: 0.4, h: 0.16, s0: 0.55, s1: 1.9, ms: 3000, delay: 900 + i * 1000, peak: 0.5, v: i, loop: true });
         });
         [0, 1].forEach(i => {
@@ -152,9 +153,10 @@ const KitchenRoomFx = {
         });
         // Блик по стеклу: свет вспыхнул — по кромке и по верху каждой полки
         // пробегает отсвет, сверху вниз с задержкой.
+        // У старого вместо стекла решётки — блестеть нечему.
         const zg = G.zf + 0.015, sp = this.sprites();
-        ['meat', 'veg', 'spice'].forEach((k, i) => {
-            const y = S[k], pr = (x, yy, z) => R.project(x, yy, z);
+        if (G.D.art !== 'old') S.forEach((s, i) => {
+            const y = s.y, pr = (x, yy, z) => R.project(x, yy, z);
             const edge = [pr(G.ix0, y, zg), pr(G.ix1, y, zg), pr(G.ix1, y - 0.014, zg), pr(G.ix0, y - 0.014, zg)];
             const top = [pr(G.ix0, y, zg), pr(G.ix1, y, zg), pr(G.ix1, y, G.iz1), pr(G.ix0, y, G.iz1)];
             const W = edge[1].x - edge[0].x;
@@ -170,7 +172,7 @@ const KitchenRoomFx = {
     // Клубы лежат под svg, кирпича в этот миг на полке уже нет — он в руке.
     exhale() {
         if (!this.group) return;
-        const G = this.geo(), R = G.R, F = R.FRIDGE, y = R.SHELVES.freezer;
+        const G = this.geo(), F = G.R.FRIDGE, y = G.upBot + 0.03;
         const x = (F.x0 + F.x1) / 2, z = G.zf + KITCHEN_ART.SOLE_Z;
         const rng = KitchenRoomPaint.rng(Math.floor(performance.now()) % 983 + 1);
         for (let i = 0; i < 6; i++) {
@@ -179,6 +181,83 @@ const KitchenRoomFx = {
                 w: 0.22, h: 0.1, s0: 0.45, s1: 2.2, ms: 1300 + rng() * 500, delay: rng() * 80,
                 peak: 0.95, v: i, rot: (rng() - 0.5) * 20 });
         }
+    },
+
+    // ---------- ВИТРИНА: ВОЛНА РАЗОШЛАСЬ ----------
+    // Золотая пыль с перевёрнутых плиток летит от середины, по кромкам полок
+    // пробегает свет и дальше дышит, под криокамерой и у порога стелется
+    // холод. Всё — transform и opacity у готовых картинок.
+    openWave(G, rng) {
+        const R = G.R, P = KitchenRoomPaint, S = R.SHELVES, sp = this.sprites(), hx = this.hexSprites(), zg = G.zf + 0.012, pr = (x, y, z) => R.project(x, y, z);
+        const k = R.CAM.f / (G.R.FRIDGE.z0 - R.CAM.z), cx = (G.ix0 + G.ix1) / 2;
+        for (let i = 0; i < 34; i++) {
+            const a = i / 34 * 6.283 + rng() * 0.3, d0 = 0.08 + rng() * 0.25, d1 = d0 + 0.22 + rng() * 0.4, sz = (0.012 + rng() * 0.022) * k;
+            const p = pr(cx + Math.cos(a) * d0, P.HEX_Y + Math.sin(a) * d0, G.zf - 0.1), dx = Math.cos(a) * (d1 - d0) * k, dy = -Math.sin(a) * (d1 - d0) * k;
+            const d = this.div(this.group, p.x - sz / 2, p.y - sz / 2, sz, sz, hx.dust[i % 4 ? 0 : 1]);
+            if (!d.animate) continue;
+            d.animate([{ transform: 'translate(0,0) scale(0.2)', opacity: 0 },
+                { transform: `translate(${(dx * 0.6).toFixed(1)}px, ${(dy * 0.6).toFixed(1)}px) scale(1) rotate(90deg)`, opacity: 1, offset: 0.35 },
+                { transform: `translate(${dx.toFixed(1)}px, ${(dy + 14).toFixed(1)}px) scale(0.1) rotate(220deg)`, opacity: 0 }],
+            { duration: 700 + rng() * 700, delay: d0 * 500 + rng() * 120, easing: 'cubic-bezier(0.2, 0.6, 0.5, 1)', fill: 'both' }).onfinish = () => d.remove();
+        }
+        S.forEach((s, i) => {
+            const a = pr(G.ix0, s.y, zg), b = pr(G.ix1, s.y, zg), W = b.x - a.x, h = 0.13 * k;
+            const top = [a, b, pr(G.ix1, s.y, G.iz1), pr(G.ix0, s.y, G.iz1)];
+            this.glint([{ x: a.x, y: a.y - 1.4 }, { x: b.x, y: a.y - 1.4 }, { x: b.x, y: a.y + 2.4 }, { x: a.x, y: a.y + 2.4 }], sp.streak, W * 0.4, 260 + i * 130, 620);
+            this.glint(top, sp.sheen, W * 0.3, 300 + i * 130, 800);
+            // Дыхание кромки: ореол над и под ней, у каждой полки со своим
+            // сдвигом — свет перетекает сверху вниз.
+            const d = this.div(this.group, a.x, a.y - h / 2, W, h, hx.glow);
+            if (d.animate) d.animate([{ opacity: 0 }, { opacity: 0.85 }, { opacity: 0 }], { duration: 3400, delay: 700 + i * 420, iterations: Infinity, easing: 'ease-in-out', fill: 'backwards' });
+        });
+        // Кнопка на перемычке зовёт, как живая.
+        const q = pr(cx, R.FRIDGE.split + 0.004, G.zf), rr = 0.13 * k, ring = this.div(this.group, q.x - rr / 2, q.y - rr / 2, rr, rr, hx.ring);
+        if (ring.animate) ring.animate([{ transform: 'scale(0.55)', opacity: 0 }, { opacity: 0.9, offset: 0.3 }, { transform: 'scale(1.25)', opacity: 0 }], { duration: 2400, delay: 900, iterations: Infinity, easing: 'ease-out', fill: 'backwards' });
+        // Холод: выдох при открытии и тонкая пелена, пока открыто.
+        const span = G.ix1 - G.ix0;
+        for (let i = 0; i < 6; i++) {
+            const x = G.ix0 + span * (i + 0.5) / 6;
+            this.puff({ from: [x, G.upBot + 0.02, G.zf - 0.01], to: [x + (rng() - 0.5) * 0.12, G.upBot - 0.2, G.zf - 0.12], w: 0.34, h: 0.14, s0: 0.5, s1: 1.8, ms: 1400 + rng() * 400, delay: 120 + i * 40, peak: 0.6, v: i });
+            this.puff({ from: [x, G.D.floor + 0.05, G.zf - 0.02], to: [x + (i - 2.5) * 0.06, G.D.floor - 0.3, G.zf - 0.2], w: 0.42, h: 0.17, s0: 0.5, s1: 1.9, ms: 1600 + rng() * 500, delay: 420 + i * 40, peak: 0.7, v: i + 1 });
+        }
+        [0, 1, 2].forEach(i => {
+            const x = G.ix0 + span * (0.22 + i * 0.28);
+            this.puff({ from: [x, G.upBot + 0.02, G.zf - 0.01], to: [x + (i - 1) * 0.05, G.upBot - 0.15, G.zf - 0.08], w: 0.32, h: 0.12, s0: 0.5, s1: 1.6, ms: 3200, delay: 1300 + i * 1050, peak: 0.34, v: i, loop: true });
+        });
+    },
+    hexSprites() {
+        if (this._hx) return this._hx;
+        const P = KitchenRoomPaint, H = PALETTE.kitchenFridges.hex;
+        const make = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); return c.toDataURL(); };
+        const hexa = (g, r) => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; g.lineTo(16 + r * Math.cos(a), 16 + r * Math.sin(a)); } g.closePath(); };
+        const dust = (a, b, e) => make(32, 32, g => {
+            hexa(g, 13); g.fillStyle = b; g.fill(); hexa(g, 10); g.fillStyle = a; g.fill();
+            g.beginPath(); g.moveTo(8, 12); g.lineTo(16, 7); g.lineTo(22, 10); g.lineTo(12, 17); g.closePath(); g.fillStyle = e; g.fill();
+        });
+        return this._hx = {
+            dust: [dust(H.gold, H.goldLo, H.goldHi), dust(H.led, H.ledLo, H.ledHi)],
+            glow: make(8, 48, g => { const q = g.createLinearGradient(0, 0, 0, 48); [[0, 0], [0.4, 0.22], [0.5, 0.95], [0.6, 0.3], [1, 0]].forEach(s => q.addColorStop(s[0], P.A(H.led, s[1]))); g.fillStyle = q; g.fillRect(0, 0, 8, 48); }),
+            ring: make(64, 64, g => { [[8, 0.18], [4, 0.4], [1.6, 0.95]].forEach(([w, a]) => { g.beginPath(); g.arc(32, 32, 24, 0, 7); g.strokeStyle = P.A(H.led, a); g.lineWidth = w; g.stroke(); }); })
+        };
+    },
+
+    // Новый холодильник встал на место старого: облако, как от упавшей
+    // коробки, и блик по лицу сверху вниз.
+    arrive() {
+        if (!this.root) return;
+        this.close();
+        const g = document.createElement('div');
+        g.className = 'kt-fx-group';
+        this.root.appendChild(g);
+        this.group = g;
+        const R = KITCHEN_ROOM, F = R.FRIDGE, rng = KitchenRoomPaint.rng(Math.floor(performance.now()) % 991 + 1), z = F.z0 - 0.02;
+        for (let i = 0; i < 16; i++) {
+            const a = i / 16 * 6.283, x = (F.x0 + F.x1) / 2 + Math.cos(a) * 0.32, y = i % 3 ? 0.08 + rng() * 0.1 : F.h * (0.3 + rng() * 0.6);
+            this.puff({ from: [x, y, z], to: [x + Math.cos(a) * 0.35, y + (i % 3 ? 0.05 : 0.2), z], w: 0.6, h: 0.32, s0: 0.5, s1: 1.7, ms: 900 + rng() * 500, delay: rng() * 90, peak: 0.95, v: i, rot: (rng() - 0.5) * 30 });
+        }
+        const pr = (x, y) => R.project(x, y, F.z0), face = [pr(F.x0, F.h), pr(F.x1, F.h), pr(F.x1, 0.07), pr(F.x0, 0.07)];
+        this.glint(face, this.sprites().streak, (face[1].x - face[0].x) * 0.6, 420, 900);
+        setTimeout(() => { if (this.group === g) this.close(); }, 1900);
     },
 
     // Дверь пошла закрываться: всё тает и убирается.
