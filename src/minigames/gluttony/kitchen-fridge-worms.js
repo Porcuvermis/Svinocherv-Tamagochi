@@ -121,8 +121,14 @@ Object.assign(KitchenRoomPaint, {
         L.forEach(w => { if (!w.dim || !still) worm(w); });
         if (moving) this.wormSlime(heads, S, open);
         // Клубок уходит под раму: у краёв и внизу темнее.
-        const edge = this.fleshHole(G);
-        [[0.12, 0.13], [0.075, 0.2], [0.04, 0.26], [0.018, 0.24]].forEach(([w, a]) => { this.path(edge); c.strokeStyle = this.A(O.night, a); c.lineWidth = w * S; c.stroke(); });
+        // Открыт — плавным градиентом по бокам: на бледном сале обводка в
+        // четыре слоя видна полосами.
+        const edge = this.fleshHole(G), wide = Math.min(1, open * 1.4);
+        if (wide < 1) [[0.12, 0.13], [0.075, 0.2], [0.04, 0.26], [0.018, 0.24]].forEach(([w, a]) => { this.path(edge); c.strokeStyle = this.A(O.night, a * (1 - wide)); c.lineWidth = w * S; c.stroke(); });
+        if (wide > 0) [[G.x0, 1], [G.x1, -1]].forEach(([x, d]) => {
+            const w = 0.075 * S, a = X(x), g = c.createLinearGradient(a, 0, a + d * w, 0); [[0, 0.62], [0.25, 0.4], [0.55, 0.15], [1, 0]].forEach(([u, m]) => g.addColorStop(u, this.A(O.night, m * wide)));
+            c.fillStyle = g; c.fillRect(Math.min(a, a + d * w), Y(G.ya), w, (G.ya - G.y0) * S);
+        });
         c.restore();
         // Голова висит ПЕРЕД клубком; в выпечке она под ним, поэтому здесь
         // ставится ещё раз — картинкой на том же месте.

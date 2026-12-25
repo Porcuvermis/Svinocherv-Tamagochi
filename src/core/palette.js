@@ -487,6 +487,7 @@ const PALETTE = {
                  meat: { hi: '#ee8d86', 500: '#bb3a42', lo: '#7d1a28', deep: '#360a14' },     // мышца
                  gut: { hi: '#f7c4b0', 500: '#d08a80', lo: '#8f4752', deep: '#3e1524' },      // кишка
                  fat: { hi: '#fff0cf', 500: '#efd09a', lo: '#c08f58', deep: '#6a4026' },      // жир
+                 suet: { hi: '#fdf8ee', 500: '#efe4d7', lo: '#cfbbae', deep: '#8b6d69' },     // нутряное сало за продуктами: бледное, почти без цвета
                  skin: { hi: '#fbdcc6', 500: '#e2a893', lo: '#a9656a', deep: '#4d2030' },     // шкура головы
                  snout: { hi: '#f6bdb0', 500: '#d4857e', lo: '#93444f', deep: '#421421' },
                  tongue: { hi: '#f29a9a', 500: '#c25a66', lo: '#7d2a40', deep: '#380e1e' },

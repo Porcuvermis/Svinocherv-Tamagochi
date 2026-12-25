@@ -205,7 +205,7 @@ const KitchenRoomFx = {
         // Дыхание: свет желёз набухает и спадает, полка за полкой.
         S.forEach((s, i) => [G.ix0 + 0.07, G.ix1 - 0.03].forEach((x, j) => {
             const q = pr(x, s.y - 0.09, G.iz1 - 0.04), w = 0.42 * k;
-            loop(this.div(this.group, q.x - w / 2, q.y - w / 2, w, w, fl.glow), [{ opacity: 0.12, transform: 'scale(0.86)' }, { opacity: 0.8, transform: 'scale(1.06)' }, { opacity: 0.12, transform: 'scale(0.86)' }], { duration: 3600, delay: 900 + i * 380 + j * 160 });
+            loop(this.div(this.group, q.x - w / 2, q.y - w / 2, w, w, fl.glow), [{ opacity: 0.12, transform: 'scale(0.86)' }, { opacity: 0.3, transform: 'scale(1.06)' }, { opacity: 0.12, transform: 'scale(0.86)' }], { duration: 3600, delay: 900 + i * 380 + j * 160 });
         }));
         // Споры.
         for (let i = 0; i < 9; i++) {
