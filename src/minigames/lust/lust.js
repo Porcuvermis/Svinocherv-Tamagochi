@@ -211,6 +211,7 @@ const LustMinigame = {
         this.camEl.innerHTML = BATH_ART.sceneFront();
         this.el('bt-cam-over').innerHTML = BATH_ART.sceneOver();
         if (typeof BATH_MAG !== 'undefined') this.el('bt-mag-call').innerHTML = BATH_MAG.callArt();
+        if (typeof LustLoading !== 'undefined') LustLoading.loadPics();
 
         if (typeof LustGoo !== 'undefined') LustGoo.init(this);
         if (typeof LustMag !== 'undefined') LustMag.init(this);
