@@ -77,6 +77,7 @@ const KitchenRoomLayer = {
         if (typeof KitchenRoomFx !== 'undefined') KitchenRoomFx.mount(el.querySelector('.kt-bg-fx'));
         this.svgCam = svgCam || null;
         window.addEventListener('resize', () => { if (this.el && this.el.clientWidth) this.refit(); });
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) this.check(); });
     },
 
     // Внутренний ящик 390×844 вписывается в окно так же, как svg игры (slice).
@@ -105,6 +106,32 @@ const KitchenRoomLayer = {
             if (c) this.bakeInto(c, this.cur.view, this.cur.name);
         }
         this.drawLive();
+    },
+
+    // ---------- ХОЛСТЫ ПРОПАЛИ ----------
+    // Айфон, которому не хватило видеопамяти, перезапускает видеопроцесс: все
+    // холсты страницы разом пустеют, а игра об этом не узнаёт — игрок остался
+    // с дощечкой и кастрюлей на ровном коричневом (12.2026, ловушка 199).
+    // Общий вид непрозрачен целиком: пустая точка посередине — значит, пропал.
+    // Тогда всё печётся заново. Проверка — по приезде камеры, при возврате в
+    // приложение и раз в CHECK_MS, пока холодильник живёт.
+    CHECK_MS: 3000,
+    check() {
+        const c = this.base;
+        if (!this.el || !c || !c.width || !c.view) return true;
+        if (c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3]) return true;
+        this.heal();
+        return false;
+    },
+    heal() {
+        const P = KitchenRoomPaint, W = typeof GluttonyMinigame !== 'undefined' && GluttonyMinigame.win;
+        P._noise = null;
+        if (P.fleshForget) P.fleshForget();
+        if (typeof KitchenIcePaint !== 'undefined') KitchenIcePaint._coat = null;   // остальной иней — картинками, они целы
+        this.bakeBase();
+        if (this.keep && this.cur) this.bakeInto(this.keep, this.cur.view, this.cur.name);
+        this.drawLive();
+        if (W && W.ensureSkin) { W._rimScale = null; W.ensureSkin(); }
     },
 
     // Вход в кухню: общий вид печётся один раз.
@@ -219,6 +246,7 @@ const KitchenRoomLayer = {
         // каждом переезде дорого.
         if (this.keep) this.base.style.display = 'none';
         this.hideLive();
+        this.check();
     },
 
     // Выход с кухни: холсты в ноль, чтобы фон кухни не держал память, пока
@@ -253,20 +281,24 @@ const KitchenRoomLayer = {
     // Дверь, которая живёт сама (KITCHEN_FRIDGES, idle): на общем виде живой
     // холст не прячется, а шевелится — 15 раз в секунду, больше червям не
     // нужно; холст там размером с сам холодильник, поэтому это дёшево. У
-    // открытого холодильника — 20 раз, но рисуются только края клубка: кто
-    // ушёл за кость, не считается. В остальных кадрах он спит.
-    IDLE_MS: { overview: 66, fridge: 50 },
+    // открытого холодильника рисуются только края клубка: кто ушёл за кость,
+    // не считается. В остальных кадрах он спит.
+    IDLE_MS: 66,
     idle() {
         if (this._idle) return;
         this._idle = true;
         // Номер захода: старый цикл, проспавший выключение и новый запуск,
         // иначе крутился бы вторым.
-        const id = this._idleId = (this._idleId || 0) + 1, ms = this.IDLE_MS[this.cur.name] || 66;
-        if (!this.liveOn) this.liveAt(this.cur.view);
-        let last = 0;
+        const id = this._idleId = (this._idleId || 0) + 1;
+        // Холст — по ТЕКУЩЕМУ кадру. После закрытия он оставался от крупного
+        // плана — вшестеро больше, и клубок целиком в нём рисовался пятнадцать
+        // раз в секунду: айфон не выдержал и сбросил все холсты.
+        if (!this.liveOn || this.liveFor !== this.cur.view) this.liveAt(this.cur.view);
+        let last = 0, seen = performance.now();
         const step = now => {
             if (!this._idle || this._idleId !== id || !this.el) return;
-            if (now - last >= ms - 4 && this.el.clientWidth) { last = now; this.drawLive(); }
+            if (now - last >= this.IDLE_MS - 4 && this.el.clientWidth) { last = now; this.drawLive(); }
+            if (now - seen > this.CHECK_MS) { seen = now; this.check(); }
             requestAnimationFrame(step);
         };
         requestAnimationFrame(step);
@@ -314,6 +346,9 @@ const KitchenRoomLayer = {
             x1: Math.min(view.x + view.w, x1 + m), y1: Math.min(view.y + view.h, y1 + m)
         };
         if (r.x1 <= r.x || r.y1 <= r.y) return;
+        // Картинки плоти — под один масштаб: прежние только держали бы память.
+        if (this.liveFor !== view && KitchenRoomPaint.fleshForget) KitchenRoomPaint.fleshForget();
+        this.liveFor = view;
         this.liveView = { x: r.x, y: r.y, w: r.x1 - r.x, h: r.y1 - r.y };
         const k = 390 * this.px / view.w;
         this.live.width = Math.max(1, Math.round(this.liveView.w * k));
@@ -414,13 +449,16 @@ const KitchenRoomLayer = {
             return;
         }
         const t0 = performance.now();
+        let drawn = 0;
         const step = () => {
             if (!this.el) return;
             const now = performance.now(), t = now - t0;
             this.door = this.sample(lo, fromLo, t);
             this.doorHi = this.sample(hi, fromHi, t - lag);
             this.lampStep(opening, now);
-            this.drawLive();
+            // Клубок в ходе — тысяча с лишним заливок на весь экран: 60 раз в
+            // секунду их видеопроцесс не успевает, 30 на глаз те же.
+            if (!D.wave || now - drawn > 28 || t >= total) { drawn = now; this.drawLive(); }
             if (this.onDoor) this.onDoor(this.door, this.doorHi);
             if (D.jolt) this.jolt(t < total && (fresh || !opening) ? D.jolt(t, opening) : 0);
             // Свет разгорается от своего начала, а не от начала хода: после

@@ -92,6 +92,24 @@ async function run(browser, lv) {
   check(closed, tag + 'тап по двери закрыл');
   await p.waitForTimeout(500);
   check(await p.evaluate(() => !document.querySelector('#kt-loose .kt-item') && !GluttonyMinigame.onBoard.length && Backend.pantryCount('pork') === 128), tag + 'продукты вернулись, на виду ничего не осталось');
+  // Память (ловушка 199): после закрытия живой холст — по холодильнику на
+  // общем виде, а не от крупного плана; иначе айфон сбрасывал все холсты.
+  await p.waitForFunction(() => !KitchenRoomLayer.moving, null, { timeout: 5000 }).catch(() => {});
+  await p.waitForTimeout(300);
+  const mem = await p.evaluate(() => {
+    const L = KitchenRoomLayer, a = c => c.width * c.height, S = Object.values(KitchenRoomPaint._sheets || {}).filter(s => s.cv).reduce((n, s) => n + a(s.cv), 0);
+    return { base: a(L.base), live: L.liveOn ? a(L.live) : 0, sheets: S, pair: L.pair.reduce((n, c) => n + a(c), 0) };
+  });
+  check(mem.live + mem.sheets < mem.base * 0.4 && !mem.pair, tag + 'закрыли — холсты крупного плана отданы: ' + JSON.stringify(mem));
+  // Телефон сбросил холсты — кухня замечает и рисует себя заново.
+  const back = await p.evaluate(() => {
+    const L = KitchenRoomLayer, all = [...document.querySelectorAll('#gluttony-game canvas')], full = c => c.width && c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3] > 0;
+    const rim = all.filter(c => c.closest('.mg-skin-rim, .mg-rim') && full(c)).length;
+    all.concat(Object.values(KitchenRoomPaint._sheets || {}).map(s => s.cv).filter(Boolean)).forEach(c => { c.width = c.width; });
+    const lost = !full(L.base), seen = L.check() === false;
+    return { lost, seen, base: full(L.base), again: L.check(), rim, rimNow: [...document.querySelectorAll('#gluttony-game canvas')].filter(c => c.closest('.mg-skin-rim, .mg-rim') && full(c)).length };
+  });
+  check(back.lost && back.seen && back.base && back.again && back.rim === back.rimNow, tag + 'холсты пропали — кухня вернулась: ' + JSON.stringify(back));
   await p.close();
 }
 

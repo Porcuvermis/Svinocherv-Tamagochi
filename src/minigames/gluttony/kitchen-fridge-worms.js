@@ -114,9 +114,11 @@ Object.assign(KitchenRoomPaint, {
         };
         const L = this.fleshWorms(), hx = half + 0.03;
         // Дно клубка у закрытой двери — неподвижной картинкой: сквозь верхних
-        // видно клочки, и что они не ползут, не заметить.
-        if (open < 0.001) { const b = { x: X(G.cx - hx), y: Y(G.ya + 0.01), w: hx * 2 * S, h: (G.ya - G.y0 + 0.02) * S }; this.fleshPut(this.fleshSheet('back', b, () => L.forEach(w => { if (w.dim) worm(w); })), b.x, b.y, 1, 1); }
-        L.forEach(w => { if (!w.dim || open >= 0.001) worm(w); });
+        // видно клочки, и что они не ползут, не заметить. На крупном плане
+        // закрытая дверь стоит доли секунды — картинка в 4 МБ там ни к чему.
+        const still = open < 0.001 && this.k < 3;
+        if (still) { const b = { x: X(G.cx - hx), y: Y(G.ya + 0.01), w: hx * 2 * S, h: (G.ya - G.y0 + 0.02) * S }; this.fleshPut(this.fleshSheet('back', b, () => L.forEach(w => { if (w.dim) worm(w); })), b.x, b.y, 1, 1); }
+        L.forEach(w => { if (!w.dim || !still) worm(w); });
         if (moving) this.wormSlime(heads, S, open);
         // Клубок уходит под раму: у краёв и внизу темнее.
         const edge = this.fleshHole(G);

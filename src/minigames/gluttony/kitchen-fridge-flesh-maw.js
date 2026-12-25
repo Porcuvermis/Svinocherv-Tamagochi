@@ -167,13 +167,15 @@ Object.assign(KitchenRoomPaint, {
 
     // ================= ЖИВОЕ НУТРО =================
     // Картинка куска плоти: рисуется один раз на масштаб, дальше — drawImage.
-    // box — прямоугольник сцены. Масштабов помнится два: общий вид и крупный
-    // план холодильника. later — может подождать: таких делается одна за кадр,
+    // box — прямоугольник сцены, по самой вещи: пустые поля — тоже память.
+    // Масштаб помнится один — тот, что на экране; прежние картинки не просто
+    // забываются, а обнуляются: иначе холст держит память до сборки мусора.
+    // later — может подождать: таких делается одна за кадр,
     // иначе первое открытие начиналось с рывка на всю морозилку разом (под
     // ожидающей лежит то же самое в выпечке).
     fleshSheet(key, box, draw, later) {
-        const L = this._sheets || (this._sheets = []); let S = L.find(e => e.k === this.k);
-        if (!S) { L.unshift(S = { k: this.k }); L.length = Math.min(L.length, 2); }
+        if (!this._sheets || this._sheets.k !== this.k) { this.fleshForget(); this._sheets = { k: this.k }; }
+        const S = this._sheets;
         if (S[key]) return S[key];
         if (later && this._made) return null;
         this._made = true;
@@ -184,7 +186,7 @@ Object.assign(KitchenRoomPaint, {
     },
     // Поставить картинку, растянув вокруг точки (x, y).
     fleshPut(s, x, y, sx, sy) { const b = s.box; this.ctx.drawImage(s.cv, x + (b.x - x) * sx, y + (b.y - y) * sy, b.w * sx, b.h * sy); },
-    fleshForget() { this._sheets = null; },
+    fleshForget() { Object.values(this._sheets || {}).forEach(s => { if (s.cv) s.cv.width = s.cv.height = 0; }); this._sheets = null; },
 
     // Мешки и петли у краёв проёма: дышат в такт сердцу.
     FLESH_GUTS: [
@@ -198,10 +200,11 @@ Object.assign(KitchenRoomPaint, {
         if (open < 0.02) return;
         const c = this.ctx, z = G.zf + 0.002, F = this.front(z), Q = this.mawDim(G), o = this.P(F(Q.x, Q.y)), t = this.wormClock(), k = this.rz(1, z), O = this.C.fridge;
         c.save(); this.clipHoles([this.fleshHole(G)]);
-        const w = 0.35 * k, h = 0.44 * k, box = { x: o.x - w, y: o.y - h, w: w * 2, h: h * 2 };
+        // Прямоугольник слоя в метрах от середины проёма: слева, сверху, справа, снизу.
+        const box = (a, b, d, e) => ({ x: o.x + a * k, y: o.y - b * k, w: (d - a) * k, h: (b - e) * k }), B = [box(-0.27, 0.17, 0.27, -0.215), box(-0.32, 0.36, 0.32, -0.34), box(-0.28, 0.36, 0.28, -0.21)];
         const sq = p => { const u = 0.5 + 0.5 * Math.sin(t * 1.5 - p); return Math.max(0, u * u * (3 - 2 * u) + 0.22 * this.heartBeat(t - p * 0.1)); };
-        [2, 1, 0].forEach(j => { const s = this.MAW_IN * [1, 0.36, 1][j] * sq(j === 1 ? 0.5 : 0), r = this.fleshSheet('maw' + j, box, () => this.mawFlesh(F, z, Q, j), 1); if (r) this.fleshPut(r, o.x, o.y, 1 - s * 0.7, 1 - s); });
-        [-1, 1].forEach((d, i) => { const r = this.fleshSheet('ribs' + i, box, () => this.mawRibs(F, z, Q, d), 1), s = sq(0.25); if (r) this.fleshPut(r, o.x + d * 0.32 * k, o.y, 1 + 0.07 * s, 1 - 0.05 * s); });
+        [2, 1, 0].forEach(j => { const s = this.MAW_IN * [1, 0.36, 1][j] * sq(j === 1 ? 0.5 : 0), r = this.fleshSheet('maw' + j, B[j], () => this.mawFlesh(F, z, Q, j), 1); if (r) this.fleshPut(r, o.x, o.y, 1 - s * 0.7, 1 - s); });
+        [-1, 1].forEach((d, i) => { const r = this.fleshSheet('ribs' + i, d < 0 ? box(-0.32, 0.19, -0.13, -0.15) : box(0.13, 0.19, 0.32, -0.15), () => this.mawRibs(F, z, Q, d), 1), s = sq(0.25); if (r) this.fleshPut(r, o.x + d * 0.32 * k, o.y, 1 + 0.07 * s, 1 - 0.05 * s); });
         this.FLESH_GUTS.forEach((g, i) => {
             const P = this.fleshLine(g.pts.map(p => [G.cx + p[0], p[1], p[2]]), 7), e = this.P(F(G.cx + g.at[0], g.at[1]));
             const xs = P.map(p => this.P(F(p[0], p[1]))), m = 14, b = { x: Math.min(...xs.map(p => p.x)) - m, y: Math.min(...xs.map(p => p.y)) - m }; b.w = Math.max(...xs.map(p => p.x)) + m - b.x; b.h = Math.max(...xs.map(p => p.y)) + m - b.y;
