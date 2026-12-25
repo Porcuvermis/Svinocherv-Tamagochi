@@ -201,6 +201,14 @@ const GluttonyMinigame = {
         this.resetAll();
     },
 
+    // Готовность для покрова (src/core/mg-veil.js): рамка-пирог из картинок,
+    // продукты, иней, орудие и товары магазина нарисованы и вставлены.
+    veilReady() {
+        return Promise.all([KitchenPie.load().done, KitchenPrep.finish()])
+            .then(() => KitchenPrep.shown(this.screenElement))
+            .then(() => MgVeil.nextFrames(2));
+    },
+
     close() {
         // Закрытая мини-игра ничего не оставляет открытым внутри себя:
         // приложение, забытое поднятым, встретит игрока в следующий заход.

@@ -51,7 +51,7 @@ const GreedLux = {
         const mk = (z) => { const c = document.createElement('canvas'); c.style.cssText = `position:absolute;inset:0;width:100%;height:100%;z-index:${z};background:none;pointer-events:none`; wrap.appendChild(c); return c; };
         this.cv = mk(0); this.ic = mk(1); this.icx = this.ic.getContext('2d');
         this._mountP = (async () => {
-            const DIR = this.dir(), meta = await fetch(DIR + 'lux.json').then(r => r.json());
+            const DIR = this.dir(), meta = await PicLoad.json(DIR + 'lux.json');
             if (this.wrapEl !== wrap) return false;
             this.meta = meta;
             const [w, h] = meta.size;
@@ -71,9 +71,7 @@ const GreedLux = {
             const names = ['albedo', 'height', 'mat', 'emit', 'shade'];
             this._setNames = ['body'].concat(meta.live ? ['ball', 'disc', 'ptr', 'plunger', 'pball'] : [], meta.live && meta.live.pach ? ['pach'] : [], meta.live && meta.live.liquid ? ['liquid'] : []);
             const files = [].concat(...this._setNames.map(k => names.map(n => (k === 'body' ? '' : k + '-') + n)));
-            const imgs = await Promise.all(files.map(n => new Promise((res, rej) => {
-                const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = DIR + n + '.png';
-            })));
+            const imgs = await Promise.all(files.map(n => PicLoad.img(DIR + n + '.png')));
             if (this.wrapEl !== wrap || !this.glInit(imgs)) return false;
             this.tilt = { x: 0, y: 0 }; this.drawn = null;
             if (this.playInit) this.playInit(wrap);
@@ -116,9 +114,9 @@ const GreedLux = {
         this.raf = requestAnimationFrame(loop);
     },
     // собран и нарисован — покров из монет можно снимать
-    // (и запас запусков пачинко — под покровом, как у гаражного)
+    // (и свет канта, и запас запусков пачинко — под покровом, как у гаражного)
     settled() {
-        return Promise.resolve(this._mountP).then(() => this._pach && this.pachFillAll ? this.pachFillAll() : null)
+        return Promise.resolve(this._mountP).then(() => this._kantP).then(() => this._pach && this.pachFillAll ? this.pachFillAll() : null)
             .then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     },
     // Снять со страницы целиком: контекст с текстурами — назад сразу.

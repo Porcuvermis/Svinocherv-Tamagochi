@@ -23,24 +23,17 @@ const KitchenPie = {
     reach() { return 34; },
 
     // ---------- картинки грузятся сразу при подключении файла ----------
+    // done — пришли или не придут; не пришли — следующий вход попросит снова.
     imgs: null,
     load() {
-        if (this.imgs) return this.imgs;
-        const M = this.imgs = { ready: false }, names = ['rim', 'gold', 'raw', 'raw-v', 'bars-v', 'bars-h'];
-        let left = names.length, bad = false;
-        names.forEach(n => {
-            const im = M[n] = new Image();
-            im.onerror = () => { bad = true; im.onload(); };
-            im.onload = () => {
-                if (--left) return;
-                if (bad) { console.warn('[Пирог] картинки не загрузились'); return; }
-                M.ready = true;
-                // Рамку уже нарисовали без картинок — перерисовать.
-                const el = document.getElementById('gluttony-game'), w = el && el._mgWindow;
-                if (w && this._drewPlain) { this._drewPlain = false; w._rimScale = null; w.ensureSkin(); }
-            };
-            im.src = this.DIR + n + '.webp';
-        });
+        if (this.imgs && !this.imgs.failed) return this.imgs;
+        const M = this.imgs = { ready: false, failed: false }, names = ['rim', 'gold', 'raw', 'raw-v', 'bars-v', 'bars-h'];
+        M.done = Promise.all(names.map(n => PicLoad.img(this.DIR + n + '.webp').then((im) => { M[n] = im; }))).then(() => {
+            M.ready = true;
+            // Рамку уже нарисовали без картинок — перерисовать.
+            const el = document.getElementById('gluttony-game'), w = el && el._mgWindow;
+            if (w && this._drewPlain) { this._drewPlain = false; w._rimScale = null; w.ensureSkin(); }
+        }).catch((e) => { M.failed = true; console.warn('[Пирог] картинки не загрузились', e); });
         return M;
     },
 

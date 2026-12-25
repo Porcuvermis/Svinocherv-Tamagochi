@@ -342,17 +342,11 @@ const KitchenIcePaint = {
     // открывают, когда угодно. Не успели — досчитается на месте.
     prepare() {
         if (this._prep) return;
-        const run = this._prep = {};
+        this._prep = true;
         const jobs = [() => this.bumps(), () => this.field(), () => this.coat(), () => this.url(this.rim()), () => this.parts(),
                       () => this.parts().forEach(p => this.url(p.img)), () => this.url(this.veil()), () => this.shards()];
-        const tick = () => {
-            if (this._prep !== run) return;                       // холодильник сменили
-            const j = jobs.shift();
-            if (!j) { this._f = this._bumps = null; return; }     // карты больше не нужны, это 4 МБ
-            j();
-            setTimeout(tick, 40);
-        };
-        setTimeout(tick, 900);
+        // Карты после работы не нужны, это 4 МБ.
+        KitchenPrep.run('ice', jobs, { first: 900, gap: 40, done: () => { this._f = this._bumps = null; } });
     },
 
     // Другой холодильник — другой проём морозилки: всё считается заново.
@@ -364,7 +358,7 @@ const KitchenIcePaint = {
         this._for = key;
         [this._rim, this._veil].concat((this._parts || []).map(p => p.img)).forEach(c => { if (c && c._url && c._url.startsWith('blob:')) URL.revokeObjectURL(c._url); });
         this._bumps = this._f = this._coat = this._rim = this._veil = this._parts = this._shards = null;
-        if (this._prep) { this._prep = null; this.prepare(); }
+        if (this._prep) { this._prep = false; this.prepare(); }
     }
 };
 

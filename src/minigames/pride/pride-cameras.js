@@ -72,20 +72,15 @@ const PrideCameras = {
     imgs: null,
     load() {
         if (this.imgs) return this.imgs;
-        const I = this.imgs = { ready: false, pic: {}, left: 0 };
+        const I = this.imgs = { ready: false, pic: {} };
         const ids = Object.keys(this.MODELS).concat('cross');
-        I.left = ids.length;
-        ids.forEach(id => {
-            const im = new Image();
-            I.pic[id] = im;
-            im.onload = im.onerror = () => {
-                if (--I.left > 0) return;
-                I.ready = true;
-                // Рамку рисовали без камер (картинки не успели) — перерисовать.
-                const el = document.getElementById('pride-game'), w = el && el._mgWindow;
-                if (w && w._rimScale && w._rimDrewBlank) { w._rimDrewBlank = false; w._rimScale = null; w.ensureSkin(); }
-            };
-            im.src = this.DIR + id + '.svg';
+        // Не пришла и с повторами — камера останется пустой, остальные встанут.
+        I.done = Promise.all(ids.map(id => PicLoad.img(this.DIR + id + '.svg')
+            .then((im) => { I.pic[id] = im; }, () => { I.pic[id] = document.createElement('canvas'); }))).then(() => {
+            I.ready = true;
+            // Рамку рисовали без камер (картинки не успели) — перерисовать.
+            const el = document.getElementById('pride-game'), w = el && el._mgWindow;
+            if (w && w._rimScale && w._rimDrewBlank) { w._rimDrewBlank = false; w._rimScale = null; w.ensureSkin(); }
         });
         return I;
     },

@@ -191,6 +191,22 @@ const MgVeil = {
         });
     },
 
+    // ---------- СКОЛЬКО ЖДАТЬ ----------
+    // Покров — это и есть окно загрузки (решение игрока, 25.12): пока экран
+    // закрыт, игра спокойно подгружает ВСЁ, что ей нужно, сколько бы это ни
+    // заняло. Раскрыться раньше, с недогруженной сценой, — ошибка, а не «зато
+    // быстрее». Поэтому своих пределов у игр нет, предел один, здесь, и это
+    // стопор от вечной загрузки, а не график. Передумал ждать — крестик.
+    // Сорвалась готовность (ошибка в игре) — тоже раскрываемся: висеть нельзя.
+    MAX_HOLD: 30000,
+    ready(minigame) {
+        const own = Promise.resolve().then(() => minigame.veilReady ? minigame.veilReady() : this.nextFrames(2))
+            .catch((e) => { console.error('[Покров] готовность сорвалась', e); });
+        let t = 0;
+        const cap = new Promise((r) => { t = setTimeout(() => { console.warn('[Покров] не дождались за', this.MAX_HOLD); r(); }, this.MAX_HOLD); });
+        return Promise.race([own, cap]).then(() => clearTimeout(t));
+    },
+
     // ---------- ВХОД ----------
     // minigame — объект мини-игры (open(), win). Готовность — minigame.veilReady():
     // обещание «всё нужное дозрело»; нет такого — ждём два кадра.
@@ -221,10 +237,13 @@ const MgVeil = {
             // Пена стоит хотя бы MIN_HOLD, даже если игра дозрела мигом: иначе
             // заливка и раскрытие сливались в одно мигание. Шкурка может
             // попросить больше (HOLD_MS): у пирога кухни тесто румянится.
-            await Promise.all([minigame.veilReady ? minigame.veilReady() : this.nextFrames(2),
+            await Promise.all([this.ready(minigame),
                                new Promise(r => setTimeout(r, Math.max(this.MIN_HOLD, skin.HOLD_MS || 0)))]);
             if (run !== this._run) return;
-            if (!await this.play('reveal', run)) return;
+            // Игра закрылась сама (не загрузилось то, без чего играть нечем):
+            // рамку оставлять не на чем — покров уходит целиком, в комнату.
+            const scr = minigame.screenElement, gone = scr && !scr.classList.contains('active');
+            if (!await this.play(gone ? 'clear' : 'reveal', run)) return;
         } finally {
             if (run === this._run) { this.hide(); this.busy = false; }
         }

@@ -119,20 +119,13 @@ Object.assign(KitchenKnifePaint, {
     // Нарисовать стопку заранее, по картинке за раз: разом это до полусекунды
     // на слабом телефоне, а в руку нож берут не раньше холодильника.
     warm(i, done) {
-        const me = this._warm = {}, S = this.SOLID[i], jobs = [() => this.held(i), () => this.shadow(i)];
+        const S = this.SOLID[i], jobs = [() => this.held(i), () => this.shadow(i)];
         if (S) ['blade', 'boss', 'grip'].forEach(name => {
             if (name === 'boss' && !S.boss) return;
             this.STACK[name].forEach(l => jobs.push(() => this.solidImg(i, name, l[1])));
             if (name !== 'boss') jobs.push(() => this.solidImg(i, name, 'face'));
         });
-        const step = () => {
-            if (this._warm !== me) return;
-            const job = jobs.shift();
-            if (!job) { done(); return; }
-            job();
-            setTimeout(step, 30);
-        };
-        setTimeout(step, 1500);
+        KitchenPrep.run('knife', jobs, { first: 1500, gap: 30, done });
     },
 
     // Орудие стопкой, для руки. id — префикс маски блика. У слоя data-u —

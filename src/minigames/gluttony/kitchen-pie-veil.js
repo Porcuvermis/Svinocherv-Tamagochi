@@ -295,6 +295,9 @@ Object.assign(KitchenPie, {
     // ---------- ХОДЫ ----------
     veilStart(ctx, mode) {
         if (!this.imgs.ready) { this._plainMode = mode; return; }
+        // Картинки пришли, пока покров стоял: гладкое тесто с холста — долой,
+        // иначе оно закроет собой весь пирог.
+        if (this._plainMode) ctx.clearRect(0, 0, STAGE_W, STAGE_H);
         this._plainMode = null;
         const now = performance.now(), st = this.strips();
         this.layers();

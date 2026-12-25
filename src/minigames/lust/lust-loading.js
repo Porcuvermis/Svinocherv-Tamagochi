@@ -11,14 +11,10 @@
 //
 // Состояния не хранит и ничего не начисляет.
 const LustLoading = {
-    // Пена и ЕСТЬ окно загрузки (игрок, 25.12): пока экран закрыт, ждём
-    // столько, сколько нужно, а не «шесть секунд и раскрылись с дырой». MAX —
-    // только стопор от вечной пены; передумал ждать — крестик на пене.
-    MAX: 30000,
     _run: 0,
 
     // ---------- КАРТИНКИ ЖУРНАЛА ----------
-    // Грузятся с запуска игры (lust.js, init) и с ПОВТОРАМИ: запуск — самое
+    // Грузятся с запуска игры (lust.js, init) и с ПОВТОРАМИ (PicLoad): запуск — самое
     // тесное место для сети, и запрос там обрывается. Раньше адрес стоял прямо
     // в разметке сцены, а svg-<image> после обрыва второй раз не просит — журнала
     // на унитазе не было до перезапуска игры, хотя предзагрузка здесь же картинку
@@ -27,32 +23,23 @@ const LustLoading = {
     // её, пока не кончатся попытки (сети нет совсем); доедет позже — журнал
     // встанет на место сам.
     PICS: ['mag-cover.jpg', 'mag-flap.png', 'mag-top.png', 'mag-stack.png'].map(u => `src/minigames/lust/${u}`),
-    // Пауза перед повтором: 0.5, 1 и дальше по 2 с — всего секунд пятнадцать.
-    // Длиннее пауза — лишнее ожидание под пеной, когда сеть уже вернулась.
-    TRIES: 10, RETRY: 500, RETRY_MAX: 2000,
     _pics: {},              // адрес → { loaded, ready (и раскодирована), busy, failed }
 
     loadPics() {
         for (const u of this.PICS) {
             const P = this._pics[u] || (this._pics[u] = { loaded: false, ready: false, busy: false, failed: false });
             if (P.loaded) this.hang(u);
-            else if (!P.busy) { P.busy = true; P.failed = false; this.fetchPic(u, P, 1); }
+            else if (!P.busy) { P.busy = true; P.failed = false; this.fetchPic(u, P); }
         }
     },
-    fetchPic(u, P, n) {
-        const im = new Image();
-        im.onload = () => {
+    fetchPic(u, P) {
+        PicLoad.img(u).then((im) => {
             P.loaded = true; P.busy = false;
             this.hang(u);
             const ready = () => { P.ready = true; };
             (im.decode ? im.decode() : Promise.resolve()).then(ready, ready);
-        };
         // Попытки кончились — следующий вход в ванную начнёт их заново.
-        im.onerror = () => {
-            if (n >= this.TRIES) { P.busy = false; P.failed = true; return; }
-            setTimeout(() => this.fetchPic(u, P, n + 1), Math.min(this.RETRY_MAX, this.RETRY * 2 ** (n - 1)));
-        };
-        im.src = u;
+        }, () => { P.busy = false; P.failed = true; });
     },
     // Отдать доехавшую картинку всем, кто её ждёт в сцене.
     hang(u) {
@@ -85,15 +72,15 @@ const LustLoading = {
         return N;
     },
 
-    // Обещание «всё нужное дозрело» (или вышло MAX). false — заход
-    // отменили (cancel), ждать больше нечего.
+    // Обещание «всё нужное дозрело». Предел — общий, у покрова
+    // (MgVeil.MAX_HOLD). false — заход отменили (cancel), ждать больше нечего.
     wait() {
-        const run = ++this._run, t0 = performance.now();
+        const run = ++this._run;
         const N = this.needs();
         return new Promise((done) => {
             const step = () => {
                 if (run !== this._run) return done(false);
-                if (N.every(f => f()) || performance.now() - t0 >= this.MAX) return done(true);
+                if (N.every(f => f())) return done(true);
                 requestAnimationFrame(step);
             };
             requestAnimationFrame(step);
