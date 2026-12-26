@@ -11,8 +11,43 @@
 //
 // Состояния не хранит и ничего не начисляет.
 const LustLoading = {
-    MAX: 6000,              // дольше не держим: лучше сцена с недогруженным, чем вечная пена
     _run: 0,
+
+    // ---------- КАРТИНКИ ЖУРНАЛА ----------
+    // Грузятся с запуска игры (lust.js, init) и с ПОВТОРАМИ (PicLoad): запуск — самое
+    // тесное место для сети, и запрос там обрывается. Раньше адрес стоял прямо
+    // в разметке сцены, а svg-<image> после обрыва второй раз не просит — журнала
+    // на унитазе не было до перезапуска игры, хотя предзагрузка здесь же картинку
+    // благополучно докачивала (docs/traps.md, п. 200). Поэтому адрес сцене
+    // (data-pic → href) отдаётся только у доехавшей картинки. Пена ждёт
+    // её, пока не кончатся попытки (сети нет совсем); доедет позже — журнал
+    // встанет на место сам.
+    PICS: ['mag-cover.jpg', 'mag-flap.png', 'mag-top.png', 'mag-stack.png'].map(u => `src/minigames/lust/${u}`),
+    _pics: {},              // адрес → { loaded, ready (и раскодирована), busy, failed }
+
+    loadPics() {
+        for (const u of this.PICS) {
+            const P = this._pics[u] || (this._pics[u] = { loaded: false, ready: false, busy: false, failed: false });
+            if (P.loaded) this.hang(u);
+            else if (!P.busy) { P.busy = true; P.failed = false; this.fetchPic(u, P); }
+        }
+    },
+    fetchPic(u, P) {
+        PicLoad.img(u).then((im) => {
+            P.loaded = true; P.busy = false;
+            this.hang(u);
+            const ready = () => { P.ready = true; };
+            (im.decode ? im.decode() : Promise.resolve()).then(ready, ready);
+        // Попытки кончились — следующий вход в ванную начнёт их заново.
+        }, () => { P.busy = false; P.failed = true; });
+    },
+    // Отдать доехавшую картинку всем, кто её ждёт в сцене.
+    hang(u) {
+        document.querySelectorAll(`#lust-game [data-pic="${u}"]`).forEach((el) => {
+            el.setAttribute(el.localName === 'img' ? 'src' : 'href', u);
+            el.removeAttribute('data-pic');
+        });
+    },
 
     // Что должно дозреть до раскрытия. Каждое — { ok() } и общий отсчёт.
     needs() {
@@ -25,13 +60,8 @@ const LustLoading = {
             N.push(() => BATH_SOAP.skyReady());
         }
         // Картинки журнала: декодированы заранее, а не при первом показе.
-        for (const u of ['mag-cover.jpg', 'mag-flap.png', 'mag-top.png', 'mag-stack.png']) {
-            let done = false;
-            const im = new Image();
-            im.src = `src/minigames/lust/${u}`;
-            (im.decode ? im.decode() : Promise.resolve()).then(() => { done = true; }, () => { done = true; });
-            N.push(() => done);
-        }
+        this.loadPics();
+        for (const u of this.PICS) N.push(() => this._pics[u].ready || this._pics[u].failed);
         // Червь: габарит мерится после первых кадров рендерера (lust.js,
         // mountWorm), раньше него раскладка скачет.
         const t0 = performance.now();
@@ -42,15 +72,15 @@ const LustLoading = {
         return N;
     },
 
-    // Обещание «всё нужное дозрело» (или вышло MAX). false — заход
-    // отменили (cancel), ждать больше нечего.
+    // Обещание «всё нужное дозрело». Предел — общий, у покрова
+    // (MgVeil.MAX_HOLD). false — заход отменили (cancel), ждать больше нечего.
     wait() {
-        const run = ++this._run, t0 = performance.now();
+        const run = ++this._run;
         const N = this.needs();
         return new Promise((done) => {
             const step = () => {
                 if (run !== this._run) return done(false);
-                if (N.every(f => f()) || performance.now() - t0 >= this.MAX) return done(true);
+                if (N.every(f => f())) return done(true);
                 requestAnimationFrame(step);
             };
             requestAnimationFrame(step);

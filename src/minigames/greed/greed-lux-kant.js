@@ -55,8 +55,8 @@ Object.assign(GreedLux, {
         if (cv.style.mixBlendMode !== 'plus-lighter') cv.style.mixBlendMode = 'screen';
         wrap.insertBefore(cv, this.ic);
         this.kantCv = cv; this._kEv = []; this.kantAll = 0; this._kWas = false; this._kAt = 0;
-        const DIR = this.dir(), img = (n) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = DIR + n + '.png'; });
-        this._kantP = Promise.all([img('kant-s'), img('kant-f'), fetch(DIR + 'kant.json').then(r => r.json())])
+        const DIR = this.dir(), img = (n) => PicLoad.img(DIR + n + '.png');
+        this._kantP = Promise.all([img('kant-s'), img('kant-f'), PicLoad.json(DIR + 'kant.json')])
             .then(([a, f, meta]) => { if (this.kantCv === cv) this.kantGl(a, f, meta); })
             .catch(e => console.warn('[кант]', e));
     },

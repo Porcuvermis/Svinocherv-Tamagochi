@@ -230,8 +230,10 @@ const BATH_MAG = {
     draw() {
         const B = typeof BATH_MAG_BAKED !== 'undefined' ? BATH_MAG_BAKED : null;
         if (!B) return this.drawVector();
+        // Адрес — в data-pic, а не в href: ставит его LustLoading, когда картинка
+        // доехала. Свой запрос svg-<image> после обрыва не повторяет никогда.
         const T = this.GEO.top, img = (r) =>
-            `<image href="${r.src}" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" preserveAspectRatio="none"/>`;
+            `<image data-pic="${r.src}" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" preserveAspectRatio="none"/>`;
         return `
         <g class="bt-mag">
             <g id="bt-mag-stack">${img(B.stack)}</g>
@@ -366,7 +368,7 @@ const BATH_MAG = {
         const star = `M0 ${-r}Q1 -1 ${r} 0Q1 1 0 ${r}Q-1 1 ${-r} 0Q-1 -1 0 ${-r}Z`;
         return `<div class="bmc-in">
             ${B ? `<div class="bmc-flap" style="left:${B.x}px;top:${B.y}px;width:${B.w}px;height:${B.h}px">
-                <img src="${B.src}" alt="" style="width:${B.w}px;height:${B.h * B.n}px"></div>` : ''}
+                <img data-pic="${B.src}" alt="" style="width:${B.w}px;height:${B.h * B.n}px"></div>` : ''}
             <div class="bmc-streak" style="background:linear-gradient(90deg, transparent, ${C.glint} 45%, ${C.glint} 55%, transparent);
                  box-shadow:0 0 5px 2px ${C.halo}"></div>
             <div class="bmc-spark" style="left:${cx}px;top:${cy}px">

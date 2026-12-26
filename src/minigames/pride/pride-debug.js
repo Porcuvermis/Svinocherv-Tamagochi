@@ -122,6 +122,8 @@ const PrideDebug = {
                    `<button data-act="dn:${key}">−</button>` +
                    `<button data-act="up:${key}">+</button>`;
         };
+        // Докуда разгоняет серия: числа двадцатого белого подряд.
+        const z = PrideMinigame.zoneAt.call({ params: p }, 20);
         const day = GameState.counter('pride.parade.win');
 
         this.panel.innerHTML = `
@@ -143,6 +145,9 @@ const PrideDebug = {
                 <span class="pr-debug-tag">висит ${(p.lifeMs / 1000).toFixed(2)}с</span>
                 <span class="pr-debug-tag">раз в ${p.spawnMs}мс (${(20000 / p.spawnMs).toFixed(0)} зон)</span>
                 <span class="pr-debug-tag">потолок ×${p.multCap}</span>
+            </div>
+            <div class="pr-debug-row">
+                <span class="pr-debug-tag">на серии 20: ${z.r.toFixed(0)}px, ${(z.lifeMs / 1000).toFixed(2)}с, раз в ${z.gapMs.toFixed(0)}мс</span>
             </div>
             <div class="pr-debug-row">
                 <button data-act="wear">выдать гардероб</button>

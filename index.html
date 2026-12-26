@@ -132,10 +132,12 @@
         // откроется вообще. Нет JS — нет и пелены, игра просто видна сразу.
         document.documentElement.classList.add('boot-veil');
         // Предохранитель на случай, если boot-screen.js не доехал или упал:
-        // чёрный экран навсегда — это худший исход из всех возможных.
+        // чёрный экран навсегда — это худший исход из всех возможных. Срок —
+        // как у самого boot-screen.js: раньше было 8 с, и на медленной сети
+        // пелена спадала до того, как этот файл доезжал.
         window.__bootFailsafe = setTimeout(function () {
             document.documentElement.classList.remove('boot-veil', 'boot-open');
-        }, 8000);
+        }, 30000);
 
         // Отметка «экран стал чёрным». Ставится здесь, а не берётся из
         // performance-метрик браузера: те считают только ОСМЫСЛЕННУЮ
@@ -992,6 +994,7 @@
 <!-- Покров перехода: материал греха заливает экран на входе в мини-игру и
      выходе из неё. После окна (рисует шкурка окна), до мини-игр. -->
 <script src="src/core/mg-veil.js?v=__BUILD__"></script>
+<script src="src/core/pic-load.js?v=__BUILD__"></script>
 <!-- Один движок струи на все наливы: кастрюля и кормёжка на кухне, лейка в
      саду. До мини-игр — они заводят свои пулы шариков в init(). -->
 <script src="src/core/liquid-stream.js?v=__BUILD__"></script>
@@ -1146,6 +1149,7 @@
 <script src="src/minigames/gluttony/kitchen-fridge-worms.js?v=__BUILD__"></script>
 <script src="src/minigames/gluttony/kitchen-fridges.js?v=__BUILD__"></script>
 <script src="src/minigames/gluttony/kitchen-room-paint-heat.js?v=__BUILD__"></script>
+<script src="src/minigames/gluttony/kitchen-prep.js?v=__BUILD__"></script>
 <script src="src/minigames/gluttony/kitchen-food-paint.js?v=__BUILD__"></script>
 <script src="src/minigames/gluttony/kitchen-food-kit.js?v=__BUILD__"></script>
 <script src="src/minigames/gluttony/kitchen-food-paint-meat.js?v=__BUILD__"></script>
@@ -1215,6 +1219,7 @@
 <script src="src/minigames/pride/pride-ui-art.js?v=__BUILD__"></script>
 <script src="src/minigames/pride/pride-flash.js?v=__BUILD__"></script>
 <script src="src/minigames/pride/pride-cameras.js?v=__BUILD__"></script>
+<script src="src/minigames/pride/pride-cameras-baked.js?v=__BUILD__"></script>
 <script src="src/minigames/pride/pride-debug.js?v=__BUILD__"></script>
 <script src="src/minigames/pride/pride.js?v=__BUILD__"></script>
 <script src="src/minigames/pride/pride-show.js?v=__BUILD__"></script>

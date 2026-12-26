@@ -334,7 +334,7 @@ Object.assign(GardenClouds, {
         return st.from + (st.to - st.from) * k;
     },
     veilStart(ctx, mode) {
-        const now = performance.now(), ms = this.VEIL_MS[mode] || 800, to = this.targetOf(mode);
+        const now = MgVeil.now(), ms = this.VEIL_MS[mode] || 800, to = this.targetOf(mode);
         this.veilStrips().forEach(st => {
             const cur = this.eAt(st, now);
             st.from = cur; st.to = to;
@@ -356,16 +356,16 @@ Object.assign(GardenClouds, {
             if (st._tr !== tr) { cv.style.transform = tr; st._tr = tr; }
         }
     },
-    veil() { this.place(performance.now()); },
+    veil() { this.place(MgVeil.now()); },
     veilPending() {
-        const now = performance.now();
+        const now = MgVeil.now();
         return (this._vs || []).some(st => now < st.t0 + st.dur);
     },
     // Покров стоит, пока сад собирается: полосы на местах. Полное
     // разрешение не нужно — полосы и так испечены в своём.
     veilStill() {
         (this._vs || []).forEach(st => { st.from = st.to; st.t0 = 0; });
-        this.place(performance.now());
+        this.place(MgVeil.now());
     },
     veilWarm(ctx) {
         // Полосы один раз через видеокарту — за кадром.

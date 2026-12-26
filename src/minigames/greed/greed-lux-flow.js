@@ -59,7 +59,7 @@ Object.assign(GreedLux, {
     // карты версии 2 (высота 16 бит, материал) — в сетку течения
     flowMaps() {
         if (this._flowMapsP) return this._flowMapsP;
-        const DIR = this.dir(), img = (n) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = DIR + n + '.png'; });
+        const DIR = this.dir(), img = (n) => PicLoad.img(DIR + n + '.png');
         this._flowMapsP = Promise.all([img('height'), img('mat')]).then(([hi, mi]) => {
             const F = this.FLOW, gw = Math.round(this.W / F.step), gh = Math.round(this.H / F.step);
             const read = (im) => { const c = document.createElement('canvas'); c.width = gw; c.height = gh; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, gw, gh); return g.getImageData(0, 0, gw, gh).data; };
@@ -67,6 +67,7 @@ Object.assign(GreedLux, {
             for (let i = 0; i < gw * gh; i++) { hgt[i] = (H[i * 4] * 256 + H[i * 4 + 1]) / 65535 * 64; gold[i] = M[i * 4 + 2] > 127 ? 1 : 0; glass[i] = M[i * 4 + 1] > 127 ? 1 : 0; }
             return { gw, gh, hgt, gold, glass };
         });
+        this._flowMapsP.catch(() => { this._flowMapsP = null; });      // отказ не запоминаем
         return this._flowMapsP;
     },
 

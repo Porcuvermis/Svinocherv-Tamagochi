@@ -105,6 +105,23 @@ Object.assign(PrideMinigame, {
         }, PRIDE_VIEW.END_HOLD_MS);
     },
 
+    // ---------- РАЗГОН ВНУТРИ СЕРИИ ----------
+    // Какой будет СЛЕДУЮЩАЯ зона при таком стрике. Числа — в конфиге
+    // (economy-pride.js, ramp). Размер и срок зона уносит с собой при
+    // появлении: те, что уже висят, посреди жизни не съёживаются — палец
+    // уже едет к ним.
+    zoneAt(streak) {
+        const p = this.params, R = p.ramp;
+        if (!R) return { r: p.radius, lifeMs: p.lifeMs, gapMs: p.spawnMs };
+        const k = 1 - Math.pow(1 - R.per, streak);
+        const to = (v, part) => v * (1 - (1 - part) * k);
+        return {
+            r: Math.round(Math.max(R.sizeMin, to(p.radius, R.size)) * 10) / 10,
+            lifeMs: Math.max(Math.min(R.lifeMin, p.lifeMs), to(p.lifeMs, R.life)),
+            gapMs: to(p.spawnMs, R.gap)
+        };
+    },
+
     // ---------- ЗОНЫ ВНИМАНИЯ ----------
     // Тип зоны решается ПРИ ПОЯВЛЕНИИ, а не при тапе: поцелуй вспыхивает на
     // черве, вспышка — за ограждением, в толпе. Раньше это решалось по точке
@@ -117,10 +134,10 @@ Object.assign(PrideMinigame, {
         // на червя никто не прыгает, и мешок при этом НЕ трогаем — иначе
         // выпавшие впустую поцелуи съедали бы долю уже открытого периода.
         const kiss = this.kissesOpen() && this.nextIsKiss() && !!this.wormBox;
-        const spot = kiss ? this.pickKissSpot() : this.pickFlashSpot();
+        const { r, lifeMs } = this.zoneAt(this.streak);
+        const spot = kiss ? this.pickKissSpot(r) : this.pickFlashSpot(r);
         if (!spot) return;
 
-        const r = this.params.radius;
         const g = this.svgNode('g');
         g.setAttribute('class', 'pr-zone' + (kiss ? ' pr-zone-k' : ''));
         g.setAttribute('transform', `translate(${spot.x.toFixed(1)},${spot.y.toFixed(1)})`);
@@ -129,11 +146,11 @@ Object.assign(PrideMinigame, {
 
         this.tokenCounter++;
         this.targets.push({
-            x: spot.x, y: spot.y, kiss, el: g,
+            x: spot.x, y: spot.y, r, lifeMs, kiss, el: g,
             ring: g.querySelector('.pr-ring'),
             token: this.tokenCounter,
             bornAt: performance.now(),
-            diesAt: performance.now() + this.params.lifeMs
+            diesAt: performance.now() + lifeMs
         });
     },
 
@@ -211,20 +228,20 @@ Object.assign(PrideMinigame, {
 
     // Поцелуй — на черве. Точка берётся из измеренного габарита силуэта, с
     // тягой к середине тела: по краям коробки силуэта нет, там воздух.
-    pickKissSpot() {
+    pickKissSpot(r) {
         const b = this.wormBox;
         for (let i = 0; i < PRIDE_VIEW.SPAWN_TRIES; i++) {
             const x = b.x + b.w * (0.5 + (Math.random() - 0.5) * 0.7);
             const y = b.y + b.h * (0.15 + Math.random() * 0.6);
-            const spot = this.clampSpot(x, y);
-            if (this.farEnough(spot)) return spot;
+            const spot = this.clampSpot(x, y, r);
+            if (this.farEnough(spot, r)) return spot;
         }
-        return this.clampSpot(b.x + b.w / 2, b.y + b.h * 0.4);
+        return this.clampSpot(b.x + b.w / 2, b.y + b.h * 0.4, r);
     },
 
     // Вспышка — за ограждением. Глубина случайна, но не дальше бордюра:
     // за ним дорога с машиной, людей там нет.
-    pickFlashSpot() {
+    pickFlashSpot(r) {
         const A = PRIDE_ART;
         const zMax = Math.max(A.Z_CROWD_MIN + 4, Math.min(PRIDE_VIEW.FLASH_MAX_Z, this.carpetEnd() - 1.5));
         for (let i = 0; i < PRIDE_VIEW.SPAWN_TRIES; i++) {
@@ -232,8 +249,8 @@ Object.assign(PrideMinigame, {
             const side = Math.random() < 0.5 ? -1 : 1;
             const x = A.CX + side * A.half(z) * A.LANE;
             const y = A.y(z) - A.CROWD_H * A.s(z) * (0.5 + Math.random() * 0.35);
-            const spot = this.clampSpot(x, y);
-            if (this.farEnough(spot)) return spot;
+            const spot = this.clampSpot(x, y, r);
+            if (this.farEnough(spot, r)) return spot;
         }
         return null;
     },
@@ -243,8 +260,8 @@ Object.assign(PrideMinigame, {
     // заходят на сцену, и зона у края толпы вставала серединой под них —
     // пропущенная зона рвёт серию не по вине игрока (ревизия 11.12). Под
     // рамку может уйти только кромка зоны, кольцо-таймер всегда видно.
-    clampSpot(x, y) {
-        const r = this.params.radius, V = this.vis(), m = r * 0.6;
+    clampSpot(x, y, r) {
+        const V = this.vis(), m = r * 0.6;
         return {
             x: Math.max(V.x0 + m, Math.min(V.x1 - m, x)),
             y: Math.max(Math.max(V.y0 + m, PRIDE_ART.HORIZON - r * 0.2),
@@ -252,13 +269,12 @@ Object.assign(PrideMinigame, {
         };
     },
 
-    farEnough(spot) {
-        const gap = this.params.radius * PRIDE_VIEW.ZONE_GAP;
-        return !this.targets.some(t => Math.hypot(t.x - spot.x, t.y - spot.y) < gap);
+    farEnough(spot, r) {
+        return !this.targets.some(t =>
+            Math.hypot(t.x - spot.x, t.y - spot.y) < (t.r + r) / 2 * PRIDE_VIEW.ZONE_GAP);
     },
 
     tickTargets(now) {
-        const r = this.params.radius;
         // Идём по КОПИИ, и каждую зону перед касанием проверяем на живость.
         // Погасшая зона рвёт стрик, а разрыв гасит ВЕСЬ экран — то есть
         // выносит тот самый массив, по которому идёт цикл. По живому массиву
@@ -266,17 +282,17 @@ Object.assign(PrideMinigame, {
         // правки, а не в ней самой.
         for (const t of this.targets.slice()) {
             if (this.targets.indexOf(t) < 0) continue;
-            const left = (t.diesAt - now) / this.params.lifeMs;
+            const left = (t.diesAt - now) / t.lifeMs;
             if (left <= 0) {
                 this.removeTarget(t);
-                if (this.fxFizzle) this.fxFizzle(t.x, t.y, t.kiss);
+                if (this.fxFizzle) this.fxFizzle(t.x, t.y, t.kiss, t.r);
                 this.registerMiss();
                 continue;
             }
             // Дуга-таймер ведётся кадром, а не css-переходом: переход
             // пришлось бы каждый раз перезапускать через принудительный
             // рефлоу, а тут и так есть кадровый цикл.
-            t.ring.setAttribute('stroke-dashoffset', (2 * Math.PI * r * (1 - left)).toFixed(1));
+            t.ring.setAttribute('stroke-dashoffset', (2 * Math.PI * t.r * (1 - left)).toFixed(1));
             // Последняя треть — дуга краснеет: «сейчас погаснет».
             if (left < 0.33 && !t.late) { t.late = true; t.ring.setAttribute('stroke', PALETTE.redCarpet.miss[300]); }
         }
@@ -348,7 +364,7 @@ Object.assign(PrideMinigame, {
         // погаснет, — вторую игрок ещё успеет добрать.
         let pick = null;
         for (const t of this.targets) {
-            if (Math.hypot(p.x - t.x, p.y - t.y) > this.params.radius) continue;
+            if (Math.hypot(p.x - t.x, p.y - t.y) > t.r) continue;
             if (!pick || t.diesAt < pick.diesAt) pick = t;
         }
         if (pick) this.resolveTarget(pick, p);
@@ -364,12 +380,12 @@ Object.assign(PrideMinigame, {
             // вспышки, ради которых всё затевалось, стали бы не нужны.
             const mult = this.multiplier();
             this.kisses += mult;
-            this.kissFx(target.x, target.y, mult);
+            this.kissFx(target.x, target.y, mult, target.r);
         } else {
             // Белая зона — единственное, что растит стрик. Она же открывает
             // червя для поцелуев, если стрик был нулевым.
             this.streak += this.params.streak.perHit;
-            this.flashFx(target.x, target.y);
+            this.flashFx(target.x, target.y, target.r);
         }
         this.renderHud();
     },
@@ -412,7 +428,7 @@ Object.assign(PrideMinigame, {
     breakStreak() {
         if (this.streak > 0) this.flashReset();
         this.streak = 0;
-        if (this.fxFizzle) this.targets.forEach(t => this.fxFizzle(t.x, t.y, t.kiss));
+        if (this.fxFizzle) this.targets.forEach(t => this.fxFizzle(t.x, t.y, t.kiss, t.r));
         this.clearTargets();
     },
 
@@ -449,8 +465,8 @@ Object.assign(PrideMinigame, {
 
     // Отдача на попадание — холст эффектов (pride-fx.js). Цифра рядом с
     // губами — весь рассказ о множителе: сколько дал ЭТОТ поцелуй.
-    kissFx(x, y, mult) { if (this.fxKissHit) this.fxKissHit(x, y, mult); },
-    flashFx(x, y) { if (this.fxFlashHit) this.fxFlashHit(x, y); },
+    kissFx(x, y, mult, r) { if (this.fxKissHit) this.fxKissHit(x, y, mult, r); },
+    flashFx(x, y, r) { if (this.fxFlashHit) this.fxFlashHit(x, y, r); },
 
     // ---------- СЧЁТ ----------
     // Две величины и ни одного слова: сколько поцелуев собрано и во сколько

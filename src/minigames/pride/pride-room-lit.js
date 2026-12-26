@@ -8,8 +8,10 @@
 // Растр трёх карт во весь экран и сборка шейдера — заметная работа (на
 // телефоне — сотни миллисекунд, docs/traps.md, п. 172). Поэтому она идёт
 // ПОД ПОКРОВОМ перехода: покров ждёт готовности игры (veilReady), и игрок
-// видит гримёрку уже освещённой. Не успела за VEIL_WAIT — покров раскрывается
-// на нарисованный вид (baked), а свет проявится поверх, когда дозреет.
+// видит гримёрку уже освещённой. Следом под тем же покровом собирается дорожка
+// (pride-run-lit.js): раньше она доделывалась уже на виду, и первые секунды
+// гримёрка шла рывками. Света нет совсем (видеокарта отказала, сборка
+// зависла) — остаётся нарисованный вид (baked).
 //
 // ---------- ПОЧЕМУ ХОЛСТ ПОД СЦЕНОЙ, А НЕ В НЕЙ ----------
 // Картинку шейдера в svg можно вложить только через foreignObject или
@@ -21,14 +23,14 @@ Object.assign(PrideMinigame, {
     lit: null,
     roomMode: 'none',        // 'gl' — свет видеокартой, 'baked' — нарисованный
     _litP: null,
-    VEIL_WAIT: 2600,         // сколько покров ждёт свет, прежде чем раскрыться
+    BAKED_AFTER: 2600,       // без покрова: столько ждём свет, потом — нарисованный вид
     LIGHT_MS: 60,            // свет от наклона — не чаще: шейдер во весь экран
     TILT_DEAD: 0.02,         // мёртвая зона: 0.6° — меньше дрожи руки
 
     // Готовность для покрова перехода (src/core/mg-veil.js).
     veilReady() {
-        const lit = this.roomLitStart();
-        return Promise.race([lit, new Promise(r => setTimeout(r, this.VEIL_WAIT))]);
+        const cams = typeof PrideCameras !== 'undefined' ? PrideCameras.load().done : null;
+        return Promise.all([this.roomLitStart(), this.runLitStart(), cams]);
     },
 
     // ---------- СБОРКА ----------
@@ -46,8 +48,10 @@ Object.assign(PrideMinigame, {
         }
         // Нарисованный вид — запасной, а не первый: он тоже растр во весь
         // экран, и класть его, когда через полсекунды придёт свет, — двойная
-        // работа ровно в момент входа. Ставится, только если свет не успел.
-        this._bakedTimer = setTimeout(() => { if (this.roomMode !== 'gl') this.showBakedRoom(); }, this.VEIL_WAIT);
+        // работа ровно в момент входа. Ставится, только если свет не успел: под
+        // покровом — перед самым его пределом, раньше всё равно не видно.
+        const wait = typeof MgVeil !== 'undefined' && MgVeil.enabled() ? MgVeil.MAX_HOLD - 1000 : this.BAKED_AFTER;
+        this._bakedTimer = setTimeout(() => { if (this.roomMode !== 'gl') this.showBakedRoom(); }, wait);
         const run = this._litRun = (this._litRun || 0) + 1;
         this._litP = (async () => {
             if (typeof LitGL === 'undefined' || typeof PRIDE_ROOM === 'undefined' || !PRIDE_ROOM.K) return false;

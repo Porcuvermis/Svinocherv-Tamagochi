@@ -65,8 +65,8 @@ Object.assign(LocalBackend, {
         // отдельная покупка. Поэтому она и считается здесь, из суммы всех
         // уровней: прокачка ощущается сильнее, чем обещает ценник.
         const steps = levels.crowd + levels.car + levels.carpet;
-        const spawn = Math.max(cfg.spawnFloor || 430,
-                               (cfg.spawnBase || 620) - (cfg.spawnStep || 8) * steps);
+        const spawn = Math.max(cfg.spawnFloor || 300,
+                               (cfg.spawnBase || 620) - (cfg.spawnStep || 18) * steps);
         return {
             runMs: cfg.runMs || 20000,
             kissBag: Object.assign({ of: 4, kisses: 1 }, cfg.kissBag || {}),
@@ -79,6 +79,7 @@ Object.assign(LocalBackend, {
                                     breakOnMiss: true, breakOnMissclick: true },
                                   cfg.streak || {}),
             spawnMs: spawn,
+            ramp: cfg.ramp || null,
             steps,
             radius: this.upgradeValue('pride', 'crowd'),
             multCap: this.upgradeValue('pride', 'car'),

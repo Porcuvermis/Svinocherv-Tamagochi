@@ -327,15 +327,11 @@ const EnvyMinigame = {
     loadThree() {
         if (window.THREE) return Promise.resolve();
         if (this.threeLoading) return this.threeLoading;
-        this.threeLoading = new Promise((resolve, reject) => {
-            const el = document.createElement('script');
-            // Версия в запросе — как у остальных ассетов: адрес меняется
-            // вместе с версией, и кеш не отдаёт старую библиотеку.
-            el.src = 'vendor/three.min.js?v=r128';
-            el.onload = () => resolve();
-            el.onerror = () => reject(new Error('three.js не загрузился'));
-            document.head.appendChild(el);
-        });
+        // Версия в запросе — как у остальных ассетов: адрес меняется вместе с
+        // версией, и кеш не отдаёт старую библиотеку.
+        this.threeLoading = PicLoad.script('vendor/three.min.js?v=r128');
+        // Отказ не запоминаем: следующий вход попробует снова.
+        this.threeLoading.catch(() => { this.threeLoading = null; });
         return this.threeLoading;
     },
 
@@ -348,6 +344,7 @@ const EnvyMinigame = {
             this.buildThree();
             return this.poolReady;
         });
+        this.sceneReady.catch(() => { this.sceneReady = null; });
         return this.sceneReady;
     },
 

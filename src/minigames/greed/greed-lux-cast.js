@@ -112,7 +112,7 @@ Object.assign(GreedLux, {
         if (!K || !this._flow) return Promise.resolve(false);
         if (this._castH) return Promise.resolve(true);
         if (this._castHP) return this._castHP;
-        const DIR = this.dir(), img = (n) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = DIR + n + '.png'; });
+        const DIR = this.dir(), img = (n) => PicLoad.img(DIR + n + '.png');
         this._castHP = Promise.all([img('mat'), img('height'), img('shade')]).then(([m, h, sd]) => {
             if (this._kgl !== K) return false;
             const gl = K.gl;

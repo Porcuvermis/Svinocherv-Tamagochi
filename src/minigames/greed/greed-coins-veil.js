@@ -73,6 +73,7 @@ Object.assign(GreedCoins, {
         return Math.max(0, ...list.map(c => c[key]));
     },
 
+    veilLoad() { return this.loadAtlas().done; },
     // Всё, что нужно ходам, — заранее (окно зовёт в простое после рамки).
     *prepareGen() {
         if (this._veil) return;

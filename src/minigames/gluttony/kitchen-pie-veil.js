@@ -295,8 +295,11 @@ Object.assign(KitchenPie, {
     // ---------- ХОДЫ ----------
     veilStart(ctx, mode) {
         if (!this.imgs.ready) { this._plainMode = mode; return; }
+        // Картинки пришли, пока покров стоял: гладкое тесто с холста — долой,
+        // иначе оно закроет собой весь пирог.
+        if (this._plainMode) ctx.clearRect(0, 0, STAGE_W, STAGE_H);
         this._plainMode = null;
-        const now = performance.now(), st = this.strips();
+        const now = MgVeil.now(), st = this.strips();
         this.layers();
         this._mode = mode; this._t0 = now; this._hit = -1e9;
         this._shade.style.opacity = '0.5';
@@ -328,7 +331,7 @@ Object.assign(KitchenPie, {
     },
     veil(ctx, mode, p, scale, fx) {
         if (this._plainMode) return this.plainVeil(ctx, mode, p);
-        const now = performance.now();
+        const now = MgVeil.now();
         if (this._mode === 'reveal' || this._mode === 'clear') {
             let hit = false;
             // Опоздавшие укусы — по одному за кадр: медленный телефон
@@ -350,13 +353,13 @@ Object.assign(KitchenPie, {
     },
     veilPending() {
         if (this._plainMode || !this._cv) return false;
-        return (this._bites && this._bites.length > 0) || !this._still && this.moving(performance.now());
+        return (this._bites && this._bites.length > 0) || !this._still && this.moving(MgVeil.now());
     },
     // Решётка сомкнулась: сырое тесто румянится. Проявление — css, оно идёт на
     // видеокарте и не замирает, пока кухня собирается.
     veilStill() {
         if (this._plainMode || !this._cv) return;
-        this.paint(performance.now());
+        this.paint(MgVeil.now());
         this.topIn(this.BROWN_MS);
     },
     // Прогрев: распаковать картинки и отдать их видеокарте заранее.

@@ -70,7 +70,7 @@ const GreedMinigame = {
         // колесо, пачинко) и атлас монет пришёл.
         this.M = this.machine();
         if (typeof GreedCrumbs !== 'undefined') GreedCrumbs.add('вход в алчность: ' + (this.M === GreedJunkLit ? 'гаражный' : 'версия 2'));
-        this._readyP = new Promise((ready) => requestAnimationFrame(() => {
+        const mine = this._readyP = new Promise((ready) => requestAnimationFrame(() => {
             const L = this.M;
             const drawn = L.mount(this.stageEl, {
                 onPull: () => this.onPull(),
@@ -85,16 +85,17 @@ const GreedMinigame = {
             const A = typeof GreedCoins !== 'undefined' && GreedCoins.loadAtlas ? GreedCoins.loadAtlas() : null;
             // Под монетами — и заготовка покупки, если жетонов на игру уже
             // хватает (идея игрока, 18.11): растр её картинок и прибор — здесь,
-            // а не в момент последнего жетона. Не дольше PREP_VEIL_MS: дальше
-            // доделывается в фоне, монеты не ждут.
-            const prep = () => {
-                const S = typeof GreedJarShop !== 'undefined' && GreedJarShop.prepGames ? GreedJarShop.prepGames() : null;
-                return S ? Promise.race([S, new Promise(r => setTimeout(r, this.PREP_VEIL_MS))]) : null;
-            };
-            Promise.resolve(drawn).then(() => L.settled ? L.settled() : null).then(prep).then(() => {
-                const shown = () => requestAnimationFrame(() => ready());
-                if (A && !A.ready) A.wait.push(shown); else shown();
-            });
+            // а не в момент последнего жетона. Предел ожидания — общий, у покрова
+            // (MgVeil.MAX_HOLD).
+            const prep = () => typeof GreedJarShop !== 'undefined' && GreedJarShop.prepGames ? GreedJarShop.prepGames() : null;
+            Promise.resolve(drawn).then(() => L.settled ? L.settled() : null).then(prep).then(() => A && A.done).catch((e) => {
+                // Карты корпуса не пришли и с повторами: играть не на чем.
+                // Недособранное снимаем — иначе следующий вход получит его же, —
+                // и честно возвращаем игрока в комнату, как зависть.
+                console.error('Алчность: аппарат не собрался', e);
+                if (L.unmount) L.unmount();
+                if (this._readyP === mine && this.isOpen()) this.close();
+            }).then(() => requestAnimationFrame(() => ready()));
         }));
     },
 
@@ -140,7 +141,6 @@ const GreedMinigame = {
         return typeof GreedSkin !== 'undefined' && GreedSkin.v2 && GreedSkin.v2() && typeof GreedLux !== 'undefined' ? GreedLux : GreedJunkLit;
     },
     M: null,
-    PREP_VEIL_MS: 4000,
     // Ставка (множитель всего, ECONOMY.minigames.greed.bets): выбирает табло
     // ставки версии 2 (greed-lux-bottom.js); null — первая доступная.
     bet: null,

@@ -88,7 +88,8 @@ const { viewport } = require('./harness');
     const M = PrideMinigame;
     let held = null;
     M.veilReady = () => new Promise(r => setTimeout(() => {
-      const cv = document.querySelector('#mg-veil canvas'), g = cv.getContext('2d');
+      // именно холст покрова: в нём же могут лежать спрятанные слои чужих шкурок
+      const cv = MgVeil.cv, g = cv.getContext('2d');
       const d = g.getImageData(0, 0, cv.width, cv.height).data; let bad = 0;
       for (let i = 0; i < d.length; i += 4 * 97) if (d[i + 3] < 250 || d[i] < 250) bad++;
       held = bad; r();
@@ -111,7 +112,9 @@ const { viewport } = require('./harness');
     const leave = () => M.close();
     MgVeil.knock(M.win, leave); await wait(350);
     MgVeil.knock(M.win, leave); await wait(350);
-    MgVeil.knock(M.win, leave); await wait(3200);
+    MgVeil.knock(M.win, leave);
+    // Без видеокарты кадры долгие, а ход их не пропускает (MgVeil.now) — ждём конца, а не срока.
+    for (let t = 0; t < 15000 && MgVeil.busy; t += 100) await wait(100);
     return { open: M.screenElement.classList.contains('active'), busy: MgVeil.busy };
   });
   check(!knock3.open && !knock3.busy, 'три нажатия в забеге закрыли игру');
@@ -119,7 +122,8 @@ const { viewport } = require('./harness');
   const knock1 = await page.evaluate(async () => {
     const M = PrideMinigame, wait = ms => new Promise(r => setTimeout(r, ms));
     M.open(); await wait(400);
-    MgVeil.knock(M.win, () => M.close()); await wait(2600);
+    MgVeil.knock(M.win, () => M.close());
+    for (let t = 0; t < 15000 && MgVeil.state; t += 100) await wait(100);
     return { open: M.screenElement.classList.contains('active'), shown: document.getElementById('mg-veil').style.display !== 'none', knocks: MgVeil.knocks };
   });
   check(knock1.open && !knock1.shown && knock1.knocks === 0, 'одно нажатие без продолжения ушло само, игра идёт');

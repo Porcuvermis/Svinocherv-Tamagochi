@@ -82,16 +82,11 @@ const KitchenFoodPaint = {
     prepare(more) {
         if (this._prep && !more) return;
         this._prep = true;
-        const queue = [], keys = this.keys();
-        keys.forEach(k => { queue.push([k, false]); });
-        keys.forEach(k => { queue.push([k, true]); });
-        const tick = () => {
-            const job = queue.shift();
-            if (!job) return;
-            this.url(job[0], job[1]);
-            setTimeout(tick, 30);
-        };
-        setTimeout(tick, 400);
+        const jobs = [], keys = this.keys();
+        for (const ghost of [false, true]) keys.forEach((k) => {
+            if (!this.cache[(ghost ? '~' : '') + k]) jobs.push(() => this.url(k, ghost));
+        });
+        KitchenPrep.run('food', jobs, { first: 400, gap: 30 });
     },
 
     // Нарисованный продукт держится, пока по нему не снят инеевый силуэт:

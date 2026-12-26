@@ -97,14 +97,16 @@ Object.assign(GreedCoins, {
     // атлас поз кучи (вставшие монеты) и плоская монета (монета в повороте)
     atlas: null,
     loadAtlas() {
-        if (this.atlas) return this.atlas;
-        const A = this.atlas = { ready: false, alb: new Image(), nor: new Image(), fa: new Image(), fn: new Image(), wait: [] };
-        let n = 0;
-        const done = () => { if (++n === 4) { A.ready = true; A.wait.splice(0).forEach(f => f()); } };
-        const d = 'src/minigames/greed/';
-        [['alb', 'coins-albedo'], ['nor', 'coins-normal'], ['fa', 'coin-flat-albedo'], ['fn', 'coin-flat-normal']].forEach(([k, f]) => {
-            A[k].onload = done; A[k].src = d + f + '.png';
-        });
+        // Не пришли — следующий, кому нужны монеты, просит снова; объект тот
+        // же: в wait уже стоят те, кто ждёт (рамка).
+        if (this.atlas && !this.atlas.failed) return this.atlas;
+        const A = this.atlas = this.atlas || { ready: false, wait: [] };
+        A.failed = false;
+        const d = 'src/minigames/greed/', pics = [['alb', 'coins-albedo'], ['nor', 'coins-normal'], ['fa', 'coin-flat-albedo'], ['fn', 'coin-flat-normal']];
+        // done — пришли или не придут: покров ждёт его, а не вечность.
+        A.done = Promise.all(pics.map(([k, f]) => PicLoad.img(d + f + '.png').then((im) => { A[k] = im; }))).then(() => {
+            A.ready = true; A.wait.splice(0).forEach(f => f());
+        }).catch((e) => { A.failed = true; console.warn('[монеты]', e); });
         return A;
     },
 

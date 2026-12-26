@@ -278,15 +278,24 @@ const MinigameWindow = {
                 // маленькие холсты поверх полос, шкурка кладёт их сама.
                 if (skin.mountLive) skin.mountLive(rim, scale);
                 if (skin.prepareGen) yield* skin.prepareGen(scale);
-                if (typeof MgVeil !== 'undefined') MgVeil.prewarm(skin);
+                if (typeof MgVeil !== 'undefined') yield* MgVeil.rehearseGen(skin);
             })();
         };
+        // Рамка нужна сейчас — дорисовать её; холостой прогон переходов
+        // (метка 'veil') к сроку не нужен, он остаётся простою.
         handle.ensureSkin = () => {
             begin();
             const job = handle._skinJob;
-            handle._skinJob = null;
-            if (job) for (const _ of job) { /* до конца */ }
+            if (!job) return;
+            for (;;) {
+                const s = job.next();
+                if (s.done) { handle._skinJob = null; return; }
+                if (s.value === 'veil') { setTimeout(slice, 16); return; }
+            }
         };
+        // Картинки рамки и перехода из сети. Без них рамка вышла бы пустой, а
+        // переход — запасным, и их пришлось бы переделывать.
+        const loaded = () => Promise.resolve(skin.veilLoad ? skin.veilLoad() : null).catch(() => {});
         // Прогрев под экраном загрузки (src/core/boot-warm.js): то же самое,
         // но крупными кусками и с ответом «готово». Под чёрной пеленой кадр
         // комнаты беречь незачем, а сплошной кусок в секунды остановил бы
@@ -310,19 +319,26 @@ const MinigameWindow = {
                 }
                 setTimeout(step, 0);
             };
-            try { begin(); } catch (err) { console.warn('[Окно] рамка не начата', err); done(); return; }
-            step();
+            loaded().then(() => {
+                try { begin(); } catch (err) { console.warn('[Окно] рамка не начата', err); done(); return; }
+                step();
+            });
         });
+        // В простое комнаты — только если экран загрузки этого не сделал:
+        // выключен, не дождался сети или уложился не во всё (boot-warm.js).
+        // Идёт чей-то переход — ждём: он важнее.
         const slice = () => {
             const job = handle._skinJob;
             if (!job) return;
+            if (typeof MgVeil !== 'undefined' && (MgVeil.busy || MgVeil.state)) { setTimeout(slice, 200); return; }
             const t0 = performance.now();
             while (performance.now() - t0 < this.SKIN_SLICE) {
                 if (job.next().done) { if (handle._skinJob === job) handle._skinJob = null; return; }
             }
             setTimeout(slice, 16);
         };
-        setTimeout(() => { begin(); slice(); }, this.SKIN_DELAY);
+        handle.idleSkin = () => loaded().then(() => { begin(); slice(); });
+        setTimeout(() => { if (!window.BootWarm || !BootWarm.on) handle.idleSkin(); }, this.SKIN_DELAY);
     },
 
     // ---------- КОМНАТА ПОД ОКНОМ ----------

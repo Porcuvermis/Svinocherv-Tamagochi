@@ -55,7 +55,6 @@ const KitchenShop = {
     roadEl: null,
     trackEl: null,
     closeTimer: null,
-    warmTimer: null,
     parkTimer: null,
     // Курьер, который стоит у магазина и ждёт заказа.
     parked: null,
@@ -136,7 +135,7 @@ const KitchenShop = {
         if (!this.root || this.open) return;
         this.open = true;
         clearTimeout(this.closeTimer);
-        clearTimeout(this.warmTimer);
+        KitchenPrep.stop('shop');
         // Открывается вкладка, где ещё есть что купить: выкупленная утварь
         // не должна встречать игрока пустой полкой.
         if (!this.rows(this.tab).length) {
@@ -163,7 +162,7 @@ const KitchenShop = {
         if (!this.root || (!this.open && !now)) return;
         this.open = false;
         clearTimeout(this.closeTimer);
-        clearTimeout(this.warmTimer);
+        KitchenPrep.stop('shop');
         this.root.classList.remove('on');
         const laid = () => {
             if (!this.root.classList.contains('held')) return;
@@ -206,18 +205,15 @@ const KitchenShop = {
     // ровно на подъём. Рисуем по одной, пока игрок оглядывает кухню; не
     // успели — дорисует render().
     warm() {
-        clearTimeout(this.warmTimer);
         if (!this.root) return;
         const jobs = [];
         this.cats().forEach(c => this.rows(c.key).forEach(k => jobs.push(() => this.art(c.key, k))));
         jobs.push(() => this.build());
-        const step = () => {
-            if (this.open || !this.host || this.host.phase !== 'overview') return;
-            if (typeof KitchenRoomLayer !== 'undefined' && KitchenRoomLayer.moving) { this.warmTimer = setTimeout(step, 300); return; }
-            jobs.shift()();
-            if (jobs.length) this.warmTimer = setTimeout(step, 90);
-        };
-        this.warmTimer = setTimeout(step, 1600);
+        KitchenPrep.run('shop', jobs, {
+            first: 1600, gap: 90,
+            alive: () => !this.open && !!this.host && this.host.phase === 'overview',
+            busy: () => typeof KitchenRoomLayer !== 'undefined' && KitchenRoomLayer.moving
+        });
     },
 
     art(tab, key) {
