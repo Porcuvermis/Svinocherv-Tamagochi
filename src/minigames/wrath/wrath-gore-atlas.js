@@ -16,6 +16,7 @@ const GORE_ATLAS = {
 
 // Кожа поверх мяса: сетка узлов двух записей симуляции (tools/gore-bake/
 // skin-tear.js → gore/skin-tear.png и skin-grow.png, играет wrath-gore-skin.js). Ряды через один
-// сдвинуты на полшага. fps — кадров симуляции в секунду, их и хранит
+// сдвинуты на полшага. Сетка шире экрана: кожа лежит и на рамке, закреплена
+// за краем. fps — кадров симуляции в секунду, их и хранит
 // файл; last — последний нужный кадр записи, дальше экран пуст.
-const GORE_SKIN = { cols: 35, rows: 70, x0: 2, y0: 40, dx: 11.2, dy: 11.1, frames: 29, fps: 36, last: { tear: 21, grow: 20 }, wMin: -5, wMax: 1, pos: 160, unit: 16 };
+const GORE_SKIN = { cols: 38, rows: 79, x0: -18, y0: -18, dx: 11.4, dy: 11.3, frames: 29, fps: 36, last: { tear: 21, grow: 20 }, wMin: -5, wMax: 1, pos: 160, unit: 16 };

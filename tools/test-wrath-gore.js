@@ -51,6 +51,16 @@ const harness = require('./harness');
             const d = g.getImageData(0, 0, 390, 844).data, part = (x0, x1) => { let n = 0, k = 0; for (let y = 120; y < 740; y++) for (let x = x0; x < x1; x++, k++) if (d[(y * 390 + x) * 4 + 3] < 250) n++; return n / k; };
             return { all: part(50, 340), left: part(50, 130), mid: part(165, 225), right: part(260, 340) };
         });
+        // Доля экрана — вместе с рамкой, до самых краёв, — где кожа ничего не закрыла:
+        // тот же кадр с ней и без неё не отличается.
+        page.bare = () => page.evaluate(() => {
+            const R = WrathGore._R, F = WrathGore._F, c = document.createElement('canvas'); c.width = 390; c.height = 844;
+            const g = c.getContext('2d', { willReadFrequently: true });
+            const shot = (skin) => { GoreStrands.draw(R, MgVeil.now(), Object.assign({}, F, { skin })); g.clearRect(0, 0, 390, 844); g.drawImage(R.cv, 0, 0, 390, 844); return g.getImageData(0, 0, 390, 844).data; };
+            const a = shot(['grow', 1]), b = shot(F.skin); let n = 0;
+            for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) < 6) n++;
+            return n / (390 * 844);
+        });
         page.cross = async () => {
             const p = await page.evaluate(() => { const r = document.getElementById('game-container').getBoundingClientRect(), C = WrathGore.cross; return { x: r.left + C.x / 390 * r.width, y: r.top + C.y / 844 * r.height }; });
             await page.mouse.click(p.x, p.y);
@@ -75,7 +85,8 @@ const harness = require('./harness');
         await shot('whole');
         ok((await p.holes()).all === 0, 'срослось без дыр');
         await p.wait(s => s.gone === 0, 600);
-        ok((await p.state()).gone === 0, 'кожа затянулась целиком');
+        const bare = await p.bare();
+        ok((await p.state()).gone === 0 && bare < 0.02, `кожа затянулась на весь экран, поверх рамки (не закрыто ${(bare * 100).toFixed(1)}%)`);
         await p.wait(s => s.open, 1000);
         ok((await p.state()).st === 'enter', 'гнев открылся под мясом');
         const a = await p.holes(); await p.run(120);

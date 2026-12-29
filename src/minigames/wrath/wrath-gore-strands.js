@@ -350,8 +350,8 @@ const GoreStrands = {
                 if (p === 2) this.drawDrops(R, now);
             }, bed, [0.66 + 0.26 * m, 0.92 + 0.08 * m, 1.06][p], [3, 6, 12][p] * (1 - 0.45 * m), [5, 10, 19][p] * (1 - 0.45 * m), [0.5, 0.55, 0.5][p] - 0.16 * m);
         }
-        // Кожа — ближе всех к глазам: [запись, насколько её нет].
-        if (R.skin && F.skin && F.skin[1] < 1) R.film(() => GoreSkin.draw(R, F.skin[0], F.skin[1]), 5, 9, 0.42 * Math.min(1, F.skin[1] * 7));
         if (F.rim) R.rim(() => this.rimMesh(R, F.rim, F.pull, F.squash || 0));
+        // Кожа — ближе всех к глазам, и рамка под ней: [запись, насколько её нет].
+        if (R.skin && F.skin && F.skin[1] < 1) R.film(() => GoreSkin.draw(R, F.skin[0], F.skin[1]), 5, 9, 0.42 * Math.min(1, F.skin[1] * 7));
     }
 };
