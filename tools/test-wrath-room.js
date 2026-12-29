@@ -7,6 +7,7 @@
 //   SVINO_VIEWPORT=390x700 SVINO_FAKE_CTM=1 … — по-айфонски
 const { chromium } = require('playwright');
 const H = require('./harness.js');
+const WrathFiles = 8;   // WrathRoomArt.FILES: каждая картинка стоит в комнате один раз
 let bad = 0;
 const check = (ok, text) => { if (!ok) bad++; console.log((ok ? '  ok  ' : '  ПРОВАЛ  ') + text); };
 
@@ -63,6 +64,31 @@ const check = (ok, text) => { if (!ok) bad++; console.log((ok ? '  ok  ' : '  П
     return { top: (b.top - n.top) / k, bottom: (b.bottom - n.top) / k };
   });
   check(wormBox.bottom < 800 && wormBox.top > 480, `червь стоит внизу целиком (${wormBox.top.toFixed(0)}…${wormBox.bottom.toFixed(0)})`);
+
+  console.log('--- вид ---');
+  const pics = await page.evaluate(() => [...document.querySelectorAll('#wrath-room .wr-pic')].map(n => [n.src.split('/').pop(), n.complete && n.naturalWidth > 0]));
+  check(pics.length === WrathFiles && pics.every(p => p[1]), `картинки комнаты загружены под покровом (${pics.length})`);
+  // Даль отстаёт от стены: на любом месте камеры она обязана закрывать проём,
+  // иначе сбоку от неё откроется пустота.
+  const gaps = await page.evaluate(() => {
+    const was = WrathRoom.cam, bad = [], box = n => n.getBoundingClientRect(), root = box(WrathRoom.root), k = root.width / WrathRoom.root.clientWidth;
+    for (let c = -40; c <= 250; c += 10) {
+      WrathRoom.cam = c; WrathRoom.place();
+      for (const [el, hole] of [['farPath', WRATH_ROOM.path], ['farGate', WRATH_ROOM.gate]]) {
+        const r = box(WrathRoom.el[el].querySelector('img')), l = (r.left - root.left) / k + c, R = (r.right - root.left) / k + c;
+        const from = Math.max(hole.x, c), to = Math.min(hole.x + hole.w, c + 390);      // только то, что в кадре
+        if (to > from && (l > from + 1 || R < to - 1)) bad.push(`${el}@${c}`);
+      }
+    }
+    WrathRoom.cam = was; WrathRoom.place(); return bad;
+  });
+  check(!gaps.length, 'дали закрывают проёмы на всём ходу камеры ' + gaps.join());
+  const words = await page.evaluate(() => document.getElementById('wrath-room').innerText.match(/\p{L}+/gu) || []);
+  check(!words.length, 'в казарме ни одного слова ' + words.join());
+  const blood = hp => page.evaluate(h => { Backend.setFighterHp(h); WrathRoom.refresh(); return parseFloat(WrathRoom.el.blood.style.clipPath.match(/[\d.]+/)[0]); }, hp);
+  const full = await blood(10), half = await blood(5), none = await blood(0);
+  check(full < half && half < none && Math.abs(half - (full + none) / 2) < 3, `кровь в пакете по здоровью (${full} / ${half} / ${none})`);
+  await blood(6);
 
   console.log('--- поворот комнаты ---');
   await drag(300, 650, 150); s = await st();

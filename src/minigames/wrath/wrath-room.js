@@ -3,9 +3,8 @@
 // вокруг него. Справа — ворота на арену (бой один на один), слева — проём на
 // дорогу (поход). Замысел и порядок работ — docs/plan/37-wrath-polish.md.
 //
-// Пока это КАРКАС: места, камера, палец и живые части настоящие, рисунок —
-// болванка (wrath-room-block.js). Включается через 🐞 → «Казарма»; выключен —
-// работает прежнее лобби.
+// Здесь — места, камера, палец и живые числа; вид — wrath-room-art.js.
+// Включается через 🐞 → «Казарма»; выключен — работает прежнее лобби.
 //
 // ---------- ЕДИНИЦЫ ----------
 // Мир 600×800, кадр 390×800 (тело окна без шапки), ход камеры 210. Камера —
@@ -83,7 +82,7 @@ const WrathRoom = {
     enter() {
         if (!this.root || this.active) return;
         this.active = true;
-        this.root.innerHTML = WrathRoomBlock.html();
+        this.root.innerHTML = WrathRoomArt.html();
         this.el = {};
         this.root.querySelectorAll('[data-el]').forEach(n => { this.el[n.dataset.el] = n; });
         // Начатый поход платный и ждёт возвращения — открываемся его стороной.
@@ -180,7 +179,8 @@ const WrathRoom = {
         this.el.farPath.style.transform = `translate3d(${(this.cam * 0.25).toFixed(2)}px,0,0)`;
         this.el.farGate.style.transform = `translate3d(${((this.cam - P) * 0.25).toFixed(2)}px,0,0)`;
         this.el.lightArena.style.opacity = t.toFixed(3);
-        this.el.lightTrail.style.opacity = (1 - t).toFixed(3);
+        this.el.lampArena.style.opacity = t.toFixed(3);
+        this.el.lampTrail.style.opacity = (1 - t).toFixed(3);
         this.pose();
     },
 
@@ -329,19 +329,18 @@ const WrathRoom = {
             damage: String(sum.damage), armor: String(sum.armor),
             tokens: GameState.currency('wrath_token'),
             part: TokenArt.progress('wrath_token', 'wrath.duel.lose'),
-            run: !!run, sense: WrathFighter.passives().length > 0
+            run: !!run
         };
         const was = this.shown || {}, el = this.el, set = (k, fn) => { if (was[k] !== now[k]) fn(now[k]); };
-        set('level', v => { el.blood.style.transform = `scaleY(${v})`; });
+        set('level', v => { WrathRoomArt.level(el, +v); });
         set('hp', v => { el.hp.textContent = v; });
         set('hurt', v => this.root.classList.toggle('hurt', v));
-        set('gear', () => { el.stand.innerHTML = WrathRoomBlock.stand(gear); });
+        set('gear', () => { el.stand.innerHTML = WrathRoomArt.stand(gear); });
         set('damage', v => { el.damage.textContent = v; });
         set('armor', v => { el.armor.textContent = v; });
         set('tokens', v => { el.tokens.textContent = v; });
         set('part', v => { el.part.innerHTML = TokenArt.svg('wrath_token', v, { size: 20 }); });
         set('run', v => this.root.classList.toggle('run', v));
-        set('sense', v => { el.pack.innerHTML = WrathRoomBlock.pack(v); });
         if (!this.shown) { el.runHp.textContent = rogue.hp; el.runDamage.textContent = rogue.damage.join('–'); }
         this.shown = now;
     }

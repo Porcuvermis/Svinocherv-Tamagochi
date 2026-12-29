@@ -76,7 +76,7 @@ const WrathMinigame = {
     // Готовность для покрова (src/core/mg-veil.js): рамка из картинок, свиночервь
     // встал на место (первый кадр, замер, посадка — четыре кадра).
     veilReady() {
-        return Promise.all([typeof WrathGore !== 'undefined' ? WrathGore.load().done : null, MgVeil.nextFrames(4)]);
+        return Promise.all([typeof WrathGore !== 'undefined' ? WrathGore.load().done : null, WrathRoom.on() ? WrathRoomArt.load() : null, MgVeil.nextFrames(4)]);
     },
 
     close() {

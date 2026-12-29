@@ -209,7 +209,8 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
                         статическое. За списком живёт не обстановка, а
                         атмосфера (docs/traps.md, п. 86). Казарма (новое
                         лобби, план 37): wrath-room.js — места, камера и
-                        палец; wrath-room-block.js — временная болванка.
+                        палец; wrath-room-art.js — вид из картинок room/
+                        (печёт tools/room-bake, объёмная сцена Blender).
                         Рамка — wrath-gore.js, .css; переход (волокна
                         срастаются и рвутся) — -veil.js, -strands.js, -skin.js
                         (кожа), -gl.js, -atlas.js; картинки gore/ (печёт tools/gore-bake)
