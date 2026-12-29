@@ -211,8 +211,8 @@ src/minigames/<грех>/   каждая мини-игра в своей пап�
                         лобби, план 37): wrath-room.js — места, камера и
                         палец; wrath-room-block.js — временная болванка.
                         Рамка — wrath-gore.js, .css; переход (волокна
-                        срастаются и рвутся) — -veil.js, -strands.js, -gl.js,
-                        -atlas.js; картинки gore/ (печёт tools/gore-bake)
+                        срастаются и рвутся) — -veil.js, -strands.js, -skin.js
+                        (кожа), -gl.js, -atlas.js; картинки gore/ (печёт tools/gore-bake)
   gluttony/             рамка-пирог и переход — kitchen-pie.js, -veil.js,
                         картинки pie/ (печёт tools/pie-bake.js, план 36);
                         кухня (план 35, разд. 0): kitchen-room.js — каркас в

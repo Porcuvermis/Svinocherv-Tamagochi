@@ -12,7 +12,8 @@
 // ---------- ПЛАНЫ ----------
 // Их три: задний с подстилкой, средний, передний. Каждый отрезается отдельно и
 // роняет тень на то, что под ним, поэтому видно, что волокна идут на разной
-// глубине. Поверх всего — рамка сеткой: на входе она наползает кусками.
+// глубине. Поверх мяса — кожа (wrath-gore-skin.js), поверх всего — рамка
+// сеткой: на входе она наползает кусками.
 const GoreGL = {
     VS: 'attribute vec2 p;attribute vec2 t;attribute vec4 c;varying highp vec2 v;varying lowp vec4 k;uniform vec4 m;void main(){v=t;k=c;gl_Position=vec4(p*m.xy+m.zw,0.,1.);}',
     // Лента: картинка уже умножена на прозрачность. Растянутая жила втрое уже
@@ -48,22 +49,27 @@ float s=.5*(texture2D(T,v-h.xy).a+texture2D(T,v-h.xy*.6).a);
 float b=h.z*smoothstep(.25,.85,s)*(1.-e);
 gl_FragColor=vec4(r*e,e+b);}`,
 
+    // Сведение плёнки: она полупрозрачна сама, резать её нечего — только тень вниз.
+    FILM: `precision highp float;varying highp vec2 v;uniform sampler2D T;uniform vec4 h;
+void main(){vec4 c=texture2D(T,v);float s=.5*(texture2D(T,v-h.xy).a+texture2D(T,v-h.xy*.5).a);gl_FragColor=vec4(c.rgb,c.a+h.z*s*(1.-c.a));}`,
+
     make(cv, imgs) {
         const gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
         if (!gl) return null;
         gl.getExtension('OES_standard_derivatives');
         const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
-        const prog = (fs, names) => {
+        const prog = (vs, fs, attrs, names) => {
             const p = gl.createProgram();
-            gl.attachShader(p, sh(gl.VERTEX_SHADER, this.VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
-            ['p', 't', 'c'].forEach((n, i) => gl.bindAttribLocation(p, i, n));
+            gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+            attrs.forEach((n, i) => gl.bindAttribLocation(p, i, n));
             gl.linkProgram(p);
             if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { if (!gl.isContextLost()) console.warn('[Гнев] шейдер перехода', gl.getProgramInfoLog(p)); return null; }
             const u = { p }; names.forEach(n => { u[n] = gl.getUniformLocation(p, n); });
             return u;
         };
-        const S = prog(this.FS, ['T', 'm']), B = prog(this.BED, ['T', 'N', 'q', 'm']), X = prog(this.MIX, ['T', 'o', 'h', 'm']);
-        if (!S || !B || !X) return null;
+        const own = (fs, names) => prog(this.VS, fs, ['p', 't', 'c'], names);
+        const S = own(this.FS, ['T', 'm']), B = own(this.BED, ['T', 'N', 'q', 'm']), X = own(this.MIX, ['T', 'o', 'h', 'm']), Y = own(this.FILM, ['T', 'h', 'm']);
+        if (!S || !B || !X || !Y) return null;
         const tex = (src, wrap) => {
             const t = gl.createTexture();
             gl.bindTexture(gl.TEXTURE_2D, t);
@@ -95,6 +101,7 @@ gl_FragColor=vec4(r*e,e+b);}`,
         };
         const use = (p, t) => { gl.useProgram(p.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(p.T, 0); };
         const quad = () => { bind(full); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+        R.prog = prog; R.tex = tex;
         R.size = (w, h) => {
             if (R.w === w && R.h === h) return;
             R.w = cv.width = w; R.h = cv.height = h;
@@ -115,6 +122,7 @@ gl_FragColor=vec4(r*e,e+b);}`,
             use(S, t);
             gl.uniform4f(S.m, 2 / STAGE_W, -2 / STAGE_H, -1, 1);
             bind(vb);
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
             gl.bufferSubData(gl.ARRAY_BUFFER, 0, V.subarray(0, vn * 8));
             gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, I.subarray(0, n));
             gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, 0);
@@ -143,8 +151,19 @@ gl_FragColor=vec4(r*e,e+b);}`,
             gl.uniform4f(X.h, dx / STAGE_W, -dy / STAGE_H, dark, 0);
             quad();
         };
+        // Кожа: draw() рисует её на холст плана, дальше — на экран с тенью.
+        R.film = (draw, dx, dy, dark) => {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+            gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+            draw();
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            use(Y, flat);
+            gl.uniform4f(Y.m, 2, 2, -1, -1); gl.uniform4f(Y.h, dx / STAGE_W, -dy / STAGE_H, dark, 0);
+            quad();
+        };
         R.rim = (draw) => { draw(); flush(R.T.rim); };
         R.lost = () => gl.isContextLost();
+        R.skin = GoreSkin.make(R, imgs);      // null — переход идёт на одном мясе
         return R;
     },
 

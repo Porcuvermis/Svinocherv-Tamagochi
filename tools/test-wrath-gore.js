@@ -3,7 +3,8 @@
 // прогона (page.clock), кадры снимаются на точной миллисекунде хода.
 //   1. вход: плоть тянется с обеих сторон, срастается без дыр, под ней
 //      открывается гнев; после разрыва на покрове ничего не остаётся, а рамка
-//      окна снова на месте;
+//      окна снова на месте. Слои схватываются от глубины к глазам, последней —
+//      кожа; рвутся наоборот. Сцепившееся не дрожит;
 //   2. крестик: в лобби — одно нажатие; посреди боя — три, а после первого без
 //      продолжения схватившееся рвётся и бой жив;
 //   3. передумал на входе; память кадра отдана; картинок или видеокарты нет —
@@ -28,7 +29,7 @@ const harness = require('./harness');
         page.errors = [];
         // Рамка алчности без видеокарты сама уходит в бесконечный повтор — не наше.
         page.on('pageerror', e => { if (!noGl || !/\/greed\//.test(e.stack)) page.errors.push(e.message); });
-        if (noPics) await page.route('**/wrath/gore/*.webp', r => r.abort());
+        if (noPics) await page.route('**/wrath/gore/*.{webp,png}', r => r.abort());
         await page.addInitScript(() => { window.SVINO_VEIL = 1; });
         if (noGl) await page.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, o) { return /webgl/.test(t) ? null : g.call(this, t, o); }; });
         await page.clock.install();
@@ -40,7 +41,7 @@ const harness = require('./harness');
         page.state = () => page.evaluate(() => {
             const w = WrathMinigame.win;
             return { open: WrathMinigame.screenElement.classList.contains('active'), scr: WrathMinigame.current, busy: MgVeil.busy, st: MgVeil.state, n: MgVeil.knocks,
-                px: WrathGore._gl ? WrathGore._gl.w : 0, rim: !!w.rimEl && w.rimEl.style.visibility !== 'hidden', r: +(WrathGore._bed - WrathGore.BED_ON).toFixed(3) };
+                px: WrathGore._gl ? WrathGore._gl.w : 0, rim: !!w.rimEl && w.rimEl.style.visibility !== 'hidden', r: +(WrathGore._bed - WrathGore.BED_ON).toFixed(3), gone: +WrathGore._gone.toFixed(3) };
         });
         // Доля сцены внутри рамки, где плоти нет: вся, левая и правая трети, середина.
         page.holes = () => page.evaluate(() => {
@@ -62,6 +63,7 @@ const harness = require('./harness');
 
     const main = async () => {
         const p = await open();
+        await p.evaluate(() => { WrathGore.GL_SCALE = 0.6; });       // рисует процессор: точек вшестеро меньше, проверки те же
         let k = 0;
         const shot = (n) => p.screenshot({ path: `${out}${String(++k).padStart(2, '0')}-${n}.png` });
         await p.enter();
@@ -72,6 +74,8 @@ const harness = require('./harness');
         await p.wait(s => s.r === 0, 600);
         await shot('whole');
         ok((await p.holes()).all === 0, 'срослось без дыр');
+        await p.wait(s => s.gone === 0, 600);
+        ok((await p.state()).gone === 0, 'кожа затянулась целиком');
         await p.wait(s => s.open, 1000);
         ok((await p.state()).st === 'enter', 'гнев открылся под мясом');
         const a = await p.holes(); await p.run(120);
@@ -80,7 +84,7 @@ const harness = require('./harness');
         for (const [ms, n] of [[60, 'tear'], [120, 'tear'], [120, 'tear'], [120, 'tear'], [140, 'tear'], [160, 'tear']]) { await p.run(ms); await shot(n); }
         ok(!(await p.state()).rim, 'оконная рамка ждёт, пока живая встанет');
         await p.run(280);
-        ok((await p.holes()).all > 0.99, 'после разрыва плоти на сцене нет');
+        ok((await p.holes()).all > 0.99 && (await p.state()).gone === 1, 'после разрыва на сцене нет ни плоти, ни кожи');
         ok(await p.wait(s => !s.busy, 2500), 'вход закончился');
         let s = await p.state();
         ok(s.open && s.rim && s.px <= 1, 'гнев открыт, рамка на месте, память кадра отдана');
@@ -111,6 +115,42 @@ const harness = require('./harness');
         ok(!p.errors.length, 'ошибок нет ' + p.errors.join('; '));
         await p.context().browser().close();
     };
+    // Отзыв игрока: «схватываются — и начинают дрожать, как сумасшедшее желе».
+    // Идём по 16 мс и следим за концами волокон: сцепившееся вправе ехать в одну
+    // сторону, но не туда-обратно. Заодно — порядок слоёв.
+    const calm = async () => {
+        const p = await open();
+        await p.evaluate(() => { WrathGore.GL_SCALE = 0.3; });
+        const look = () => p.evaluate(() => {
+            const now = MgVeil.now(), L = GoreStrands.pairs || [];
+            return { now, gone: WrathGore._gone, bed: WrathGore._bed - WrathGore.BED_ON, L: L.map(P => ({ p: P.plane, on: P.tj > 0 && !P.tear, cut: !!(P.tear && P.tear.cut), a: P.tip0 && [...P.tip0], b: P.tip1 && [...P.tip1] })) };
+        });
+        // Обратный ход концов у сцепившихся: сумма всех «назад», худшая по волокнам.
+        const back = {}, prev = {}, dir = {}, joined = [[], [], []], cut = [[], [], []];
+        let skinOn = 0, skinOff = 0, bedOff = 0, half = 0;
+        const step = (s) => s.L.forEach((P, i) => {
+            if (P.on && !joined[P.p].some(j => j[0] === i)) joined[P.p].push([i, s.now]);
+            if (P.cut && !cut[P.p].some(j => j[0] === i)) cut[P.p].push([i, s.now]);
+            for (const e of ['a', 'b']) for (const k of [0, 1]) {
+                const id = i + e + k;
+                if (P.on && P[e] && prev[id] !== undefined) { const d = P[e][k] - prev[id]; if (Math.abs(d) > 0.02) { if (dir[id] && Math.sign(d) !== dir[id]) back[id] = (back[id] || 0) + Math.abs(d); else dir[id] = dir[id] || Math.sign(d); } }
+                if (P.on && P[e]) prev[id] = P[e][k]; else { delete prev[id]; delete dir[id]; }
+            }
+        });
+        await p.enter();
+        for (let t = 0; t < 1400 && !skinOn; t += 16) { await p.run(16); const s = await look(); step(s); if (s.gone === 0) skinOn = s.now; }
+        for (let i = 0; i < 20; i++) { await p.run(16); step(await look()); }
+        const worst = Math.max(0, ...Object.values(back)), mean = (A) => A.reduce((q, j) => q + j[1], 0) / A.length;
+        ok(joined.flat().length > 25 && worst < 1.5, `сцепившееся не дрожит: обратный ход концов ${worst.toFixed(2)} точки (волокон ${joined.flat().length})`);
+        ok(mean(joined[0]) < mean(joined[1]) && mean(joined[1]) < mean(joined[2]) && Math.max(...joined.flat().map(j => j[1])) <= skinOn, `схватывается от глубины к глазам, кожа последней (раньше кожи на ${joined.map(A => Math.round(skinOn - mean(A))).join(' / ')} мс)`);
+        await p.wait(s => s.gone > 0, 3000);
+        const t0 = (await look()).now;
+        for (let t = 0; t < 1200; t += 16) { await p.run(16); const s = await look(); step(s); if (!half && s.gone > 0.5) half = s.now; if (!skinOff && s.gone === 1) skinOff = s.now; if (!bedOff && s.bed > 0.2) bedOff = s.now; }
+        const at = cut.map(mean).map(v => v - t0);
+        ok(half - t0 < at[2] && at[2] < at[1] && at[1] < at[0] && bedOff > half, `рвётся с кожи вглубь (кожа ${Math.round(half - t0)}, волокна ${at.reverse().map(Math.round).join(' / ')}, подстилка ${Math.round(bedOff - t0)} мс)`);
+        ok(!p.errors.length, 'ошибок нет ' + p.errors.join('; '));
+        await p.context().browser().close();
+    };
     const cancel = async () => {
         const p = await open();
         await p.evaluate(() => { WrathGore.GL_SCALE = 0.5; });       // кадров не снимаем — считать вчетверо меньше
@@ -128,6 +168,15 @@ const harness = require('./harness');
         await p.enter(); await p.wait(s => s.r === 0, 1500);
         ok((await p.holes()).all === 0, 'контекст видеокарты потерян — собрался новый, мясо на месте');
         await p.wait(s => s.open && !s.busy, 6000);
+        ok(await p.evaluate(() => !!WrathGore._gl.skin && !['skin-tear', 'skin-grow'].some(n => !GoreSkin.unpack(WrathGore.imgs[n]))), 'записи кожи прочитались без искажений');
+        // Браузер подмешал шум в пиксели — кожи нет, но переход цел.
+        await p.evaluate(() => {
+            const g = CanvasRenderingContext2D.prototype.getImageData;
+            CanvasRenderingContext2D.prototype.getImageData = function (...a) { const r = g.apply(this, a); if (a[2] === GORE_SKIN.cols * GORE_SKIN.rows) r.data[4001] ^= 1; return r; };
+            WrathGore._gl.gl.getExtension('WEBGL_lose_context').loseContext();
+        });
+        await p.cross(); await p.wait(s => !s.busy, 4000);
+        ok(await p.evaluate(() => !WrathMinigame.screenElement.classList.contains('active') && !WrathGore._gl.skin), 'записи искажены — переход на одном мясе');
         ok(!p.errors.length, 'ошибок нет ' + p.errors.join('; '));
         await p.context().browser().close();
     };
@@ -167,7 +216,7 @@ const harness = require('./harness');
         ok(r.shade <= r.reach, `полосы рамки не режут её тень (${r.shade.toFixed(1)} из ${r.reach})`);
         await p.context().browser().close();
     };
-    await Promise.all([main(), cancel(), blank(), blank(true), reach()]);
+    await Promise.all([main(), calm(), cancel(), blank(), blank(true), reach()].map((q, i) => q.then(() => console.log(`  · ${['ход', 'слои', 'отмены', 'без картинок', 'без видеокарты', 'предел'][i]}: ${Math.round(performance.now() / 1000)} с`))));
     console.log(bad ? `\nПРОВАЛОВ: ${bad}` : '\nВсё сошлось');
     process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

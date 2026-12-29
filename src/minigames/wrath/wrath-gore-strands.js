@@ -7,27 +7,39 @@
 // ---------- ПАРА ----------
 // Всё собрано из пар: два волокна с противоположных краёв (A и B) и место
 // встречи M между ними. Одно число q ведёт пару к сращению:
-//   0…0.72  тянутся рывками, шарят концами;
+//   0…0.72  тянутся рывками, шарят концами, к концу — всё спокойнее;
 //   0.4…    тонкие нити с концов перекидываются на другую сторону и цепляются;
 //   0.72…   нити дёрнули — концы примагнитились (рывок с ускорением);
-//   0.80…1  срослись: узел вздулся, волокно натянулось струной и потолстело.
+//   0.84…1  срослись: узел вздулся, волокно натянулось и потолстело.
 // Разрыв — не то же самое задом наперёд: пару растягивает, середина худеет, между
 // концами остаются нити, лопаются по одной, и с последней оба конца отлетают,
 // хлестнув, под рамку.
 //
+// ---------- СЦЕПИЛОСЬ — ЗАМЕРЛО ----------
+// Сросшееся не колеблется вовсе. Сначала оно дрожало струной, узел пружинил, и
+// игрок увидел «сумасшедшее желе», будто физика не может разойтись с
+// коллизиями. Колебание тут читается ошибкой счёта: всё, что схватилось,
+// только плавно натягивается и наливается (проверка — test-wrath-gore.js).
+//
+// ---------- ПОРЯДОК СЛОЁВ ----------
+// Срастается от глубины к глазам: подстилка и задний план, средний, передний,
+// последней — кожа (wrath-gore-skin.js). Рвётся наоборот, с кожи.
+//
 // ---------- ПОВАДКИ ----------
 //   мышца — толстая, ползёт рывками, по ней бегут утолщения;
 //   кишка — медленная, извивается, натянутая остаётся дугой;
-//   жила  — выстреливает через весь экран, вцепляется в тот край и дрожит;
+//   жила  — выстреливает через весь экран и вцепляется в тот край;
 //   сосуд — тонкий, ищет дорогу зигзагом.
 const GoreStrands = {
     // Доли: где пара держится, если ход остановился на нажатии (KNOCK).
-    JOIN: 0.8, GRAB: 0.72,
+    JOIN: 0.84, GRAB: 0.72,
+    LAG: [0, 0.17, 0.32], END: [0.7, 0.85, 1],      // когда план начинает и к какой доле хода обязан срастись
+    PEEL: [0.32, 0.19, 0.08],                       // и когда начинает рваться
     KIND: {
-        muscle: { w: 56, n: 12, wig: 9,  k: 5, sp: 0.010, curl: 0.10, keep: 0.34, surge: 0.07, bulge: 0.24, nf: 9, slow: 1 },
-        gut:    { w: 50, n: 16, wig: 17, k: 7, sp: 0.013, curl: 0.20, keep: 0.45, surge: 0.02, bulge: 0.16, nf: 6, slow: 1.12 },
-        sinew:  { w: 34, n: 14, wig: 12, k: 9, sp: 0.028, curl: 0.12, keep: 0,    surge: 0,    bulge: 0,    nf: 3, slow: 0.7 },
-        vein:   { w: 19, n: 18, wig: 20, k: 11, sp: 0.017, curl: 0.16, keep: 0.3,  surge: 0.03, bulge: 0,    nf: 2, slow: 0.9 }
+        muscle: { w: 56, n: 12, wig: 9,  k: 5, sp: 0.0055, curl: 0.10, keep: 0.34, surge: 0.05, bulge: 0.24, nf: 9, slow: 1 },
+        gut:    { w: 50, n: 16, wig: 17, k: 7, sp: 0.0065, curl: 0.20, keep: 0.45, surge: 0.02, bulge: 0.16, nf: 6, slow: 1.12 },
+        sinew:  { w: 34, n: 14, wig: 12, k: 9, sp: 0.010, curl: 0.12, keep: 0,    surge: 0,    bulge: 0,    nf: 3, slow: 0.7 },
+        vein:   { w: 19, n: 18, wig: 20, k: 11, sp: 0.008, curl: 0.16, keep: 0.3,  surge: 0.03, bulge: 0,    nf: 2, slow: 0.9 }
     },
 
     pairs: null,
@@ -49,16 +61,16 @@ const GoreStrands = {
         };
         const W = STAGE_W, H = STAGE_H;
         // Задний план: тёмные мышцы, сплошной ряд, и три длинных сверху донизу.
-        for (let i = 0; i < 12; i++) { const y = 96 + i * 59; const k = (i % 2 ? 1 : -1) * (24 + r() * 52); add(0, i % 5 === 3 ? 'sinew' : 'muscle', [-8, y - k], [W + 8, y + k], 0.5 + j(0.2), i % 4 === 1 ? 2 : 3); }
-        [[70, 300], [196, 470], [318, 390]].forEach(([x, y], i) => add(0, 'muscle', [x, 30], [x + j(50), H - 26], y / H + j(0.08), i === 1 ? 2 : 3));
+        for (let i = 0; i < 12; i++) { const y = 96 + i * 59; const k = (i % 2 ? 1 : -1) * (24 + r() * 52); add(0, i % 5 === 3 ? 'sinew' : 'muscle', [-8, y - k], [W + 8, y + k], 0.5 + j(0.2), i % 4 === 1 ? 2 : 1); }
+        [[70, 300], [196, 470], [318, 390]].forEach(([x, y], i) => add(0, 'muscle', [x, 30], [x + j(50), H - 26], y / H + j(0.08), i === 1 ? 2 : 1));
         // Средний: мышцы и кишки от края до края, у углов — наискось.
         const mid = ['muscle', 'gut', 'muscle', 'muscle', 'sinew', 'muscle', 'gut', 'muscle', 'muscle', 'sinew', 'muscle', 'gut', 'muscle'];
-        mid.forEach((k, i) => { const y = 104 + i * 53, t = j(62); add(1, k, [-6, y + t + j(12)], [W + 6, y - t + j(12)], 0.5 + j(0.24), [2, 1, 3, 2, 3, 1, 3, 2, 1, 3, 2, 1, 3][i]); });
+        mid.forEach((k, i) => { const y = 104 + i * 53, t = j(62); add(1, k, [-6, y + t + j(12)], [W + 6, y - t + j(12)], 0.5 + j(0.24), [2, 3, 2, 1, 2, 3, 2, 3, 2, 2, 1, 2, 3][i]); });
         [[-4, 250, 120, 40, 2], [W + 4, 230, 262, 42, 3], [-4, 620, 130, H - 28, 3], [W + 4, 600, 270, H - 28, 2]].forEach(([x, y, x2, y2, l]) => add(1, 'muscle', [x, y], [x2, y2], 0.5 + j(0.1), l));
         // Передний: жилы и сосуды через весь экран, быстрые, вцепляются в другой край.
-        [[-6, 150, W + 6, 330, 1], [W + 6, 190, -6, 420, 2], [-6, 520, W + 6, 380, 3], [W + 6, 560, -6, 700, 2], [96, 34, 300, H - 30, 3], [300, 34, 110, H - 30, 2], [-6, 330, W + 6, 610, 2], [W + 6, 690, -6, 560, 3]]
+        [[-6, 150, W + 6, 330, 2], [W + 6, 190, -6, 420, 3], [-6, 520, W + 6, 380, 3], [W + 6, 560, -6, 700, 2], [96, 34, 300, H - 30, 3], [300, 34, 110, H - 30, 3], [-6, 330, W + 6, 610, 3], [W + 6, 690, -6, 560, 3]]
             .forEach(([x, y, x2, y2, l], i) => add(2, i % 3 === 2 ? 'vein' : 'sinew', [x, y + j(20)], [x2, y2 + j(20)], 0.9, l, { m2: 0.3 + r() * 0.4, gap: 14, w: (i % 3 === 2 ? 17 : 24) + r() * 10, ks: 0.4, whip: 1 }));
-        [[-6, 440, W + 6, 250, 2], [W + 6, 470, -6, 640, 3]].forEach(([x, y, x2, y2, l]) => add(2, 'gut', [x, y], [x2, y2], 0.5 + j(0.12), l));
+        [[-6, 440, W + 6, 250, 3], [W + 6, 470, -6, 640, 3]].forEach(([x, y, x2, y2, l]) => add(2, 'gut', [x, y], [x2, y2], 0.5 + j(0.12), l));
         // Стяжки: короткие жилки между соседними волокнами. Срослись концы —
         // мясо стягивается ещё и поперёк, и ряды перестают быть рядами.
         const M = L.filter(P => !P.whip && Math.abs(P.dx) > 0.7);
@@ -71,28 +83,28 @@ const GoreStrands = {
 
     // ---------- ХОД ВО ВРЕМЕНИ ----------
     ease: (x) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x),
-    // Сращивать: до какого q довести каждую пару, за сколько и с каким разбросом.
-    close(now, goal, spread, dur, total) {
+    // Сращивать за total мс: goal — до какого q довести каждую пару.
+    close(now, goal, total) {
         for (const P of this.build()) {
             if (P.tear) this.settle(P, now);
             P.from = P.q = this.at(P, now);
             P.to = Math.max(P.from, goal(P)); P.m = P.whip ? 0.9 : P.m;
-            // Передние быстрее, задние медленнее: планы расходятся, видно глубину.
-            const f = [1.12, 1, 0.8][P.plane] * P.slow;
-            P.t0 = now + (P.from > 0.05 ? 0.35 : 1) * P.late * spread; 
-            P.dur = Math.min(now + total - P.t0, Math.max(90, dur * f * Math.max(0.4, P.to - P.from)));
+            const p = P.plane, on = P.from > 0.05 ? 0.35 : 1;
+            P.t0 = now + total * (this.LAG[p] * on + 0.13 * P.late * on);
+            P.dur = Math.min(now + total * this.END[p] - P.t0, Math.max(90, total * 0.52 * P.slow * Math.max(0.4, P.to - P.from)));
         }
     },
     at(P, now) { return P.from + (P.to - P.from) * Math.max(0, Math.min(1, (now - P.t0) / P.dur)); },
     // Рвать: кто сросся — растянуть и порвать, кто тянулся — отпустить назад.
-    rip(now, spread, dur, total) {
+    // order — насколько планы рвутся по очереди: 1 — слой за слоем, 0 — разом.
+    rip(now, total, order) {
         for (const P of this.build()) {
             if (P.tear) continue;
             P.q = this.at(P, now);
             const on = P.q >= this.JOIN;
             // Середина лопается первой, у краёв ещё держится; передние жилы — последними.
-            const mid = Math.abs((P.a[1] + P.b[1]) / 2 - 422) / 422, t0 = now + spread * (0.55 * mid + 0.45 * P.tl);
-            P.tear = { on, t0, dur: Math.min(now + total - 20 - t0, dur * (P.whip ? 1.05 : 0.8 + 0.3 * P.tl)), q: P.q, hold: P.whip ? 0.58 : 0.46, cut: 0 };
+            const mid = Math.abs((P.a[1] + P.b[1]) / 2 - 422) / 422, t0 = now + total * (this.PEEL[P.plane] * order + 0.08 * mid + 0.07 * P.tl);
+            P.tear = { on, t0, dur: Math.min(now + total - 20 - t0, total * (P.whip ? 0.56 : 0.44 + 0.14 * P.tl)), q: P.q, hold: P.whip ? 0.58 : 0.46, cut: 0 };
             if (P.whip && on) P.m = P.m2;
         }
     },
@@ -144,7 +156,7 @@ const GoreStrands = {
     // ---------- ПОЛОВИНА ПАРЫ ----------
     // side: 0 — от A, 1 — от B. e — докуда дотянулась (1 — до встречи), over — насколько
     // зашла за неё; S — форма: loose (провис), lash (хлёст), thin (худоба середины),
-    // fat (полнота), buzz (дрожь струны).
+    // fat (полнота).
     half(R, P, side, e, over, S, now) {
         const K = P.K, B = side ? P.b : P.a, sg = side ? -1 : 1, dx = P.dx * sg, dy = P.dy * sg, L = P.len * (side ? 1 - P.m : P.m), reach = L * e + over;
         const tip = P['tip' + side] = P['tip' + side] || [0, 0];
@@ -156,8 +168,7 @@ const GoreStrands = {
             const s = i / n, bow = Math.sin(Math.PI * s);
             let o = off * s + cr * bow * (K.keep + (1 - K.keep) * S.loose) * (0.4 + 0.6 * e)
                 + K.wig * S.loose * Math.pow(s, 1.3) * Math.sin(K.k * s - t * K.sp + ph)
-                + S.buzz * bow * Math.sin(t * 0.11 + ph)
-                + S.lash * Math.pow(s, 1.4) * Math.sin(5.5 * s - S.lx * 9 + ph);
+                + S.lash * Math.pow(s, 1.4) * Math.sin(5.5 * s - S.lx * 4.5 + ph);
             const d = reach * s;
             X[i] = B[0] + dx * d + nx * o; Y[i] = B[1] + dy * d + ny * o;
             // Толщина: у основания раструб, к месту разрыва худеет, по мышце бежит ком.
@@ -175,7 +186,7 @@ const GoreStrands = {
         const ax = a[0] + nx * F.o1 * wa - P.dx * sg * 9, ay = a[1] + ny * F.o1 * wa - P.dy * sg * 9, bx = b[0] + nx * F.o2 * wb + P.dx * sg * 9, by = b[1] + ny * F.o2 * wb + P.dy * sg * 9;
         const piece = (x0, y0, x1, y1, f, tail) => {
             for (let i = 0; i <= n; i++) {
-                const s = i / n, k = s * f, o = (1 - Math.min(1, fe)) * 13 * s * Math.sin(6 * s - now * 0.03 + F.ph) + tail * s * s * Math.sin(4 * s + F.ph + now * 0.03);
+                const s = i / n, k = s * f, o = (1 - Math.min(1, fe)) * 13 * s * Math.sin(6 * s - now * 0.007 + F.ph) + tail * s * s * Math.sin(4 * s + F.ph);
                 X[i] = x0 + (x1 - x0) * k + nx * o; Y[i] = y0 + (y1 - y0) * k + ny * o;
                 Z[i] = w * (1.5 - 0.9 * Math.sin(Math.PI * Math.min(1, s * (tail ? 0.5 : 1))));
             }
@@ -211,10 +222,10 @@ const GoreStrands = {
     },
 
     mass: 0,
-    S: { loose: 0, lash: 0, lx: 0, thin: 0, fat: 1, buzz: 0 },
+    S: { loose: 0, lash: 0, lx: 0, thin: 0, fat: 1 },
     pose(R, P, now) {
         const S = this.S, T = P.tear, ease = this.ease;
-        S.lash = S.lx = S.thin = S.buzz = 0; S.fat = 1; S.loose = 1;
+        S.lash = S.lx = S.thin = 0; S.fat = 1; S.loose = 1;
         if (T && !T.on) {                       // не дотянулся — отпускает
             const x = Math.max(0, Math.min(1, (now - T.t0) / (T.dur * 0.7)));
             const e0 = this.reach(P, T.q); P.e = e0 * (1 - ease(x));
@@ -228,10 +239,10 @@ const GoreStrands = {
         const e = P.e = this.reach(P, q), tight = ease((q - this.JOIN) / (1 - this.JOIN));
         if (q >= this.JOIN && P.tj < 0) { P.tj = now; this.squeeze(P, now); }
         const tau = Math.max(0, now - P.tj) / 1000, on = q >= this.JOIN;
-        S.loose = 1 - ease((q - this.GRAB + 0.04) / 0.12);
+        // Шарит, пока далеко; к сцепке болтанка сходит на нет сама.
+        S.loose = 1 - ease((q - 0.34) / (this.GRAB - 0.34));
         // Тонкое, пока тянется; срослось — наливается.
         S.fat = (0.5 + 0.16 * Math.min(1, q * 3)) + 0.4 * tight + (P.whip ? 0 : 0.42) * tight * this.mass;
-        S.buzz = on && !this.calm ? 9 * Math.exp(-6 * tau) + (P.whip ? 0.9 : 0.5) * Math.max(0, 1 - tau) : 0;
         const over = (P.whip ? 16 : 26) * ease((q - this.GRAB) / 0.16);
         this.half(R, P, 0, e, over, S, now); this.half(R, P, 1, P.whip ? Math.min(1, e * 1.1) : e, over, S, now);
         if (q > 0.28 && q < 0.95) for (const F of P.fib) {
@@ -239,7 +250,7 @@ const GoreStrands = {
             if (fe > 0) this.fiber(R, P, F, ease(fe), 0, F.w * (0.75 + 0.4 * Math.min(1, fe)), now);
         }
         if (on) {
-            const k = P.ks * P.w / 56 * (1.15 + 0.3 * tight) * (1 - Math.exp(-11 * tau) * Math.cos(19 * tau));
+            const k = P.ks * P.w / 56 * (1.15 + 0.3 * tight) * (1 - Math.exp(-11 * tau));
             this.knot(R, P, 1.1 * k, k);
         }
     },
@@ -259,10 +270,10 @@ const GoreStrands = {
         const LA = P.len * P.m, LB = P.len * (1 - P.m), over = (P.whip ? 16 : 26);
         S.loose = 0;
         if (x < h) {
-            // Тянет: сперва еле-еле, потом всё быстрее; струна дрожит.
+            // Тянет: сперва еле-еле, потом всё быстрее.
             const y = x / h, g = P.gap * (0.16 * Math.min(1, y * 5) + 0.84 * y ** 2.2), full = 0.62 + (0.28 + (P.whip ? 0 : 0.42) * this.mass) * ease((T.q - this.JOIN) / (1 - this.JOIN));
             const ov = over * (1 - ease(y * 2.2));
-            S.thin = 0.62 * ease(y); S.fat = full * (1 - 0.18 * y); S.buzz = 1.6 * y;
+            S.thin = 0.62 * ease(y); S.fat = full * (1 - 0.18 * y);
             const ea = 1 - g * P.split / LA, eb = 1 - g * (1 - P.split) / LB;
             P.e = Math.min(ea, eb);
             this.half(R, P, 0, ea, ov, S, now); this.half(R, P, 1, eb, ov, S, now);
@@ -277,7 +288,7 @@ const GoreStrands = {
         const back = 1 - (1 - y) ** 3, g = P.gap;
         const ea = (1 - g * P.split / LA) * (1 - back), eb = (1 - g * (1 - P.split) / LB) * (1 - back);
         P.e = Math.min(ea, eb);
-        S.thin = 0.62 * (1 - y); S.fat = 0.72 + 0.2 * y; S.lash = (P.whip ? 46 : 26) * Math.sin(Math.PI * Math.min(1, y * 1.25)); S.lx = y;
+        S.thin = 0.62 * (1 - y); S.fat = 0.72 + 0.2 * y; S.lash = (P.whip ? 36 : 22) * Math.sin(Math.PI * Math.min(1, y * 1.25)); S.lx = y;
         this.half(R, P, 0, ea, 0, S, now); this.half(R, P, 1, eb, 0, S, now);
         this.fibers(R, P, T, 1, now, y);
     },
@@ -307,11 +318,11 @@ const GoreStrands = {
     // pull — рамку втягивает внутрь там, где за неё держатся волокна.
     // squash — кусок не выезжает из-за края целиком, а вырастает из него.
     GX: [0, 14, 28, 44, 62, 92, 140, 195], GY: [0, 20, 42, 64, 86, 116, 160, 212, 264, 316, 368, 422],
-    rimMesh(R, out, pull, now, squash) {
+    rimMesh(R, out, pull, squash) {
         const side = (g, s) => g.concat(g.slice(0, -1).reverse().map(v => s - v)), xs = this._xs || (this._xs = side(this.GX, STAGE_W)), ys = this._ys || (this._ys = side(this.GY, STAGE_H)), n = xs.length, id = [];
         for (let j = 0; j < ys.length; j++) for (let i = 0; i < n; i++) {
             const x = xs[i], y = ys[j], a = x / STAGE_W * 2 - 1, b = y / STAGE_H * 2 - 1, h = Math.sin(i * 2.7 + j * 1.9) * 0.5 + Math.sin(i * 1.3 - j * 3.1) * 0.5;
-            const o = out(h), ex = Math.min(x, STAGE_W - x), ey = Math.min(y, STAGE_H - y), k = pull * (0.6 + 0.4 * h) * (0.8 + 0.2 * Math.sin(now * 0.006 + h * 5));
+            const o = out(h), ex = Math.min(x, STAGE_W - x), ey = Math.min(y, STAGE_H - y), k = pull * (0.6 + 0.4 * h);
             const sx = 60 * o * (1 - squash * Math.max(0, 1 - ex / 60)) * Math.min(1, a * a * 1.3), sy = 120 * o * (1 - squash * Math.max(0, 1 - ey / 120)) * Math.min(1, b * b * 1.2);
             id.push(R.v(x + Math.sign(a) * (sx - (ex && k)), y + Math.sign(b) * (sy - (ey && k)), x / STAGE_W, y / STAGE_H, 1, 1, 1, 1));
         }
@@ -323,10 +334,9 @@ const GoreStrands = {
     },
 
     // Кадр целиком. F: bed — порог подстилки, zoom — её растяжка, rim — насколько
-    // рамка снаружи (функция куска), pull — как её тянет внутрь, calm — всё замерло.
+    // рамка снаружи (функция куска), pull — как её тянет внутрь, skin — кожа, calm — капли убрать.
     draw(R, now, F) {
         const L = this.build();
-        this.calm = !!F.calm;
         if (F.calm) this.drops = [];
         R.clear();
         // Чем плотнее срослось, тем меньше глубины: щели светлеют, тени тают, и
@@ -340,6 +350,8 @@ const GoreStrands = {
                 if (p === 2) this.drawDrops(R, now);
             }, bed, [0.66 + 0.26 * m, 0.92 + 0.08 * m, 1.06][p], [3, 6, 12][p] * (1 - 0.45 * m), [5, 10, 19][p] * (1 - 0.45 * m), [0.5, 0.55, 0.5][p] - 0.16 * m);
         }
-        if (F.rim) R.rim(() => this.rimMesh(R, F.rim, F.pull, now, F.squash || 0));
+        // Кожа — ближе всех к глазам: [запись, насколько её нет].
+        if (R.skin && F.skin && F.skin[1] < 1) R.film(() => GoreSkin.draw(R, F.skin[0], F.skin[1]), 5, 9, 0.42 * Math.min(1, F.skin[1] * 7));
+        if (F.rim) R.rim(() => this.rimMesh(R, F.rim, F.pull, F.squash || 0));
     }
 };
