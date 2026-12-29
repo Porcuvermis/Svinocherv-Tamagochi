@@ -150,7 +150,7 @@ b = Build(); b.cyl((XM + .14, -.2, zs + .2), (XM + .14, -.165, zs + .2), .19, n=
 b = Build(); b.ring((XM + .14, -.2, zs + .2), .19, .014, (0, 1, 0)); b.ball((XM + .14, -.215, zs + .2), .045, (1, .6, 1)); b.done('rim', M['iron'])
 # Зарубки на прилавке — счёт, по пять
 b = Build()
-for g in range(3):
+for g in range(2):
     gx, gz = X0 + .25 + g * .3, zc * .35 - .02 * g
     for i in range(4): b.box((gx + i * .042 + R(-.004, .004), YF + .049, gz + R(-.01, .01)), (.009, .012, .15 + R(-.02, .02)), Matrix.Rotation(R(-.08, .08), 3, 'Y'))
     b.box((gx + .062, YF + .048, gz), (.21, .012, .009), Matrix.Rotation(-.42, 3, 'Y'))
@@ -166,11 +166,12 @@ for s in (-1, 1):
     b.tube([(hx_ - s * .06, YF - .05, zc + .09), (hx_ - s * .115, YF - .11, zc + .085), (hx_ - s * .12, YF - .17, zc + .068)], lambda t: .017 - .007 * t, 8)
 b.done('hands', stone('bone', (.50, .40, .28, 1), (.34, .25, .16, 1), (.12, .07, .045, 1)))
 # Кровавая ладонь съехала по прилавку
-b = Build(); px_, pz_ = X1 - .33, zc * .80; yb = YF + .047
+b = Build(); px_, pz_ = X1 - .30, zc * .36; yb = YF + .047   # выше нельзя: там жетоны
+LOW = .5
 b.ball((px_, yb, pz_), .062, (1, .06, 1.05), 18)
 for i in range(4): a = -.42 + .27 * i; l = (.115, .135, .13, .105)[i]; b.tube([(px_ + math.sin(a) * .05, yb, pz_ + math.cos(a) * .05), (px_ + math.sin(a) * (.05 + l), yb, pz_ + math.cos(a) * (.05 + l))], .0155, 8)
 b.tube([(px_ - .05, yb, pz_ - .01), (px_ - .125, yb, pz_ + .035)], .017, 8)
-for x_, l in ((-.045, .30), (-.015, .44), (.02, .36), (.05, .22)): b.tube([(px_ + x_, yb, pz_ - .02), (px_ + x_ * 1.1 + .006, yb, pz_ - .05 - l * .6), (px_ + x_ * 1.2, yb, pz_ - .05 - l)], lambda t: .017 - .013 * t, 8)
+for x_, l in ((-.045, .30), (-.015, .44), (.02, .36), (.05, .22)): b.tube([(px_ + x_, yb, pz_ - .02), (px_ + x_ * 1.1 + .006, yb, pz_ - .05 - l * .6 * LOW), (px_ + x_ * 1.2, yb, pz_ - .05 - l * LOW)], lambda t: .017 - .013 * t, 8)
 for v_ in b.bm.verts: v_.co.y = yb + (v_.co.y - yb) * .25 - .004
 gore = N('gore'); gore.bsdf(dark(col(P + 'blood.700'), .8), .22); b.done('palm', gore.m)
 
@@ -272,7 +273,20 @@ def only(k):
     for g, ls in L.items():
         for o in ls: o.hide_render = g != k
     flame.hide_render = k != 'lamp'; bpy.data.materials['eye'].node_tree.nodes['Emission'].inputs[1].default_value = 2.6 if k == 'lamp' else 0
-def shoot(name): S.render.filepath = f'{OUT}/{name}.exr'; bpy.ops.render.render(write_still=True); print('снято', name, flush=True)
+# SVINO_REGION=x,y,w,h (единицы комнаты) — пересчитать только кусок и вклеить его в
+# уже готовые слои: подвинуть вещь стоит минуту вместо пятнадцати.
+REGION = [float(v) for v in os.environ['SVINO_REGION'].split(',')] if os.environ.get('SVINO_REGION') else None
+if REGION:
+    x, y, w_, h_ = REGION; S.render.use_border = True; S.render.border_min_x, S.render.border_max_x = x / 600, (x + w_) / 600; S.render.border_min_y, S.render.border_max_y = 1 - (y + h_) / 800, 1 - y / 800
+def shoot(name):
+    path = f'{OUT}/{name}.exr'; S.render.filepath = path if not REGION else f'{OUT}/_part.exr'; bpy.ops.render.render(write_still=True)
+    if REGION:
+        import numpy as np
+        ims = [bpy.data.images.load(p) for p in (path, S.render.filepath)]; W_, H_ = ims[0].size; a, b = [np.empty(W_ * H_ * 4, np.float32) for _ in ims]
+        for im, q in zip(ims, (a, b)): im.pixels.foreach_get(q)
+        a, b = a.reshape(H_, W_, 4), b.reshape(H_, W_, 4); r = 6; x0, x1, y0, y1 = [round(v) for v in (S.render.border_min_x * W_ + r, S.render.border_max_x * W_ - r, S.render.border_min_y * H_ + r, S.render.border_max_y * H_ - r)]
+        a[y0:y1, x0:x1] = b[y0:y1, x0:x1]; ims[0].pixels.foreach_set(a.ravel()); ims[0].update(); ims[0].filepath_raw = path; ims[0].file_format = 'OPEN_EXR'; ims[0].save(); [bpy.data.images.remove(im) for im in ims]; os.remove(S.render.filepath)
+    print('снято', name, flush=True)
 # Солнце идёт сквозь решётку: поднята на 46% — в поле зрения низ, тень ложится дальше
 UP = 4.33 * .46
 grille.visible_camera = False; grille.location.z = UP
