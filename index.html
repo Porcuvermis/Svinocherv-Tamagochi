@@ -222,6 +222,7 @@
     <link rel="stylesheet" href="src/core/sins-menu.css?v=__BUILD__">
     <link rel="stylesheet" href="src/minigames/greed/greed.css?v=__BUILD__" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="src/minigames/wrath/wrath.css?v=__BUILD__" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="src/minigames/wrath/wrath-room.css?v=__BUILD__" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="src/minigames/sloth/sloth.css?v=__BUILD__" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="src/minigames/lust/lust.css?v=__BUILD__" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="src/minigames/gluttony/gluttony.css?v=__BUILD__" media="print" onload="this.media='all'">
@@ -336,6 +337,10 @@
         <div class="wrath-foot" id="wrath-foot">
             <div class="wrath-modes" id="wrath-modes"></div>
         </div>
+
+        <!-- КАЗАРМА: новое лобби, пока каркасом, за переключателем в 🐞.
+             Содержимое собирает wrath-room.js при входе и убирает на выходе. -->
+        <div class="wrath-screen wrath-room" id="wrath-room"></div>
 
         <div class="wrath-screen active" id="wrath-lobby">
             <div class="wrath-gear">
@@ -1061,6 +1066,8 @@
 <script src="src/minigames/wrath/wrath-rogue.js?v=__BUILD__"></script>
 <script src="src/minigames/wrath/wrath-rogue-screens.js?v=__BUILD__"></script>
 <script src="src/minigames/wrath/wrath-lobby.js?v=__BUILD__"></script>
+<script src="src/minigames/wrath/wrath-room-block.js?v=__BUILD__"></script>
+<script src="src/minigames/wrath/wrath-room.js?v=__BUILD__"></script>
 <script src="src/minigames/wrath/wrath-duel.js?v=__BUILD__"></script>
 <script src="src/minigames/wrath/wrath.js?v=__BUILD__"></script>
 <script src="src/minigames/sloth/plant-model.js?v=__BUILD__"></script>

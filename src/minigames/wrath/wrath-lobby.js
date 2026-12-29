@@ -116,6 +116,8 @@ const WrathLobby = {
     },
 
     leave() {
+        // Казарма (новое лобби) занимает наши узлы и червя — уходит первой.
+        if (typeof WrathRoom !== 'undefined') WrathRoom.leave();
         if (this.wormHandle) {
             this.wormHandle.destroy();
             this.wormHandle = null;
@@ -377,6 +379,7 @@ const WrathLobby = {
     // слоты снаряжения и кнопки режимов живут только в лобби, и трогать их из
     // лавки нечего — там этих узлов на экране просто нет.
     refresh() {
+        if (typeof WrathRoom !== 'undefined' && WrathRoom.active) { WrathRoom.refresh(); return; }
         this.refreshHead();
         const equipment = (GameState.data && GameState.data.equipment) || {};
 

@@ -38,6 +38,7 @@ const WrathMinigame = {
         });
 
         this.screens = {
+            room: document.getElementById('wrath-room'),
             lobby: document.getElementById('wrath-lobby'),
             duel: document.getElementById('wrath-duel'),
             shop: document.getElementById('wrath-shop'),
@@ -46,6 +47,7 @@ const WrathMinigame = {
         };
 
         WrathLobby.init(this);
+        WrathRoom.init(this);
         WrathDuel.init(this);
         WrathShop.init(this);
         WrathRogue.init(this);
@@ -96,6 +98,14 @@ const WrathMinigame = {
         WrathDuel.leave();
         WrathShop.leave();
         WrathRogue.leave();
+        // Новое лобби пока за переключателем: каркас проверяется пальцем на
+        // телефоне, а игрокам остаётся прежнее (docs/plan/37-wrath-polish.md).
+        if (WrathRoom.on()) {
+            Backend.resumeHeal();        // вернулись из боя — здоровье снова ползёт
+            this.setScreen('room');
+            WrathRoom.enter();
+            return;
+        }
         this.setScreen('lobby');
         WrathLobby.enter();
     },

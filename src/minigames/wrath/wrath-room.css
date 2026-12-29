@@ -1,0 +1,53 @@
+/* ================= ГНЕВ: КАЗАРМА (новое лобби) =================
+   Места вещей стоят в WRATH_ROOM (wrath-room.js), здесь — только слои.
+   Мир — один сдвиг видеокарты; крупные неподвижные куски лежат в нём
+   картинками, живое — своими маленькими слоями, чтобы капля в капельнице
+   не перерисовывала стену (docs/traps.md, п. 37). */
+.wrath-room {
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+.wr-world { position: absolute; left: 0; top: 0; width: 600px; height: 800px; will-change: transform; }
+.wr-world > * { position: absolute; pointer-events: none; }
+.wr-world svg { display: block; position: absolute; left: 0; top: 0; overflow: visible; }
+
+/* Проём и ворота — окна с далью: даль внутри отстаёт от стены. */
+.wr-win { overflow: hidden; }
+.wr-win > div { position: absolute; inset: 0; will-change: transform; }
+.wr-light { will-change: opacity; }
+
+/* Решётка: можно драться — поднята, нет сил — опущена. */
+.wr-grid { transform: translateY(-46%); transition: transform 0.45s cubic-bezier(0.3, 0.9, 0.4, 1); }
+.wrath-room.hurt .wr-grid { transform: translateY(0); }
+.wr-dark { opacity: 0; transition: opacity 0.45s; }
+.wrath-room.hurt .wr-dark { opacity: 1; }
+.wr-fires { opacity: 0; }
+.wrath-room.run .wr-fires { opacity: 1; }
+
+/* Пакет качается на крюке — так отвечают запертые ворота. */
+.wr-drip { transform-origin: 50% 0; }
+.wr-drip.swing { animation: wr-swing 0.9s ease-out; }
+@keyframes wr-swing {
+    0%, 100% { transform: rotate(0); }
+    15% { transform: rotate(9deg); }
+    38% { transform: rotate(-7deg); }
+    62% { transform: rotate(4deg); }
+    82% { transform: rotate(-2deg); }
+}
+.wr-blood { transform-origin: 50% 100%; }
+
+/* Коробка червя носит класс прежнего лобби: от него зависят свечение шрамов
+   и красный отказ. Здесь она стоит на своём месте. */
+.wr-world > .wrath-lobby-box { position: absolute; height: auto; }
+
+.wr-num { font: 700 17px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; white-space: nowrap; }
+.wr-plate { display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 6px; }
+.wr-plate svg { position: static; flex: none; }
+.wr-plate .wr-num + svg { margin-left: 8px; }
+.wr-tokens { display: flex; align-items: center; gap: 5px; }
+.wr-tokens .token-svg, .wr-tokens svg { position: static; }
+
+.wr-hint { position: absolute; left: 0; top: 0; width: 390px; height: 800px; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .wr-drip.swing { animation-duration: 1ms; } .wr-grid, .wr-dark { transition: none; } }

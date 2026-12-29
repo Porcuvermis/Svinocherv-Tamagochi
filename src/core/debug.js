@@ -60,6 +60,7 @@ const DebugState = {
             <button data-act="room">Комната</button>
             <button data-act="gear">Жетоны</button>
             <button data-act="greed-machine">Аппарат</button>
+            <button data-act="wrath-room">Казарма</button>
             <button data-act="fps-badge">Кадры</button>
             <button data-act="kill">Уморить</button>
             <button data-act="revive">Оживить</button>
@@ -348,6 +349,17 @@ const DebugState = {
         // (greed-debug.js), без перезагрузки игры.
         if (act === 'greed-machine') {
             if (typeof GreedJunkLit !== 'undefined') GreedJunkLit.preview();
+            return;
+        }
+
+        // Новое лобби гнева каркасом: переключить и сразу открыть гнев.
+        // Открывается и посреди гнева — тогда меняется только экран.
+        if (act === 'wrath-room') {
+            if (typeof WrathRoom === 'undefined') return;
+            WrathRoom.toggle();
+            this.render();
+            if (WrathMinigame.current) WrathMinigame.showLobby();
+            else GameManager.handleSinAction('wrath');
             return;
         }
 
