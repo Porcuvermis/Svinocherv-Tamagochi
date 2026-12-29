@@ -1,0 +1,38 @@
+// ================= МЯСНОЙ ПЕКАРЬ: ЧАСТИ ТЕЛА =================
+// Части: волокна мышц, жилы, жир, обломки костей, рваная кишка, рука, брызги
+const K=require('./flesh.js');const {rnd,vn,fbm,cl,ss,mix,W,H,I,X,around,PER,segd,smax,wander,hole,ridge}=K;
+const toC=p=>Math.atan2(422-p[1],195-p[0]);
+const P={
+ // пучок рваной мышцы: из-за края к дыре, конец расходится на нитки
+ muscle(B,R,x,y,a,len,r,z){const n=5,p=[];let q=a;for(let i=0;i<=n;i++){const t=i/n;p.push([x,y,r*(t<.75?1-.15*t:.89*(1-(t-.75)*2.6)),z+4*Math.sin(t*3)]);q+=(R()-.5)*.24;x+=Math.cos(q)*len/n;y+=Math.sin(q)*len/n}B.tube(p,'meat',{fib:2.2,ink:.8,id:R()*50});
+  const e=p[n-1];for(let i=0;i<3+R()*3;i++){const b=q+(R()-.5)*1.2,l=r*(1+R()*2.4),s=(R()-.5)*r;B.tube([[e[0]-Math.sin(q)*s,e[1]+Math.cos(q)*s,r*.26,z+3],[e[0]+Math.cos(b)*l*.6,e[1]+Math.sin(b)*l*.6+l*.1,r*.17,z+4],[e[0]+Math.cos(b+.4)*l,e[1]+Math.sin(b+.4)*l+l*.3,r*.05+.2,z+2]],R()<.35?'tend':'meat',{ink:.5,id:R()*50})}},
+ // жила: пучок нитей, натянут между точками; часть лопнула и свернулась
+ sinew(B,R,a,b,n,wd,z,o={}){const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),nx=-dy/L,ny=dx/L;for(let i=0;i<n;i++){const s=(i/(n-1||1)-.5)*2+(R()-.5)*.4,cut=R()<(o.cut||.3)?.3+R()*.35:1,rev=R()<.5,r=(.35+R()*R()*1.7)*(o.r||1),pts=[],m=7;for(let k=0;k<=m;k++){let t=k/m*cut;const w=wd*(.62+.75*Math.pow(Math.abs(t-.5)*2,1.6))+Math.sin(t*9+i)*1.1,u=rev?1-t:t;pts.push([a[0]+dx*u+nx*s*w+(R()-.5)*1.2,a[1]+dy*u+ny*s*w+(o.sag||0)*4*u*(1-u)+(R()-.5)*1.2,r*(cut<1?1-.6*k/m:1),z+R()*4+(k===0||k===m?-2:0)])}
+   if(cut<1){const e=pts[m],f=pts[m-1];let q=Math.atan2(e[1]-f[1],e[0]-f[0]);const tw=(R()<.5?-1:1)*(.5+R()*.5);let x=e[0],y=e[1];for(let k=0;k<5;k++){q+=tw;x+=Math.cos(q)*3;y+=Math.sin(q)*3+.8;pts.push([x,y,r*(.4-.06*k),z+3])}}B.tube(pts,'tend',{ink:.6,id:R()*90,step:2})}},
+ anchor(B,R,x,y,a,z,n=6,q=1){for(let i=0;i<n;i++){const b=a+(R()-.5)*1.1,d=(i/(n-1)-.5)*20*q;P.muscle(B,R,x-Math.sin(a)*d-Math.cos(a)*14,y+Math.cos(a)*d-Math.sin(a)*14,b,(20+R()*12)*q,(3.2+R()*2.6)*q,z+R()*5)}},
+ fat(B,R,x,y,rx,ry,n,z){for(let i=0;i<n;i++){const a=R()*6.28,q=Math.sqrt(R()),r=2+R()*4*(1-q*.5),cx=x+Math.cos(a)*rx*q,cy=y+Math.sin(a)*ry*q;B.solid([cx-r,cy-r,cx+r,cy+r],(p,s)=>r*(1+.3*(vn(p*.4,s*.4)-.5))-Math.hypot(p-cx,s-cy),'fat',{b:z+(1-q)*4+R()*2,h:r*.5,e:r,ink:0,id:i})}},
+ // обломок кости: скол со щепками, внутри костный мозг; сидит в мясе
+ bone(B,R,pts,z,o={}){const MK=o.mk===undefined?1:o.mk;const id=R()*50;B.tube(pts.map(p=>[p[0],p[1],p[2],z+(p[3]||0)]),'bone',{flat:.8,ink:1.2,id});const ends=o.both?[[pts.length-1,pts.length-2],[0,1]]:[[pts.length-1,pts.length-2]];ends.forEach(([i,j])=>{const b=pts[i],a=pts[j],q=Math.atan2(b[1]-a[1],b[0]-a[0]),c=Math.cos(q),s=Math.sin(q),r=b[2],sd=R()*9,tip=v=>r*(.5+2.6*Math.pow(ridge(v/r*.8+sd,sd),2.4)+.6*ridge(v/r*2.3+sd,4)+v/r*(R.s||.5));
+   B.solid([b[0]-r*4,b[1]-r*4,b[0]+r*4,b[1]+r*4],(x,y)=>{const u=(x-b[0])*c+(y-b[1])*s,v=-(x-b[0])*s+(y-b[1])*c;return Math.min(tip(v)-u,u+r*.8,r*1.0-Math.abs(v))},'bone',{b:z+(b[3]||0),h:r*.72,e:r*.8,ink:1.2,id,f:(x,y,d,zz)=>{const u=(x-b[0])*c+(y-b[1])*s,v=-(x-b[0])*s+(y-b[1])*c,m=Math.hypot((u-r*.95)/(1.1*r),v/(.56*r))+(vn(x*.8,y*.8)-.5)*.5;return m<MK&&u>-.1*r?[zz-2.6*(1-m*.6),'mar']:[zz]}})})},
+ // рваный конец кишки: стенка вывернута лохмотьями, внутри темно, течёт вниз
+ torn(B,R,x,y,a,r,z,o={}){const c=Math.cos(a),s=Math.sin(a);for(let i=0;i<13;i++){const q=i/13*6.283+R()*.5,ex=x-s*Math.cos(q)*r*.86+c*Math.sin(q)*r*.26,ey=y+c*Math.cos(q)*r*.86+s*Math.sin(q)*r*.26,l=r*(.35+R()*1.1),b=a+Math.cos(q)*1.1+(R()-.5)*.5,w=r*(.2+R()*.24);B.tube([[ex-c*r*.4,ey-s*r*.4,w*1.2,z+r*.35],[ex+Math.cos(b)*l*.55,ey+Math.sin(b)*l*.55,w,z+r*.55],[ex+Math.cos(b+.5)*l,ey+Math.sin(b+.5)*l+l*.35,w*.25,z+r*.2]],'gut',{ink:.7,id:R()*50,flat:.5})}
+  B.solid([x-r*1.2,y-r*1.2,x+r*1.2,y+r*1.2],(p,q)=>{const u=(p-x)*c+(q-y)*s,v=-(p-x)*s+(q-y)*c;return(1-Math.hypot(u/.46,v/.8)/r+(vn(p*.35,q*.35)-.5)*.3)*r*.5},'lum',{b:z+r*1.05,h:-2.5,e:3,ink:.8})},
+ leak(B,R,x,y,l,w,kind=1){const e=B.ray(x,y,Math.PI/2+(R()-.5)*.3,l,w,w*.42,(R()-.5)*.4);B.blob(e[0],e[1]+1,w*1.35);if(R()<.7)B.blob(e[0]+(R()-.5)*2,e[1]+7+R()*12,w*(.7+R()*.4))},
+ // ХУЯК: веер из точки. Длинные нити с каплей на конце, дальше по тому же лучу — всё мельче
+ splash(B,R,x,y,a,sp,len,n,w){B.blob(x,y,w*3);for(let i=0;i<n;i++){const t=(R()+R())/2-.5,b=a+t*2*sp,l=len*(.18+.82*Math.pow(R(),2.2))*(1-.6*Math.abs(t)),r=w*(.35+.65*R())*(1-.4*Math.abs(t)),e=B.ray(x+(R()-.5)*w,y+(R()-.5)*w,b,l,r,r*.28,(R()-.5)*.25);B.ray(e[0],e[1],e[2],r*.9,r*.4,r*.62);let d=l+r*2,q=r*.62;for(let k=0;k<5&&R()<.78;k++){d+=4+R()*15;q*=.62+R()*.34;const f=e[2]+(R()-.5)*.1;B.ray(x+Math.cos(f)*d,y+Math.sin(f)*d,f,q*(1+R()*3.5),q*.8,q)}}
+  for(let i=0;i<n*3.5;i++){const b=a+(R()+R()-1)*sp*1.25,d=len*(.25+1.15*R()),r=.45+R()*R()*1.5;B.ray(x+Math.cos(b)*d,y+Math.sin(b)*d,b,r*(.4+R()*2.6),r,r*.8)}},
+ // Рука: кисть тыльной стороной вверх, пальцы скрючены; обрубок предплечья
+ hand(B,R,ox,oy,ang,k,z){const c=Math.cos(ang),s=Math.sin(ang),T=(x,y)=>[ox+(x*c-y*s)*k,oy+(x*s+y*c)*k],C=[],cap=(x,y,r,X2,Y2,r2,zb)=>{const a=T(x,y),b=T(X2,Y2);C.push([a[0],a[1],r*k,b[0],b[1],r2*k,(zb||0)*k])};
+  cap(-36,1,12.5,-14,0,10.5,-1);cap(-14,0,10.5,2,0,11,-1);cap(2,-4,10,30,-9,9,1);cap(2,4,10,29,8,8.5,0);cap(4,0,11,30,0,10,1);
+  const F=[[[31,-14],[50,-21],[63,-17],[71,-9],5.6],[[34,-4],[56,-8],[71,-3],[78,7],5.8],[[33,6],[52,7],[65,13],[70,22],5.4],[[28,13],[42,18],[51,25],[53,33],4.6],[[6,-11],[19,-25],[32,-31],[43,-29],6.2]];
+  F.forEach((f,i)=>{const r=f[4];cap(...f[0],r,...f[1],r*.92,4);cap(...f[1],r*.98,...f[2],r*.82,5);cap(...f[2],r*.84,...f[3],r*.66,1.5)});
+  B.liv=(x,y)=>{const u=((x-ox)*c+(y-oy)*s)/k,v=(-(x-ox)*s+(y-oy)*c)/k;let t=0;for(const f of F)t=Math.max(t,ss(17,2,Math.hypot(u-f[3][0],v-f[3][1])));return t*.8+ss(-20,-34,u)*.75+ss(.56,.75,fbm(x*.06+9,y*.06+70))*.6};
+  B.limb(C,'skin',z,{f:(x,y)=>{const u=((x-ox)*c+(y-oy)*s)/k,v=(-(x-ox)*s+(y-oy)*c)/k;let h=(fbm(x*.18,y*.18)-.5)*.7;if(u>-2&&u<34)for(const f of F.slice(0,4)){const w=v-f[0][1]*(.35+.65*u/34);h+=1.25*Math.exp(-w*w/2.2)*ss(-2,8,u)}for(const f of F){for(const j of[1,2]){const d=Math.hypot(u-f[j][0],v-f[j][1]),dx=f[j+1][0]-f[j-1][0],dy=f[j+1][1]-f[j-1][1],l=Math.hypot(dx,dy),q=((u-f[j][0])*dx+(v-f[j][1])*dy)/l;if(d<5)h-=.5*Math.pow(Math.abs(Math.cos(q*1.7)),6)*(1-d/5)}}return h*k}});
+  F.forEach((f,i)=>{const a=Math.atan2(f[3][1]-f[2][1],f[3][0]-f[2][0]),e=T(f[3][0]+Math.cos(a)*.8,f[3][1]+Math.sin(a)*.8),A=a+ang,ca=Math.cos(A),sa=Math.sin(A),r=f[4]*k;B.solid([e[0]-r,e[1]-r,e[0]+r,e[1]+r],(x,y)=>{const u=(x-e[0])*ca+(y-e[1])*sa,v=-(x-e[0])*sa+(y-e[1])*ca;return(1-Math.pow(Math.pow(Math.abs(u/.62),2.6)+Math.pow(Math.abs(v/.44),2.6),1/2.6)/r)*r*.44},'nail',{b:z+(1.5+f[4]*.5)*k,h:1.1*k,e:1.4*k,ink:.5})});
+  // обрубок: кожа лохмотьями, мясо, две кости, сухожилия
+  const w=ang+Math.PI;for(let i=0;i<11;i++){const v=-12+i*2.4,p=T(-33+R()*2,v);P.muscle(B,R,p[0],p[1],w+v*-.02+(R()-.5)*.5,(8+R()*11)*k,(2+R()*1.6)*k,z+(6-Math.abs(v)*.35)*k)}
+  const b1=T(-36,-5),b2=T(-51,-7),b3=T(-36,5),b4=T(-46,7);P.bone(B,R,[[...b1,4*k],[(b1[0]+b2[0])/2,(b1[1]+b2[1])/2,3.8*k],[...b2,3.8*k]],z+8*k);P.bone(B,R,[[...b3,3.6*k],[(b3[0]+b4[0])/2,(b3[1]+b4[1])/2,3.4*k],[...b4,3.4*k]],z+7*k);
+  for(let i=0;i<7;i++){const v=-13+i*4,p=T(-31,v),q=T(-34-R()*6,v*1.05+(R()-.5)*4),t=T(-38-R()*9,v*1.1+3);B.tube([[...p,2.6*k,z+7*k-Math.abs(v)*.4],[...q,2.2*k,z+7*k-Math.abs(v)*.4],[...t,.5,z+4*k]],'skin',{ink:.8,flat:.5,id:7})}
+  for(let i=0;i<5;i++){const p=T(-36,-9+i*4.5);let q=w+(R()-.5)*.8,x=p[0],y=p[1];const L=[];for(let j=0;j<6;j++){L.push([x,y,(1.15-.14*j)*k,z+(9-j)*k]);x+=Math.cos(q)*5*k;y+=Math.sin(q)*5*k+1.2*j*.5;q+=(R()-.5)*.8}B.tube(L,'tend',{ink:.6,id:R()*50,step:2})}}
+};
+P.toC=toC;module.exports={...K,P};
