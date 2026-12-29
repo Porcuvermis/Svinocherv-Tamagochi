@@ -1,6 +1,6 @@
 // ================= МЯСНОЙ ПЕКАРЬ: ОСНОВА =================
 // Шум, геометрия рамки, путь вдоль кромки, расстояние до края. Лепка и свет —
-// flesh.js, части тела — parts.js, что печётся — rim.js / core.js / bits.js.
+// flesh.js, части тела — parts.js, что печётся — rim.js / bed.js / strands.js.
 // План и решения игрока — docs/plan/37-wrath-polish.md, шаг 4.
 const fs=require('fs'),{spawnSync}=require('child_process');
 const W=390,H=844,I={x0:22,y0:67,x1:368,y1:776.7},X={x:343,y:44,size:56};

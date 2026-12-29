@@ -24,7 +24,7 @@ const WrathGore = {
     imgs: null,
     load() {
         if (this.imgs && !this.imgs.failed) return this.imgs;
-        const M = this.imgs = { ready: false, failed: false }, names = ['rim', 'core', 'bits'];
+        const M = this.imgs = { ready: false, failed: false }, names = ['rim', 'bed', 'strands'];
         M.done = Promise.all(names.map(n => PicLoad.img(this.DIR + n + '.webp').then((im) => { M[n] = im; }))).then(() => {
             M.ready = true;
             // Рамку уже нарисовали без картинок — перерисовать.

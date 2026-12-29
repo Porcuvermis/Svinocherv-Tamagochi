@@ -74,7 +74,7 @@ class Bake{
    const nh=Math.max(0,nx*h1[0]+ny*h1[1]+q*h1[2]),nk=Math.max(0,nx*hh2[0]+ny*hh2[1]+q*hh2[2]),br=wet?1:ss(.3,.62,fbm(x*.16+20,y*.16));
    const s1=(Math.pow(nh,150)*1.5+Math.pow(nh,26)*.16)*gl*(1-.9*sh)*ao*(wet?1:.35+.75*br),s2=Math.pow(nk,70)*.13*gl*ao,fr=Math.pow(1-q,3)*.05*gl*ao;
    R=[R[0]+s1+s2*.7+fr,R[1]+s1*.95+s2*.85+fr*.6,R[2]+s1*.88+s2+fr*.7];
-   const vg=on?mix(1,.34,ss(4,60,hole(x,y)))*1.25:1.25;for(let a=0;a<3;a++){const g=R[a]*vg;out[k*4+a]=Math.round(255*cl(g*(1+g*.12)/(1+g*.42),0,1)**(1/2.2))}out[k*4+3]=Math.round(255*(on?1:al[k]))}
+   const vg=on&&!this.even?mix(1,.34,ss(4,60,hole(x,y)))*1.25:1.25;for(let a=0;a<3;a++){const g=R[a]*vg;out[k*4+a]=Math.round(255*cl(g*(1+g*.12)/(1+g*.42),0,1)**(1/2.2))}out[k*4+3]=Math.round(255*(on?1:al[k]))}
   return out}
  save(f,size,q){c0.save(this.shade(),this.w,this.h,f,size,q)}
 }
