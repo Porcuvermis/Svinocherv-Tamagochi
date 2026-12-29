@@ -76,7 +76,16 @@ class N:
         return n.outputs[0]
 
 def dark(c, k): return tuple(q * k for q in c[:3]) + (1,)
-def stone(name, a, b, c, wet=None, blood=False):
+# Кровавый след волочения: полоса вдоль x = a + b·y + c·y², в конце лужа. Свежая —
+# темнее и мокрее засохших пятен. Отдаёт маску: цвет и блеск ставит материал.
+def drag(n, a, b, c, w, y0, y1, pool):
+    s_ = n.add('ShaderNodeSeparateXYZ', {0: v0(n)}).outputs; x, y = s_[0], s_[1]; mid = n.math('ADD', a, n.math('MULTIPLY', y, n.math('MULTIPLY_ADD', y, c, b)))
+    st = n.noise(n.add('ShaderNodeVectorMath', {0: v0(n), 1: (13, .9, 1)}, operation='MULTIPLY').outputs[0], 1, 4, .7); big = n.noise(v0(n), 2.6, 5, .65)
+    d = n.math('ADD', n.math('ABSOLUTE', n.math('SUBTRACT', x, mid)), n.math('MULTIPLY', n.math('SUBTRACT', big, .5), .34)); band = n.ramp(n.math('DIVIDE', d, w), [(.35, 1.0), (1.0, 0.0)])
+    ends = n.math('MULTIPLY', n.ramp(n.math('SUBTRACT', y0, y), [(.0, 0.0), (.2, 1.0)]), n.ramp(n.math('SUBTRACT', y, y1), [(.0, 0.0), (.15, 1.0)])); m = n.math('MULTIPLY', n.math('MULTIPLY', band, ends), n.ramp(st, [(.38, 0.0), (.50, 1.0)]))
+    q = n.math('SQRT', n.math('ADD', n.math('POWER', n.math('SUBTRACT', x, pool[0]), 2.0), n.math('POWER', n.math('MULTIPLY', n.math('SUBTRACT', y, pool[1]), .8), 2.0))); q = n.math('ADD', q, n.math('MULTIPLY', n.math('SUBTRACT', big, .5), .8))
+    return n.math('MAXIMUM', m, n.ramp(n.math('DIVIDE', q, pool[2]), [(.92, 1.0), (1.0, 0.0)]))
+def stone(name, a, b, c, wet=None, blood=False, trail=None):
     n = N(name); v = n.coords(); e = n.edge(.035); big = n.noise(v, 2.2, 5); mid = n.noise(v, 9, 8, .68); fine = n.noise(v, 60, 4, .7)
     base = n.ramp(n.math('MULTIPLY_ADD', mid, .55, n.math('MULTIPLY', big, .45)), [(.28, c), (.5, b), (.74, a)])
     base = n.mix(1.0, base, n.ramp(n.rnd, [(0, .72), (1, 1.18)], 'LINEAR'), 'MULTIPLY')
@@ -94,8 +103,12 @@ def stone(name, a, b, c, wet=None, blood=False):
     rough = n.ramp(mid, [(.3, .95), (.7, .7)])
     if wet:
         w = n.ramp(n.noise(v0(n), wet, 3, .5), [(.62, 0.0), (.68, 1.0)]); rough = n.mix(w, rough, (.12, .12, .12, 1)); base = n.mix(w, base, (.42, .4, .4, 1), 'MULTIPLY')
+    flat = 1.0; kw = {}
+    if trail:
+        m = drag(n, *trail); clot = n.ramp(n.noise(v0(n), 5.5, 5, .65), [(.36, dark(col('wrathRoom.blood.700'), .07)), (.60, dark(col('wrathRoom.blood.700'), .30))]); base = n.mix(n.math('MULTIPLY', m, .94), base, n.mix(n.ramp(m, [(.35, 1.0), (.95, 0.0)]), clot, dark(col('wrathRoom.blood.700'), .10))); rough = n.mix(m, rough, (.8, .8, .8, 1)); kw = dict(Specular_IOR_Level=n.math('SUBTRACT', .5, n.math('MULTIPLY', m, .5)))   # солнце светит нам в лицо: всякий блеск на крови давал белое пятно
+        flat = n.math('SUBTRACT', 1.0, n.math('MULTIPLY', m, .6))
     h = n.math('ADD', n.math('MULTIPLY', mid, .8), n.math('MULTIPLY', fine, .16)); h = n.math('SUBTRACT', h, n.math('MULTIPLY', pits, .35)); h = n.math('SUBTRACT', h, n.math('MULTIPLY', cr, .8))
-    n.bsdf(base, rough, n.bump(h, .035, 1.0, n.soft)); return n.m
+    n.bsdf(base, rough, n.bump(h, .035, flat, n.soft), **kw); return n.m
 # Общая грязь комнаты: потёки сверху вниз, копоть и кровь брызгами, одни на всё
 def filth(n, base, c, k=1.0, gore=.0):
     p = v0(n); s_ = n.add('ShaderNodeVectorMath', {0: p, 1: (5.5, 5.5, .55)}, operation='MULTIPLY').outputs[0]; run = n.ramp(n.noise(s_, 1, 5, .6), [(.52, 0.0), (.7, 1.0)]); soot = n.ramp(n.noise(p, .8, 5, .65), [(.45, 0.0), (.72, 1.0)])
@@ -123,7 +136,7 @@ def iron(name, a, b, rust, amount=.5, rough=.38):
 def leather(name, a, b, c):
     n = N(name); v = n.coords(); e = n.edge(.03); big = n.noise(v, 3, 6, .65); cell = n.add('ShaderNodeTexVoronoi', {'Vector': v, 'Scale': 46.0}).outputs[0]
     base = n.mix(n.math('MULTIPLY', e, .8), n.ramp(big, [(.3, c), (.5, b), (.72, a)]), dark(a, 1.4)); base = n.mix(1.0, base, n.mix(n.ramp(n.ao(.15), [(.3, 0.0), (.85, 1.0)]), dark(c, .8), (1, 1, 1, 1)), 'MULTIPLY')
-    n.bsdf(base, n.ramp(big, [(.3, .62), (.7, .9)]), n.bump(n.math('MULTIPLY_ADD', cell, .5, big), .012, .8, n.soft)); return n.m
+    n.bsdf(base, n.ramp(big, [(.3, .62), (.7, .9)]), n.bump(n.math('MULTIPLY_ADD', cell, .10, n.math('MULTIPLY_ADD', n.noise(v, 14, 6, .7), .5, big)), .014, .8, n.soft)); return n.m
 def cloth(name, a, b, stripe=None):
     n = N(name); v = n.coords(); big = n.noise(v, 3.2, 5); weave = n.noise(v, 90, 2)
     base = n.ramp(big, [(.3, b), (.65, a)])

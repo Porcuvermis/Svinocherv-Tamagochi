@@ -13,12 +13,14 @@ OUT = os.path.abspath(sys.argv[1]); SC = float(sys.argv[2]) if len(sys.argv) > 2
 WANT = sys.argv[4].split(',') if len(sys.argv) > 4 else ['cold', 'sun', 'lamp', 'dusk', 'sunshut', 'lines', 'grid', 'bag']
 bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene
 P = 'wrathRoom.'; Q = 'wrathScene.'
+# С арены волокли к капельнице: след от ворот и лужа у её стойки
+TRAIL = (1.52, .27, .0, .24, .9, -2.7, (.86, -3.0, .34))
 
 # ---------- МАТЕРИАЛЫ ----------
 M = dict(
     wall=stone('wall', col(P + 'warm.300'), col(P + 'warm.500'), col(P + 'warm.700')),
     ring=stone('ring', dark(col(Q + 'sand.100'), 1.0), col(Q + 'sand.300'), col(Q + 'sand.700')),
-    flag=stone('flag', col(Q + 'sand.300'), col(Q + 'sand.500'), col(P + 'warm.700'), wet=.9, blood=True),
+    flag=stone('flag', col(Q + 'sand.300'), col(Q + 'sand.500'), col(P + 'warm.700'), wet=.9, blood=True, trail=TRAIL),
     mortar=stone('mortar', col(P + 'warm.700'), col(P + 'warm.900'), dark(col(P + 'warm.900'), .6)),
     wx=wood('wx', col(Q + 'wood.300'), col(Q + 'wood.500'), col(Q + 'wood.700'), 'x'), wz=wood('wz', col(Q + 'wood.300'), col(Q + 'wood.500'), col(Q + 'wood.700'), 'z'),
     wy=wood('wy', col(Q + 'wood.300'), col(Q + 'wood.500'), col(Q + 'wood.700'), 'y'), dz=wood('dz', col(Q + 'wood.500'), col(Q + 'wood.700'), col(Q + 'wood.900'), 'z'),
@@ -77,7 +79,7 @@ b = Build()
 def sand(u, v):
     x, y = -1.6 + 5.2 * u, .95 - 3.6 * v; d = math.hypot((x - 1.78 + (.95 - y) * .16) / 1.05, (y - .7) / 1.9); h = .075 * math.exp(-d * d * 1.5) + .03 * (noise.noise(Vector((x * 1.7, y * 1.7, 0))) + .4 * noise.noise(Vector((x * 6, y * 6, 3)))) - .022
     return Vector((x, y, h))
-b.grid(sand, 150, 110); b.done('sand', stone('sand', col(Q + 'sand.100'), col(Q + 'sand.300'), col(Q + 'sand.500')))
+b.grid(sand, 150, 110); b.done('sand', stone('sand', col(Q + 'sand.100'), col(Q + 'sand.300'), col(Q + 'sand.500'), trail=TRAIL))
 # Солома
 b = Build()
 for cx, cy, sx, sy, n in ((.05, -1.25, .75, .3, 330), (-2.7, -1.6, .8, .9, 300), (1.75, -4.0, .5, .3, 260), (2.9, -2.2, .5, 1.0, 220), (.8, -2.6, 1.6, 1.3, 110)):
@@ -118,17 +120,19 @@ rag_ = lambda u, v: noise.noise(Vector((u * 9, 3, 2))) * .55 + noise.noise(Vecto
 b.tear(lambda u, v: v > .93 + rag_(u, v) * .5 or any(((u - a) / p) ** 2 + ((v - c_) / q) ** 2 < 1 + 1.4 * noise.noise(Vector((u * 40, v * 25, a * 9))) for a, c_, p, q in ((.71, .55, .035, .13), (.27, .83, .02, .06), (.44, .3, .025, .05))))
 o = b.done('awning', M['red']); m = o.modifiers.new('t', 'SOLIDIFY'); m.thickness = .012
 # Хозяин: балахон складками, капюшон, под ним темнота и два уголька
-b = Build(); c = (XM, -.42, zc - .34); fold = lambda a, v: 1 + .06 * math.sin(a * 9 + 2 * math.sin(a * 2)) * (1 - v) + .03 * math.sin(a * 17)
+b = Build(); c = (XM, -.42, zc - .34); fold = lambda a, v: 1 + .10 * math.sin(a * 9 + 2 * math.sin(a * 2) + v * 2) * (1.1 - v) + .045 * math.sin(a * 17 - v * 5) + .06 * noise.noise(Vector((math.cos(a) * 3, math.sin(a) * 3, v * 5)))
 vs = lathe(b, c, [(.54, 0), (.53, .3), (.47, .55), (.33, .72), (.22, .8)], 90, fold)
 for q in vs: q.co.y = c[1] + (q.co.y - c[1]) * .62
 zh = zc + .62
 def hood(u, v):
-    a, t = u * 2 * math.pi, v * math.pi; r = .325 * (1 + .05 * math.sin(a * 6 + t * 3)); d = Vector((math.sin(t) * math.sin(a) * .92, -math.sin(t) * math.cos(a), math.cos(t) * 1.14))
+    a, t = u * 2 * math.pi, v * math.pi; r = .325 * (1 + .04 * math.sin(a * 6 + t * 3) + .16 * noise.noise(Vector((math.sin(a) * 2.2, math.cos(a) * 2.2, t * 2.4))) + .05 * noise.noise(Vector((math.sin(a) * 8, math.cos(a) * 8, t * 7)))); d = Vector((math.sin(t) * math.sin(a) * .92, -math.sin(t) * math.cos(a), math.cos(t) * 1.14))
     if t < 1.2: d.z += .1 * (1.2 - t); d.y += .12 * (1.2 - t)
     open_ = max(0, 1 - math.hypot(d.x / .66, (d.z + .02) / .84)); p = Vector((XM, -.42, zh)) + d * r
     if d.y < 0 and open_ > 0: p.y += .5 * open_ ** .55 * .69
     return p
-b.grid(hood, 80, 50); b.done('robe', M['robe'])
+b.grid(hood, 150, 90)
+for s in (-1, 1): b.tube([(XM + s * .43, -.42, zc + .26), (XM + s * .36, YF + .2, zc + .16), (XM + s * .29, YF - .0, zc + .115)], lambda t: .115 - .02 * math.sin(t * 9) - .015 * t, 18)
+b.done('robe', M['robe'])
 b = Build(); b.ball((XM, -.44, zh - .01), .228, (1, .8, 1.2)); b.done('void', M['void'])
 b = Build(); [b.ball((XM + s * .084, -.645, zh + .03), .021, (1.25, .6, .8)) for s in (-1, 1)]; b.done('eyes', M['eye'])
 # Фонарь: клетка, стекло не рисуем — огонь и свет от него
@@ -152,12 +156,23 @@ for g in range(3):
     b.box((gx + .062, YF + .048, gz), (.21, .012, .009), Matrix.Rotation(-.42, 3, 'Y'))
 b.done('tally', M['scratch'], smooth=False)
 
-# Костлявые руки на прилавке
+# Костлявые руки вцепились в край прилавка
 b = Build()
 for s in (-1, 1):
-    hx_, hy_ = XM + s * .27, YF - .02; b.tube([(hx_ + s * .1, -.45, zc + .14), (hx_ + s * .02, YF + .16, zc + .1), (hx_, hy_ + .05, zc + .075)], lambda t: .032 - .008 * t, 8)
-    for i in range(4): f = (i - 1.5) * .026; b.tube([(hx_ + f * .6, hy_ + .06, zc + .075), (hx_ + f * 1.3, hy_ - .02, zc + .098), (hx_ + f * 1.6, hy_ - .085, zc + .058)], lambda t: .0125 - .006 * t, 6)
-b.done('hands', plain('bone', (.42, .33, .24, 1), .6))
+    hx_ = XM + s * .28; b.ball((hx_, YF - .05, zc + .088), .075, (1, .95, .42), 16)
+    for i in range(4):
+        f = (i - 1.5) * .04; o_ = f * 1.25 + R(-.004, .004); lz_ = R(-.012, .012); p_ = [(hx_ + f, YF - .09, zc + .1), (hx_ + o_, YF - .155, zc + .122 + lz_), (hx_ + o_ * 1.05, YF - .213, zc + .075 + lz_), (hx_ + o_ * 1.03, YF - .222, zc - .03 + lz_)]
+        b.tube(p_, lambda t: .0155 - .007 * t, 8); [b.ball(q, .0195, n=10) for q in p_[1:3]]
+    b.tube([(hx_ - s * .06, YF - .05, zc + .09), (hx_ - s * .115, YF - .11, zc + .085), (hx_ - s * .12, YF - .17, zc + .068)], lambda t: .017 - .007 * t, 8)
+b.done('hands', stone('bone', (.50, .40, .28, 1), (.34, .25, .16, 1), (.12, .07, .045, 1)))
+# Кровавая ладонь съехала по прилавку
+b = Build(); px_, pz_ = X1 - .33, zc * .80; yb = YF + .047
+b.ball((px_, yb, pz_), .062, (1, .06, 1.05), 18)
+for i in range(4): a = -.42 + .27 * i; l = (.115, .135, .13, .105)[i]; b.tube([(px_ + math.sin(a) * .05, yb, pz_ + math.cos(a) * .05), (px_ + math.sin(a) * (.05 + l), yb, pz_ + math.cos(a) * (.05 + l))], .0155, 8)
+b.tube([(px_ - .05, yb, pz_ - .01), (px_ - .125, yb, pz_ + .035)], .017, 8)
+for x_, l in ((-.045, .30), (-.015, .44), (.02, .36), (.05, .22)): b.tube([(px_ + x_, yb, pz_ - .02), (px_ + x_ * 1.1 + .006, yb, pz_ - .05 - l * .6), (px_ + x_ * 1.2, yb, pz_ - .05 - l)], lambda t: .017 - .013 * t, 8)
+for v_ in b.bm.verts: v_.co.y = yb + (v_.co.y - yb) * .25 - .004
+gore = N('gore'); gore.bsdf(dark(col(P + 'blood.700'), .8), .22); b.done('palm', gore.m)
 
 # ---------- КАПЕЛЬНИЦА: СТОЙКА ----------
 D = F(391, 634); yd = D.y; dx = D.x; hook = W(423, 182, yd); top = W(391, 166, yd).z
@@ -186,7 +201,7 @@ b = Build(); b2 = Build()
 for x0 in (414, 52):
     g = F(x0 + 73, 780); k = k_at(g.y); w_, h_ = 1.46 / k, .32 / k; c = Vector((g.x, g.y - .02, h_ / 2 + .005)); tilt = Matrix.Rotation(-.16, 3, 'X') @ Matrix.Rotation(R(-.012, .012), 3, 'Y')
     for i in range(2): b.box(c + tilt @ Vector((0, 0, (i - .5) * h_ * .52)), (w_ + R(0, .03), .03, h_ * .5), tilt, .003)
-    b2.grid(lambda u_, v: c + tilt @ Vector(((u_ - .5) * w_ * .93, -.025 - .003 * math.sin(u_ * 9 + v * 4), (v - .5) * h_ * .86 + .004 * math.sin(u_ * 23))), 30, 8)
+    b2.grid(lambda u_, v: c + tilt @ Vector(((u_ - .5) * w_ * .93, -.036 - .003 * math.sin(u_ * 9 + v * 4), (v - .5) * h_ * .86 + .004 * math.sin(u_ * 23))), 30, 8)
 b.done('signs', M['wx'], .006); b2.done('sheets', M['paper'])
 # Рюкзак и посох — своя половина похода
 g = F(113, 752); k = k_at(g.y); pw, ph = 1.36 / k, 1.25 / k; px_, py_ = g.x, g.y

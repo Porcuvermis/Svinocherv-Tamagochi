@@ -66,10 +66,10 @@ def room(c, dusty, warm, cool, src='sun', up=4.33 * .46):
 beam_ = dict(sun=beam(4.33 * .46), sunshut=beam(0))
 AR = dict(cold=(.62, .74, .94), lamp=(1.9, .74, .22), dusk=(.34, .28, .50)); TR = dict(cold=(.52, .72, 1.02), lamp=(.24, 1.55, .72), dusk=(1.15, .66, .92))
 LINE = ink() * .72
-arena, trail = [x * (1 - LINE) + INK * LINE for x in (tone(room(AR, .20, (.30, .18, .07), (.05, .03, .09)), 1.18), tone(room(TR, .14, (.22, .13, .05), (.20, .10, .22)), 1.12))]
+arena, trail = [x * (1 - LINE) + INK * LINE for x in (tone(room(AR, .20, (.12, .07, .028), (.04, .025, .07)), 1.18), tone(room(TR, .14, (.10, .06, .024), (.12, .06, .135)), 1.12))]
 save('arena', arena, al); save('room', trail, al)
 if 'sunshut' in L:
-    sh = tone(room(AR, .20, (.22, .13, .05), (.05, .03, .09), 'sunshut'), 1.18) * (1 - LINE) + INK * LINE; r = (sh.mean(-1, keepdims=True) + .02) / (arena.mean(-1, keepdims=True) + .02); a = blur(np.clip(1 - r, 0, 1), 1.2 * U) * al; save('shut', np.zeros_like(sh) + np.array((.07, .04, .03)), a, 60)
+    sh = tone(room(AR, .20, (.09, .055, .02), (.04, .025, .07), 'sunshut'), 1.18) * (1 - LINE) + INK * LINE; r = (sh.mean(-1, keepdims=True) + .02) / (arena.mean(-1, keepdims=True) + .02); a = blur(np.clip(1 - r, 0, 1), 1.2 * U) * al; half_ = lambda q: np.array(Image.fromarray(np.uint8(np.clip(q[..., 0], 0, 1) * 255)).resize((W // 2, H // 2), Image.BOX), np.float32)[..., None] / 255; save('shut', np.zeros((H // 2, W // 2, 3)) + np.array((.07, .04, .03)), half_(a), 60)
 
 # ---------- ДАЛИ ----------
 def far(n, fog, dens, sky, ex, sat, near, soft):
@@ -85,7 +85,7 @@ for n, x in (('far-arena', FA), ('far-road', FR)): save(n, x, np.ones_like(x[...
 # ---------- РЕШЁТКА, ПАКЕТ, КРОВЬ ----------
 def cut(n, box, ex=1.0, sat=1.1):
     if not os.path.exists(f'{SRC}/{n}.exr'): return None
-    c = load(n); x, y, w, h = [round(v * U) for v in box]; c = c[y:y + h, x:x + w]; a = np.clip(c[..., 3:], 0, 1); rgb = tone(c[..., :3] / np.maximum(a, .02) * ex, sat); save(n, rgb, a, 88); return rgb, a, (x, y)
+    c = load(n); x, y, w, h = [round(v * U) for v in box]; c = c[y:y + h, x:x + w]; a = np.clip(c[..., 3:], 0, 1); rgb = tone(c[..., :3] / np.maximum(a, .02) * ex, sat); a = a ** 1.35 if n == 'bag' else a; save(n, rgb, a, 88)   # сварной край пакета тоньше: серым прямоугольником он спорил с решёткой; return rgb, a, (x, y)
 G = cut('grid', (380, 60, 196, 480)); B1 = cut('blood', (386, 178, 74, 136), 1.9, 1.35); B0 = cut('bag', (386, 178, 74, 136), .8)
 
 # ---------- ПРОСМОТР ----------
