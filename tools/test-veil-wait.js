@@ -36,7 +36,7 @@ const harness = require('./harness');
     return page;
   };
   const enter = (page, name) => page.evaluate((name) => {
-    const M = { gluttony: () => GluttonyMinigame, pride: () => PrideMinigame, greed: () => GreedMinigame, envy: () => EnvyMinigame }[name]();
+    const M = { gluttony: () => GluttonyMinigame, pride: () => PrideMinigame, greed: () => GreedMinigame, envy: () => EnvyMinigame, wrath: () => WrathMinigame }[name]();
     window.__seen = [];
     if (!window.__play) { window.__play = MgVeil.play.bind(MgVeil); MgVeil.play = (m, r) => { window.__seen.push(m); return window.__play(m, r); }; }
     MgVeil.enter(M);
@@ -78,6 +78,8 @@ const harness = require('./harness');
 
   const cases = {
     gluttony: () => late('gluttony', 'кухня', /\/pie\/[^/]+\.webp/, pie),
+    wrath: () => late('wrath', 'гнев', /\/gore\/[^/]+\.webp/, () => ({
+      ok: WrathGore.imgs.ready && !WrathGore._drewPlain && !!WrathLobby.wormHandle, note: `рамка из картинок: ${WrathGore.imgs.ready}` })),
     pride: () => late('pride', 'тщеславие', /\/cameras\/[^/]+\.svg/, () => ({
       ok: PrideCameras.imgs.ready && Object.values(PrideCameras.imgs.pic).every(i => i.naturalWidth > 0) && PrideMinigame.roomMode !== 'none' && PrideMinigame.runMode !== 'none',
       note: `гримёрка ${PrideMinigame.roomMode}, дорожка ${PrideMinigame.runMode}` })),

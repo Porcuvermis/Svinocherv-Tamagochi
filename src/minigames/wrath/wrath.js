@@ -30,10 +30,12 @@ const WrathMinigame = {
         // содержимое экрана внутрь рамки.
         this.win = MinigameWindow.attach(this.screenElement, {
             sin: 'wrath',
+            // Рамка из мяса и переход (wrath-gore.js, wrath-gore-veil.js).
+            // Не загрузилась — обычная рамка цветом греха.
+            skin: typeof WrathGore !== 'undefined' ? WrathGore : null,
             onLeave: () => this.close(),
-            // Спрашиваем только там, где есть что терять. В лобби ничего не
-            // происходит, и «прогресс не сохранится» было бы просто неправдой;
-            // в бою вопрос уместен, после его конца — снова нет.
+            // Три нажатия — только там, где есть что терять: в лобби ничего
+            // не происходит, после конца боя — тоже.
             canLeave: () => this.current !== 'duel' || WrathDuel.fightOver
         });
 
@@ -69,6 +71,12 @@ const WrathMinigame = {
         this.screenElement.classList.add('active');
         MinigameWindow.pauseRoom();
         this.showLobby();
+    },
+
+    // Готовность для покрова (src/core/mg-veil.js): рамка из картинок, свиночервь
+    // встал на место (первый кадр, замер, посадка — четыре кадра).
+    veilReady() {
+        return Promise.all([typeof WrathGore !== 'undefined' ? WrathGore.load().done : null, MgVeil.nextFrames(4)]);
     },
 
     close() {

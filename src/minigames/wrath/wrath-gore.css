@@ -1,0 +1,16 @@
+/* ================= ГНЕВ: СОДЕРЖИМОЕ ПОД РАМКОЙ ИЗ МЯСА =================
+   Куски рамки заходят на сцену: сверху до 25 единиц холста, с боков до 21,
+   снизу до 14 (wrath-gore.js). Рисунок сцены под ними пусть лежит, а числа,
+   полоски и кнопки отступают внутрь. Отступы — в единицах окна, оно под рамкой
+   ужато в 0,89 раза. Казарма ставит свои вещи сама (WRATH_ROOM). */
+.mg-skin .wrath-head { padding: 24px 24px 6px; }
+/* Кнопка 🐞 под рамкой сидит уже на мясе, и место слева держать не для чего. */
+.mg-skin .wrath-foot { padding: 6px 24px 18px; }
+.mg-skin #wrath-lobby,
+.mg-skin #wrath-shop,
+.mg-skin #wrath-rogue { padding-left: 24px; padding-right: 24px; }
+.mg-skin #wrath-duel { padding: 30px 24px 22px; }
+.mg-skin .wrath-slot-card { left: 24px; right: 24px; bottom: 20px; }
+/* Шапка и подвал стали выше, боец — мельче: опустить его обратно на его тень,
+   она нарисована на полу фона. */
+.mg-skin #wrath-lobby .wrath-lobby-box { top: 11px; }

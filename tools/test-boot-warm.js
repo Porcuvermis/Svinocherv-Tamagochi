@@ -22,7 +22,7 @@ const harness = require('./harness');
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   let bad = 0;
   const check = (ok, text) => { console.log((ok ? '  ✓ ' : '  ✗ ') + text); if (!ok) bad++; };
-  const PICS = /\/(cameras\/[^/]+\.svg|pie\/[^/]+\.webp|coins?-[^/]+\.png)/;
+  const PICS = /\/(cameras\/[^/]+\.svg|pie\/[^/]+\.webp|gore\/[^/]+\.webp|coins?-[^/]+\.png)/;
 
   const boot = async (o = {}) => {
     const page = await (await browser.newContext(harness.viewport({ serviceWorkers: 'block' }))).newPage();
@@ -65,7 +65,7 @@ const harness = require('./harness');
       check(page.net.cut > 0 && !await page.evaluate(() => window.__rev), `картинок переходов нет — экран загрузки стоит (оборвано ${page.net.cut})`);
       page.net.up = true;
       check(await opened(page, 60000) && !(await raw(page)).length, 'пришли — открылся, переходы готовы');
-      check(await page.evaluate(() => !KitchenPie._drewPlain && KitchenPie.imgs.ready && PrideCameras.imgs.ready && GreedCoins.atlas.ready), 'рамки сразу настоящие, не запасные');
+      check(await page.evaluate(() => !KitchenPie._drewPlain && KitchenPie.imgs.ready && !WrathGore._drewPlain && WrathGore.imgs.ready && PrideCameras.imgs.ready && GreedCoins.atlas.ready), 'рамки сразу настоящие, не запасные');
       await page.context().close();
     },
     dead: async () => {
@@ -76,7 +76,7 @@ const harness = require('./harness');
     hitch: async () => {
       const page = await boot();
       await opened(page, 60000);
-      for (const sin of ['pride', 'greed', 'envy', 'lust', 'gluttony', 'sloth']) {
+      for (const sin of ['pride', 'greed', 'envy', 'wrath', 'lust', 'gluttony', 'sloth']) {
         const r = await page.evaluate(async (sin) => {
           const skin = GameManager.minigames[sin]().win.skin, V = MgVeil, out = {};
           const stall = (ms) => { const t = performance.now(); while (performance.now() - t < ms) { /* телефон задумался */ } };

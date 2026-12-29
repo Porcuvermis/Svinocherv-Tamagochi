@@ -4,14 +4,9 @@
 const c0=require('./base.js');const {rnd,vn,fbm,cl,ss,mix,W,H,I,X,around,PER,segd,smax,wander,hole}=c0;
 const lin=c=>[1,3,5].map(i=>(parseInt(c.substr(i,2),16)/255)**2.2);
 const L3=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
-const Q=Object.fromEntries(Object.entries({
- gA:'#a98078',gB:'#c3a28c',bru:'#5b3549',grn:'#7f7a5a',vein:'#4d1526',old:'#3a0609',
- mA:'#5e1217',mB:'#93302b',mC:'#30060b',fas:'#c9a08c',
- bA:'#e6dbbd',bB:'#c4ab80',mar:'#5a0d0e',
- fA:'#cfae72',fB:'#a06a3a',tA:'#d9bfa6',tB:'#a8645a',
- pA:'#c2bba4',pB:'#969589',liv:'#5e3a56',pv:'#5f7180',nail:'#75637a',
- clot:'#2a0306',red:'#c4130b',blk:'#1c0002',bi1:'#8a6420',bi2:'#2e1807',sand:'#c9a56a',dirt:'#2c1a10'
-}).map(([k,v])=>[k,lin(v)]));
+// Цвета — из палитры игры: край мяса в переходе красится ими же.
+const P0={};require('vm').runInNewContext(require('fs').readFileSync(require('path').join(__dirname,'../../src/core/palette.js'),'utf8')+';this.P=PALETTE.wrathGore',P0);
+const Q=Object.fromEntries(Object.entries(P0.P.bake).map(([k,v])=>[k,lin(v)]));
 // материал: [блеск, цвет контура]
 const M={gut:0,meat:1,bone:2,fat:3,tend:4,skin:5,nail:6,clot:7,lum:8,mar:9};
 const GL=[.9,.75,.35,.7,.8,.38,.6,.9,.5,.6],INK=['#2a0d16','#1f0205','#2a1208','#3a1708','#2c1210','#22181c','#22181c','#120103','#100102','#1c0204'].map(lin);
