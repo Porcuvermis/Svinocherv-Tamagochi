@@ -13,8 +13,9 @@ OUT = os.path.abspath(sys.argv[1]); SC = float(sys.argv[2]) if len(sys.argv) > 2
 WANT = sys.argv[4].split(',') if len(sys.argv) > 4 else ['cold', 'sun', 'lamp', 'dusk', 'sunshut', 'lines', 'grid', 'bag']
 bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene
 P = 'wrathRoom.'; Q = 'wrathScene.'
-# С арены волокли к капельнице: след от ворот и лужа у её стойки
-TRAIL = (1.52, .27, .0, .24, .9, -2.7, (.86, -3.0, .34))
+# С арены волокли к капельнице. Лужи у стойки нет нарочно: она ложилась под места
+# вешалки и спорила с ними.
+TRAIL = (1.52, .27, .0, .22, .9, -2.5, None)
 
 # ---------- МАТЕРИАЛЫ ----------
 M = dict(
@@ -83,10 +84,10 @@ b.grid(sand, 150, 110); b.done('sand', stone('sand', col(Q + 'sand.100'), col(Q 
 # Солома
 b = Build()
 for cx, cy, sx, sy, n in ((.05, -1.25, .75, .3, 330), (-2.7, -1.6, .8, .9, 300), (1.75, -4.0, .5, .3, 260), (2.9, -2.2, .5, 1.0, 220), (.8, -2.6, 1.6, 1.3, 110)):
-    for i in range(n):
+    for i in range(round(n * REAL ** 2)):
         x, y = rnd.gauss(cx, sx), rnd.gauss(cy, sy)
         if y > -.75 and abs(x - .05) < .7 or y > -.05: continue
-        a = R(0, math.pi); l = R(.05, .15); z = R(.012, .05); u = Vector((math.cos(a), math.sin(a), R(-.12, .12))) * l; b.tube([Vector((x, y, z)) - u, Vector((x, y, z + R(0, .012))), Vector((x, y, z)) + u], .0042, 4)
+        a = R(0, math.pi); l = R(.05, .15); z = R(.012, .05); u = Vector((math.cos(a), math.sin(a), R(-.12, .12))) * l; b.tube([Vector((x, y, z)) - u, Vector((x, y, z + R(0, .012))), Vector((x, y, z)) + u], .0042 + .006 * (1 - REAL), 4)
 b.done('straw', M['straw'])
 
 # ---------- ЛАВКА ----------
@@ -193,10 +194,6 @@ for px, py in ((426, 604), (549, 604), (426, 690)): b.cyl((u(px), gy - .03, zz(p
 b.done('legs', M['wz'])
 b = Build(); b.box(((gx + u(426)) / 2, gy - .01, zz(690)), (gx - u(426) + .08, .05, .055), jit=.003); b.done('arm2', M['wx'], .01)
 b = Build(); [b.ring((gx, gy, zz(604) + q * .02 - .03), .058, .0095, (.25, 0, 1)) for q in range(4)]; b.done('lash2', M['rope'])
-# Ведро и тряпка у правого края
-b = Build(); c = F(566, 640); lathe(b, (c.x, c.y, 0), [(.0, .012), (.13, .012), (.17, .3), (.182, .305), (.165, .29), (.125, .03)], 32); b.ring((c.x, c.y, .3), .17, .008, (.2, 1, .1), a0=-.2, a1=3.3); b.done('bucket', M['iron'])
-b = Build(); b.grid(lambda u_, v: Vector((c.x - .15 + .3 * u_ + .02 * math.sin(v * 9), c.y - .175 - .03 * math.sin(u_ * 14) - .04 * v, .34 - .27 * v * (1 + .2 * math.sin(u_ * 6)))), 40, 24); b.done('rag', M['rag'])
-
 # Дощечки под числа: у вешалки и у рюкзака (места — WRATH_ROOM.plates)
 b = Build(); b2 = Build()
 for x0 in (414, 52):
@@ -265,7 +262,7 @@ el = math.radians(25); sd = Vector((-1.78, -4.75, 0)).normalized(); sd = Vector(
 L = dict(
     # мягкий свет спереди-сверху: без него всё, что смотрит на нас, — чёрное
     cold=[lamp('AREA', (-2.4, -7.6, 4.7), 330, (2.0, 7.6, -3.4), size=3.2), lamp('AREA', (2.6, -6.5, 5.0), 90, (-1.5, 6, -3.2), size=3)],
-    sun=[lamp('SUN', (0, 0, 9), 7.5, sd, angle=math.radians(1.6)), lamp('AREA', (1.78, 1.25, 2.2), 95, (-.25, -1, -.25), shape='RECTANGLE', size=1.7, size_y=3.6)],
+    sun=[lamp('SUN', (0, 0, 9), 7.5, sd, angle=math.radians(1.6 + 8 * (1 - REAL))), lamp('AREA', (1.78, 1.25, 2.2), 95, (-.25, -1, -.25), shape='RECTANGLE', size=1.7, size_y=3.6)],
     lamp=[lamp('POINT', (LX, LY, LZ + .02), 42, shadow_soft_size=.035)],
     dusk=[lamp('AREA', (-1.745, 1.25, 2.4), 95, (.3, -1, -.45), shape='RECTANGLE', size=1.8, size_y=3.4)])
 rim = lamp('AREA', (bx + .7, bagY + 1.3, W(0, 230, bagY).z + .5), 26, (-.5, -1, -.35), size=.9); rim.hide_render = True
@@ -304,12 +301,16 @@ def alone(name, show, lights, tint):
     for o in show: o.hide_render = False; o.visible_camera = True
     shoot(name)
     for o in room: o.visible_camera = True
+BACK = ('wall', 'mortar', 'ring', 'beam', 'chain', 'flag', 'under', 'sand', 'straw')
 if 'lines' in WANT:
     # только форма, без света: из этих двух кадров grade.py выводит контур
     n = N('norm'); g_ = n.add('ShaderNodeNewGeometry'); e = n.add('ShaderNodeEmission', {'Color': n.add('ShaderNodeVectorMath', {0: g_.outputs['Normal'], 1: (.5, .5, .5), 2: (.5, .5, .5)}, operation='MULTIPLY_ADD').outputs[0], 'Strength': 1.0}); n.t.links.new(e.outputs[0], n.out.inputs[0])
     d = N('dist'); e = d.add('ShaderNodeEmission', {'Color': (1, 1, 1, 1), 'Strength': d.math('MULTIPLY', d.add('ShaderNodeCameraData').outputs['View Z Depth'], .01)}); d.t.links.new(e.outputs[0], d.out.inputs[0])
     grille.hide_render = True; C.use_denoising = False; C.samples = 12; straw = S.objects['straw']; straw.hide_render = True   # тысяча былинок обводкой — грязь
-    for name, q in (('norm', n.m), ('dist', d.m)): bpy.context.view_layer.material_override = q; shoot(name)
+    # вещи и фон порознь: вещам grade.py даёт контур и цвет, фону — тишину
+    k = N('ids'); e = k.add('ShaderNodeEmission', {'Color': k.add('ShaderNodeObjectInfo').outputs['Color'], 'Strength': 1.0}); k.t.links.new(e.outputs[0], k.out.inputs[0])
+    for o in room: q = 0 if o.name in BACK else 1; o.color = (q, q, q, 1)
+    for name, q in (('norm', n.m), ('dist', d.m), ('ids', k.m)): bpy.context.view_layer.material_override = q; shoot(name)
     bpy.context.view_layer.material_override = None; grille.hide_render = straw.hide_render = False; C.use_denoising = True; C.samples = SPP
 T = dict(cold=(.78, .92, 1.1), sun=(1, .74, .46), lamp=(1, .42, .14))
 if 'grid' in WANT: grille.location.z = 0; alone('grid', [grille], ('cold', 'sun'), T); grille.visible_camera = False; grille.location.z = UP

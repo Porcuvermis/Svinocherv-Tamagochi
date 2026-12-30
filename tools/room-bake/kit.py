@@ -25,6 +25,12 @@ rnd = random.Random(7)
 def R(a, b): return a + (b - a) * rnd.random()
 
 # ---------- МАТЕРИАЛЫ ----------
+# ---------- СКОЛЬКО ФОТОГРАФИИ ----------
+# 1 — всё зерно, трещины и поры; 0 — ровная заливка. Полная фактура перетягивала
+# взгляд с вещей на стену (отзыв игрока: «снизь до 60%»): комната — сцена, а не
+# герой. Гаснет сначала самое мелкое: крупное пятно и стёртая грань — это рисунок,
+# а поры и волокна — фотография.
+REAL = float(os.environ.get('SVINO_REAL', .6)); FINE = REAL ** 3
 class N:
     def __init__(s, name):
         s.m = bpy.data.materials.new(name); s.m.use_nodes = True; s.t = s.m.node_tree; s.t.nodes.clear()
@@ -47,7 +53,7 @@ class N:
         while len(r.elements) < len(stops): r.elements.new(.5)
         for e, (p, c) in zip(r.elements, stops): e.position = p; e.color = c if hasattr(c, '__len__') else (c, c, c, 1)
         return n.outputs[0]
-    def noise(s, v, scale, detail=6, rough=.6, dist=0.0): return s.add('ShaderNodeTexNoise', {'Vector': v, 'Scale': scale, 'Detail': detail, 'Roughness': rough, 'Distortion': dist}).outputs[0]
+    def noise(s, v, scale, detail=6, rough=.6, dist=0.0): return s.add('ShaderNodeTexNoise', {'Vector': v, 'Scale': scale, 'Detail': detail * REAL ** 2, 'Roughness': rough * (.55 + .45 * REAL), 'Distortion': dist}).outputs[0]
     def mix(s, f, a, b, mode='MIX'):
         n = s.add('ShaderNodeMix', data_type='RGBA', blend_type=mode)
         s.put(n, 0, f); s.put(n, 6, a); s.put(n, 7, b); return n.outputs[2]
@@ -71,7 +77,7 @@ class N:
     def ao(s, dist=.25):
         n = s.add('ShaderNodeAmbientOcclusion', {'Distance': dist}, samples=6); return n.outputs['AO']
     def bump(s, h, dist, strength=1.0, normal=None):
-        n = s.add('ShaderNodeBump', {'Height': h, 'Distance': dist, 'Strength': strength})
+        n = s.add('ShaderNodeBump', {'Height': h, 'Distance': dist * REAL ** 2, 'Strength': strength})
         if normal is not None: s.put(n, 'Normal', normal)
         return n.outputs[0]
 
@@ -83,53 +89,54 @@ def drag(n, a, b, c, w, y0, y1, pool):
     st = n.noise(n.add('ShaderNodeVectorMath', {0: v0(n), 1: (13, .9, 1)}, operation='MULTIPLY').outputs[0], 1, 4, .7); big = n.noise(v0(n), 2.6, 5, .65)
     d = n.math('ADD', n.math('ABSOLUTE', n.math('SUBTRACT', x, mid)), n.math('MULTIPLY', n.math('SUBTRACT', big, .5), .34)); band = n.ramp(n.math('DIVIDE', d, w), [(.35, 1.0), (1.0, 0.0)])
     ends = n.math('MULTIPLY', n.ramp(n.math('SUBTRACT', y0, y), [(.0, 0.0), (.2, 1.0)]), n.ramp(n.math('SUBTRACT', y, y1), [(.0, 0.0), (.15, 1.0)])); m = n.math('MULTIPLY', n.math('MULTIPLY', band, ends), n.ramp(st, [(.38, 0.0), (.50, 1.0)]))
+    if not pool: return m
     q = n.math('SQRT', n.math('ADD', n.math('POWER', n.math('SUBTRACT', x, pool[0]), 2.0), n.math('POWER', n.math('MULTIPLY', n.math('SUBTRACT', y, pool[1]), .8), 2.0))); q = n.math('ADD', q, n.math('MULTIPLY', n.math('SUBTRACT', big, .5), .8))
     return n.math('MAXIMUM', m, n.ramp(n.math('DIVIDE', q, pool[2]), [(.92, 1.0), (1.0, 0.0)]))
 def stone(name, a, b, c, wet=None, blood=False, trail=None):
     n = N(name); v = n.coords(); e = n.edge(.035); big = n.noise(v, 2.2, 5); mid = n.noise(v, 9, 8, .68); fine = n.noise(v, 60, 4, .7)
-    base = n.ramp(n.math('MULTIPLY_ADD', mid, .55, n.math('MULTIPLY', big, .45)), [(.28, c), (.5, b), (.74, a)])
-    base = n.mix(1.0, base, n.ramp(n.rnd, [(0, .72), (1, 1.18)], 'LINEAR'), 'MULTIPLY')
+    base = n.ramp(n.math('MULTIPLY_ADD', mid, .55, n.math('MULTIPLY', big, .45)), [(.28 - .2 * (1 - REAL), c), (.5, b), (.74 + .2 * (1 - REAL), a)])
+    base = n.mix(1.0, base, n.ramp(n.rnd, [(0, 1 - .28 * REAL), (1, 1 + .18 * REAL)], 'LINEAR'), 'MULTIPLY')
     base = n.mix(n.math('MULTIPLY', e, n.ramp(mid, [(.4, 0.1), (.62, .75)])), base, dark(a, 1.35))
     pits = n.ramp(n.noise(v, 16, 3, .5), [(.30, 1.0), (.38, 0.0)])
     crack = n.add('ShaderNodeTexVoronoi', {'Vector': n.add('ShaderNodeVectorMath', {0: v, 1: n.add('ShaderNodeTexNoise', {'Vector': v, 'Scale': 2.2, 'Detail': 4.0}).outputs[1], 2: (.22, .22, .22)}, operation='MULTIPLY_ADD').outputs[0], 'Scale': 1.1}, feature='DISTANCE_TO_EDGE').outputs[0]
     cr = n.math('MULTIPLY', n.ramp(crack, [(.0, 1.0), (.012, 0.0)]), n.ramp(big, [(.56, 0.0), (.66, 1.0)]))
-    base = n.mix(n.math('MULTIPLY', pits, .55), base, dark(c, .5)); base = n.mix(n.math('MULTIPLY', cr, .85), base, dark(c, .25))
+    base = n.mix(n.math('MULTIPLY', pits, .55 * FINE), base, dark(c, .5)); base = n.mix(n.math('MULTIPLY', cr, .85 * FINE), base, dark(c, .25))
     grime = n.ramp(n.ao(.3), [(.35, 0.0), (.85, 1.0)]); base = n.mix(1.0, base, n.mix(grime, dark(c, 1.0), (1, 1, 1, 1)), 'MULTIPLY')
     if blood:
         # засохшая кровь: пятна, у края гуще — так она и сохнет
         q = n.noise(v0(n), 1.15, 4, .62, .6); m = n.ramp(q, [(.60, 0.0), (.625, 1.0)]); rim = n.ramp(q, [(.60, 0.0), (.62, 1.0), (.66, .25)])
-        base = n.mix(n.math('MULTIPLY', m, .72), base, dark(col('wrathRoom.blood.700'), .42)); base = n.mix(n.math('MULTIPLY', rim, .5), base, dark(col('wrathRoom.blood.700'), .18))
+        base = n.mix(n.math('MULTIPLY', m, .72 * REAL ** 1.5), base, dark(col('wrathRoom.blood.700'), .42)); base = n.mix(n.math('MULTIPLY', rim, .5 * REAL ** 2), base, dark(col('wrathRoom.blood.700'), .18))
     else: base = filth(n, base, c, 1.0, .04)
     rough = n.ramp(mid, [(.3, .95), (.7, .7)])
     if wet:
-        w = n.ramp(n.noise(v0(n), wet, 3, .5), [(.62, 0.0), (.68, 1.0)]); rough = n.mix(w, rough, (.12, .12, .12, 1)); base = n.mix(w, base, (.42, .4, .4, 1), 'MULTIPLY')
+        w = n.ramp(n.noise(v0(n), wet, 3, .5), [(.62, 0.0), (.68, 1.0)]); rough = n.mix(n.math('MULTIPLY', w, FINE), rough, (.12, .12, .12, 1)); base = n.mix(n.math('MULTIPLY', w, REAL), base, (.42, .4, .4, 1), 'MULTIPLY')
     flat = 1.0; kw = {}
     if trail:
-        m = drag(n, *trail); clot = n.ramp(n.noise(v0(n), 5.5, 5, .65), [(.36, dark(col('wrathRoom.blood.700'), .07)), (.60, dark(col('wrathRoom.blood.700'), .30))]); base = n.mix(n.math('MULTIPLY', m, .94), base, n.mix(n.ramp(m, [(.35, 1.0), (.95, 0.0)]), clot, dark(col('wrathRoom.blood.700'), .10))); rough = n.mix(m, rough, (.8, .8, .8, 1)); kw = dict(Specular_IOR_Level=n.math('SUBTRACT', .5, n.math('MULTIPLY', m, .5)))   # солнце светит нам в лицо: всякий блеск на крови давал белое пятно
+        m = drag(n, *trail); clot = n.ramp(n.noise(v0(n), 5.5, 5, .65), [(.36, dark(col('wrathRoom.blood.700'), .07)), (.60, dark(col('wrathRoom.blood.700'), .30))]); base = n.mix(n.math('MULTIPLY', m, .94 * REAL), base, n.mix(n.ramp(m, [(.35, 1.0), (.95, 0.0)]), clot, dark(col('wrathRoom.blood.700'), .10))); rough = n.mix(m, rough, (.8, .8, .8, 1)); kw = dict(Specular_IOR_Level=n.math('SUBTRACT', .5, n.math('MULTIPLY', m, .5)))   # солнце светит нам в лицо: всякий блеск на крови давал белое пятно
         flat = n.math('SUBTRACT', 1.0, n.math('MULTIPLY', m, .6))
     h = n.math('ADD', n.math('MULTIPLY', mid, .8), n.math('MULTIPLY', fine, .16)); h = n.math('SUBTRACT', h, n.math('MULTIPLY', pits, .35)); h = n.math('SUBTRACT', h, n.math('MULTIPLY', cr, .8))
     n.bsdf(base, rough, n.bump(h, .035, flat, n.soft), **kw); return n.m
 # Общая грязь комнаты: потёки сверху вниз, копоть и кровь брызгами, одни на всё
 def filth(n, base, c, k=1.0, gore=.0):
     p = v0(n); s_ = n.add('ShaderNodeVectorMath', {0: p, 1: (5.5, 5.5, .55)}, operation='MULTIPLY').outputs[0]; run = n.ramp(n.noise(s_, 1, 5, .6), [(.52, 0.0), (.7, 1.0)]); soot = n.ramp(n.noise(p, .8, 5, .65), [(.45, 0.0), (.72, 1.0)])
-    base = n.mix(n.math('MULTIPLY', run, .55 * k), base, dark(c, .45)); base = n.mix(n.math('MULTIPLY', soot, .5 * k), base, dark(c, .35))
+    base = n.mix(n.math('MULTIPLY', run, .55 * k * REAL ** 2), base, dark(c, .45)); base = n.mix(n.math('MULTIPLY', soot, .5 * k * REAL), base, dark(c, .35))
     if gore: q = n.noise(n.add('ShaderNodeVectorMath', {0: p, 1: (3, 3, 1.5)}, operation='MULTIPLY').outputs[0], 1.3, 7, .72); base = n.mix(n.ramp(q, [(.70 - gore, 0.0), (.72 - gore, .85)]), base, dark(col('wrathRoom.blood.700'), .35))
     return base
 def v0(n): return n.geo.outputs['Position']
 def wood(name, a, b, c, axis, gloss=.62, wear=.8):
     st = {'x': (.9, 11, 11), 'y': (11, .9, 11), 'z': (11, 11, .9)}[axis]
     n = N(name); v = n.coords(st); e = n.edge(.02); g = n.noise(v, 1.6, 7, .62, 1.4); fib = n.noise(v, 9, 4, .7); big = n.noise(v0(n), 2.4, 4)
-    base = n.ramp(n.math('MULTIPLY_ADD', g, .7, n.math('MULTIPLY', fib, .3)), [(.30, c), (.47, b), (.68, a)])
+    base = n.ramp(n.math('MULTIPLY_ADD', g, 1 - .3 * FINE, n.math('MULTIPLY', fib, .3 * FINE)), [(.30 - .15 * (1 - REAL), c), (.47, b), (.68 + .15 * (1 - REAL), a)])
     base = n.mix(1.0, base, n.ramp(n.rnd, [(0, .68), (1, 1.2)], 'LINEAR'), 'MULTIPLY')
     base = n.mix(n.math('MULTIPLY', e, wear), base, dark(a, 1.25))
-    split = n.ramp(n.noise(v, 2.6, 2, .4, .8), [(.30, 1.0), (.345, 0.0)]); base = n.mix(n.math('MULTIPLY', split, .8), base, dark(c, .25))
+    split = n.ramp(n.noise(v, 2.6, 2, .4, .8), [(.30, 1.0), (.345, 0.0)]); base = n.mix(n.math('MULTIPLY', split, .8 * REAL ** 2), base, dark(c, .25))
     base = n.mix(n.ramp(big, [(.45, 0.0), (.75, .55)]), base, dark(c, .6))
     base = n.mix(1.0, base, n.mix(n.ramp(n.ao(.2), [(.3, 0.0), (.85, 1.0)]), dark(c, .9), (1, 1, 1, 1)), 'MULTIPLY')
     h = n.math('SUBTRACT', n.math('MULTIPLY_ADD', g, .7, n.math('MULTIPLY', fib, .35)), n.math('MULTIPLY', split, .9))
     n.bsdf(base, n.ramp(g, [(.3, .85), (.7, gloss)]), n.bump(h, .018, 1.0, n.soft)); return n.m
 def iron(name, a, b, rust, amount=.5, rough=.38):
     n = N(name); v = n.coords(); e = n.edge(.018); m = n.noise(v, 7, 7, .66); f = n.noise(v, 34, 5, .7)
-    r = n.ramp(n.math('MULTIPLY_ADD', m, .75, n.math('MULTIPLY', f, .25)), [(.62 - amount * .28, 0.0), (.72 - amount * .22, 1.0)])
+    r = n.ramp(n.math('MULTIPLY_ADD', m, .75, n.math('MULTIPLY', f, .25)), [(.62 - amount * .28 * REAL, 0.0), (.72 - amount * .22 * REAL, 1.0)])
     r = n.math('MULTIPLY', r, n.math('SUBTRACT', 1.0, n.math('MULTIPLY', e, .7)))
     base = n.mix(e, n.ramp(m, [(.3, b), (.7, a)]), dark(a, 1.5)); rc = n.ramp(f, [(.3, dark(rust, .35)), (.7, rust)])
     n.bsdf(n.mix(r, base, rc), n.mix(r, (rough,) * 3 + (1,), (.92, .92, .92, 1)), n.bump(n.math('MULTIPLY_ADD', r, .5, n.math('MULTIPLY', f, .6)), .012, 1.0, n.soft), n.math('SUBTRACT', 1.0, r)); return n.m

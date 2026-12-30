@@ -41,8 +41,9 @@
     0% { transform: translate(14px, -22px); opacity: 0; } 25% { opacity: .75; }
     60% { opacity: .4; } 75% { opacity: .8; } 100% { transform: translate(-30px, 34px); opacity: 0; }
 }
-/* Тень под червём: солнце справа сзади — пятно тянется влево. */
-.wr-shade { width: 290px; height: 62px; background: radial-gradient(closest-side, currentColor 20%, transparent); opacity: .7; }
+/* Тень под червём. Ровно по середине: хвост с поворотом комнаты переходит на
+   другую сторону. */
+.wr-shade { width: 250px; height: 46px; background: radial-gradient(closest-side, currentColor 20%, transparent); opacity: .7; }
 
 /* Пакет качается на крюке — так отвечают запертые ворота. */
 .wr-drip { transform-origin: 50% 0; }
@@ -62,9 +63,10 @@
 .wr-world > .wrath-lobby-box { position: absolute; height: auto; }
 
 /* Свиночервь рисован ровным дневным светом, а стоит в подвале против солнца:
-   чуть темнее и теплее. Светлую кромку тенью (drop-shadow) не добавлять — она
-   ложится снаружи контура и делает из него наклейку. */
-.wrath-room .worm-stage { filter: brightness(.9) sepia(.16) saturate(1.2); }
+   чуть теплее. Темнить нельзя — он главный в кадре. Светлую кромку тенью
+   (drop-shadow) не добавлять — она ложится снаружи контура и делает из него
+   наклейку. */
+.wrath-room .worm-stage { filter: brightness(.98) sepia(.08) saturate(1.16); }
 
 .wr-num { font: 700 17px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; white-space: nowrap; }
 .wr-plate { display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 6px; }

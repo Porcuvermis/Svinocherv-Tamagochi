@@ -74,7 +74,7 @@ const WrathRoomArt = {
             ${plate(R.plates.arena, `${ico(shapeOf('weapon'))}<b class="wr-num" data-el="damage"></b>${ico(shapeOf('shield'))}<b class="wr-num" data-el="armor"></b>`)}
             ${plate(R.plates.trail, `${ico(this.HEART)}<b class="wr-num" data-el="runHp"></b>${ico(shapeOf('weapon'))}<b class="wr-num" data-el="runDamage"></b>`)}
             ${this.dust()}
-            <div class="wr-shade" style="left:${w.x - 185}px;top:${w.y - 34}px;color:${PALETTE.ink}"></div>
+            <div class="wr-shade" style="left:${w.x - 125}px;top:${w.y - 40}px;color:${PALETTE.ink}"></div>
             ${this.tube()}
             <div class="wrath-lobby-box" data-el="worm" style="left:${w.x - 150}px;top:${w.y - w.h}px;width:300px;height:${w.h}px">
                 <div class="worm-stage" data-el="stage"></div></div>
@@ -143,7 +143,7 @@ const WrathRoomArt = {
         Object.keys(S.slots).forEach(k => {
             const r = S.slots[k], cx = r.x + r.w / 2, cy = r.y + r.h / 2, size = Math.min(r.w, r.h) * 0.94, on = WRATH_GEAR.items[gear[k]];
             s += on ? this.shape(k, cx, cy, size, `fill="url(#wra-i)" ${this.line(1.2)}`)
-                : this.shape(k, cx, cy, size * 0.86, `fill="${PALETTE.ink}" fill-opacity=".3" stroke="${P.paper[500]}" stroke-opacity=".75" stroke-width="1" stroke-dasharray="2 1.6"`);
+                : this.shape(k, cx, cy, size * 0.86, `fill="${PALETTE.ink}" fill-opacity=".52" stroke="${P.paper[500]}" stroke-width="1.25" stroke-dasharray="2.4 1.5"`);
         });
         return this.svg(R.W, R.H, s);
     }
