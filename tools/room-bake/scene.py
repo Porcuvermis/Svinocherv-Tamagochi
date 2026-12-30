@@ -26,6 +26,7 @@ M = dict(
     wx=wood('wx', col(Q + 'wood.300'), col(Q + 'wood.500'), col(Q + 'wood.700'), 'x'), wz=wood('wz', col(Q + 'wood.300'), col(Q + 'wood.500'), col(Q + 'wood.700'), 'z'),
     wy=wood('wy', col(Q + 'wood.300'), col(Q + 'wood.500'), col(Q + 'wood.700'), 'y'), dz=wood('dz', col(Q + 'wood.500'), col(Q + 'wood.700'), col(Q + 'wood.900'), 'z'),
     iron=iron('iron', col(Q + 'iron.300'), col(Q + 'iron.700'), (.32, .11, .035, 1), .55), steel=iron('steel', (.62, .64, .66, 1), col(Q + 'iron.300'), (.32, .11, .035, 1), .2, .26),
+    pot=iron('pot', (.30, .29, .29, 1), (.16, .15, .15, 1), (.32, .11, .035, 1), .2, .62),   # сталь котелка глухая: зеркальная сияла на полке ярче жетонов
     red=cloth('red', col(Q + 'cloth.500'), col(Q + 'cloth.700'), (col(Q + 'cloth.pale'), 2.6)), robe=cloth('robe', dark(col(Q + 'pit.500'), 1.5), col(Q + 'pit.700')), rag=cloth('rag', col(Q + 'cloth.pale'), dark(col(Q + 'cloth.pale'), .45)),
     hide=leather('hide', col(Q + 'wood.300'), dark(col(Q + 'wood.500'), .9), col(Q + 'wood.900')), paper=cloth('paper', col(P + 'paper.500'), dark(col(P + 'paper.500'), .55)),
     straw=plain('straw', (.52, .34, .12, 1), .7), rope=plain('rope', (.36, .25, .13, 1), .95), void=plain('void', (.004, .003, .003, 1), 1), scratch=plain('scratch', (.62, .47, .3, 1), .9),
@@ -144,6 +145,7 @@ b.done('lantern', M['iron'])
 b = Build(); lathe(b, (LX, LY, LZ - .06), [(.004, 0), (.026, .025), (.022, .06), (.002, .12)], 12); flame = b.done('flame', M['flame'])
 # Товар: котелок, крышка-щит, пила и крюки
 b = Build(); lathe(b, (X0 + .3, -.32, zs + .02), [(.0, .29), (.12, .28), (.175, .23), (.18, .03), (.2, .008), (.2, 0), (.17, .012)], 36); b.ring((X0 + .105, -.32, zs + .17), .035, .011, (0, 1, 0)); b.ring((X0 + .5, -.32, zs + .17), .035, .011, (0, 1, 0))
+b.done('pot', M['pot']); b = Build()
 b.poly([(XM + .1, zs + .56), (XM + .5, zs + .5), (XM + .5, zs + .37)] + [(XM + .48 - i * .038, zs + (.36 if i % 2 else .32)) for i in range(11)], -.2, -.192)
 for x, l in ((X0 + .2, .3), (XM + .02, .22)): b.cyl((x, -.6, zu - .05), (x, -.6, zu - .05 - l), .006, n=6); b.ring((x, -.6 + .001, zu - .09 - l), .045, .009, (0, 1, 0), a0=-2.4, a1=1.4)
 b.done('goods', M['steel'])
@@ -177,12 +179,12 @@ for v_ in b.bm.verts: v_.co.y = yb + (v_.co.y - yb) * .25 - .004
 gore = N('gore'); gore.bsdf(dark(col(P + 'blood.700'), .8), .22); b.done('palm', gore.m)
 
 # ---------- КАПЕЛЬНИЦА: СТОЙКА ----------
-D = F(391, 634); yd = D.y; dx = D.x; hook = W(423, 182, yd); top = W(391, 166, yd).z
+D = F(391, 634); yd = D.y; dx = D.x; hook = W(423, 184, yd); top = W(391, 166, yd).z
 b = Build(); b.tube([(dx + .014 * math.sin(i * .9), yd, top * i / 24) for i in range(25)] + [(dx + .02 + .13 * (1 - math.cos(t)), yd, top + .13 * math.sin(t)) for t in (math.pi * i / 10 * .9 for i in range(1, 11))], lambda t: .046 - .02 * t, 12)
 for a in (.6, 2.7, 4.6): b.tube([(dx, yd, .42), (dx + .2 * math.cos(a), yd + .2 * math.sin(a), .2), (dx + .36 * math.cos(a), yd + .36 * math.sin(a), .012)], lambda t: .034 - .006 * t, 10)
 b.done('pole', M['wz'])
 b = Build(); [b.ring((dx, yd, z_ + q * .022), .05, .011, (0, .1, 1)) for z_ in (.4, top * .62) for q in range(5)]; b.done('lash', M['rope'])
-b = Build(); hx = dx + .28; b.tube([(hx, yd, top + .03), (hx + .004, yd, hook.z + .08)], .009, 8); b.ring((hx, yd, hook.z + .035), .045, .01, (0, 1, 0), a0=-2.9, a1=1.2); b.done('hook', M['iron'])
+b = Build(); hx = dx + .28; hr = hx - hook.x; b.tube([(hx, yd, top + .03)] + [(hook.x + hr * math.cos(t), yd, hook.z + hr - hr * math.sin(t)) for t in (math.pi * 1.12 * i / 16 for i in range(17))], .01, 8); b.done('hook', M['iron'])   # крючок раскрыт вверх и дном ровно над серединой пакета: на нём висит петля
 
 # ---------- ВЕШАЛКА ----------
 G = F(488, 760); gy, gx = G.y, G.x; kg = k_at(gy); u = lambda px: (px - 300) / 100 / kg; zz = lambda py: EYE - (py - 300) / 100 / kg
@@ -235,13 +237,14 @@ def bag(grow, z0, z1, thick):
     return f
 
 b = Build(); b.grid(bag(0, bz0, bz1, .085), 64, 40)
-fl = [(bx + s * bw * 1.06, z_) for s, z_ in ((-1, bz0 - .02), (1, bz0 - .02), (1, bz1 + .03), (-1, bz1 + .03))]; b.poly(fl, bagY - .004, bagY + .004)
-for s in (-.28, .28): b.cyl((bx + s * bw, bagY, bz0 + .01), (bx + s * bw, bagY, bz0 - .075), .02, n=12)
-b.ring((bx, bagY, bz1 + .05), .035, .009, (0, 1, 0))
+# Плоского сварного края вокруг пакета нет нарочно: в игре он читался бледным
+# прямоугольником под картинкой. Средний носик — под трубку, она начинается от него.
+for s in (0, .42): b.cyl((bx + s * bw, bagY, bz0 + .01), (bx + s * bw, bagY, bz0 - .075), .02, n=12)
 pl = N('plastic'); v = pl.coords(); g_ = pl.add('ShaderNodeBsdfGlossy', {'Color': (1, .97, .93, 1), 'Roughness': .16, 'Normal': pl.bump(pl.noise(v, 5, 4), .05)}); t_ = pl.add('ShaderNodeBsdfTransparent', {'Color': (.93, .9, .87, 1)}); d_ = pl.add('ShaderNodeBsdfDiffuse', {'Color': (.86, .82, .78, 1)})
 fr = pl.add('ShaderNodeLayerWeight', {'Blend': .35}).outputs['Facing']; m1 = pl.add('ShaderNodeMixShader', {0: pl.math('MULTIPLY_ADD', fr, .42, .015), 1: t_.outputs[0], 2: d_.outputs[0]}); m2 = pl.add('ShaderNodeMixShader', {0: pl.math('MULTIPLY_ADD', fr, .42, .035), 1: m1.outputs[0], 2: g_.outputs[0]}); pl.t.links.new(m2.outputs[0], pl.out.inputs[0])
 plastic = [b.done('plastic', pl.m)]
-b = Build(); [b.box((bx + bw * .74, bagY - .092, bz0 + (bz1 - bz0) * (.16 + .1 * i)), (.11 if i % 2 == 0 else .065, .003, .008)) for i in range(8)]; plastic.append(b.done('ticks', plain('ticks', (.12, .05, .05, 1)), smooth=False))
+b = Build(); lt, lb = hook.z + .014, bz1 - .012; b.tube([(bx + .04 * math.sin(t), bagY, (lt + lb) / 2 + (lt - lb) / 2 * math.cos(t)) for t in (2 * math.pi * i / 24 for i in range(25))], .011, 8); plastic.append(b.done('loop', M['rope']))
+b = Build(); [b.box((bx + bw * .84 - w_ / 2, bagY - .092, bz0 + (bz1 - bz0) * (.16 + .1 * i)), (w_, .003, .008)) for i, w_ in enumerate((.11, .065) * 4)]; plastic.append(b.done('ticks', plain('ticks', (.12, .05, .05, 1)), smooth=False))
 b = Build(); lz = W(0, 249, bagY).z; b.grid(lambda u_, v: Vector((bx + (u_ - .5) * bw * 1.72, bagY - .098 + .012 * (2 * u_ - 1) ** 4, lz + (v - .5) * .27 + .004 * math.sin(u_ * 11))), 24, 6); plastic.append(b.done('label', M['paper']))
 b = Build(); b.grid(bag(.014, bz0 + .012, bz1 - .012, .078), 64, 40); bl = N('blood'); lw = bl.add('ShaderNodeLayerWeight', {'Blend': .4}).outputs['Facing']
 bl.bsdf(bl.mix(lw, (.42, .008, .006, 1), (.16, .003, .003, 1)), .12, Emission_Color=(.8, .02, .01, 1), Emission_Strength=.10); blood = b.done('blood', bl.m)

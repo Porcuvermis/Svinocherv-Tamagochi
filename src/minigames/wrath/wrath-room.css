@@ -46,7 +46,7 @@
 .wr-shade { width: 250px; height: 46px; background: radial-gradient(closest-side, currentColor 20%, transparent); opacity: .7; }
 
 /* Пакет качается на крюке — так отвечают запертые ворота. */
-.wr-drip { transform-origin: 50% 0; }
+.wr-drip { transform-origin: 50% 6px; }   /* дно крючка */
 .wr-drip.swing { animation: wr-swing 0.9s ease-out; }
 @keyframes wr-swing {
     0%, 100% { transform: rotate(0); }

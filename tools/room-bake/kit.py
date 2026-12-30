@@ -27,10 +27,10 @@ def R(a, b): return a + (b - a) * rnd.random()
 # ---------- МАТЕРИАЛЫ ----------
 # ---------- СКОЛЬКО ФОТОГРАФИИ ----------
 # 1 — всё зерно, трещины и поры; 0 — ровная заливка. Полная фактура перетягивала
-# взгляд с вещей на стену (отзыв игрока: «снизь до 60%»): комната — сцена, а не
+# взгляд с вещей на стену (отзывы игрока: «снизь до 60%», потом «ещё на 10%»): комната — сцена, а не
 # герой. Гаснет сначала самое мелкое: крупное пятно и стёртая грань — это рисунок,
 # а поры и волокна — фотография.
-REAL = float(os.environ.get('SVINO_REAL', .6)); FINE = REAL ** 3
+REAL = float(os.environ.get('SVINO_REAL', .5)); FINE = REAL ** 3
 class N:
     def __init__(s, name):
         s.m = bpy.data.materials.new(name); s.m.use_nodes = True; s.t = s.m.node_tree; s.t.nodes.clear()
@@ -116,11 +116,12 @@ def stone(name, a, b, c, wet=None, blood=False, trail=None):
         flat = n.math('SUBTRACT', 1.0, n.math('MULTIPLY', m, .6))
     h = n.math('ADD', n.math('MULTIPLY', mid, .8), n.math('MULTIPLY', fine, .16)); h = n.math('SUBTRACT', h, n.math('MULTIPLY', pits, .35)); h = n.math('SUBTRACT', h, n.math('MULTIPLY', cr, .8))
     n.bsdf(base, rough, n.bump(h, .035, flat, n.soft), **kw); return n.m
-# Общая грязь комнаты: потёки сверху вниз, копоть и кровь брызгами, одни на всё
+# Общая грязь комнаты: потёки сверху вниз, копоть и кровь брызгами, одни на всё.
+# Брызги — только при полной фактуре: без зерна они слипаются в бурые овалы.
 def filth(n, base, c, k=1.0, gore=.0):
     p = v0(n); s_ = n.add('ShaderNodeVectorMath', {0: p, 1: (5.5, 5.5, .55)}, operation='MULTIPLY').outputs[0]; run = n.ramp(n.noise(s_, 1, 5, .6), [(.52, 0.0), (.7, 1.0)]); soot = n.ramp(n.noise(p, .8, 5, .65), [(.45, 0.0), (.72, 1.0)])
     base = n.mix(n.math('MULTIPLY', run, .55 * k * REAL ** 2), base, dark(c, .45)); base = n.mix(n.math('MULTIPLY', soot, .5 * k * REAL), base, dark(c, .35))
-    if gore: q = n.noise(n.add('ShaderNodeVectorMath', {0: p, 1: (3, 3, 1.5)}, operation='MULTIPLY').outputs[0], 1.3, 7, .72); base = n.mix(n.ramp(q, [(.70 - gore, 0.0), (.72 - gore, .85)]), base, dark(col('wrathRoom.blood.700'), .35))
+    if gore and REAL > .7: q = n.noise(n.add('ShaderNodeVectorMath', {0: p, 1: (3, 3, 1.5)}, operation='MULTIPLY').outputs[0], 1.3, 7, .72); base = n.mix(n.ramp(q, [(.70 - gore, 0.0), (.72 - gore, .85)]), base, dark(col('wrathRoom.blood.700'), .35))
     return base
 def v0(n): return n.geo.outputs['Position']
 def wood(name, a, b, c, axis, gloss=.62, wear=.8):
@@ -142,8 +143,8 @@ def iron(name, a, b, rust, amount=.5, rough=.38):
     n.bsdf(n.mix(r, base, rc), n.mix(r, (rough,) * 3 + (1,), (.92, .92, .92, 1)), n.bump(n.math('MULTIPLY_ADD', r, .5, n.math('MULTIPLY', f, .6)), .012, 1.0, n.soft), n.math('SUBTRACT', 1.0, r)); return n.m
 def leather(name, a, b, c):
     n = N(name); v = n.coords(); e = n.edge(.03); big = n.noise(v, 3, 6, .65); cell = n.add('ShaderNodeTexVoronoi', {'Vector': v, 'Scale': 46.0}).outputs[0]
-    base = n.mix(n.math('MULTIPLY', e, .8), n.ramp(big, [(.3, c), (.5, b), (.72, a)]), dark(a, 1.4)); base = n.mix(1.0, base, n.mix(n.ramp(n.ao(.15), [(.3, 0.0), (.85, 1.0)]), dark(c, .8), (1, 1, 1, 1)), 'MULTIPLY')
-    n.bsdf(base, n.ramp(big, [(.3, .62), (.7, .9)]), n.bump(n.math('MULTIPLY_ADD', cell, .10, n.math('MULTIPLY_ADD', n.noise(v, 14, 6, .7), .5, big)), .014, .8, n.soft)); return n.m
+    base = n.mix(n.math('MULTIPLY', e, .8), n.ramp(big, [(.3 - .45 * (1 - REAL), c), (.5, b), (.72 + .45 * (1 - REAL), a)]), dark(a, 1.4)); base = n.mix(1.0, base, n.mix(n.ramp(n.ao(.15), [(.3, 0.0), (.85, 1.0)]), dark(c, .8), (1, 1, 1, 1)), 'MULTIPLY')
+    n.bsdf(base, n.ramp(big, [(.3, 1 - .38 * REAL ** 2), (.7, 1 - .1 * REAL)]), n.bump(n.math('MULTIPLY_ADD', cell, .10, n.math('MULTIPLY_ADD', n.noise(v, 14, 6, .7), .5, big)), .014, .8, n.soft)); return n.m
 def cloth(name, a, b, stripe=None):
     n = N(name); v = n.coords(); big = n.noise(v, 3.2, 5); weave = n.noise(v, 90, 2)
     base = n.ramp(big, [(.3, b), (.65, a)])

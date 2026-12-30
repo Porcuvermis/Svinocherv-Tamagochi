@@ -6,7 +6,7 @@
 # Листы: room (поход) и arena поверх неё проявляется по ходу камеры; shut —
 # тень опущенной решётки; grid, bag, blood; far-arena, far-road.
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-REAL = float(os.environ.get('SVINO_REAL', .6))   # см. kit.py
+REAL = float(os.environ.get('SVINO_REAL', .5))   # см. kit.py
 import bpy, numpy as np, math, json, os
 from PIL import Image, ImageFilter
 SRC, OUT = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
@@ -89,13 +89,13 @@ def room(c, dusty, warm, cool, src='sun', up=4.33 * .46):
     x = x + blur(np.maximum(L['lamp'][..., :3] * np.array(c['lamp'], np.float32) - 1.2, 0).clip(0, 14), 11 * U) * .8 * al
     return x
 beam_ = dict(sun=beam(4.33 * .46), sunshut=beam(0))
-AR = dict(cold=(.62, .74, .94), lamp=(1.9, .74, .22), dusk=(.34, .28, .50)); TR = dict(cold=(.52, .72, 1.02), lamp=(.24, 1.55, .72), dusk=(1.15, .66, .92))
+AR = dict(cold=(.62, .74, .94), lamp=(1.9, .74, .22), dusk=(.34, .28, .50)); TR = dict(cold=(.57, .71, .90), lamp=(.24, 1.55, .72), dusk=(1.15, .66, .92))
 ids = load('ids'); IDS = ids[..., :1] / np.maximum(ids[..., 3:], .01) * (ids[..., 3:] > .02)
 # Фон уступает вещам: мельче перепады, бледнее цвет, чуть темнее. Вещи — мазком
 # тоньше, цветом ярче, с настоящим чернильным контуром.
 def calm(x):
     q = 1 - REAL; a, b = paint(x, max(1, round(2.6 * U * q))), paint(x, max(1, round(1.4 * U * q))); far_ = blur(a, 34 * U); bg = a + (far_ - a) * .75 * q; g = (bg * (.3, .59, .11)).sum(-1, keepdims=True); bg = (g + (bg - g) * (1 - .35 * q)) * (1 - .15 * q)
-    g = (b * (.3, .59, .11)).sum(-1, keepdims=True); fg = np.clip((g + (b - g) * (1 + .35 * q) - .5) * (1 + .12 * q) + .52, 0, 1); return bg * (1 - IDS) + fg * IDS
+    g = (b * (.3, .59, .11)).sum(-1, keepdims=True); fg = np.clip((g + (b - g) * (1 + .2 * q) - .5) * (1 + .12 * q) + .52, 0, 1); return bg * (1 - IDS) + fg * IDS
 LINE = ink()
 arena, trail = [calm(x) * (1 - LINE) + INK * LINE for x in (tone(room(AR, .20, (.12, .07, .028), (.04, .025, .07)), 1.18), tone(room(TR, .14, (.10, .06, .024), (.12, .06, .135)), 1.12))]
 save('arena', arena, al); save('room', trail, al)
@@ -117,8 +117,9 @@ for n, x in (('far-arena', FA), ('far-road', FR)): save(n, x, np.ones_like(x[...
 # ---------- РЕШЁТКА, ПАКЕТ, КРОВЬ ----------
 def cut(n, box, ex=1.0, sat=1.1):
     if not os.path.exists(f'{SRC}/{n}.exr'): return None
-    c = load(n); x, y, w, h = [round(v * U) for v in box]; c = c[y:y + h, x:x + w]; a = np.clip(c[..., 3:], 0, 1); rgb = tone(c[..., :3] / np.maximum(a, .02) * ex, sat); rgb = paint(rgb, max(1, round(1.4 * U * (1 - REAL)))) if REAL < 1 else rgb; a = a ** 1.35 if n == 'bag' else a; save(n, rgb, a, 88)   # сварной край пакета тоньше: серым прямоугольником он спорил с решёткой; return rgb, a, (x, y)
-G = cut('grid', (380, 60, 196, 480)); B1 = cut('blood', (386, 178, 74, 136), 1.9, 1.35); B0 = cut('bag', (386, 178, 74, 136), .8)
+    c = load(n); x, y, w, h = [round(v * U) for v in box]; c = c[y:y + h, x:x + w]; a = np.clip(c[..., 3:], 0, 1); rgb = tone(c[..., :3] / np.maximum(a, .02) * ex, sat); rgb = paint(rgb, max(1, round(1.4 * U * (1 - REAL)))) if REAL < 1 else rgb; a = a ** 1.35 if n == 'bag' else a; save(n, rgb, a, 88)   # плёнка пакета прозрачнее: за ней должна читаться решётка
+    return rgb, a, (x, y)
+G = cut('grid', (380, 60, 196, 480)); B1 = cut('blood', (386, 178, 74, 136), 1.45, 1.2); B0 = cut('bag', (386, 178, 74, 136), .8)
 
 # ---------- ПРОСМОТР ----------
 if len(sys.argv) > 3:
