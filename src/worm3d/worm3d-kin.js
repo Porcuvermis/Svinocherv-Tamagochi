@@ -33,12 +33,13 @@ const Worm3DKin = (() => {
     // ---------- КТО КИШИТ ----------
     // Число на червя: [зерно, толщина, подъём, тон] и [жизнь в секундах, длина,
     // путь по поверхности, ярус]. Сперва слитые, за ними кожные и пловцы.
-    const FUSED = 190, LOOSE = 96, SWIM = 64, RINGS = 34, ROUND = 9;
+    // У пловца целая часть зерна — номер его дорожки.
+    const FUSED = 190, LOOSE = 96, SWIM = 44, RINGS = 34, ROUND = 9;
     function crowd() {
         let s = 2024; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, out = [];
         for (let i = 0; i < FUSED; i++) out.push(r() * 97, 0.095 + 0.055 * r(), 0.22 + 0.20 * r(), 0.4 + 0.2 * r(), 22 + 16 * r(), 1.5 + 1.2 * r(), 1.6 + r(), 0);
         for (let i = 0; i < LOOSE; i++) out.push(r() * 97, 0.060 + 0.034 * r(), 0.72 + 0.28 * r(), r(), 9 + 9 * r(), 0.8 + 1.1 * r(), 0.9 + 1.2 * r(), 1);
-        for (let i = 0; i < SWIM; i++) out.push(r() * 97, 0.046 + 0.032 * r(), r(), r(), 10 + 9 * r(), 0.65 + 0.85 * r(), 1.2 + 1.2 * r(), 2);
+        for (let i = 0; i < SWIM; i++) out.push(i + 0.5 * r(), 0.046 + 0.030 * r(), r(), r(), 10 + 9 * r(), 0.65 + 0.75 * r(), 1.2 + 0.9 * r(), 2);
         return new Float32Array(out);
     }
 
@@ -48,18 +49,26 @@ precision highp float; precision highp int; precision highp sampler2D;
     // Червь ползёт по своей дорожке: вылез в её начале, нырнул в конце. Дорожка
     // стоит, едет тело — поэтому видно, что он ползёт, а не сдвигается.
     // Читают её оба: и развёртка, и пловцы, — иначе бугор отстал бы от червя.
+    //
+    // ---------- ПОТОК ----------
+    // Все дорожки подчинены одному движению: от хребта вниз по бокам и назад,
+    // к хвосту всё положе — как пряди мышц. Часть червей ползёт навстречу, но
+    // по тем же линиям. Когда каждый полз куда хотел, они перекрещивались, и
+    // спина читалась как грязь («нет творчески заданного вектора», игрок).
+    // У пловцов дорожки ещё и разведены по номерам: двое не лягут крест-накрест.
     const WAY = `
 uniform float uClock, uStir, uR[${N}];
 float h1(float n){ return fract(sin(n*91.3458)*47453.5453); }
 float rad(float s){ s = clamp(s,0.,${(N - 1).toFixed(1)}-.001); int i = int(s); return mix(uR[i],uR[i+1],fract(s)); }
-struct Way { float s0, t0, r, go, L, D, p1, p2; vec2 dir; };
+struct Way { float s0, t0, r, go, L, D, p1, back; vec2 dir; };
 Way way(vec4 A, vec4 B){ Way w;
-  float ph = uClock/B.x + h1(A.x), k = A.x + floor(ph)*7.13, f = fract(ph), a = h1(k), b = h1(k+1.7), c = h1(k+3.1), d = h1(k+5.9); w.L = B.y; w.D = B.z;
-  w.s0 = -3. + 25.5*pow(a,1.12); float tail = smoothstep(12.,16.,w.s0); w.t0 = 1.5708 + (b-.5)*mix(4.6,6.2832,tail); w.r = A.y*min(1.,.25+rad(w.s0)*1.35);
-  // Пловцы идут наискосок: вдоль хребта они сложились бы в косички.
-  float al = (c < .5 ? 0. : 3.1416) + (B.w > 1.5 ? (d < .5 ? -1. : 1.)*(.50+.85*fract(d*2.)) : (d-.5)*2.1); w.dir = vec2(cos(al),sin(al)); w.go = -w.L + (w.D+w.L)*f; w.p1 = h1(k+8.)*6.28; w.p2 = h1(k+9.)*6.28; return w; }
-// Дорожка извилистая: червь не ходит по линейке.
-vec2 path(Way w, float q, out vec2 tn){ vec2 sd = vec2(-w.dir.y,w.dir.x); tn = normalize(w.dir + sd*(.42*cos(q*4.2+w.p1) + .415*cos(q*8.3+w.p2))); return w.dir*q + sd*(.10*sin(q*4.2+w.p1) + .05*sin(q*8.3+w.p2)); }
+  float ph = uClock/B.x + h1(A.x), k = A.x + floor(ph)*7.13, f = fract(ph), a = h1(k), b = h1(k+1.7), c = h1(k+3.1), d = h1(k+5.9), side; w.L = B.y; w.D = B.z;
+  if (B.w > 1.5){ float id = floor(A.x), ro = floor(id*.5); side = mod(id,2.) < .5 ? -1. : 1.; w.s0 = -2.7 + 15.*pow((ro+.5+(a-.5)*.4+side*.25)/${(SWIM / 2).toFixed(1)},1.2); w.t0 = 1.5708 + side*(.06+.42*b); }
+  else { w.s0 = -3. + 24.*pow(a,1.12); side = b < .5 ? -1. : 1.; w.t0 = 1.5708 + (b-.5)*mix(4.2,5.6,smoothstep(12.,16.,w.s0)); }
+  float al = mix(1.02,.22,smoothstep(3.,14.,w.s0)) + (d-.5)*(B.w > 1.5 ? .22 : .5); w.r = A.y*min(1.,.25+rad(w.s0)*1.35); w.back = c < .36 ? 1. : 0.;
+  w.dir = vec2(cos(al),side*sin(al)); w.go = -w.L + (w.D+w.L)*f; w.p1 = h1(k+8.)*6.28; return w; }
+// Дорожка чуть извилистая: червь не ходит по линейке, но и не мечется.
+vec2 path(Way w, float q, out vec2 tn){ vec2 sd = vec2(-w.dir.y,w.dir.x); float g = w.back > .5 ? w.D-q : q; tn = normalize(w.dir + sd*(.24*cos(g*4.+w.p1)))*(w.back > .5 ? -1. : 1.); return w.dir*g + sd*.06*sin(g*4.+w.p1); }
 vec2 onSkin(Way w, vec2 P){ float s = w.s0 + P.x/${DS}; return vec2(s, w.t0 + P.y/max(rad(s),.10)); }
 `;
     const VS_MAP = G + WAY + `
@@ -77,7 +86,7 @@ void main(){ vec2 q = vec2(vX.x,max(0.,1.-vX.y)); float rr = dot(q,q); if (rr > 
   if (vL.z < 0.){ float b = (1.-rr)*(1.-rr)*vL.x; vec2 m = (vD.xy*q.x + vD.zw*q.y)*(1.-rr)*vL.x; o = vec4(m*.5+.5, b, .25*(1.-smoothstep(0.,.55,(1.-rr)*min(1.,vL.x*2.2)))); gl_FragDepth = 1.-b*.98; return; }
   // Колечки: тонкая борозда поперёк, у каждого червя свои.
   float g = pow(abs(sin(vL.y*52.)),.6), h = sqrt(1.-rr)*vL.x; vec2 m = (vD.xy*q.x + vD.zw*q.y)*vL.x;
-  o = vec4(m*.5+.5, h*(.93+.07*g), max(.26,.5+(vL.z-.5)*.62*min(1.,vL.x*1.4) - (1.-g)*.22*vL.x)); gl_FragDepth = 1.-h*.98; }`;
+  o = vec4(m*.5+.5, h*(.93+.07*g), max(.26,.5+(vL.z-.5)*.62*min(1.,vL.x*1.4) - (1.-g)*.10*vL.x)); gl_FragDepth = 1.-h*.98; }`;
 
     // ---------- КОЖА ----------
     // Частая сетка тела. Место берёт из физики (картинка с процессора), рельеф —
@@ -117,14 +126,17 @@ void bodyAt(float s, float th, out vec4 p, out vec4 n){ float j = clamp((s-uSpan
     const INKED = `float lit = dot(normalize(vN),vec3(-.45,.72,.53)), live = .80-.34*lit+.22*sin(p.x*5.+p.y*4.1+uTime*2.)*sin(p.z*6.3-p.y*3.); vec4 o = uPj*v; vec2 g = vN.xy/(length(vN.xy)+.12);`;
     const VS = G + Worm3DGLSL.RIG + Worm3DGLSL.KUV + SKIN + `
 layout(location=0) in vec4 aS; layout(location=1) in vec3 aH; layout(location=2) in vec3 aHn;
-uniform mat4 uV, uPj, uM; uniform float uHull, uFar, uTime, uPull; uniform vec2 uRes; uniform sampler2D uKin;
-out vec3 vN, vP, vB, vW; out vec4 vQ;
+uniform mat4 uV, uPj, uM; uniform float uHull, uFar, uTime, uPull, uGap; uniform vec2 uRes; uniform sampler2D uKin;
+out vec3 vN, vP, vB, vW, vF; out vec4 vQ;
 void main(){
   float s = aS.x; vec4 p, n; bodyAt(s,aS.y,p,n);
   float k = smoothstep(-.35,1.05,s); if (k < 1.){ p.xyz = mix((uM*vec4(rig(aH,0.),1.)).xyz,p.xyz,k); n = vec4(mix(mat3(uM)*aHn,n.xyz,k),mix(1.,n.w,k)); p.w = mix(1.,p.w,k); }
-  vec3 up = normalize(n.xyz); p.xyz += up*textureLod(uKin,kinUV(s,aS.y),1.).b*aS.w*.105*smoothstep(${(N + 0.1).toFixed(1)},${(N - 5).toFixed(1)},s);
-  vec4 v = uV*vec4(p.xyz,1.); vN = mat3(uV)*up; vB = vec3(s,aS.y,p.w); vQ = vec4(aS.z*clamp(.55+p.w*.5,.5,1.15),n.w,aS.w,0.); vW = p.xyz; vP = v.xyz;
-  if (uHull > 0.){ ${INKED} o.xy += g*uHull*live*smoothstep(-.90,-.62,s)*2./uRes*o.w; o.z += uPull*o.w; if (uFar > 0.) o.z = o.w*.99995; gl_Position = o; return; }
+  vec3 up = normalize(n.xyz); p.xyz += up*textureLod(uKin,kinUV(s,aS.y),1.).b*aS.w*kinAmp(s)*smoothstep(${(N + 0.1).toFixed(1)},${(N - 5).toFixed(1)},s);
+  vec4 v = uV*vec4(p.xyz,1.); vN = mat3(uV)*up; vF = vN; vB = vec3(s,aS.y,p.w);
+  // Большая форма: та же кожа, но разглаженная вдоль тела. По ней ложится
+  // тень в рисунке (FS, vF).
+  if (uHull <= 0.){ vec3 fn = vec3(0); for (int i=-2;i<=2;i++){ vec4 a, b; bodyAt(s+float(i)*.85,aS.y,a,b); fn += b.xyz; } vF = mat3(uV)*normalize(mix(up,normalize(fn),k)); } vQ = vec4(aS.z*clamp(.55+p.w*.5,.5,1.15),n.w,aS.w,0.); vW = p.xyz; vP = v.xyz;
+  if (uHull > 0.){ ${INKED} o.xy += g*uHull*live*smoothstep(-.90,-.62,s)*2./uRes*o.w; o.z += uPull*o.w; if (uGap > 0.){ vec4 b = uPj*vec4(v.xy,v.z-uGap,1.); o.z = b.z/b.w*o.w; } if (uFar > 0.) o.z = o.w*.99995; gl_Position = o; return; }
   gl_Position = uPj*v; }`;
 
     // ---------- ПЛОВЦЫ ----------
@@ -134,8 +146,8 @@ void main(){
     // иначе снова дреды.
     const VS_SWIM = G + Worm3DGLSL.RIG + Worm3DGLSL.KUV + WAY + SKIN + `
 layout(location=0) in vec2 aU; layout(location=1) in vec4 aA; layout(location=2) in vec4 aL;
-uniform mat4 uV, uPj, uM; uniform float uHull, uFar, uTime, uPull; uniform vec2 uRes; uniform sampler2D uKin, uCrown;
-out vec3 vN, vP, vB, vW; out vec4 vQ;
+uniform mat4 uV, uPj, uM; uniform float uHull, uFar, uTime, uPull, uGap; uniform vec2 uRes; uniform sampler2D uKin, uCrown;
+out vec3 vN, vP, vB, vW, vF; out vec4 vQ;
 void crownAt(float s, float th, out vec3 p, out vec3 n){ float j = clamp((s-(${C0.toFixed(1)}))/${(C1 - C0).toFixed(2)},0.,.9999)*${(CV - 1).toFixed(1)}, i = fract((th+1.5708)/6.2831853)*${(CU - 1).toFixed(1)}; ivec2 a = ivec2(int(i),int(j)), m = ivec2(0,${CV}), x = ivec2(1,0), y = ivec2(0,1); vec2 f = vec2(i,j)-vec2(a);
   p = mix(mix(texelFetch(uCrown,a,0),texelFetch(uCrown,a+x,0),f.x),mix(texelFetch(uCrown,a+y,0),texelFetch(uCrown,a+x+y,0),f.x),f.y).xyz; n = mix(mix(texelFetch(uCrown,a+m,0),texelFetch(uCrown,a+x+m,0),f.x),mix(texelFetch(uCrown,a+y+m,0),texelFetch(uCrown,a+x+y+m,0),f.x),f.y).xyz; }
 // Кожа под червем: место, нормаль и сколько ему тут можно вылезти.
@@ -143,9 +155,9 @@ vec3 under(vec2 st, out vec3 n, out float ok){
   float s = st.x, k = smoothstep(-.35,1.05,s), sn = sin(st.y), a = smoothstep(13.,16.5,s), e = -.34-a-(1.-smoothstep(1.,6.,s)); vec4 p = vec4(0), m = vec4(0); ok = smoothstep(e-.05,e+.50,sn)*smoothstep(-.80,-.35,sn)*smoothstep(${(N - 1.2).toFixed(1)},${(N - 4).toFixed(1)},s); float cv = ok;
   if (k > 0.){ bodyAt(s,st.y,p,m); ok *= mix(1.,smoothstep(.42,.72,p.w),k); }      // в сгибе кожа сжата гармошкой: пловцу там не место
   if (k < 1.){ vec3 c, cn; crownAt(s,st.y,c,cn); float free = smoothstep(-.28,-.58,c.z)*smoothstep(-.9,-.3,sn); p.xyz = mix((uM*vec4(rig(c,0.),1.)).xyz,p.xyz,k); m.xyz = mix(mat3(uM)*cn,m.xyz,k); ok = mix(free,ok,k); }
-  n = normalize(m.xyz); return p.xyz + n*textureLod(uKin,kinUV(s,st.y),3.).b*ok*.105; }
+  n = normalize(m.xyz); return p.xyz + n*textureLod(uKin,kinUV(s,st.y),3.).b*ok*kinAmp(s); }
 float lift(Way w, float q, float ok){ float up = smoothstep(.0,.30,q)*smoothstep(w.D,w.D-.30,q)*ok, u = (q-w.go)/w.L, arch = .5+.5*sin(q*5.2-uClock*1.7+w.p1);
-  return w.r*(mix(-1.45,.72,up) + up*up*arch*(.25+1.20*aA.z*aA.z)*mix(.7,1.25,uStir) + up*up*smoothstep(.80,1.,u)*.55*(.5+.5*sin(uClock*2.3+w.p2))); }
+  return w.r*(mix(-1.45,.72,up) + up*up*arch*(.25+1.20*aA.z*aA.z)*mix(.7,1.25,uStir) + up*up*smoothstep(.80,1.,u)*.55*(.5+.5*sin(uClock*2.3+w.p1*1.7))); }
 void main(){
   Way w = way(aA,aL); float lo = max(0.,w.go), hi = min(w.D,w.go+w.L), v = mix(aU.x,.5-.5*cos(aU.x*3.14159265),.6), q = mix(lo,max(lo,hi),v), e = .035, u = clamp((q-w.go)/w.L,0.,1.), an = aU.y*6.2831853; vec2 tn; vec3 n0, n1; float a0, a1;
   vec3 p0 = under(onSkin(w,path(w,q-e,tn)),n0,a0), p1 = under(onSkin(w,path(w,q+e,tn)),n1,a1), n = normalize(n0+n1); p0 += n0*lift(w,q-e,a0); p1 += n1*lift(w,q+e,a1);
@@ -153,8 +165,8 @@ void main(){
   vec3 T = normalize(p1-p0), S = normalize(cross(T,n)), U = cross(S,T), ring = S*cos(an)+U*sin(an); float cap = sqrt(max(0.,1.-pow(abs(u*2.-1.),12.))), belt = smoothstep(.60,.64,u)*smoothstep(.76,.72,u), r = w.r*mix(.80,1.,smoothstep(0.,.35,u))*(1.+.09*sin(q*17.-uClock*6.))*(1.+.13*belt)*step(.0005,hi-lo)*sqrt(min(1.,min(aU.x,1.-aU.x)*14.));   // торец закрыт и там, где дорожка обрезала червя
   vec3 p = (p0+p1)*.5 + ring*r*cap, nn = normalize(ring*max(cap,.05) + T*(u > .5 ? 1. : -1.)*(1.-cap)); vec4 v4 = uV*vec4(p,1.);
   #define v v4
-  vN = mat3(uV)*nn; vB = vec3(q-w.go,an,0.); vQ = vec4(aA.w,.52+.48*smoothstep(-.9,.35,sin(an)),belt,0.); vW = p; vP = v.xyz;
-  if (uHull > 0.){ ${INKED} o.xy += g*uHull*live*.8*2./uRes*o.w; o.z += uPull*o.w; if (uFar > 0.) o.z = o.w*.99995; gl_Position = o; return; }
+  vN = mat3(uV)*nn; vF = mat3(uV)*normalize(n*.62+ring*.38); vB = vec3(q-w.go,an,0.); vQ = vec4(aA.w,.52+.48*smoothstep(-.9,.35,sin(an)),belt,0.); vW = p; vP = v.xyz;
+  if (uHull > 0.){ ${INKED} o.xy += g*uHull*live*.8*2./uRes*o.w; o.z += uPull*o.w; if (uGap > 0.){ vec4 b = uPj*vec4(v.xy,v.z-uGap,1.); o.z = b.z/b.w*o.w; } if (uFar > 0.) o.z = o.w*.99995; gl_Position = o; return; }
   gl_Position = uPj*v; }`;
     // Трубка на одного пловца: остальных видеокарта размножит.
     function tube() { const v = [], i = []; for (let a = 0; a <= RINGS; a++) for (let b = 0; b < ROUND; b++) v.push(a / RINGS, b / (ROUND - 1)); for (let a = 0; a < RINGS; a++) for (let b = 0; b < ROUND - 1; b++) { const o = a * ROUND + b; i.push(o, o + ROUND, o + 1, o + 1, o + ROUND, o + ROUND + 1); } return { v: new Float32Array(v), i: new Uint16Array(i) }; }

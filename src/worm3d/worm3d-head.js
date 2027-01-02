@@ -57,6 +57,10 @@ const Worm3DHead = (() => {
     const EYES = [{ x: -0.285, y: 0.205, r: 0.150, yaw: -0.46, pitch: 0.05 }, { x: 0.285, y: 0.195, r: 0.136, yaw: 0.46, pitch: 0.03 }];
     EYES.forEach(e => { e.f = [sin(e.yaw) * cos(e.pitch), sin(e.pitch), cos(e.yaw) * cos(e.pitch)]; e.s = V.norm(V.cross([0, 1, 0], e.f)); e.u = V.cross(e.f, e.s); const q = ray(upper0, V.mad([e.x, e.y, 0.30], e.f, 1), V.mul(e.f, -1)); e.c = V.mad(q, e.f, -e.r * 0.60); });
 
+    // Бровь-мазок: три точки на самой глине. По одной проекции спереди мазок
+    // тёк по виску: там кожа уходит вглубь.
+    const BROW = [[0.085, 0.372], [0.235, 0.404], [0.385, 0.352]].map(([x, y]) => ray(upper0, [x, y, 1.0], [0, 0, -1]));
+
     const upper = (x, y, z) => {
         const X = abs(x); let d = upper0(x, y, z);
         for (const e of EYES) d = cut(d, hypot(x - e.c[0], y - e.c[1], z - e.c[2]) - e.r * 1.10, 0.05);
@@ -140,7 +144,8 @@ const Worm3DHead = (() => {
             skull: skinOf(skull, [-0.56, -0.80, -0.78], [0.56, 0.60, 1.20], 0.036, (x, y, z) => { const p = swing([x, y, z], -OPEN); return [skullLow(p[0], p[1], p[2]) < skullUp(x, y, z) ? 1 : 0, 0]; })
         };
     }
-    // Точка кожи по лучу снаружи — чтобы посадить волос.
+
+    // Точка кожи по лучу снаружи: по ней тело ложится под затылок (kin.grid).
     const root = (from, dir) => ray(head, from, dir);
 
     // ---------- ЗУБЫ ----------
@@ -257,6 +262,6 @@ const Worm3DHead = (() => {
         for (let i = 0; i <= N; i++) { const t = 1 - pow(1 - i / N, 1.7), step = L * (1 - pow(1 - (i + 1) / N, 1.7) - t || 0); pts.push(swing([p[0], p[1], p[2]], a)); const s = p[2] > 0.90 ? 1 : 0; th -= s * (4.6 + sw[1] * 3) * step * max(0, 1 + th / 1.5); p = [p[0] + sw[0] * t * 0.035, p[1] + sin(th) * step, p[2] + cos(th) * step]; if (p[2] < 0.96 && p[2] > 0.5) p[1] = max(p[1], -0.235 + (0.045 + 0.04 * min(1, out * 2)) * ease(0.5, 0.86, p[2])); d.push(t); }
         B.tube(pts, d.map(t => 0.118 * sqrt(max(0, 1 - pow(max(0, (t - 0.74) / 0.26), 2))) + 0.004), 14, t => [0, 0.35 + 0.65 * ease(0.3, 0.75, t), t, 0], [1, 0, 0], 0.36);
     }
-    return { OPEN, HINGE, NOSE, RING, EYES, EAR, BASE, MOODS, mood, bake, root, teeth, lids, ears, tongue, swing, head };
+    return { OPEN, HINGE, NOSE, RING, BROW, EYES, EAR, BASE, MOODS, mood, bake, root, teeth, lids, ears, tongue, swing, head };
 })();
 if (typeof window !== 'undefined') window.Worm3DHead = Worm3DHead;

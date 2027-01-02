@@ -50,10 +50,26 @@ const harness = require('./harness');
     let near = [999]; const K = Object.keys(pic); for (let i = 0; i < K.length; i++) for (let j = i + 1; j < K.length; j++) { const a = pic[K[i]], b = pic[K[j]]; let d = 0; for (let q = 0; q < a.length; q += 4) d += Math.abs(a[q] + a[q + 1] + a[q + 2] - b[q] - b[q + 1] - b[q + 2]) / 3; d /= N * N; if (d < near[0]) near = [d, K[i], K[j]]; } return { n: K.length, near };
   });
   ok(faces.n === 14 && faces.near[0] > 7, `${faces.n} лиц различимы мелко (ближе всех ${faces.near[1]} и ${faces.near[2]}: ${faces.near[0].toFixed(1)})`);
+  // Рябь: доля точек тела, где соседняя резко другой светлоты. Мелочь на
+  // теле (черви, складки, кольца) обязана быть тихой, иначе на весу с десятком
+  // таких деталей фигура читается грязью — на этом игрок поймал версию, где
+  // каждый бугорок обводился тушью. Меряем по кругу: ракурса «похуже» быть не должно.
+  const noisy = await p.evaluate(async () => {
+    const w = Worm3DLab.worm, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), cam = { ...w.cam }, res = []; cancelAnimationFrame(Worm3DLab.raf); let t = w.t;
+    for (const yaw of [0.5, 1.7, 2.9, -2.1, -1.3]) { Object.assign(w.cam, { yaw, zoom: 1.2 }); t += 1 / 12; w.render(t); const cv = Worm3DLab.cv, W = c.width = 390, H = c.height = Math.round(390 * cv.height / cv.width); g.drawImage(cv, 0, 0, W, H); const a = g.getImageData(0, 0, W, H).data, L = new Float32Array(W * H), m = new Uint8Array(W * H);
+      for (let i = 0; i < W * H; i++) { const r = a[i * 4], q = a[i * 4 + 1], b = a[i * 4 + 2]; L[i] = r * .3 + q * .59 + b * .11; m[i] = (r - q > 35 && b > q * .8) || L[i] < 70 ? 1 : 0; }
+      let n = 0, k = 0; for (let y = 6; y < H - 6; y++) for (let x = 6; x < W - 6; x++) { const i = y * W + x; if (!(m[i] && m[i - 6] && m[i + 6] && m[i - 6 * W] && m[i + 6 * W])) continue; n++; if (Math.max(Math.abs(L[i] - L[i - 1]), Math.abs(L[i] - L[i - W])) > 18) k++; }
+      res.push(100 * k / n); }
+    Object.assign(w.cam, cam); Worm3DLab.past = t; Worm3DLab.t0 = performance.now() - t * 1000; Worm3DLab.dirty = true; Worm3DLab.raf = requestAnimationFrame(x => Worm3DLab.tick(x)); return res;
+  });
+  ok(Math.max(...noisy) < 16.5, `тело не рябит ни с какой стороны (${noisy.map(x => x.toFixed(1)).join(' · ')}%)`);
   // Кишение: часть червей наружу, через две секунды — уже другие. Брюхо чистое.
   const kin = await p.evaluate(async () => {
-    const w = Worm3DLab.worm, up = () => { const a = w.kin.peek(), o = new Uint8Array(a.length / 4); for (let i = 0; i < o.length; i++) o[i] = a[i * 4 + 2] > 128 ? 1 : 0; return o; }, a = up(), t = w.t; while (w.t < t + 2) await new Promise(r => setTimeout(r, 50));
-    const b = up(); let n = 0, moved = 0; for (let i = 0; i < a.length; i++) { n += a[i]; if (a[i] && !b[i]) moved++; }
+    const w = Worm3DLab.worm, up = () => { const a = w.kin.peek(), o = new Uint8Array(a.length / 4); for (let i = 0; i < o.length; i++) o[i] = a[i * 4 + 2] > 128 ? 1 : 0; return o; }, a = up(); cancelAnimationFrame(Worm3DLab.raf);
+    // Две секунды — кадрами, а не по часам: программная видеокарта успевает за
+    // них пару рисунков, и проверка мерила загрузку машины, а не червей.
+    let t = w.t; const all = ['drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'blitFramebuffer']; for (let i = 0; i < 24; i++) { for (const q of all) if (i < 23) w.gl[q] = () => {}; else delete w.gl[q]; w.render(t += 1 / 12); }
+    Worm3DLab.past = t; Worm3DLab.t0 = performance.now() - t * 1000; Worm3DLab.dirty = true; Worm3DLab.raf = requestAnimationFrame(x => Worm3DLab.tick(x)); const b = up(); let n = 0, moved = 0; for (let i = 0; i < a.length; i++) { n += a[i]; if (a[i] && !b[i]) moved++; }
     const C = Worm3DBody.coverAt; let belly = 0, back = 1; for (let s = 7; s < 12; s += 0.5) { belly = Math.max(belly, C(s, -Math.PI / 2)); back = Math.min(back, C(s, Math.PI / 2)); } return { part: n / a.length, moved: moved / n, belly, back, count: w.kin.count };
   });
   ok(kin.part > 0.04 && kin.part < 0.5, `черви вылезли на ${(kin.part * 100).toFixed(0)}% кожи (всего их ${kin.count})`);

@@ -25,7 +25,7 @@ const Worm3D = (() => {
     };
     const ID = M4.t(0, 0, 0), chain = (...m) => m.reduce((a, b) => M4.mul(a, b));
     // Манеры: мягкость тона, толщина линий снаружи и внутри, свет на листе.
-    const STYLES = { draw: { soft: 0, out: 4.0, in: 2.3, draw: 1 }, paint: { soft: 0.55, out: 3.0, in: 1.5 }, plain: { soft: 1, out: 0, in: 0, world: 1 } };
+    const STYLES = { draw: { soft: 0, out: 4.0, in: 2.5, draw: 1 }, paint: { soft: 0.55, out: 3.0, in: 1.5 }, plain: { soft: 1, out: 0, in: 0, world: 1 } };
 
     let CLAY = null;                                         // лепка головы — одна на все открытия
     function create(canvas) {
@@ -46,15 +46,8 @@ const Worm3D = (() => {
         };
         const once = f => { const b = new Builder(16000, 60000); f(b); return mesh(b.v.slice(0, b.nv * 13), b.i.slice(0, b.ni)); };
         const live = (nv, ni) => { const b = new Builder(nv, ni), m = mesh(b.v, b.i, true); m.b = b; m.make = f => { b.reset(); f(b); m.sync(b); }; return m; };
-        // Волосок: лента из четырёх звеньев, шейдер сам повернёт её к листу.
-        const hair = (b, p, d, len, w, curl, jaw = 0) => { const s = b.nv; for (let j = 0; j <= 4; j++) for (const e of [-1, 1]) b.put(p, d, curl, [j / 4, e * w, len, jaw]); for (let j = 0; j < 4; j++) { const o = s + j * 2; b.i.set([o, o + 1, o + 2, o + 1, o + 3, o + 2], b.ni); b.ni += 6; } };
-        const rnd = (() => { let s = 4711; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
-        const headHairs = b => {
-            // Ни бровей, ни чуба: только редкий пух под подбородком.
-            for (let i = 0; i < 24; i++) { const a = (rnd() - 0.5) * 2.2, z = 0.85 - 0.9 * rnd(), d = [Math.sin(a), -Math.cos(a), 0], p = H.root(V.mad([0, 0, z], d, 1.3), V.mul(d, -1)); hair(b, p, V.norm(V.add(d, [0, -0.3, -0.2])), 0.04 + 0.08 * rnd(), 0.0045, [0, -0.3, 0.1], p[2] > 0.2 ? 1 : 0.4); }
-        };
         const ME = {
-            head: mesh(CLAY.skin.v, CLAY.skin.i), skull: mesh(CLAY.skull.v, CLAY.skull.i), teeth: once(b => H.teeth(b)), hair: once(headHairs), eye: once(b => b.sac([0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 1, 0, 0], null, 36, 24)), pad: once(b => { for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.put([x * 6, 0, z * 6], [0, 1, 0], [x, 0, z], [0, 0, 0, 0]); b.i.set([0, 2, 1, 1, 2, 3]); b.ni = 6; }),
+            head: mesh(CLAY.skin.v, CLAY.skin.i), skull: mesh(CLAY.skull.v, CLAY.skull.i), teeth: once(b => H.teeth(b)), eye: once(b => b.sac([0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 1, 0, 0], null, 36, 24)), pad: once(b => { for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.put([x * 6, 0, z * 6], [0, 1, 0], [x, 0, z], [0, 0, 0, 0]); b.i.set([0, 2, 1, 1, 2, 3]); b.ni = 6; }),
             skin: live(11000, 62000), flesh: live(11000, 62000), organs: live(4000, 20000), bones: live(9000, 50000), lids: live(1400, 7000), ears: live(1200, 6000), tongue: live(400, 2000), drool: live(260, 1100)
         };
 
@@ -91,6 +84,7 @@ const Worm3D = (() => {
         const fit = (w, h) => { if (inn.w === w && inn.h === h) return; if (inn.f) { gl.deleteFramebuffer(inn.f); gl.deleteTexture(inn.t); gl.deleteRenderbuffer(inn.d); } inn.w = w; inn.h = h; inn.t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, inn.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const [k, v] of [['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR'], ['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE']]) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl[v]); inn.d = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, inn.d); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h); inn.f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, inn.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, inn.t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, inn.d); };
 
         const flat = a => new Float32Array(a.flatMap(rgb)), INK = rgb(P.ink);
+        const FINE = rgb(P.flesh[700]).map((x, i) => x * 0.75 + rgb(P.flesh[900])[i] * 0.25);      // мелочь обводится кожей, а не тушью
         const COL = { uF: flat([900, 700, 500, 300, 100].map(k => P.flesh[k])), uG: flat([700, 500, 300].map(k => P.viscera[k])), uBile: flat([600, 400, 200].map(k => P.bile[k])), uBone: flat([P.plaster[200], P.bile[200], P.bile[600]]), uWood: flat([700, 500, 300, 100].map(k => P.timber[k])) };
 
         // Лист: кадр рисуется сюда сглаженным, а на экран попадает уже через
@@ -163,7 +157,8 @@ const Worm3D = (() => {
             V4 = chain(M4.t(0, S.cam.rise, -dist), M4.rx(S.cam.pitch), M4.ry(-S.cam.yaw - 0.28), M4.t(-A[0], -A[1], -A[2])); S.V4 = V4; S.PM = PM;
 
             const px = (canvas.width / 390), flick = F.glow * 0.10 * Math.sin(S.t * 3.1) * Math.sin(S.t * 1.7), E = new Float32Array([F.jaw, F.jx, F.jf, F.sniff, F.smL, F.smR, F.snL, F.snR, F.biL, F.biR, F.boL, F.boR, F.puff, F.wide, clamp(F.flush, 0, 1.2), clamp(F.sick, 0, 1), ...jowl, sq, clamp(F.glow + flick, 0, 1.1), F.stir, F.lift, F.long]), EC = new Float32Array(H.EYES.flatMap(e => e.c));
-            const use = pr => { gl.useProgram(pr.p); const u = pr.u, s = (n, f) => u[n] !== undefined && f(u[n]); s('uV', l => gl.uniformMatrix4fv(l, false, V4)); s('uPj', l => gl.uniformMatrix4fv(l, false, PM)); s('uRes', l => gl.uniform2f(l, w, h)); s('uE', l => gl.uniform4fv(l, E)); s('uOpen', l => gl.uniform1f(l, H.OPEN)); s('uEyeC', l => gl.uniform3fv(l, EC)); s('uLair', l => gl.uniform1f(l, S.lair ? 1 : 0)); s('uHinge', l => gl.uniform3fv(l, H.HINGE)); s('uTime', l => gl.uniform1f(l, S.twos ? (Math.floor(now * 6) % 3) * 7.3 : 0)); s('uInk', l => gl.uniform3fv(l, INK)); s('uWhite', l => gl.uniform3fv(l, rgb(P.plaster[200]))); s('uAcid', l => gl.uniform3fv(l, rgb(P.acid[200]))); s('uSoft', l => gl.uniform1f(l, st.soft)); s('uDraw', l => gl.uniform1f(l, st.draw || 0)); s('uPic', l => gl.uniform1i(l, 0)); s('uWorld', l => gl.uniform1f(l, st.world || 0)); s('uSway', l => gl.uniform3f(l, -hv[0] * 0.012, 0, -hv[2] * 0.012)); s('uIn', l => gl.uniform1i(l, 0)); for (const c in COL) s(c, l => gl.uniform3fv(l, COL[c])); s('uFog0', l => gl.uniform1f(l, fog)); s('uHair', l => gl.uniform1f(l, 0)); s('uFar', l => gl.uniform1f(l, 0)); s('uPull', l => gl.uniform1f(l, 0)); s('uHull', l => gl.uniform1f(l, 0)); s('uSee', l => gl.uniform1f(l, 1)); s('uSkin', l => gl.uniform1i(l, 1)); s('uSpan', l => gl.uniform4f(l, body.S0, body.S1, body.M, body.S)); s('uKin', l => gl.uniform1i(l, 2)); s('uCrown', l => gl.uniform1i(l, 3)); s('uClock', l => gl.uniform1f(l, S.crept || 0)); s('uStir', l => gl.uniform1f(l, clamp(F.stir, 0, 1.1))); s('uR', l => gl.uniform1fv(l, Kin.R)); s('uRoot', l => gl.uniform3fv(l, kin.root)); s('uBoil', l => gl.uniform1f(l, peel === 0 ? 1 : 0)); return u; };
+            let zero = 0;                                    // глубина середины; 0 — в альфе обычная кроющая
+            const use = pr => { gl.useProgram(pr.p); const u = pr.u, s = (n, f) => u[n] !== undefined && f(u[n]); s('uV', l => gl.uniformMatrix4fv(l, false, V4)); s('uPj', l => gl.uniformMatrix4fv(l, false, PM)); s('uRes', l => gl.uniform2f(l, w, h)); s('uE', l => gl.uniform4fv(l, E)); s('uOpen', l => gl.uniform1f(l, H.OPEN)); s('uEyeC', l => gl.uniform3fv(l, EC)); s('uLair', l => gl.uniform1f(l, S.lair ? 1 : 0)); s('uHinge', l => gl.uniform3fv(l, H.HINGE)); s('uTime', l => gl.uniform1f(l, S.twos ? (Math.floor(now * 6) % 3) * 7.3 : 0)); s('uInk', l => gl.uniform3fv(l, INK)); s('uWhite', l => gl.uniform3fv(l, rgb(P.plaster[200]))); s('uAcid', l => gl.uniform3fv(l, rgb(P.acid[200]))); s('uSoft', l => gl.uniform1f(l, st.soft)); s('uDraw', l => gl.uniform1f(l, st.draw || 0)); s('uPic', l => gl.uniform1i(l, 0)); s('uD', l => gl.uniform1f(l, zero)); s('uCast', l => gl.uniform1f(l, ppu * 0.17)); s('uGap', l => gl.uniform1f(l, 0)); s('uWorld', l => gl.uniform1f(l, st.world || 0)); s('uIn', l => gl.uniform1i(l, 0)); for (const c in COL) s(c, l => gl.uniform3fv(l, COL[c])); s('uFog0', l => gl.uniform1f(l, fog)); s('uFar', l => gl.uniform1f(l, 0)); s('uPull', l => gl.uniform1f(l, 0)); s('uHull', l => gl.uniform1f(l, 0)); s('uSee', l => gl.uniform1f(l, 1)); s('uSkin', l => gl.uniform1i(l, 1)); s('uSpan', l => gl.uniform4f(l, body.S0, body.S1, body.M, body.S)); s('uKin', l => gl.uniform1i(l, 2)); s('uCrown', l => gl.uniform1i(l, 3)); s('uClock', l => gl.uniform1f(l, S.crept || 0)); s('uStir', l => gl.uniform1f(l, clamp(F.stir, 0, 1.1))); s('uR', l => gl.uniform1fv(l, Kin.R)); s('uRoot', l => gl.uniform3fv(l, kin.root)); s('uBoil', l => gl.uniform1f(l, peel === 0 ? 1 : 0)); return u; };
             const bc = sim.ring[ROOT].c, fog = V4[2] * bc[0] + V4[6] * bc[1] + V4[10] * bc[2] + V4[14] + 0.35;
             const draw = m => { if (!m.n) return; gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0); };
             // Часть: сетка, краска, оболочка мимики, матрица, черты головы.
@@ -174,12 +169,12 @@ const Worm3D = (() => {
             fit(Math.ceil(w / 2), Math.ceil(h / 2)); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.depthMask(true); gl.activeTexture(gl.TEXTURE0);
             if (peel < 2) { gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, inn.f); gl.viewport(0, 0, inn.w, inn.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); const u = use(PAINT); part(u, ME.organs, 8, 0, ID); if (peel === 0) part(u, ME.bones, 9, 0, ID);
                 // В рисунке и нутро обведено: плоским пятнам без линии не разойтись.
-                if (st.draw) { const k = use(HULL); gl.uniform1f(k.uHull, 1.1 * px); gl.uniform1f(k.uFar, 0); gl.uniform1f(k.uPull, 0.00002); gl.uniform3fv(k.uInk, COL.uF.slice(0, 3)); gl.uniform1f(k.uA, 1); gl.uniform1f(k.uCut, -99); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); part(k, ME.organs, 8, 0, ID); if (peel === 0) part(k, ME.bones, 9, 0, ID); gl.disable(gl.CULL_FACE); } }
-            sheet(w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, pg.f); gl.viewport(0, 0, w, h); gl.clearColor(...S.bg, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.bindTexture(gl.TEXTURE_2D, inn.t);
+                if (st.draw) { const k = use(HULL); gl.uniform1f(k.uHull, 2.2 * px); gl.uniform1f(k.uFar, 0); gl.uniform1f(k.uGap, 0.02); gl.uniform1f(k.uPull, 0.00002); gl.uniform3fv(k.uInk, COL.uF.slice(0, 3)); gl.uniform1f(k.uCut, -99); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); part(k, ME.organs, 8, 0, ID); if (peel === 0) part(k, ME.bones, 9, 0, ID); gl.disable(gl.CULL_FACE); } }
+            sheet(w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, pg.f); gl.viewport(0, 0, w, h); gl.clearColor(...S.bg, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.bindTexture(gl.TEXTURE_2D, inn.t); zero = dist;
 
             if (S.lair) { use(SKY); gl.depthMask(false); draw(ME.pad); gl.depthMask(true); }
             // Пол.
-            if (S.floor && V4[6] >= -0.02) { const u = use(FLOOR), sh = new Float32Array(48), tr = new Float32Array(96); for (let i = 0; i < 11; i++) { const r = sim.ring[[2, 5, 7, 8, 9, 10, 12, 14, 16, 18, 21][i]]; sh.set([...r.c, r.r], i * 4); } sh.set([...hd, 0.7], 44); trail.forEach((p, i) => tr.set(p, i * 4)); gl.uniform4fv(u.uSh, sh); gl.uniform4fv(u.uTrail, tr); gl.uniform3fv(u.uMid, S.mid); if (u.uWet) gl.uniform3fv(u.uWet, rgb(P.acid[200])); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1i(u.uRig, 0); gl.uniformMatrix4fv(u.uM, false, M4.t(S.mid[0], 0, S.mid[2])); draw(ME.pad); gl.depthMask(true); gl.disable(gl.BLEND); }
+            if (S.floor && V4[6] >= -0.02) { const u = use(FLOOR), sh = new Float32Array(48), tr = new Float32Array(96); for (let i = 0; i < 11; i++) { const r = sim.ring[[2, 5, 7, 8, 9, 10, 12, 14, 16, 18, 21][i]]; sh.set([...r.c, r.r], i * 4); } sh.set([...hd, 0.7], 44); trail.forEach((p, i) => tr.set(p, i * 4)); gl.uniform4fv(u.uSh, sh); gl.uniform4fv(u.uTrail, tr); gl.uniform3fv(u.uMid, S.mid); if (u.uWet) gl.uniform3fv(u.uWet, rgb(P.acid[200])); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false); gl.uniform1i(u.uRig, 0); gl.uniformMatrix4fv(u.uM, false, M4.t(S.mid[0], 0, S.mid[2])); draw(ME.pad); gl.depthMask(true); gl.disable(gl.BLEND); }
 
             const HM = HEAD_M, soft = peel < 2, skin = [];
             if (peel === 0) skin.push([ME.head, 0, 1, HM], [ME.ears, 2, 0, HM], [ME.lids, 4, 0, HM]);
@@ -188,18 +183,26 @@ const Worm3D = (() => {
             // Закрытый рот зубов не кажет: кончики прошли бы сквозь губу.
             if (peel || F.jaw > 0.03 || Math.max(F.snL, F.snR) > 0.5) skin.push([ME.teeth, 5, 1, HM]); if (peel < 3) skin.push([ME.tongue, 6, 0, HM]); 
             // 2. Толстый контур.
-            const ink = (far, wd, a) => { if (peel === 0) for (const pr of [KHULL, SHULL]) { const k = use(pr); gl.uniform1f(k.uHull, wd * px); gl.uniform1f(k.uFar, far); gl.uniform1f(k.uPull, far ? 0 : 0.00002); gl.uniform3fv(k.uInk, INK); gl.uniform1f(k.uA, a); gl.uniform1f(k.uCut, -99); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.uniformMatrix4fv(k.uM, false, HM); if (pr === KHULL) draw(kin); else kin.swim(); } const u = use(HULL); gl.uniform1f(u.uHull, wd * px); gl.uniform1f(u.uFar, far); gl.uniform1f(u.uPull, far ? 0 : 0.00002); gl.uniform3fv(u.uInk, INK); gl.uniform1f(u.uA, a); gl.uniform1f(u.uCut, -99); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); for (const s of skin) { gl.uniform1f(u.uCut, peel === 0 && s[0] === ME.head ? -0.5 : -99); part(u, s[0], 0, s[2], s[3]); } gl.disable(gl.CULL_FACE); };
-            if (st.out) { gl.depthMask(false); ink(1, st.out, 1); gl.depthMask(true); }
+            // Зазор (uGap): линия внутри фигуры ложится только там, где за краем
+            // и правда обрыв, — голова на шее, хвост на теле. Бугор в пару
+            // сантиметров тушью не обводится. Пловцы — своей линией, цветом кожи.
+            const GAP = new Map([[ME.head, 0.13], [ME.ears, 0.03], [ME.lids, 0.012], [ME.teeth, 0.008], [ME.tongue, 0.02]]), fine = st.draw && peel === 0;
+            const ink = (far, wd) => {
+                const set = (k, wide, gap, c) => { gl.uniform1f(k.uHull, wide * px); gl.uniform1f(k.uFar, far); gl.uniform1f(k.uPull, far ? 0 : 0.00002); gl.uniform1f(k.uGap, fine && !far ? gap : 0); gl.uniform3fv(k.uInk, c); gl.uniform1f(k.uCut, -99); };
+                gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT);
+                if (peel === 0) for (const pr of [KHULL, SHULL]) { const k = use(pr), sw = pr === SHULL && fine && !far; set(k, sw ? 1.7 : wd, sw ? 0.012 : 0.15, sw ? FINE : INK); gl.uniformMatrix4fv(k.uM, false, HM); if (pr === KHULL) draw(kin); else kin.swim(); }
+                const u = use(HULL); for (const s of skin) { set(u, wd, GAP.get(s[0]) || 0, INK); gl.uniform1f(u.uCut, peel === 0 && s[0] === ME.head ? -0.5 : -99); part(u, s[0], 0, s[2], s[3]); }
+                gl.disable(gl.CULL_FACE);
+            };
+            if (st.out) { gl.depthMask(false); ink(1, st.out); gl.depthMask(true); }
             // 3. Кожа.
             { const u = use(PAINT); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); for (const s of skin) part(u, ...s); if (peel === 0) { const k = use(KPAINT); gl.uniform1i(k.uMat, 1); gl.uniformMatrix4fv(k.uM, false, HM); draw(kin); const z = use(SPAINT); gl.uniform1i(z.uMat, 13); gl.uniformMatrix4fv(z.uM, false, HM); kin.swim(); gl.useProgram(PAINT.p); } gl.disable(gl.CULL_FACE);
               if (peel < 3 || 1) H.EYES.forEach((e, i) => { const g = gazeOf(e, i), up = (i ? F.upR : F.upL) * (1 - F.blink); gl.uniform4f(u.uBall, ...e.c, e.r); gl.uniform4f(u.uGaze, ...g, clamp(F.pup, 0.3, 1.7)); gl.uniform4f(u.uEye, i * 11 + 3, peel ? 2 : Math.sin(clamp(-0.34 + 1.42 * up + F.gy * 0.18, -0.4, 1.4)) + 0.02, 0, 0); gl.uniformMatrix3fv(u.uEyeM, false, [...e.s, ...e.u, ...e.f]); part(u, ME.eye, 3, 2, HM); }); }
             // 4. Тонкий контур.
-            if (st.in) ink(0, st.in, 1);
-            // 5. Щетина.
-            if (peel === 0) { const u = use(PAINT); gl.uniform1i(u.uMat, 7); gl.uniform1f(u.uHair, 1); part(u, ME.hair, 7, 3, HM); gl.uniform1f(u.uHair, 0); }
-            if (soft && ME.drool.n) { const u = use(PAINT); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); part(u, ME.drool, 12, 0, HM); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); }
+            if (st.in) ink(0, st.in);
+            if (soft && ME.drool.n) { const u = use(PAINT); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); part(u, ME.drool, 12, 0, HM); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); }
             // Призрак кожи поверх органов и костей: видно, где что лежало.
-            if (peel >= 2) { const u = use(PAINT); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); part(u, ME.skin, 11, 0, ID); part(u, ME.head, 11, 1, HM); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); }
+            if (peel >= 2) { const u = use(PAINT); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); part(u, ME.skin, 11, 0, ID); part(u, ME.head, 11, 1, HM); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); }
             // Рисунок — на бумагу.
             gl.bindFramebuffer(gl.READ_FRAMEBUFFER, pg.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, pg.f2); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
             gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); gl.bindTexture(gl.TEXTURE_2D, pg.t); use(PAGE); draw(ME.pad); gl.enable(gl.DEPTH_TEST);
