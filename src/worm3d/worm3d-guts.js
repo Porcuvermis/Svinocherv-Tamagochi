@@ -73,7 +73,7 @@ const Worm3DGuts = (() => {
         const all = [...gut, ...sacs];
         let shove = 0;
         const g3 = (o, t, k) => { o.p = V.mix(o.p, t, k); };
-        const link = (a, b, l, k, push, wb = 0.5) => { const d = V.sub(b.p, a.p), n = V.len(d) || 1e-6; if (push && n > l) return; const f = (n - l) / n * k * 2; a.p = V.mad(a.p, d, f * (1 - wb)); b.p = V.mad(b.p, d, -f * wb); };
+        const link = (a, b, l, k, push, wb = 0.5) => { const d = V.sub(b.p, a.p), n = V.len(d) || 1e-6; if (push && n > l) return; const f = (n - l) / n * k * 2, da = V.mul(d, f * (1 - wb)), db = V.mul(d, -f * wb); a.p = V.add(a.p, da); b.p = V.add(b.p, db); if (push) { a.o = V.mad(a.o, da, 0.8); b.o = V.mad(b.o, db, 0.8); } };
         const inside = g => { let best = 1e9, bi = 0; for (let i = 3; i < 17; i++) { const R = sim.ring[i], d = V.len(V.sub(g.p, V.mad(R.c, R.Y, -0.05 * R.r))) - R.r * 0.90; if (d < best) { best = d; bi = i; } } if (!g.at) g.s = bi; if (best > -g.r) { const R = sim.ring[bi], c = V.mad(R.c, R.Y, -0.05 * R.r), d = V.norm(V.sub(g.p, c)); g.p = V.mad(c, d, max(0.01, R.r * 0.90 - g.r)); } };
 
         // ---------- ЖЕЛУДОК ----------
@@ -82,14 +82,25 @@ const Worm3DGuts = (() => {
         const BAG = [[0.085, 0.375, 0, 0.10], [0.125, 0.29, 0, 0.165], [0.145, 0.13, 0.01, 0.185], [0.110, -0.06, 0.03, 0.180], [0.005, -0.205, 0.04, 0.145], [-0.135, -0.225, 0.02, 0.105], [-0.235, -0.150, 0, 0.072], [-0.265, -0.065, -0.02, 0.060]];
         const big = () => 1 + 0.26 * B.fill, gate = () => { const g = BAG[BAG.length - 1], k = big(); return frame(ST)(g[0] * k, g[1] * k, g[2]); };
 
+        const berth = q => { const R = sim.ring[q.i]; return V.add(R.c, V.add(V.mul(R.X, q.x), V.add(V.mul(R.Y, q.y), V.mul(R.Z, q.z)))); };
         function settle(h) {
-            for (const g of all) { const v = V.mul(V.sub(g.p, g.o), 0.965); g.o = g.p; g.p = [g.p[0] + v[0], g.p[1] + v[1] - 7 * h * h, g.p[2] + v[2]]; }
+            for (const g of all) {
+                // Кишка упругая, а не желейная. Каждая петля подвешена на брыжейке к
+                // своему месту: комок её раздвинул — она подалась и вернулась, без
+                // раскачки. До этого петли скакали туда-сюда и уезжали на радиус живота.
+                // Сдвиг тела переносит и точку, и её прошлое: в скорость он попасть не
+                // должен, иначе в прыжке петли проскакивали бы дальше тела.
+                const m = g.home && berth(g.home); if (m && g.was) { const c = V.sub(m, g.was); g.p = V.add(g.p, c); g.o = V.add(g.o, c); } g.was = m;
+                const v = V.mul(V.sub(g.p, g.o), m ? 0.80 : 0.965); g.o = g.p; g.p = V.add(g.p, v); g.p[1] -= (m ? 2 : 7) * h * h; if (m) g.p = V.mad(g.p, V.sub(m, g.p), 0.05);
+            }
             for (const o of sacs) g3(o, seat(o.s, o.at[0] + (o === HE ? 0.07 * shove : 0), o.at[1]), o === HE ? 0.35 : 0.14);      // комок отодвигает сердце
             ST.r = 0.30 * (1 + 0.60 * B.fill); const out = gate();
             for (let it = 0; it < 2; it++) {
                 for (let i = 1; i < G; i++) link(gut[i - 1], gut[i], 0.205, 0.5, 0);
                 g3(gut[0], out, 0.6); g3(gut[G - 1], seat(15.2, 0, 0.02), 0.15);
-                for (let i = 0; i < G; i++) for (let j = i + 2; j < G + 2; j++) { if (j === G && i < 3) continue; const a = all[i], b = all[j]; link(a, b, (a.r + b.r) * 0.96, 0.4, 1, j >= G ? 0.15 : 0.5); }
+                // У выхода петли друг друга не толкают: там тело уже хвост, комку тесно,
+                // и последние бусины выстреливали друг из-под друга.
+                for (let i = 0; i < G; i++) for (let j = i + 2; j < G + 2; j++) { if (j === G && i < 3) continue; const a = all[i], b = all[j]; link(a, b, (a.r + b.r) * 0.96, j >= G ? 0.4 : 0.28 * (1 - ease(34, 40, i)), 1, j >= G ? 0.15 : 0.5); }
                 for (const g of all) inside(g);
             }
         }
@@ -105,7 +116,7 @@ const Worm3DGuts = (() => {
             clock = t; for (const k in bites) bites[k].length = 0; let sum = 0;
             for (const m of meals) {
                 const w = m.w = where(t - m.at, B.PACE); if (w.zone === 'gullet') bites.gullet.push({ u: gulp(w.u, 4), k: m.size });
-                if (w.zone === 'gut') bites.gut.push({ u: gulp(w.u, 9), k: m.size * ease(0, 0.06, w.u) }); if (w.zone === 'tail') bites.tail.push({ u: gulp(w.u, 3), k: m.size });
+                if (w.zone === 'gut') bites.gut.push({ u: w.u * 0.45 + gulp(w.u, 9) * 0.55, k: m.size * ease(0, 0.06, w.u) }); if (w.zone === 'tail') bites.tail.push({ u: gulp(w.u, 3), k: m.size });
                 // Полнота: прибыл — раздуло, сварился — ушёл в кишку.
                 if (w.zone === 'cook') { sum += m.size * ease(0, 0.07, w.u); if (!m.in) { m.in = true; for (const i of [7, 8, 9]) sim.flesh[i].v[1] -= 1.1 * m.size; } } if (w.zone === 'gut') sum += m.size * (1 - ease(0, 0.16, w.u));
                 if (w.zone === 'out' && !m.out) { m.out = true; const a = B.axis(N - 0.35, {}), c = sim.ring[Worm3DSim.ROOT + 1].c, w = (Math.random() - 0.5) * 1.3, x = a.c[0] - c[0], z = a.c[2] - c[2], T = V.norm([x * cos(w) - z * sin(w), 0, x * sin(w) + z * cos(w)]); drops.push({ p: a.c.slice(), v: V.add(V.mul(T, 0.95 + 0.6 * Math.random()), [0, 1.5, 0]), k: m.size, at: 0, sq: 0, sv: 0, yaw: Math.random() * 6 }); if (drops.length > 4) drops.shift(); }
@@ -119,6 +130,8 @@ const Worm3DGuts = (() => {
         B.busy = () => bites.gullet.length + bites.tail.length > 0;
 
         for (let i = 0; i < 160; i++) settle(1 / 60);
+        // Улеглась сама — это место и есть её.
+        for (const g of gut) { const R = sim.ring[g.s], d = V.sub(g.p, R.c); g.home = { i: g.s, x: V.dot(d, R.X), y: V.dot(d, R.Y), z: V.dot(d, R.Z) }; }
         B.organs = all; B.gut = gut; B.sacs = sacs;
         B.live = (dt, t) => {
             if (t != null) digest(t); const n = clamp(Math.round(dt * 48), 1, 5); for (let i = 0; i < n; i++) settle(1 / 48);

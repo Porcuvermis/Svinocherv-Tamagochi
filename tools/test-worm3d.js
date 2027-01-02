@@ -121,9 +121,12 @@ const harness = require('./harness');
   // Еда: съел — прошла весь путь. Гоняем без рисования: важны не кадры, а то,
   // что комок раздвигает место, где он сейчас, живот растёт и всё выходит.
   const ate = await p.evaluate(() => {
-    const w = Worm3DLab.worm, b = w.body, s = w.sim, r = { zones: [], neck: 0, tail: 0, gut: 0, fill: 0, belly: 0, bag: 0 }; cancelAnimationFrame(Worm3DLab.raf); let t = w.t; b.meals.length = b.drops.length = 0; s.crawlOn = false; s.want = 1;
-    const go = n => { for (let i = 0; i < n; i++) { t += 1 / 12; s.run(1 / 12); b.live(1 / 12, t); } }, top = k => Math.max(...b.gut.map(g => g.r)); go(36); const r0 = s.ring[8].r, g0 = top(), b0 = b.sacs[0].r, f0 = b.fill; Worm3DLab.press({ act: 'feed' }); r.pressed = b.meals.length;
-    const all = Object.values(b.PACE).reduce((a, x) => a + x, 0); for (let i = 0; i < all * 12 + 14; i++) { go(1); const m = b.meals[0]; if (m && m.w && r.zones[r.zones.length - 1] !== m.w.zone) r.zones.push(m.w.zone); for (let q = 0.5; q < 4; q += 0.25) r.neck = Math.max(r.neck, b.swell(q)); for (let q = 16; q < 23; q += 0.25) r.tail = Math.max(r.tail, b.swell(q)); r.gut = Math.max(r.gut, top() / g0); r.belly = Math.max(r.belly, s.ring[8].r / r0); r.bag = Math.max(r.bag, b.sacs[0].r / b0); r.fill = Math.max(r.fill, b.fill); }
+    const w = Worm3DLab.worm, b = w.body, s = w.sim, r = { zones: [], neck: 0, tail: 0, gut: 0, fill: 0, belly: 0, bag: 0, hop: 0, off: 0 }; cancelAnimationFrame(Worm3DLab.raf); let t = w.t; b.meals.length = b.drops.length = 0; s.crawlOn = false; s.want = 1;
+    const go = n => { for (let i = 0; i < n; i++) { t += 1 / 12; s.run(1 / 12); b.live(1 / 12, t); } }, top = k => Math.max(...b.gut.map(g => g.r)); go(36);
+    // Кишка упругая: петли держатся своих мест в теле и не скачут.
+    const V = Worm3DSim.V, loc = () => b.gut.map(g => { const R = s.ring[g.home.i], d = V.sub(g.p, R.c); return [V.dot(d, R.X), V.dot(d, R.Y), V.dot(d, R.Z)]; }), at0 = loc(); let was = at0; const sway = () => { const l = loc(); l.forEach((x, k) => { r.hop = Math.max(r.hop, V.len(V.sub(x, was[k])) * 12); r.off = Math.max(r.off, V.len(V.sub(x, at0[k]))); }); was = l; };
+    const r0 = s.ring[8].r, g0 = top(), b0 = b.sacs[0].r, f0 = b.fill; Worm3DLab.press({ act: 'feed' }); r.pressed = b.meals.length;
+    const all = Object.values(b.PACE).reduce((a, x) => a + x, 0); for (let i = 0; i < all * 12 + 14; i++) { go(1); sway(); const m = b.meals[0]; if (m && m.w && r.zones[r.zones.length - 1] !== m.w.zone) r.zones.push(m.w.zone); for (let q = 0.5; q < 4; q += 0.25) r.neck = Math.max(r.neck, b.swell(q)); for (let q = 16; q < 23; q += 0.25) r.tail = Math.max(r.tail, b.swell(q)); r.gut = Math.max(r.gut, top() / g0); r.belly = Math.max(r.belly, s.ring[8].r / r0); r.bag = Math.max(r.bag, b.sacs[0].r / b0); r.fill = Math.max(r.fill, b.fill); }
     r.drops = b.drops.length; go(24); r.floor = b.drops.every(d => d.p[1] < 0.01); r.left = b.fill - f0; r.fin = b.gut.every(g => g.p.every(isFinite)) && b.sacs.every(o => o.p.every(isFinite));
     // Закрыл игру и вернулся через час: место куска — формула от времени.
     const W = Worm3DGuts.where; r.later = W(3600).zone; r.same = W(5).u === W(5).u && W(5).zone === 'cook'; b.drops.length = 0;
@@ -131,6 +134,7 @@ const harness = require('./harness');
   });
   ok(ate.pressed === 1 && ate.zones.join() === 'fly,chew,gullet,cook,gut,tail,out', `яблоко прошло весь путь (${ate.zones.join(' → ')})`);
   ok(ate.neck > 0.1 && ate.gut > 1.3 && ate.tail > 0.1, `комок раздвигает горло, кишку и хвост (+${ate.neck.toFixed(2)}, ×${ate.gut.toFixed(2)}, +${ate.tail.toFixed(2)})`);
+  ok(ate.hop < 1.5 && ate.off < 0.4, `кишка упругая, не желе (скачок ${ate.hop.toFixed(2)}, ушла с места на ${ate.off.toFixed(2)})`);
   ok(ate.bag > 1.2 && ate.belly > 1.08, `желудок вырос (×${ate.bag.toFixed(2)}), живот за ним (×${ate.belly.toFixed(2)})`);
   ok(ate.drops === 1 && ate.floor && ate.left < 0.02 && ate.fin, 'вышло сзади, лежит на полу, желудок снова пуст');
   ok(ate.later === 'out' && ate.same, 'место куска — формула от времени, а не счётчик');
