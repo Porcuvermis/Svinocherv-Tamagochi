@@ -51,24 +51,33 @@ precision highp float; precision highp int; precision highp sampler2D;
     // Читают её оба: и развёртка, и пловцы, — иначе бугор отстал бы от червя.
     //
     // ---------- ПОТОК ----------
-    // Все дорожки подчинены одному движению: от хребта вниз по бокам и назад,
-    // к хвосту всё положе — как пряди мышц. Часть червей ползёт навстречу, но
-    // по тем же линиям. Когда каждый полз куда хотел, они перекрещивались, и
-    // спина читалась как грязь («нет творчески заданного вектора», игрок).
-    // У пловцов дорожки ещё и разведены по номерам: двое не лягут крест-накрест.
+    // Третий заход. Сначала каждый полз куда хотел: дорожки перекрещивались, и
+    // спина читалась грязью («нет творчески заданного вектора»). Потом все шли
+    // одним потоком от хребта вниз по бокам — чисто, но бока зеркальны, а сам
+    // хребет пуст: вылезший червь всегда успевал с него съехать.
+    // Теперь поле с завихрениями (flow): в каждом месте свой ход, плавно
+    // переходящий в соседний. Рядом ползут похоже — поэтому не каша; далеко —
+    // по-разному, и левый бок не повторяет правый. Половина идёт навстречу.
+    // Место дорожки — её СЕРЕДИНА, где червь вылез целиком, а не начало.
     const WAY = `
 uniform float uClock, uStir, uR[${N}];
 float h1(float n){ return fract(sin(n*91.3458)*47453.5453); }
 float rad(float s){ s = clamp(s,0.,${(N - 1).toFixed(1)}-.001); int i = int(s); return mix(uR[i],uR[i+1],fract(s)); }
-struct Way { float s0, t0, r, go, L, D, p1, back; vec2 dir; };
+struct Way { float s0, t0, r, go, L, D, p1, back, bend; vec2 dir; };
+// Угол хода: 0 — к хвосту, ±1.57 — поперёк. К хвосту поле слабеет: он тонкий,
+// и поперечный червь обмотал бы его кольцом.
+// Вдоль спины наверху — редкость: длинные пряди от затылка читались причёской.
+float flow(float s, float t){ float u = t-1.5708; return (1.30*sin(s*.85+.9*sin(u*1.3)+2.3) + .55*sin(u*2.1-s*.45+1.2))*mix(1.,.22,smoothstep(9.,14.5,s)); }
 Way way(vec4 A, vec4 B){ Way w;
-  float ph = uClock/B.x + h1(A.x), k = A.x + floor(ph)*7.13, f = fract(ph), a = h1(k), b = h1(k+1.7), c = h1(k+3.1), d = h1(k+5.9), side; w.L = B.y; w.D = B.z;
-  if (B.w > 1.5){ float id = floor(A.x), ro = floor(id*.5); side = mod(id,2.) < .5 ? -1. : 1.; w.s0 = -2.7 + 15.*pow((ro+.5+(a-.5)*.4+side*.25)/${(SWIM / 2).toFixed(1)},1.2); w.t0 = 1.5708 + side*(.06+.42*b); }
-  else { w.s0 = -3. + 24.*pow(a,1.12); side = b < .5 ? -1. : 1.; w.t0 = 1.5708 + (b-.5)*mix(4.2,5.6,smoothstep(12.,16.,w.s0)); }
-  float al = mix(1.02,.22,smoothstep(3.,14.,w.s0)) + (d-.5)*(B.w > 1.5 ? .22 : .5); w.r = A.y*min(1.,.25+rad(w.s0)*1.35); w.back = c < .36 ? 1. : 0.;
-  w.dir = vec2(cos(al),side*sin(al)); w.go = -w.L + (w.D+w.L)*f; w.p1 = h1(k+8.)*6.28; return w; }
+  float ph = uClock/B.x + h1(A.x), k = A.x + floor(ph)*7.13, f = fract(ph), a = h1(k), b = h1(k+1.7), c = h1(k+3.1), d = h1(k+5.9); w.L = B.y; w.D = B.z;
+  // У пловцов места разведены по номерам: двое не вылезут в одном. К хвосту их
+  // реже: он тонкий, иначе на кончике собирался пучок.
+  if (B.w > 1.5){ float id = floor(A.x); w.s0 = -1.5 + 15.8*(id+.5+(a-.5)*1.6)/${SWIM.toFixed(1)}; w.t0 = 1.5708 + (fract(id*.61803+.5+(b-.5)*.22)-.5)*2.9; }
+  else { w.s0 = -2.6 + 24.*pow(a,1.12); w.t0 = 1.5708 + (b-.5)*mix(4.2,5.6,smoothstep(12.,16.,w.s0)); }
+  float al = flow(w.s0,w.t0) + (d-.5)*.60*mix(1.,.35,smoothstep(8.,14.,w.s0)); w.r = A.y*min(1.,.25+rad(w.s0)*1.35); w.back = c < .5 ? 1. : 0.; w.bend = (h1(k+9.3)-.5)*.50*smoothstep(.25,.6,rad(w.s0));
+  w.dir = vec2(cos(al),sin(al)); w.t0 -= w.dir.y*w.D*.5/max(rad(w.s0),.10); w.s0 -= w.dir.x*w.D*.5/${DS}; w.go = -w.L + (w.D+w.L)*f; w.p1 = h1(k+8.)*6.28; return w; }
 // Дорожка чуть извилистая: червь не ходит по линейке, но и не мечется.
-vec2 path(Way w, float q, out vec2 tn){ vec2 sd = vec2(-w.dir.y,w.dir.x); float g = w.back > .5 ? w.D-q : q; tn = normalize(w.dir + sd*(.24*cos(g*4.+w.p1)))*(w.back > .5 ? -1. : 1.); return w.dir*g + sd*.06*sin(g*4.+w.p1); }
+vec2 path(Way w, float q, out vec2 tn){ vec2 sd = vec2(-w.dir.y,w.dir.x); float g = w.back > .5 ? w.D-q : q, m = g-w.D*.5; tn = normalize(w.dir + sd*(.24*cos(g*4.+w.p1)+2.*w.bend*m))*(w.back > .5 ? -1. : 1.); return w.dir*g + sd*(.06*sin(g*4.+w.p1)+w.bend*m*m); }
 vec2 onSkin(Way w, vec2 P){ float s = w.s0 + P.x/${DS}; return vec2(s, w.t0 + P.y/max(rad(s),.10)); }
 `;
     const VS_MAP = G + WAY + `
@@ -112,7 +121,9 @@ void main(){ vec2 q = vec2(vX.x,max(0.,1.-vX.y)); float rr = dot(q,q); if (rr > 
             crown.set([...p, 1], a); crown.set([...n, 0], a + CU * CV * 4);
         }
         for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = j * (NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
-        return { v: new Float32Array(v), i: new Uint16Array(idx), root, crown, n: v.length / 10 };
+        // Кайме густота не нужна: те же вершины через одну, следом в том же списке.
+        const n = idx.length; for (let j = 0; j < NV; j += 2) for (let i = 0; i < NU; i += 2) { const a = j * (NU + 1) + i, b = a + 2, c = a + 2 * (NU + 1), d = c + 2; idx.push(a, b, c, b, d, c); }
+        return { v: new Float32Array(v), i: new Uint16Array(idx), root, crown, n, rn: idx.length - n };
     }
     // Кожа с процессора картинкой: места (и сжатие), под ними нормали (и тень).
     const pour = (body, b) => { const n = (body.M + 1) * body.S, v = b.v, o = body.sheet; for (let i = 0, a = 0, k = n * 4, q = 0; i < n; i++, a += 4, k += 4, q += 13) { o[a] = v[q]; o[a + 1] = v[q + 1]; o[a + 2] = v[q + 2]; o[a + 3] = v[q + 8]; o[k] = v[q + 3]; o[k + 1] = v[q + 4]; o[k + 2] = v[q + 5]; o[k + 3] = v[q + 10]; } return o; };
@@ -153,7 +164,7 @@ void crownAt(float s, float th, out vec3 p, out vec3 n){ float j = clamp((s-(${C
 // Кожа под червем: место, нормаль и сколько ему тут можно вылезти.
 vec3 under(vec2 st, out vec3 n, out float ok){
   float s = st.x, k = smoothstep(-.35,1.05,s), sn = sin(st.y), a = smoothstep(13.,16.5,s), e = -.34-a-(1.-smoothstep(1.,6.,s)); vec4 p = vec4(0), m = vec4(0); ok = smoothstep(e-.05,e+.50,sn)*smoothstep(-.80,-.35,sn)*smoothstep(${(N - 1.2).toFixed(1)},${(N - 4).toFixed(1)},s); float cv = ok;
-  if (k > 0.){ bodyAt(s,st.y,p,m); ok *= mix(1.,smoothstep(.42,.72,p.w),k); }      // в сгибе кожа сжата гармошкой: пловцу там не место
+  if (k > 0.){ bodyAt(s,st.y,p,m); ok *= mix(1.,smoothstep(.60,.88,p.w),k); }      // в сгибе кожа сжата гармошкой: пловцу там не место
   if (k < 1.){ vec3 c, cn; crownAt(s,st.y,c,cn); float free = smoothstep(-.28,-.58,c.z)*smoothstep(-.9,-.3,sn); p.xyz = mix((uM*vec4(rig(c,0.),1.)).xyz,p.xyz,k); m.xyz = mix(mat3(uM)*cn,m.xyz,k); ok = mix(free,ok,k); }
   n = normalize(m.xyz); return p.xyz + n*textureLod(uKin,kinUV(s,st.y),3.).b*ok*kinAmp(s); }
 float lift(Way w, float q, float ok){ float up = smoothstep(.0,.30,q)*smoothstep(w.D,w.D-.30,q)*ok, u = (q-w.go)/w.L, arch = .5+.5*sin(q*5.2-uClock*1.7+w.p1);
@@ -165,11 +176,11 @@ void main(){
   vec3 T = normalize(p1-p0), S = normalize(cross(T,n)), U = cross(S,T), ring = S*cos(an)+U*sin(an); float cap = sqrt(max(0.,1.-pow(abs(u*2.-1.),12.))), belt = smoothstep(.60,.64,u)*smoothstep(.76,.72,u), r = w.r*mix(.80,1.,smoothstep(0.,.35,u))*(1.+.09*sin(q*17.-uClock*6.))*(1.+.13*belt)*step(.0005,hi-lo)*sqrt(min(1.,min(aU.x,1.-aU.x)*14.));   // торец закрыт и там, где дорожка обрезала червя
   vec3 p = (p0+p1)*.5 + ring*r*cap, nn = normalize(ring*max(cap,.05) + T*(u > .5 ? 1. : -1.)*(1.-cap)); vec4 v4 = uV*vec4(p,1.);
   #define v v4
-  vN = mat3(uV)*nn; vF = mat3(uV)*normalize(n*.62+ring*.38); vB = vec3(q-w.go,an,0.); vQ = vec4(aA.w,.52+.48*smoothstep(-.9,.35,sin(an)),belt,0.); vW = p; vP = v.xyz;
+  vN = mat3(uV)*nn; vF = mat3(uV)*normalize(n*.62+ring*.38); vB = vec3(q-w.go,an,u); vQ = vec4(aA.w,.52+.48*smoothstep(-.9,.35,sin(an)),belt,smoothstep(-.40,1.60,(lift(w,q-e,a0)+lift(w,q+e,a1))*.5/max(w.r,.001))); vW = p; vP = v.xyz;   // w — насколько вылез: по нему меняется цвет (FS, ВЫЛЕЗ)
   if (uHull > 0.){ ${INKED} o.xy += g*uHull*live*.8*2./uRes*o.w; o.z += uPull*o.w; if (uGap > 0.){ vec4 b = uPj*vec4(v.xy,v.z-uGap,1.); o.z = b.z/b.w*o.w; } if (uFar > 0.) o.z = o.w*.99995; gl_Position = o; return; }
   gl_Position = uPj*v; }`;
     // Трубка на одного пловца: остальных видеокарта размножит.
-    function tube() { const v = [], i = []; for (let a = 0; a <= RINGS; a++) for (let b = 0; b < ROUND; b++) v.push(a / RINGS, b / (ROUND - 1)); for (let a = 0; a < RINGS; a++) for (let b = 0; b < ROUND - 1; b++) { const o = a * ROUND + b; i.push(o, o + ROUND, o + 1, o + 1, o + ROUND, o + ROUND + 1); } return { v: new Float32Array(v), i: new Uint16Array(i) }; }
+    function tube() { const v = [], i = []; for (let a = 0; a <= RINGS; a++) for (let b = 0; b < ROUND; b++) v.push(a / RINGS, b / (ROUND - 1)); for (let a = 0; a < RINGS; a++) for (let b = 0; b < ROUND - 1; b++) { const o = a * ROUND + b; i.push(o, o + ROUND, o + 1, o + 1, o + ROUND, o + ROUND + 1); } const n = i.length, R2 = ROUND * 2; for (let a = 0; a < RINGS; a += 2) for (let b = 0; b < ROUND - 1; b += 2) { const o = a * ROUND + b; i.push(o, o + R2, o + 2, o + 2, o + R2, o + R2 + 2); } return { v: new Float32Array(v), i: new Uint16Array(i), n, rn: i.length - n }; }
 
     return { W, T, SEG, CU, CV, SWIM, FIRST: FUSED + LOOSE, crowd, grid, pour, tube, VS_MAP, FS_MAP, VS, VS_SWIM, R: new Float32Array(R0) };
 })();

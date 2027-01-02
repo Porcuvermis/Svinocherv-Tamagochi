@@ -13,13 +13,14 @@
 <script>
 const cv = document.getElementById('cv'); let W = null, now = 0;
 window.shot = o => {
-  const w = o.w || 390, h = o.h || 560, d = devicePixelRatio; cv.style.cssText = `width:${w}px;height:${h}px`; cv.width = w * d; cv.height = h * d;
+  const w = o.w || 390, h = o.h || 560, d = devicePixelRatio; cv.style.cssText = `width:${w}px;height:${h}px`; const resized = cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d); cv.width = w * d; cv.height = h * d;
   if (!W) W = Worm3D.create(cv);
   W.style = o.style || 'draw'; W.peel = o.peel || 0; if (o.lair != null) W.lair = o.lair; if (o.mood) W.mood = o.mood; Object.assign(W.cam, { yaw: o.yaw || 0, pitch: o.pitch == null ? 0.06 : o.pitch, zoom: o.zoom || 1, at: o.at || [0, 2.05, 0] });
   if (o.crawl != null) W.sim.crawlOn = o.crawl; if (o.limp != null) W.sim.want = o.limp ? 0 : 1; if (o.full != null) W.sim.full = o.full; if (o.jump) W.sim.kick(o.jump); if (o.gaze !== undefined) W.gaze = o.gaze;
   // Физика идёт обычными шагами, а рисуется только последний кадр: программная
   // видеокарта рисует в сотни раз дольше, чем считает.
-  const n = o.steps == null ? 12 : o.steps, skip = ['drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'blitFramebuffer']; for (let i = 0; i < n; i++) { now += 1 / 12; for (const k of skip) if (i < n - 1) W.gl[k] = () => {}; else delete W.gl[k]; W.render(now); }
+  // Первый кадр нового размера — настоящий: на нём один раз печётся бумага.
+  const n = o.steps == null ? 12 : o.steps, skip = ['drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'blitFramebuffer']; for (let i = 0; i < n; i++) { now += 1 / 12; for (const k of skip) if (i < n - 1 && !(resized && !i)) W.gl[k] = () => {}; else delete W.gl[k]; W.render(now); }
   if (o.noblink !== false) { W.blink = 0; } W.gl.finish(); return now;
 };
 document.title = 'READY';

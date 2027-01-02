@@ -35,7 +35,7 @@
 const Worm3DGLSL = (() => {
     const { NOSE, RING, BROW, OPEN, HINGE } = Worm3DHead, f = x => x.toFixed(4), v3 = a => `vec3(${a.map(f).join(',')})`;
     const HEAD = `#version 300 es
-precision highp float; precision highp int;
+precision highp float; precision highp int; precision mediump sampler3D;
 `;
     // Где на развёртке кишения (worm3d-kin.js) точка тела и точка головы. Шов
     // развёртки — по самому низу брюха: там червей нет.
@@ -49,9 +49,10 @@ float kinMask(vec3 p, float th){ return smoothstep(.34,-.28,p.z)*smoothstep(-1.4
 `;
     const NOISE = `
 float hash(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-float noise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
-  return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
-             mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
+// Шум — из готовой объёмной картинки (worm3d-gl.js), а не формулой: формула
+// считала восемь хешей на выборку, а выборок на точку тела до десятка.
+uniform sampler3D uNoise;
+float noise(vec3 p){ vec3 i = floor(p), f = p-i; f = f*f*(3.-2.*f); return textureLod(uNoise,(i+f+.5)/64.,0.).r; }
 float fbm(vec3 p){ return noise(p)*.55 + noise(p*2.1+7.)*.3 + noise(p*4.3+3.)*.15; }
 `;
     // Мышцы лица: одна функция двигает и кожу, и череп, и зубы.
@@ -108,7 +109,19 @@ void main(){
     // пришлось бы сводить отдельно.
     const DEEP = `uniform float uD; float deep(vec3 p){ return uD > 0. ? clamp((-p.z-uD)/6.+.5,0.,.97) : 1.; }
 `;
-    const FS_INK = HEAD + DEEP + `in vec3 vB, vP; uniform vec3 uInk; uniform float uCut; out vec4 o; void main(){ if (vB.z < uCut) discard; o = vec4(uInk,deep(vP)); }`;
+    const FS_INK = HEAD + DEEP + `in vec3 vB, vP; uniform vec3 uInk; uniform float uCut; out vec4 o;
+//@
+void main(){
+#ifdef CUT
+  if (vB.z < uCut) discard;
+#endif
+  o = vec4(uInk,deep(vP)); }`;
+    // ---------- СВОЯ ПРОГРАММА НА МАТЕРИАЛ ----------
+    // Метка «//@» — место для #define. Манера и материал подставляются числом,
+    // и компилятор выбрасывает всё, что к ним не относится. Важнее самого
+    // счёта то, что из тела и контуров уходит discard: пока он в программе
+    // есть, видеокарта айфона честно красит и то, что потом закроют.
+    const kind = (src, defs) => src.replace('//@', () => Object.entries(defs).map(([k, v]) => `#define ${k} ${v}`).join('\n'));
 
     // ---------- КРАСКА ----------
     // uMat: 0 голова · 1 тело · 2 ухо · 3 глаз · 4 веко · 5 зуб · 6 язык ·
@@ -117,6 +130,7 @@ void main(){
 in vec3 vN, vP, vB, vW, vF; in vec4 vQ; out vec4 o;
 uniform int uMat, uHead; uniform vec3 uF[5], uG[3], uBile[3], uBone[3], uInk, uWhite, uAcid; uniform vec2 uRes; uniform float uTime, uSee, uSoft, uWorld, uFog0;
 uniform vec4 uE[6], uGaze, uEye; uniform vec3 uEyeC[2], uRoot; uniform float uLair, uBoil, uDraw; uniform sampler2D uKin; uniform mat3 uEyeM; uniform sampler2D uIn; uniform mat4 uV;
+//@
 vec3 ramp(float t){ t = clamp(t,0.,1.)*4.; return t<1.?mix(uF[0],uF[1],t):t<2.?mix(uF[1],uF[2],t-1.):t<3.?mix(uF[2],uF[3],t-2.):mix(uF[3],uF[4],t-3.); }
 // Складка: острая ложбина между двумя пухлыми валиками.
 float crease(float x){ float s = abs(sin(x*3.14159)), w = fwidth(x)*3.; return pow((s+w*.35)/(1.+w*.35), .55); }
@@ -236,7 +250,7 @@ void main(){
     float bl = fbm(Q*2.6)-.5, dry = noise(Q*40.)-.5, dd = dot(normalize(vF),L)*.5+.5+bl*.09+dry*.035-(1.-ao)*.26;
     t = .715 - .105*smoothstep(.50,.45,dd) - .125*smoothstep(.27,.22,dd) + bl*.09 + dry*.02 - dark*.42 - band*.050; blush += bl*.4 + .14*smoothstep(.50,.45,dd); blot = bl;
     if (uMat == 4) key = smoothstep(.90,.95,abs(P.y));      // край века: ею глаз и говорит
-    sp = uMat == 9 || uMat == 8 ? 0. : smoothstep(.50,.56,pow(nh,46.)*(1.+dry*.8))*smoothstep(.85,1.,wet)*(uMat == 13 ? .0 : .55); }
+    sp = uMat == 9 || uMat == 8 ? 0. : smoothstep(.50,.56,pow(nh,46.)*(1.+dry*.3))*smoothstep(.85,1.,wet)*(uMat == 13 ? .0 : .55); }
   float rim = (1.-uDraw)*pow(fr,3.5)*smoothstep(.1,.9,N.y*.6+.5-N.x*.5)*.30;
   vec3 c;
   if (uMat == 5 && dr){ float k = vQ.z, sh = smoothstep(.50,.44,dot(N,L)*.5+.5); c = mix(mix(uBone[1],uBone[0],smoothstep(.25,.55,k)*.75+.25),uWhite,.08*smoothstep(.6,.9,k)); c = mix(c,uBile[2],.10+.22*vQ.w*(1.-k)); c = mix(c,mix(uBone[2],uF[3],.30),sh*.45);
@@ -266,8 +280,24 @@ void main(){
     if (uHead==0 && uSee > 0. && uDraw < .5){ vec4 i = texture(uIn,gl_FragCoord.xy/uRes); c = mix(c,mix(uF[1],i.rgb,i.a),smoothstep(.55,1.,vQ.x)*(1.-fr)*.9*smoothstep(.72,.45,band)); }
     if (uHead==1) { c = mix(c,uG[0]*.6,vQ.z); vec2 nq = (vec2(abs(P.x)+(P.y-${f(NOSE.y)})*.25,P.y-${f(NOSE.y)})-vec2(${f(NOSE.hole[0])},${f(NOSE.hole[1])}))/vec2(${f(NOSE.hole[2])},${f(NOSE.hole[3])}); c = mix(c,uF[0]*.6,smoothstep(1.05,.6,length(nq))*step(1.02,P.z)); } }
   else {
-    c = ramp(t); c = mix(c,mix(uG[1],uG[2],t),clamp(blush,0.,1.3)*mix(.26,.44,uDraw)*smoothstep(.02,.35,t)); c = mix(c,mix(uBile[0],mix(uBile[1],uAcid,.42),smoothstep(.1,.7,t)),tint*.56);
+    vec3 ring = mix(uF[1],uF[2],.22); c = ramp(t); c = mix(c,mix(uG[1],uG[2],t),clamp(blush,0.,1.3)*mix(.26,.44,uDraw)*smoothstep(.02,.35,t)); c = mix(c,mix(uBile[0],mix(uBile[1],uAcid,.42),smoothstep(.1,.7,t)),tint*.56);
     c = mix(c,tone > 0. ? mix(uF[2],uF[4],t) : mix(uG[0],mix(uF[2],uBile[2],.25),t),clamp(abs(tone)*3.0,0.,.62));
+    // ---------- ВЫЛЕЗ — СТАЛ ОТДЕЛЬНЫМ ----------
+    // Внутри червь цвета тела, снаружи — сам по себе: чем выше над кожей, тем
+    // дальше его цвет. Своя сторона у каждого с рождения: одни густеют в багровый,
+    // другие бледнеют в тёплую кость. Не белый и не чёрный: получалась зебра, и
+    // спина спорила с лицом. Тёмный темнее любой тени на теле, светлый
+    // светлее любого света, поэтому оба видны на любом месте кожи.
+    // И он не крашеная колбаска: у живого червя своя карта. Передний конец
+    // гуще, хвост бледнее, поясок другого цвета, спина темнее боков, сквозь
+    // кожу идёт кишка, кольца чуть разные. Одним ровным цветом он переставал
+    // читаться червём (игрок). Тонов три, близких, m — который из них.
+    if (uMat == 13){ float lit = smoothstep(.47,.70,t), id = vQ.x*41., u = P.z, top = smoothstep(.1,.95,sin(P.y)); bool pale = vQ.x > .5;
+      float m = (pale ? .68 : .56) + (noise(vec3(P.x*3.4,id,1.))-.5)*1.15 + (hash(vec3(floor(P.x*9.6),floor(id),2.))-.5)*.26 - .34*smoothstep(.70,1.,u) + .20*smoothstep(.30,.0,u) - .16*top;
+      float gut = top*smoothstep(.10,.25,u)*smoothstep(.66,.52,u)*smoothstep(.34,.60,noise(vec3(P.x*6.,id,7.))+.12);
+      vec3 a = pale ? mix(mix(uF[3],uF[4],.18),uG[2],.16) : mix(uF[1],uG[0],.62), b = pale ? mix(uF[3],uF[4],.66) : mix(mix(uF[1],uG[0],.4),uG[1],.42), d = pale ? mix(uF[4],uBile[2],.30) : mix(uF[2],uG[2],.22);
+      vec3 own = mix(mix(a,b,smoothstep(.12,.50,m)),d,smoothstep(.55,.95,m)); own = mix(own,pale ? mix(uF[2],uG[1],.28) : mix(uF[0],uG[0],.5),gut*(pale ? .42 : .55)); own = mix(own,pale ? mix(uF[3],uG[2],.34) : mix(uF[3],uG[2],.30),vQ.z*.78);
+      c = mix(c,own*mix(vec3(.84,.74,.79),vec3(1),lit),vQ.w*.88); if (!pale) ring = mix(ring,uF[0],vQ.w*.8); }
     // Свет, прошедший сквозь плоть: тёплая кайма на границе тени.
     c += (1.-uDraw)*(uG[2]-c)*exp(-pow((nl+.02)/.26,2.))*(.10+.20*thin)*ao;
     if (uMat == 1 && uSee > 0.){
@@ -293,7 +323,7 @@ void main(){
       c = mix(c,m,smoothstep(.44,.56,my)); lk = lk*(1.-my); key = max(key*(1.-my),.0); c = mix(c,uF[0],.72*smoothstep(.22,.42,my)*smoothstep(.72,.52,my)); sp *= (1.-my)*(1.-nos); }
     else if (uMat == 0 && !dr){ vec3 m = mix(uF[0]*.55,mix(uG[0],uG[1],.55),smoothstep(.05,.75,t)*ao*ao); m = mix(m,uWhite,smoothstep(.5,.9,pow(nh,50.))*.35*ao); c = mix(c,m,smoothstep(.25,.75,maw)); sp *= 1.-maw; }
     c += (uAcid*1.05-c)*clamp(glow*(.25+.55*glow)*(.5+.5*ao),0.,.75);
-    c = dr ? mix(mix(c,mix(uF[1],uF[2],.22),lk),uF[0],key*.92) : mix(c,uF[0],line*.34); c = mix(c,uF[4],sp); c = mix(c,uWhite,smoothstep(.5,1.,sp)*.5); c = mix(c,mix(uF[3],uF[4],.5),rim); }
+    c = dr ? mix(mix(c,ring,lk),uF[0],key*.92) : mix(c,uF[0],line*.34); c = mix(c,uF[4],sp); c = mix(c,uWhite,smoothstep(.5,1.,sp)*.5); c = mix(c,mix(uF[3],uF[4],.5),rim); }
   if (uLair > 0.){ vec3 c0 = c;
     // Логово: свет один, сверху, низ тонет; сзади кайма цвета глаз. Брюхо
     // тлеет изнутри — иначе в темноте его прозрачность пропадает.
@@ -305,6 +335,7 @@ void main(){
     // Доски комнаты, пятно света и тень, собранная из колец тела.
     const FS_FLOOR = HEAD + NOISE + `
 in vec3 vW, vP; in vec4 vQ; out vec4 o; uniform vec3 uWood[4], uInk, uF[5], uWet; uniform vec4 uSh[12], uTrail[24]; uniform vec3 uMid; uniform float uLair, uDraw;
+//@
 void main(){ vec2 p = vW.xz, c = p-uMid.xz; float r = length(c); float sh = 1., near = 1.;
   for (int i=0;i<12;i++){ vec4 s = uSh[i]; float d = length(p-s.xz-vec2(.10,-.06)*s.y)/(s.w*(1.05+s.y*.25)); float k = .80/(1.+pow(max(s.y-s.w,0.)*1.1,2.)); sh *= 1.-k*.62*exp(-d*d*1.35); near *= 1.-.55*k*smoothstep(1.02,.55,d); }
   float row = floor(p.y/.62), x = p.x+hash(vec3(row,3.,1.))*5., pl = floor(x/2.6), id = hash(vec3(row,pl,7.)), g = noise(vec3(x*1.1,p.y*14.,id*9.)); vec3 w = mix(uWood[1],uWood[2],.35+.65*id); w = mix(w,uWood[3],smoothstep(.55,.8,g)*.35); w = mix(w,uWood[1],smoothstep(.45,.2,g)*.30);
@@ -325,19 +356,31 @@ void main(){ float y = q.y*.5+.5, w = .20+.55*(1.-y), b = exp(-pow(abs(q.x)/w,2.
     // полтора — и линия, и край пятна становятся шершавыми разом, а зерно
     // садится в краску. Дрожь линии живёт тактами (uTime), зерно стоит: бумага
     // под рисунком не шевелится.
-    const FS_PAGE = HEAD + `in vec2 q; out vec4 o; uniform sampler2D uPic; uniform vec2 uRes; uniform float uTime, uDraw, uCast; uniform vec3 uF[5];
+    // ---------- БУМАГА ----------
+    // Зерно, волокна и разводы от кадра к кадру не меняются: пекутся один раз
+    // на размер холста (r — зерно, g — волокна и разводы, b и a —
+    // неподвижная часть шершавого края).
+    const FS_PAPER = HEAD + `in vec2 q; out vec4 o; uniform vec2 uRes;
 float h2(vec2 p){ vec3 a = fract(vec3(p.xyx)*.1031); a += dot(a,a.yzx+33.33); return fract((a.x+a.y)*a.z); }
 float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y); }
+void main(){ vec2 p = gl_FragCoord.xy/(uRes.x/390.); float f = n2(vec2(p.x*.9+p.y*.25,p.y*.16))*.6+n2(vec2(p.x*.14,p.y*.8+p.x*.2)+50.)*.4-.5, b = n2(p*.035+3.)-.5;
+  vec2 w = (vec2(n2(p*.42),n2(p*.42+17.))+vec2(n2(p*1.3+5.),n2(p*1.3+71.)))*.5; o = vec4(n2(p*1.15)*.5+n2(p*2.6+9.)*.5, (f*.07+b*.05)/.12+.5, w); }`;
+    // Сцена (uPic) может быть мельче листа: край всё равно шершавит шум, а
+    // зерно остаётся в полную резкость — подмены не видно.
+    const FS_PAGE = HEAD + `in vec2 q; out vec4 o; uniform sampler2D uPic, uPaper; uniform sampler3D uNoise; uniform vec2 uRes; uniform float uTime, uDraw, uCast; uniform vec3 uF[5];
+//@
+float h2(vec2 p){ vec3 a = fract(vec3(p.xyx)*.1031); a += dot(a,a.yzx+33.33); return fract((a.x+a.y)*a.z); }
+vec2 nn(vec2 p, float z){ vec2 i = floor(p), f = p-i; f = f*f*(3.-2.*f); return textureLod(uNoise,(vec3(i+f,z)+.5)/64.,0.).rg-.5; }
 void main(){ vec2 u = gl_FragCoord.xy; if (uDraw < .5){ o = vec4(texture(uPic,u/uRes).rgb,1.); return; }
-  float px = uRes.x/390.; vec2 p = u/px; vec2 w = (vec2(n2(p*.10+uTime),n2(p*.10+40.+uTime))-.5)*.9 + (vec2(n2(p*.42),n2(p*.42+17.))-.5)*.75 + (vec2(n2(p*1.3+5.),n2(p*1.3+71.))-.5)*.75;
+  float px = uRes.x/390.; vec2 p = u/px, w; vec4 pp = texelFetch(uPaper,ivec2(u),0)-.5; w = nn(p*.10+uTime,3.)*.9 + pp.ba*1.5;
   vec4 k = texture(uPic,(u+w*px)/uRes); vec3 c = k.rgb;
   // Ближняя форма роняет тень на дальнюю: идём к свету и ищем, кто загородил.
   // Одна чистая тень вместо каши — по ней хвост отделяется от тела. Что
   // дальше середины, ещё и чуть темнее.
-  if (k.a < .975){ float sh = 0.; float ji = h2(floor(u))-.5; for (int i=1;i<=8;i++){ float f = (float(i)+ji)/8.5; float d = k.a-texture(uPic,(u+w*px+vec2(-.50,.86)*uCast*f)/uRes).a; sh = max(sh,smoothstep(.026,.040,d)*(1.-.35*f)); }
+  if (k.a < .975){ float sh = 0.; float ji = h2(floor(u))-.5; for (int i=1;i<=8;i++){ float f = (float(i)+ji)/8.5; float d = k.a-textureLod(uPic,(u+w*px+vec2(-.50,.86)*uCast*f)/uRes,0.).a; sh = max(sh,smoothstep(.026,.040,d)*(1.-.35*f)); }
     c *= mix(vec3(1),uF[2]/uF[3]*.94,min(1.,sh*.95)+.34*smoothstep(.50,.72,k.a)); }
-  float l = dot(c,vec3(.3,.6,.1)), g = n2(p*1.15)*.5+n2(p*2.6+9.)*.5-.5, f = n2(vec2(p.x*.9+p.y*.25,p.y*.16))*.6+n2(vec2(p.x*.14,p.y*.8+p.x*.2)+50.)*.4-.5, b = n2(p*.035+3.)-.5;
-  c *= 1.+(g*.15+f*.07)*smoothstep(.02,.30,l)+b*.05; c += smoothstep(.22,.42,g)*smoothstep(.30,.04,l)*.10; o = vec4(c,1.); }`;
-    return { VS, FS, FS_PAGE, FS_INK, FS_FLOOR, VS_SKY, FS_SKY, RIG, KUV, FROM, TO };
+  float l = dot(c,vec3(.3,.6,.1)), g = pp.r, f = pp.g;
+  c *= 1.+(g*.15+f*.12)*smoothstep(.02,.30,l); c += smoothstep(.22,.42,g)*smoothstep(.30,.04,l)*.10; o = vec4(c,1.); }`;
+    return { kind, VS, FS, FS_PAPER, FS_PAGE, FS_INK, FS_FLOOR, VS_SKY, FS_SKY, RIG, KUV, FROM, TO };
 })();
 if (typeof window !== 'undefined') window.Worm3DGLSL = Worm3DGLSL;

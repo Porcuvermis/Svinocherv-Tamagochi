@@ -112,8 +112,13 @@ const Worm3DSim = (() => {
                     // встаёт из того положения, в котором лёг.
                     const c = cur[i], u = UP[i] + S.up[i] + (i < ROOT ? breath * 0.012 : 0), s = (SIDE[i] + S.side[i]) * (i > ROOT ? 1 - 0.8 * S.crawl : 1) + (i > ROOT ? Math.sin(t * 0.8 - i * 0.5) * 0.010 * (i - ROOT) : 0) * (1 - S.crawl);
                     if (!it) {
-                        const sp = 1.1 * H; c[0] += clamp(u - c[0], -sp, sp); c[1] += clamp(s - c[1], -sp, sp);
-                        if (slack > 0.02) { const r = K.vec(K.mul(K.conj(q[i]), q[i + 1])), k = slack * slack * 0.2; c[0] += (-r[0] - c[0]) * k; c[1] += (r[1] - c[1]) * k; }
+                        // Хвост медленнее: у него полтора десятка суставов, и скорости
+                        // складываются — кончик щёлкал, как кнут (18 ед./с).
+                        const sp = 1.1 * H * (i > ROOT ? 0.2 : 1); c[0] += clamp(u - c[0], -sp, sp); c[1] += clamp(s - c[1], -sp, sp);
+                        // Ползущий хвост волочится: запоминаем, как он лёг, и после
+                        // остановки сворачиваем отсюда, а не отпускаем пружину.
+                        const k = Math.max(slack * slack * 0.2, i > ROOT ? S.crawl * 0.15 : 0);
+                        if (k > 1e-4) { const r = K.vec(K.mul(K.conj(q[i]), q[i + 1])); c[0] += (-r[0] - c[0]) * k; c[1] += (r[1] - c[1]) * k; }
                     }
                     const thick = Math.pow(R0[i] / 0.6, 3), alpha = (1.3e-3 + 1.6 * Math.pow(slack, 3) + S.crawl * 0.002) / thick * (i > ROOT + 2 ? 2.5 : 1) * (1 + S.crawl * (i > ROOT ? 14 : 0));
                     S.strain[i] = flex(i, i + 1, bend(c[0], c[1]), alpha, 0.85);

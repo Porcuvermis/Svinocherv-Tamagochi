@@ -18,3 +18,5 @@ body.w3-on #debug-state-panel, body.w3-on #wi-panel, body.w3-on #wi-root { displ
 #w3-root #w3-x { position: absolute; z-index: 2; flex: none; top: 12px; right: 10px; width: 42px; height: 42px; border-radius: 50%; font-size: 18px; }
 #w3-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 40px;
     color: var(--w3-ink); line-height: 1.4; }
+/* Живые цифры: сколько рисунков и кадров, успевает ли экран. */
+#w3-dial { position: absolute; z-index: 2; left: 12px; top: 14px; max-width: 300px; color: var(--w3-ink); font-size: 11px; line-height: 1.35; opacity: .7; pointer-events: none; }
