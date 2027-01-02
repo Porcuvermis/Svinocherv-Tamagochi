@@ -46,13 +46,19 @@ const harness = require('./harness');
     const w = Worm3DLab.worm, H = Worm3DHead, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), pic = {}, N = 48; c.width = c.height = N; cancelAnimationFrame(Worm3DLab.raf); const cam = { ...w.cam }, rnd = Math.random; Math.random = () => 0.3; Object.assign(w.cam, { yaw: 0.5, zoom: 2.1, rise: 0, at: [0.42, 3.1, 0.42] });
     let t = w.t; const all = ['drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'blitFramebuffer'];
     for (const k of Object.keys(H.MOODS)) { w.mood = k; for (let i = 0; i < 22; i++) { t += 1 / 12; for (const q of all) if (i < 21) w.gl[q] = () => {}; else delete w.gl[q]; w.render(t); } const cv = Worm3DLab.cv; g.drawImage(cv, 0, (cv.height - cv.width) / 2, cv.width, cv.width, 0, 0, N, N); pic[k] = g.getImageData(0, 0, N, N).data.slice(); }
+    // Угасание: глаз — источник. Закрыли вентиль — низ пустеет первым, остаток
+    // догорает вверху. Втягиваться обратно огню нельзя (так было, игрок поймал).
+    const burn = [], shoot = () => { const cv = Worm3DLab.cv; g.drawImage(cv, 0, (cv.height - cv.width) / 2, cv.width, cv.width, 0, 0, N, N); const a = g.getImageData(0, 0, N, N).data; let n = 0, y = 0; for (let q = 0; q < a.length; q += 4) if (a[q + 1] > a[q] + 50 && a[q + 1] > a[q + 2] + 50) { n++; y += Math.floor(q / 4 / N); } return [n, n ? y / n : 0]; };
+    w.mood = 'envy'; for (let i = 0; i < 40; i++) { t += 1 / 24; for (const q of all) if (i < 39) w.gl[q] = () => {}; else delete w.gl[q]; w.render(t); } burn.push(shoot()); w.mood = 'calm'; let dry = false;
+    for (let i = 1; i <= 36; i++) { t += 1 / 24; const see = i === 4 || i === 7 || i === 36; for (const q of all) if (!see) w.gl[q] = () => {}; else delete w.gl[q]; w.render(t); if (i === 4) { const m = w.fire.table(); dry = m[0] === 0 && m[1] === 0 && m[5] > 0.5; } if (see) burn.push(shoot()); }
     Math.random = rnd; w.mood = 'calm'; Object.assign(w.cam, cam); Worm3DLab.past = t; Worm3DLab.t0 = performance.now() - t * 1000; Worm3DLab.dirty = true; Worm3DLab.raf = requestAnimationFrame(x => Worm3DLab.tick(x));
     let near = [999]; const K = Object.keys(pic); for (let i = 0; i < K.length; i++) for (let j = i + 1; j < K.length; j++) { const a = pic[K[i]], b = pic[K[j]]; let d = 0; for (let q = 0; q < a.length; q += 4) d += Math.abs(a[q] + a[q + 1] + a[q + 2] - b[q] - b[q + 1] - b[q + 2]) / 3; d /= N * N; if (d < near[0]) near = [d, K[i], K[j]]; } // Зависть красит не кожу, а глаза: сколько сочной зелени и сколько розового против покоя.
     const part = (k, f) => { const a = pic[k]; let n = 0; for (let q = 0; q < a.length; q += 4) if (f(a[q], a[q + 1], a[q + 2])) n++; return n / (N * N); }, green = (r, g, b) => g > r + 50 && g > b + 50, pink = (r, g, b) => r > g + 30 && b > g - 12; // второе отсекает охру
-    return { n: K.length, near, fire: [part('envy', green), part('calm', green)], skin: part('envy', pink) / part('calm', pink), ill: part('disgust', pink) / part('calm', pink) };
+    return { n: K.length, near, burn, dry, live: w.fire.live, fire: [part('envy', green), part('calm', green)], skin: part('envy', pink) / part('calm', pink), ill: part('disgust', pink) / part('calm', pink) };
   });
   ok(faces.n === 14 && faces.near[0] > 7, `${faces.n} лиц различимы мелко (ближе всех ${faces.near[1]} и ${faces.near[2]}: ${faces.near[0].toFixed(1)})`);
   ok(faces.fire[0] > 0.03 && faces.fire[1] < 0.005 && faces.skin > 0.6, `зависть: глаза полыхают зелёным, кожа остаётся розовой (огня ${(faces.fire[0] * 100).toFixed(1)}% кадра, розового ${(faces.skin * 100).toFixed(0)}% от покоя)`);
+  const [b0, b1, b2, b3] = faces.burn; ok(faces.dry && b1[0] > 5 && b1[1] < b0[1] - 2 && b2[1] < b1[1] - 1 && b3[0] === 0 && !faces.live, `огонь гаснет снизу и догорает вверху (высота от верха кадра ${[b0, b1, b2].map(b => b[1].toFixed(0)).join(' → ')} из 48, в конце пусто)`);
   ok(faces.ill > 0.75, `отвращение: кожа не желтеет (розового ${(faces.ill * 100).toFixed(0)}% от покоя)`);
   // Кожа лица не проходит сквозь себя и не сминается (worm3d-folds.js). На этом
   // игрок поймал прошлую мимику: складки проваливались друг в друга. Второй

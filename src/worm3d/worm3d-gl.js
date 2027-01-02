@@ -128,7 +128,7 @@ const Worm3D = (() => {
         let drawn = -1, hold = 2, seen = null, was = null, go = [0, 0, 0], HEAD_M = ID.slice(), V4, PM, ppu, blinkAt = 1.5, glance = [0, 0], glanceAt = 2, jowl = [0, 0, 0], jv = [0, 0, 0], hv = [0, 0, 0], sq = 0, sqv = 0; const earS = [[0, 0], [0, 0]], earV = [[0, 0], [0, 0]], tg = [0, 0], tv = [0, 0], trail = [], drip = [];
         const spring = (x, v, to, w, z, dt) => { const n = Math.ceil(dt * 120), h = dt / n; for (let i = 0; i < n; i++) { v += (w * w * (to - x) - 2 * z * w * v) * h; x += v * h; } return [x, v]; };
 
-        S.kin = kin;
+        S.kin = kin; S.fire = Worm3DFire.valve();
 
         function act(t, dt) {
             const want = Object.assign(H.mood(S.mood), S.pose || {}); sim.look = [F.turn, F.nod, F.tilt];
@@ -146,6 +146,8 @@ const Worm3D = (() => {
             body.mimic(want, t); S.crept = (S.crept || 0) + dt * (0.5 + F.stir * 1.5) * (0.4 + 0.6 * sim.tone); const limp = 1 - sim.tone; want.upL *= 1 - limp; want.upR *= 1 - limp; want.jaw += 0.22 * limp; want.tongue += limp;
             for (const k in F) [F[k], FV[k]] = spring(F[k], FV[k], want[k] || 0, 13 * (pace[k] || 1), 0.62, dt);
             F.jaw = Math.max(0, F.jaw); F.tongue = Math.max(0, F.tongue); F.blink = S.blink;
+            // Огонь летит быстро: на двойках он дёргался бы, поэтому, пока горит, — на единицах.
+            S.fire.feed(t, want.fire, F.fire); if (S.fire.live) S.hot = true;
             // Инерция висячего: брыли, уши, язык тянет за разгоном головы.
             const v = sim.head.v, a = V.sub(v, hv), hm = sim.head, loc = [V.dot(a, hm.X), V.dot(a, hm.Y), V.dot(a, hm.Z)].map(x => clamp(x, -4, 4)); hv = v;
             for (let i = 0; i < 3; i++) { [jowl[i], jv[i]] = spring(jowl[i], jv[i] - loc[i] * 0.45, 0, 15, 0.16, dt); jowl[i] = clamp(jowl[i], -0.16, 0.16); }
@@ -254,7 +256,7 @@ const Worm3D = (() => {
             if (soft && ME.drool.n) { const u = use(PAINT); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); part(u, ME.drool, 12, 0, HM); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); }
             // 5. Пламя из глазниц — поверх линий: свет тушью не обводят. Альфа здесь — глубина, по ней
             // страница роняет тени; огонь пишет «даль» (MAX), иначе сквозь него чертился контур головы.
-            if (F.fire > 0.03) { const u = use(FIRE || (FIRE = program(Worm3DFire.VS, Worm3DFire.FS))); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.blendEquationSeparate(gl.FUNC_ADD, gl.MAX); gl.depthMask(false); gl.uniform3fv(u.uPlasma, P.plasma.flatMap(rgb)); gl.uniform1f(u.uT, S.t % 600); gl.uniform1f(u.uFire, clamp(F.fire, 0, 1.25) * (1 - 0.35 * F.blink));
+            if (S.fire.live) { const u = use(FIRE || (FIRE = program(Worm3DFire.VS, Worm3DFire.FS))); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.blendEquationSeparate(gl.FUNC_ADD, gl.MAX); gl.depthMask(false); gl.uniform3fv(u.uPlasma, P.plasma.flatMap(rgb)); gl.uniform1f(u.uT, S.t % 600); gl.uniform1fv(u.uGas, S.fire.table()); gl.uniform1f(u.uFlash, S.fire.flash);
                 H.EYES.forEach((e, i) => { const m = HM, c = e.c; gl.uniform3f(u.uAt, ...[0, 1, 2].map(k => m[k] * c[0] + m[4 + k] * c[1] + m[8 + k] * c[2] + m[12 + k])); const side = i ? 1 : -1, ax = Worm3DFire.aim(VF, sim.head, side), x = VF[0] * HM[0] + VF[4] * HM[1] + VF[8] * HM[2]; gl.uniform2f(u.uAxis, ...ax); gl.uniform1f(u.uSize, e.r); gl.uniform1f(u.uSeed, i * 4 + 1); gl.uniform1f(u.uOut, side * clamp(x * 1.6, -1, 1)); draw(ME.pad); });
                 // Глаз и кромка век — ещё раз, поверх огня: та же глубина, поэтому встают ровно на свои места.
                 const k = use(PAINT); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); eyes(k); gl.enable(gl.BLEND); if (peel === 0) { gl.uniform4f(k.uEye, 0, 0, 0, 1); part(k, ME.lids, 4, 0, HM); gl.uniform4f(k.uEye, 0, 0, 0, 0); } gl.depthFunc(gl.LESS); gl.blendEquation(gl.FUNC_ADD); gl.depthMask(true); gl.disable(gl.BLEND); }
