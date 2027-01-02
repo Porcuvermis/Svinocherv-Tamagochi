@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   const cols = +(process.argv[4] || 4), dpr = +(process.argv[5] || 1);
   const b = await chromium.launch({ executablePath: require('./chrome-path'), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 420, height: 900 }, deviceScaleFactor: dpr });
-  p.on('pageerror', e => { console.log('ОШИБКА', e.message); }); p.on('console', m => { if (m.type() !== 'log') console.log(m.text()); });
+  p.on('pageerror', e => { console.log('ОШИБКА', e.message); }); p.on('console', m => { if (m.type() !== 'log' && !/GL Driver|404/.test(m.text())) console.log(m.text()); });
   await p.goto('http://127.0.0.1:8777/tools/worm3d.html');
   const urls = [];
   for (const o of list) urls.push(await p.evaluate(o => { shot(o); return cv.toDataURL('image/png'); }, o));

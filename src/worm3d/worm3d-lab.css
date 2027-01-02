@@ -12,8 +12,8 @@
 body.w3-on #debug-state-panel, body.w3-on #wi-panel, body.w3-on #wi-root { display: none !important; }
 #w3-bar { position: absolute; z-index: 2; left: 8px; right: 8px; bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
 #w3-bar > div { display: flex; gap: 5px; }
-#w3-root button { flex: 1 1 0; min-width: 0; height: 38px; padding: 0 2px; border: 2px solid var(--w3-ink); border-radius: 11px;
-    background: var(--w3-paper); color: var(--w3-ink); font: inherit; font-size: 12.5px; letter-spacing: -.2px; white-space: nowrap; }
+#w3-root button { flex: 1 1 0; min-width: 0; height: 34px; padding: 0 2px; border: 2px solid var(--w3-ink); border-radius: 11px;
+    background: var(--w3-paper); color: var(--w3-ink); font: inherit; font-size: 12px; letter-spacing: -.2px; white-space: nowrap; }
 #w3-root button.on { background: var(--w3-ink); color: var(--w3-paper); }
 #w3-root #w3-x { position: absolute; z-index: 2; flex: none; top: 12px; right: 10px; width: 42px; height: 42px; border-radius: 50%; font-size: 18px; }
 #w3-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 40px;

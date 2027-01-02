@@ -1,22 +1,25 @@
 <!doctype html><html><head><meta charset="utf-8">
 <!-- 3D-червь отдельно от игры (src/worm3d/). Снимает tools/shot-worm3d.js.
-       window.shot({style, peel, yaw, pitch, zoom, t, …}) — один кадр -->
+       window.shot({mood, style, peel, yaw, pitch, zoom, at, steps, …}) — один кадр -->
 <style>body{margin:0;background:#222}canvas{display:block}</style></head><body>
 <canvas id="cv"></canvas>
 <script src="../src/core/palette.js"></script>
-<script src="../src/worm3d/worm3d-geo.js"></script>
+<script src="../src/worm3d/worm3d-sim.js"></script>
+<script src="../src/worm3d/worm3d-head.js"></script>
 <script src="../src/worm3d/worm3d-body.js"></script>
 <script src="../src/worm3d/worm3d-glsl.js"></script>
 <script src="../src/worm3d/worm3d-gl.js"></script>
 <script>
 const cv = document.getElementById('cv'); let W = null, now = 0;
 window.shot = o => {
-  const w = o.w || 390, h = o.h || 500, d = devicePixelRatio; cv.style.cssText = `width:${w}px;height:${h}px`; cv.width = w * d; cv.height = h * d;
+  const w = o.w || 390, h = o.h || 560, d = devicePixelRatio; cv.style.cssText = `width:${w}px;height:${h}px`; cv.width = w * d; cv.height = h * d;
   if (!W) W = Worm3D.create(cv);
-  W.style = o.style || 'draw'; W.peel = o.peel || 0; Object.assign(W.cam, { yaw: o.yaw || 0, pitch: o.pitch == null ? 0.1 : o.pitch, zoom: o.zoom || 1 });
-  if (o.target) W.cam.target = o.target; if (o.crawl != null) W.sim.crawlOn = o.crawl; if (o.jump) W.sim.jump(o.jump); if (o.poke) W.sim.poke(...o.poke); if (o.disc != null) W.disc = o.disc;
-  const n = o.steps == null ? 1 : o.steps; for (let i = 0; i < n; i++) { now += 1 / 12; W.render(now); }
-  W.gl.finish(); return now;
+  W.style = o.style || 'paint'; W.peel = o.peel || 0; if (o.mood) W.mood = o.mood; Object.assign(W.cam, { yaw: o.yaw || 0, pitch: o.pitch == null ? 0.06 : o.pitch, zoom: o.zoom || 1, at: o.at || [0, 2.05, 0] });
+  if (o.crawl != null) W.sim.crawlOn = o.crawl; if (o.limp != null) W.sim.want = o.limp ? 0 : 1; if (o.full != null) W.sim.full = o.full; if (o.jump) W.sim.kick(o.jump); if (o.gaze !== undefined) W.gaze = o.gaze;
+  // Физика идёт обычными шагами, а рисуется только последний кадр: программная
+  // видеокарта рисует в сотни раз дольше, чем считает.
+  const n = o.steps == null ? 12 : o.steps, real = W.gl.drawElements; for (let i = 0; i < n; i++) { now += 1 / 12; W.gl.drawElements = i < n - 1 ? () => {} : real.bind(W.gl); W.render(now); } delete W.gl.drawElements;
+  if (o.noblink !== false) { W.blink = 0; } W.gl.finish(); return now;
 };
 document.title = 'READY';
 </script></body></html>

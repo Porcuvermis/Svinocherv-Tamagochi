@@ -5,13 +5,14 @@
 // первому нажатию — запуск игры не тяжелеет ни на запрос.
 //
 // Жесты: палец — обойти кругом, два пальца (колесо) — ближе-дальше, тычок —
-// ткнуть червя: плоть промнётся и качнётся, органы следом.
+// ткнуть червя: плоть промнётся и качнётся, органы следом. Пока палец на
+// экране, червь косится на него.
 
 const Worm3DLab = {
-    PARTS: ['worm3d-geo', 'worm3d-body', 'worm3d-glsl', 'worm3d-gl'],
+    PARTS: ['worm3d-sim', 'worm3d-head', 'worm3d-body', 'worm3d-glsl', 'worm3d-gl'],
     // Метка сборки — с собственного адреса: деплой ставит её только в index.html.
     VER: (() => { const s = document.currentScript; return s && s.src.includes('?') ? s.src.slice(s.src.indexOf('?')) : ''; })(),
-    on: false, worm: null, spin: true, vel: 0, full: false,
+    on: false, worm: null, spin: false, vel: 0, full: false,
 
     load() {
         if (this.ready) return this.ready;
@@ -39,7 +40,7 @@ const Worm3DLab = {
             if (!this.worm) return;
         }
         // Внизу кнопки — червя поднимаем в середину свободного места.
-        this.worm.cam.rise = 1.05;
+        Object.assign(this.worm.cam, { yaw: 0.5, zoom: 1.16, rise: 0.95 });
         this.sync(); this.t0 = performance.now() - (this.past || 0) * 1000; this.dirty = true;
         this.raf = requestAnimationFrame(t => this.tick(t));
     },
@@ -53,10 +54,11 @@ const Worm3DLab = {
         if (this.worm) { this.worm.destroy(); this.worm = null; this.root.remove(); this.root = null; this.past = 0; }
     },
 
-    STYLES: [['draw', 'Рисунок'], ['game', 'Мягко'], ['comic', 'Комикс'], ['ink', 'Гравюра'], ['plain', 'Просто 3D']],
+    // Семь грехов и спокойное лицо: выражения мешаются, а не сменяются.
+    MOODS: [['calm', 'Спокоен'], ['lust', 'Похоть'], ['gluttony', 'Обжорство'], ['sloth', 'Лень'], ['greed', 'Алчность'], ['pride', 'Гордыня'], ['wrath', 'Гнев'], ['envy', 'Зависть']],
+    STYLES: [['paint', 'Живопись'], ['comic', 'Комикс'], ['plain', 'Просто 3D']],
     LAYERS: [[0, 'Кожа'], [1, 'Мышцы'], [2, 'Органы'], [3, 'Скелет']],
-    ACTS: [['crawl', 'Ползти'], ['jump', 'Прыжок'], ['belly', 'Раздуть'], ['spin', 'Крутить']],
-    OPTS: [['twos', '12 кадров'], ['boil', 'Дрожь линии'], ['light', 'Свет на листе'], ['ears', 'Уши к нам']],
+    ACTS: [['crawl', 'Ползти'], ['jump', 'Прыжок'], ['full', 'Раздуть'], ['limp', 'Обмяк'], ['spin', 'Крутить']],
 
     build() {
         if (this.root) return;
@@ -64,7 +66,7 @@ const Worm3DLab = {
         r.style.setProperty('--w3-ink', PALETTE.ink); r.style.setProperty('--w3-paper', PALETTE.plaster[200]); r.style.background = PALETTE.plaster[400];
         const row = (k, list) => `<div>${list.map(([v, n]) => `<button data-${k}="${v}">${n}</button>`).join('')}</div>`;
         r.innerHTML = `<div id="w3-wait">Собираю червя…</div><canvas></canvas><button id="w3-x" aria-label="Закрыть">✕</button>
-            <div id="w3-bar">${row('layer', this.LAYERS)}${row('act', this.ACTS)}${row('opt', this.OPTS)}${row('style', this.STYLES)}</div>`;
+            <div id="w3-bar">${row('mood', this.MOODS.slice(0, 4))}${row('mood', this.MOODS.slice(4))}${row('act', this.ACTS)}${row('layer', this.LAYERS)}${row('style', this.STYLES)}</div>`;
         document.getElementById('game-container').appendChild(r);
         this.cv = r.querySelector('canvas'); this.wait = r.querySelector('#w3-wait');
         r.querySelector('#w3-x').addEventListener('click', () => this.close());
@@ -76,45 +78,45 @@ const Worm3DLab = {
         const w = this.worm; if (!w) return;
         if (d.style) w.style = d.style;
         if (d.layer) w.peel = +d.layer;
-        if (d.act === 'crawl') w.sim.crawlOn = !w.sim.crawlOn;
-        if (d.act === 'jump') w.sim.jump();
-        if (d.act === 'belly') this.full = !this.full;
+        if (d.mood) w.mood = d.mood;
+        if (d.act === 'crawl') { w.sim.crawlOn = !w.sim.crawlOn; if (w.sim.crawlOn) w.sim.want = 1; }
+        if (d.act === 'jump' && w.sim.tone > 0.5) w.sim.kick(5);
+        if (d.act === 'full') this.full = !this.full;
+        // Мышцы отпущены — дальше всё делает вес.
+        if (d.act === 'limp') { w.sim.want = w.sim.want ? 0 : 1; w.sim.crawlOn = false; }
         if (d.act === 'spin') this.spin = !this.spin;
-        if (d.opt === 'twos') w.twos = !w.twos;
-        if (d.opt === 'boil') w.boil = !w.boil;
-        if (d.opt === 'light') w.world = w.world ? null : true;
-        if (d.opt === 'ears') w.earCheat = !w.earCheat;
         this.dirty = true; this.sync();
     },
     sync() {
-        const w = this.worm, is = { crawl: w.sim.crawlOn, belly: this.full, spin: this.spin, twos: w.twos, boil: w.boil, light: !w.world, ears: w.earCheat };
-        this.root.querySelectorAll('#w3-bar button').forEach(b => { const d = b.dataset; b.classList.toggle('on', d.style ? d.style === w.style : d.layer ? +d.layer === w.peel : !!is[d.act || d.opt]); });
+        const w = this.worm, is = { crawl: w.sim.crawlOn, full: this.full, limp: !w.sim.want, spin: this.spin };
+        this.root.querySelectorAll('#w3-bar button').forEach(b => { const d = b.dataset; b.classList.toggle('on', d.style ? d.style === w.style : d.mood ? d.mood === w.mood : d.layer ? +d.layer === w.peel : !!is[d.act]); });
     },
 
     // ---------- ПАЛЬЦЫ ----------
     hands() {
         const P = new Map(); let moved = 0, gap = 0, t0 = 0;
         const box = () => this.cv.getBoundingClientRect();
+        const look = e => { const b = box(); clearTimeout(this.calm); if (this.worm) this.worm.lookAt((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height); };
         const spread = () => { const [a, b] = [...P.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
         this.cv.addEventListener('pointerdown', e => {
             e.preventDefault(); this.cv.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY });
-            if (P.size === 1) { moved = 0; t0 = performance.now(); this.vel = 0; this.held = true; } else if (P.size === 2) { gap = spread(); moved = 99; }
+            if (P.size === 1) { moved = 0; t0 = performance.now(); this.vel = 0; this.held = true; look(e); } else if (P.size === 2) { gap = spread(); moved = 99; }
         });
         this.cv.addEventListener('pointermove', e => {
             const p = P.get(e.pointerId); if (!p || !this.worm) return;
             const dx = e.clientX - p.x, dy = e.clientY - p.y, cam = this.worm.cam, k = 390 / box().width; p.x = e.clientX; p.y = e.clientY;
-            if (P.size === 2) { const g = spread(); cam.zoom = Math.max(0.7, Math.min(4, cam.zoom * g / (gap || g))); gap = g; this.dirty = true; return; }
-            moved += Math.hypot(dx, dy) * k; if (moved < 6) return;
+            if (P.size === 2) { const g = spread(); cam.zoom = Math.max(0.7, Math.min(5, cam.zoom * g / (gap || g))); gap = g; this.dirty = true; return; }
+            look(e); moved += Math.hypot(dx, dy) * k; if (moved < 6) return;
             // Вправо потянул — вправо повернулся: крутим предмет, не камеру.
             cam.yaw -= dx * k * 0.011; this.vel = -dx * k * 0.011; cam.pitch = Math.max(-1.2, Math.min(1.5, cam.pitch + dy * k * 0.008)); this.dirty = true;
         });
         const up = e => {
             if (!P.delete(e.pointerId)) return;
             if (P.size) { moved = 99; return; }
-            this.held = false;
+            this.held = false; this.calm = setTimeout(() => { if (this.worm) this.worm.lookAt(null); }, 1400);
             if (moved < 6 && performance.now() - t0 < 500 && this.worm) {
                 const b = box(), hit = this.worm.pick((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height);
-                if (hit) { this.worm.sim.poke(hit.p, hit.dir); if (hit.i < 0) this.worm.sim.earKick(7); }
+                if (hit) this.worm.poke(hit);
             }
         };
         this.cv.addEventListener('pointerup', up); this.cv.addEventListener('pointercancel', up);
@@ -130,13 +132,15 @@ const Worm3DLab = {
         const w = this.worm, now = this.past = (t - this.t0) / 1000, dt = Math.min(0.05, now - (this.last || now)); this.last = now;
         const b = this.cv.getBoundingClientRect(), k = Math.min(2.2, Math.max(1, (b.width / 390) * (window.devicePixelRatio || 1)));
         const W = Math.round(390 * k), H = Math.round(844 * k); if (this.cv.width !== W || this.cv.height !== H) { this.cv.width = W; this.cv.height = H; this.dirty = true; }
-        const fps = w.twos && w.style !== 'plain' ? 12 : 60, step = Math.floor(now * fps), fresh = step !== this.step;
+        const fps = w.twos && w.style !== 'plain' ? 12 : 30, step = Math.floor(now * fps), fresh = step !== this.step;
         if (!this.held && Math.abs(this.vel) > 0.0004) { w.cam.yaw += this.vel; this.vel *= 0.93; this.dirty = true; }
         // Само вращение — тоже на двойках: оборот складывается из отдельных
         // рисунков, и это сильнее всего прячет 3D.
         else if (this.spin && !this.held && fresh) { w.cam.yaw += 0.55 * (fps === 12 ? 1 / 12 : dt); }
-        const goal = this.full ? 1.24 : 1; w.sim.belly += (goal - w.sim.belly) * Math.min(1, dt * 5);
-        if (!fresh && !this.dirty) return;
+        w.sim.full += ((this.full ? 1 : 0) - w.sim.full) * Math.min(1, dt * 4);
+        // Камеру ведём не чаще 30 раз в секунду: глазу хватает, телефон не греется.
+        if (!fresh && (!this.dirty || t - (this.lastDraw || 0) < 30)) return;
+        this.lastDraw = t;
         this.step = step; this.dirty = false; w.render(now);
     },
     toggle() { this.on ? this.close() : this.open(); }
