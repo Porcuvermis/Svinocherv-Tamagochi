@@ -50,6 +50,13 @@ const harness = require('./harness');
     let near = [999]; const K = Object.keys(pic); for (let i = 0; i < K.length; i++) for (let j = i + 1; j < K.length; j++) { const a = pic[K[i]], b = pic[K[j]]; let d = 0; for (let q = 0; q < a.length; q += 4) d += Math.abs(a[q] + a[q + 1] + a[q + 2] - b[q] - b[q + 1] - b[q + 2]) / 3; d /= N * N; if (d < near[0]) near = [d, K[i], K[j]]; } return { n: K.length, near };
   });
   ok(faces.n === 14 && faces.near[0] > 7, `${faces.n} лиц различимы мелко (ближе всех ${faces.near[1]} и ${faces.near[2]}: ${faces.near[0].toFixed(1)})`);
+  // Кожа лица не проходит сквозь себя и не сминается (worm3d-folds.js). На этом
+  // игрок поймал прошлую мимику: складки проваливались друг в друга. Второй
+  // заход — с запасом силы: пружины лица на смене чувства перелетают цель.
+  const two = await b.newPage(); two.on('pageerror', e => errors.push(e.message)); await two.goto('http://127.0.0.1:8777/tools/worm3d.html'); await two.waitForFunction(() => window.shot && window.folds);
+  const skin = await two.evaluate(() => { shot({ w: 60, h: 60, steps: 2 }); const worst = (r, k, f) => Object.entries(r).reduce((a, [m, o]) => f(o[k], a[0]) ? [o[k], m] : a, [k === 'least' ? 9 : -1, '']); const all = Object.keys(Worm3DHead.MOODS), r = folds(all), q = folds(all, 1.5); return { thin: worst(r, 'least', (x, y) => x < y), bent: worst(r, 'broken', (x, y) => x > y), sum: Object.values(r).reduce((s, o) => s + o.broken, 0), over: worst(q, 'least', (x, y) => x < y) }; }); await two.close();
+  ok(skin.thin[0] > 0.1 && skin.over[0] > 0, `кожа лица нигде не вывернута (сжата сильнее всего: ${skin.thin[1]} ${skin.thin[0].toFixed(2)}, с запасом ${skin.over[1]} ${skin.over[0].toFixed(2)})`);
+  ok(skin.bent[0] < 10 && skin.sum < 20, `складки не сломаны (изломов всего ${skin.sum}, больше всех ${skin.bent[1]} — ${skin.bent[0]})`);
   // Рябь: доля точек тела, где соседняя резко другой светлоты. Мелочь на
   // теле (черви, складки, кольца) обязана быть тихой, иначе на весу с десятком
   // таких деталей фигура читается грязью — на этом игрок поймал версию, где

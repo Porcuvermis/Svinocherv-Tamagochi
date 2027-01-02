@@ -55,39 +55,8 @@ uniform sampler3D uNoise;
 float noise(vec3 p){ vec3 i = floor(p), f = p-i; f = f*f*(3.-2.*f); return textureLod(uNoise,(i+f+.5)/64.,0.).r; }
 float fbm(vec3 p){ return noise(p)*.55 + noise(p*2.1+7.)*.3 + noise(p*4.3+3.)*.15; }
 `;
-    // Мышцы лица: одна функция двигает и кожу, и череп, и зубы.
-    // j — чья точка: 0 верх головы, 1 нижняя челюсть.
-    const RIG = `
-uniform vec4 uE[6]; uniform float uOpen; uniform vec3 uHinge;
-float bell(vec3 p, vec3 c, float r){ vec3 d = p - c; return exp(-dot(d,d)/(r*r)); }
-vec3 rig(vec3 p, float j){
-  float X = abs(p.x), sd = sign(p.x), R = smoothstep(-.12,.12,p.x); vec3 m = vec3(X,p.yz), q = p;
-  float a = (uE[0].x - uOpen) * j, c = cos(a), s = sin(a); vec2 h = q.yz - uHinge.yz; q.yz = uHinge.yz + vec2(h.x*c - h.y*s, h.x*s + h.y*c);
-  q.x += uE[0].y * j; q.z += uE[0].z * j;
-  // Рот мышцы тянут по ЗАКРЫТОМУ положению: вылеплен он открытым, и нижняя
-  // губа иначе оказалась бы вдали от мышцы — угол рта разъезжался, а не гнулся.
-  float c0 = cos(-uOpen*j), s0 = sin(-uOpen*j); vec2 h0 = p.yz - uHinge.yz; vec3 g = vec3(X, uHinge.yz + vec2(h0.x*c0 - h0.y*s0, h0.x*s0 + h0.y*c0));
-  float sm = mix(uE[1].x,uE[1].y,R), sn = mix(uE[1].z,uE[1].w,R), bi = mix(uE[2].x,uE[2].y,R), bo = mix(uE[2].z,uE[2].w,R);
-  q += bell(g, vec3(.38,-.19,.36), .21) * sm * (sm > 0. ? vec3(sd*.045,.135,-.060) : vec3(sd*-.015,.125,-.045));
-  q.y += bell(g, vec3(.30,-.19,.64), .18) * sm * .045;
-  q += bell(m, vec3(.40,.04,.28), .18) * max(sm,0.) * vec3(sd*.050,.050,.040);      // щека поднялась
-  q += bell(g, vec3(.33,-.20,.50), .27) * uE[3].y * vec3(sd*.105,0.,-.05);           // рот шире или дудочкой
-  q.y += bell(m, vec3(.18,-.10,.76), .23) * sn * .085 * (1.-j);
-  q.y += bell(g, vec3(.16,-.26,.84), .20) * min(sm,0.) * -.050 * j;                  // дрожащая нижняя губа
-  float bf = smoothstep(.235,.31,p.y);
-  // Бровь вниз — ещё и вперёд, и к переносице: нависает, а не сплющивается.
-  q += bell(m, vec3(.13,.36,.42), .155) * bi * bf * (bi > 0. ? vec3(0.,.130,.015) : vec3(sd*.030,.088,-.055));
-  q += bell(m, vec3(.41,.30,.25), .155) * bo * bf * (bo > 0. ? vec3(0.,.115,.015) : vec3(0.,.080,-.030));
-  q.x += sd * bell(m, vec3(.42,-.10,.24), .24) * uE[3].x * .12;
-  float n = smoothstep(.80,1.05,p.z) * (1.-j); q.y += n * uE[0].w * .035;
-  // Рыло: задирается, утыкается вниз, вытягивается и морщится гармошкой.
-  float zt = smoothstep(.42,1.05,p.z)*(1.-j*.55); q.y += zt*uE[5].z*.17; q.z -= zt*abs(uE[5].z)*.03; q.z += max(p.z-.42,0.)*uE[5].w*.26*(1.-j*.4);
-  // Брыли и подбородок болтаются отдельно от черепа.
-  q += uE[4].xyz * smoothstep(-.12,-.60,p.y) * (1.-j*.55) * smoothstep(1.,.5,p.z) * smoothstep(-.44,-.05,p.z);
-  float k = uE[4].w*smoothstep(-.44,-.05,p.z); q *= vec3(1.-k*.5, 1.+k, 1.-k*.5); return q; }
-vec3 rigN(vec3 p, vec3 n, float j){ vec3 t = normalize(abs(n.y) < .9 ? cross(n, vec3(0,1,0)) : cross(n, vec3(1,0,0))), b = cross(n,t), o = rig(p,j); const float e = .012;
-  vec3 r = cross(rig(p+t*e,j)-o, rig(p+b*e,j)-o); float l = length(r); return l > 1e-9 ? r/l : n; }
-`;
+    // Мышцы лица — рядом с самими лицами, в worm3d-head.js.
+    const RIG = Worm3DHead.RIG;
     const VS = HEAD + RIG + KUV + `
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aB; layout(location=3) in vec4 aQ;
 uniform mat4 uV, uPj, uM; uniform int uRig, uMat; uniform float uHull, uFar, uTime, uPull, uGap; uniform vec2 uRes; uniform vec4 uBall; uniform vec3 uRoot; uniform sampler2D uKin; uniform float uBoil;
@@ -141,6 +110,15 @@ float groove(float x, float w){ float a = fwidth(x)*.8, d = abs(fract(x+.5)-.5);
 // закрытом положении своей челюсти. Дуга та же, что в Worm3DHead.arc.
 vec3 arch(vec3 p, float j){ vec2 h = p.yz-vec2(${f(HINGE[1])},${f(HINGE[2])}), y = vec2(h.x*${f(Math.cos(OPEN))}+h.y*${f(Math.sin(OPEN))},-h.x*${f(Math.sin(OPEN))}+h.y*${f(Math.cos(OPEN))})+vec2(${f(HINGE[1])},${f(HINGE[2])}); y = mix(p.yz,y,j);
   float x = max(abs(p.x)-.004,0.)/.312, z = (.90-y.y)/.57; z *= 1.-.085*z; return vec3((z-pow(x,1.43))*.57/sqrt(1.+6.8*pow(x,.86)),y); }
+// Край губ — той же формулой, что вырезала пасть (Worm3DHead.maw), а не по
+// вершинам: сетка крупная, и тушь вокруг рта шла зубцами.
+float egg(vec3 p, vec3 c, vec3 r){ vec3 a = (p-c)/r; float k = length(a); return k*(k-1.)/max(length(a/r),1e-4); }
+float meld(float a, float b){ float h = max(.07-abs(a-b),0.)/.07; return min(a,b)-h*h*.0175; }
+vec3 shutBy(vec3 p, float c, float s){ vec2 o = vec2(${f(HINGE[1])},${f(HINGE[2])}), h = p.yz-o; return vec3(p.x,o+vec2(h.x*c+h.y*s,h.y*c-h.x*s)); }
+float lipAt(vec3 p){ vec3 a = shutBy(p,${f(Math.cos(OPEN/2))},${f(Math.sin(OPEN/2))}), b = shutBy(p,${f(Math.cos(OPEN))},${f(Math.sin(OPEN))});
+  return meld(meld(egg(a,vec3(0.,-.185,.42),vec3(.39,.085,.60)),egg(p,vec3(0.,-.10,.35),vec3(.205,.115,.47))),egg(b,vec3(0.,-.275,.38),vec3(.195,.085,.43))); }
+// Во сколько раз кожу здесь стянуло: мазок тушью не тянется вместе с ней.
+float taut(float e){ return clamp(length(vec2(dFdx(e),dFdy(e)))/max(length(vec2(length(dFdx(vP)),length(dFdy(vP))))*.707,1e-6),.3,1.25); }
 float edge(float a, float x){ float w = fwidth(x)*.8+1e-5; return smoothstep(a-w,a+w,x); }
 vec3 bump(vec3 n, float h, float k){ vec3 dx = dFdx(vP), dy = dFdy(vP), r1 = cross(dy,n), r2 = cross(n,dx); float det = dot(dx,r1); vec3 g = sign(det)*(dFdx(h)*r1 + dFdy(h)*r2); return normalize(abs(det)*n - k*g); }
 void main(){
@@ -184,7 +162,7 @@ void main(){
       lk = max(lk,m5*min(sm*.8,.8)*groove(length(vec2(P.z-.62,(P.y+.20)*1.1))*5.2+w*.4,.040*min(sm,1.6)));
       // Бровь — мазок туши, к концам тоньше.
       vec3 b0 = ${v3(BROW[0])}, b1 = ${v3(BROW[1])}, b2 = ${v3(BROW[2])}; float u0 = clamp(dot(M-b0,b1-b0)/dot(b1-b0,b1-b0),0.,1.), u1 = clamp(dot(M-b1,b2-b1)/dot(b2-b1,b2-b1),0.,1.), e0 = length(M-b0-(b1-b0)*u0), e1 = length(M-b1-(b2-b1)*u1), bu = e0 < e1 ? u0*.5 : .5+u1*.5;
-      key = smoothstep(.005,-.004,min(e0,e1)-.027*pow(max(0.,1.-pow(abs(bu*2.-.85)*.87,2.)),.7)*(.8+.4*w)); }
+      float eb = min(e0,e1), tb = 1./(1.+.28*ra); key = smoothstep(.005*tb,-.004*tb,eb-.027*tb*pow(max(0.,1.-pow(abs(bu*2.-.85)*.87,2.)),.7)*(.8+.4*w)); }
   } else if (uMat == 1 || uMat == 11){
     float s = P.x, sq = P.z, cover = vQ.z, w = fbm(vec3(s*2.,cos(P.y)*2.,sin(P.y)*2.)); thin = vQ.x;
     // Под червями темно, на груди — кольца, на брюхе гладко: там плёнка.
@@ -247,10 +225,11 @@ void main(){
   if (dr){
     // Место на самой вещи, а не в мире: пятна не плывут по телу.
     vec3 Q = uMat == 1 ? vec3(P.x*.31,cos(P.y)*.7,sin(P.y)*.7) : uMat == 13 ? vec3(P.x,cos(P.y)*.1,sin(P.y)*.1)+vQ.x*17. : uMat == 2 ? vec3(P.x*.3,P.y*.8,P.z*5.) : P;
+    // Вторая тень на лице мягкая: порогом она рвалась на пятна по подбородку.
     float bl = fbm(Q*2.6)-.5, dry = noise(Q*40.)-.5, dd = dot(normalize(vF),L)*.5+.5+bl*.09+dry*.035-(1.-ao)*.26;
-    t = .715 - .105*smoothstep(.50,.45,dd) - .125*smoothstep(.27,.22,dd) + bl*.09 + dry*.02 - dark*.42 - band*.050; blush += bl*.4 + .14*smoothstep(.50,.45,dd); blot = bl;
+    t = .715 - .105*smoothstep(.50,.45,dd) - (uMat == 0 ? .125*smoothstep(.35,.13,dd-bl*.05) : .125*smoothstep(.27,.22,dd)) + bl*.09 + dry*.02 - dark*.42 - band*.050; blush += bl*.4 + .14*smoothstep(.50,.45,dd); blot = bl;
     if (uMat == 4) key = smoothstep(.90,.95,abs(P.y));      // край века: ею глаз и говорит
-    sp = uMat == 9 || uMat == 8 ? 0. : smoothstep(.50,.56,pow(nh,46.)*(1.+dry*.3))*smoothstep(.85,1.,wet)*(uMat == 13 ? .0 : .55); }
+    sp = uMat == 9 || uMat == 8 ? 0. : uMat == 0 ? smoothstep(.34,.80,pow(nh,30.))*smoothstep(.85,1.,wet)*smoothstep(-.03,.06,P.y-${f(NOSE.y)})*.50 : smoothstep(.50,.56,pow(nh,46.)*(1.+dry*.3))*smoothstep(.85,1.,wet)*(uMat == 13 ? .0 : .55); }
   float rim = (1.-uDraw)*pow(fr,3.5)*smoothstep(.1,.9,N.y*.6+.5-N.x*.5)*.30;
   vec3 c;
   if (uMat == 5 && dr){ float k = vQ.z, sh = smoothstep(.50,.44,dot(N,L)*.5+.5); c = mix(mix(uBone[1],uBone[0],smoothstep(.25,.55,k)*.75+.25),uWhite,.08*smoothstep(.6,.9,k)); c = mix(c,uBile[2],.10+.22*vQ.w*(1.-k)); c = mix(c,mix(uBone[2],uF[3],.30),sh*.45);
@@ -333,14 +312,14 @@ void main(){
       // зубов, нёбо с рёбрышками, дно темнее, горло — провал. Глубину дают две
       // ступени тона дугой, а не чернота: чёрная дыра и читалась заглушкой.
       float j = smoothstep(.40,.60,vQ.x), X = abs(P.x); vec3 g = arch(P,j); float in_ = g.x, w = blot*.05;
-      float my = max(vQ.z,smoothstep(-.060,-.024,in_)*mix(smoothstep(.090,.115,-g.y)*smoothstep(-.245,-.225,g.y),smoothstep(-.300,-.270,g.y),j)*edge(.16,g.z));
+      float lp = lipAt(P), lw = taut(lp), shut = smoothstep(.15,.03,uE[0].x), deep_ = smoothstep(.85,.97,vQ.z), my = max(deep_,smoothstep(-.060,-.024,in_)*mix(smoothstep(.090,.115,-g.y)*smoothstep(-.245,-.225,g.y),smoothstep(-.300,-.270,g.y),j)*edge(.16,g.z));
       float gum = edge(-.060,in_)*edge(-.056+w*.5,-in_), z = g.z+w+.55*X*X, pal = (1.-j)*(1.-gum);
       vec3 m = mix(mix(uG[1],uF[2],.42),mix(uG[0],uG[1],.55),j); m = mix(m,mix(uG[1],uF[3],.60),pal*groove((g.z+1.5*X*X)*9.,.17)*.75*edge(.24,g.z)*edge(.012,X)*edge(.075,in_));
       m = mix(m,mix(uG[0],uF[0],.25),.38*edge(-.52,-z)*(1.-gum*.6)); m = mix(m,mix(uG[0],uF[0],.50),.58*edge(-.28,-z)); // Глотка — провал в арке: вокруг неё нёбная занавеска. Само нёбо с
       // обычного ракурса прячут верхние зубы, а арку видно спереди.
       vec2 th = vec2(X/.150,(P.y+.265)/.125); float bk = edge(-.10,-P.z), hol = bk*edge(-1.,-length(th)+w*2.); m = mix(m,mix(uG[0],uG[1],.28),bk*.85); m = mix(m,uG[0],bk*edge(-1.28,-length(th)+w*2.)*.55); m = mix(m,uF[0]*.55,hol);
       m = mix(m,mix(mix(uG[1],uF[3],.62),uG[0],.50*edge(-.34,-z)),gum*edge(.12,z)); m = mix(m,uG[0],.45*gum*edge(.040,in_));
-      c = mix(c,m,smoothstep(.44,.56,my)); lk = lk*(1.-my); key = max(key*(1.-my),.0); c = mix(c,uF[0],.72*smoothstep(.22,.42,my)*smoothstep(.72,.52,my)); sp *= (1.-my)*(1.-nos); }
+      my = max(my,smoothstep(.006,-.006,(lp-.024)/lw)); c = mix(c,mix(m,uF[0]*.62,shut*.86),my); lk = lk*(1.-my); key = key*(1.-my); c = mix(c,uF[0],.72*smoothstep(.013,.005,abs(lp-.024)/lw)*(1.-deep_)); sp *= (1.-my)*(1.-nos); }
     else if (uMat == 0 && !dr){ vec3 m = mix(uF[0]*.55,mix(uG[0],uG[1],.55),smoothstep(.05,.75,t)*ao*ao); m = mix(m,uWhite,smoothstep(.5,.9,pow(nh,50.))*.35*ao); c = mix(c,m,smoothstep(.25,.75,maw)); sp *= 1.-maw; }
     c += (uAcid*1.05-c)*clamp(glow*(.25+.55*glow)*(.5+.5*ao),0.,.75);
     c = dr ? mix(mix(c,ring,lk),uF[0],key*.92) : mix(c,uF[0],line*.34); c = mix(c,uF[4],sp); c = mix(c,uWhite,smoothstep(.5,1.,sp)*.5); c = mix(c,mix(uF[3],uF[4],.5),rim); }

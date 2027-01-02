@@ -235,6 +235,58 @@ const Worm3DHead = (() => {
     };
     const mood = k => Object.assign({}, BASE, MOODS[k] || {});
 
+    // ---------- МЫШЦЫ ----------
+    // Одна функция двигает и кожу, и череп, и зубы. j — чья точка: 0 верх
+    // головы, 1 нижняя челюсть.
+    //
+    // КОЖА ТЕЧЁТ, А НЕ ПРЫГАЕТ. Мышца — «колокол»: в середине тянет на полную, к
+    // краю сходит на нет. Одним скачком так нельзя: сдвиг больше 1,17 радиуса —
+    // и передние точки обгоняют соседей, кожа проходит сквозь себя. Так на 10
+    // лицах из 14 бровь заворачивалась, а угол рта рвался. Поэтому путь разбит на
+    // шаги, и мышца едет вместе с кожей: обогнать её некому, а в середине сдвиг
+    // тот же — выражение не слабеет. И при двойной силе кожа
+    // сожмётся, но не вывернется.
+    // Замер — tools/worm3d-folds.js, стоит в test-worm3d.js.
+    //
+    // Всё считается в ЗАКРЫТОМ положении рта: вылеплен он открытым, и нижняя губа
+    // иначе оказалась бы вдали от мышцы — угол рта разъезжался, а не гнулся.
+    // Глаз — препятствие: щека от улыбки упирается в глазницу и обтекает её. Без
+    // этого она наползала на глаз, и радость с алчностью жмурились.
+    // Поперёк лица сторона меняется плавно: скачок по середине лба давал трещину.
+    const EYE = V.mul(V.add([-EYES[0].c[0], EYES[0].c[1], EYES[0].c[2]], EYES[1].c), 0.5).map(x => x.toFixed(4)).join(',');
+    const RIG = `uniform vec4 uE[6]; uniform float uOpen; uniform vec3 uHinge;
+float bell(vec3 p, vec3 c, float r){ vec3 d = p - c; return exp(-dot(d,d)/(r*r)); }
+vec3 rig(vec3 p, float j){
+  float R = smoothstep(-.12,.12,p.x), c0 = cos(-uOpen*j), s0 = sin(-uOpen*j); vec2 h0 = p.yz - uHinge.yz;
+  vec3 g0 = vec3(p.x, uHinge.yz + vec2(h0.x*c0 - h0.y*s0, h0.x*s0 + h0.y*c0)), g = g0;
+  float sm = mix(uE[1].x,uE[1].y,R), sn = mix(uE[1].z,uE[1].w,R), bi = mix(uE[2].x,uE[2].y,R), bo = mix(uE[2].z,uE[2].w,R);
+  vec3 vs = sm*(sm > 0. ? vec3(.045,.135,-.060) : vec3(-.015,.125,-.045)), vc = max(sm,0.)*vec3(.050,.075,.035), vw = uE[3].y*vec3(.105,0.,-.05);
+  vec3 vi = bi*(bi > 0. ? vec3(0.,.130,-.020) : vec3(.030,.088,-.055)), vo = bo*(bo > 0. ? vec3(0.,.115,-.010) : vec3(0.,.080,-.030));
+  if (p.z > -.35) for (int k = 0; k < 3; k++){
+    float t = (float(k)+.5)/3., sd = g.x/sqrt(g.x*g.x+.0036); vec3 m = vec3(sqrt(g.x*g.x+.0016),g.yz), d = vec3(0);
+    float eye = mix(1.,smoothstep(.13,.30,length(m-vec3(${EYE}))),step(0.,sm));
+    d += bell(m, vec3(.38,-.19,.36)+vs*t, .24)*vs*eye;
+    d.y += bell(m, vec3(.30,-.19+sm*.045*t,.64), .18)*sm*.045;
+    d += bell(m, vec3(.40,.04,.28)+vc*t, .21)*vc*eye;
+    d += bell(m, vec3(.33,-.20,.50)+vw*t, .27)*vw;
+    d.y += bell(m, vec3(.18,-.10+sn*.085*t,.76), .23)*sn*.085*(1.-j);
+    d.y += bell(m, vec3(.16,-.26,.84), .20)*min(sm,0.)*-.050*j;
+    d += bell(m, vec3(.13,.36,.42)+vi*t, bi > 0. ? .20 : .165)*vi*smoothstep(.0,.33,g.y-vi.y*t);
+    d += bell(m, vec3(.41,.30,.25)+vo*t, bo > 0. ? .19 : .165)*vo*smoothstep(.0,.33,g.y-vo.y*t);
+    d.x += bell(m, vec3(.42,-.10,.24), .24)*uE[3].x*.12;
+    d.x *= sd; g += d/3.;
+  }
+  float a = uE[0].x*j, c = cos(a), s = sin(a);
+  vec2 h = g.yz - uHinge.yz; vec3 q = vec3(g.x, uHinge.yz + vec2(h.x*c - h.y*s, h.x*s + h.y*c));
+  q.x += uE[0].y * j; q.z += uE[0].z * j;
+  float n = smoothstep(.80,1.05,p.z) * (1.-j); q.y += n * uE[0].w * .035;
+  float zt = smoothstep(.42,1.05,p.z)*(1.-j*mix(.10,.55,smoothstep(.02,.16,uE[0].x))); q.y += zt*uE[5].z*.17; q.z -= zt*abs(uE[5].z)*.03; q.z += max(p.z-.42,0.)*uE[5].w*.26*(1.-j*.4);
+  q += uE[4].xyz * smoothstep(-.12,-.60,p.y) * (1.-j*.55) * smoothstep(1.,.5,p.z) * smoothstep(-.44,-.05,p.z);
+  float k = uE[4].w*smoothstep(-.44,-.05,p.z); q *= vec3(1.-k*.5, 1.+k, 1.-k*.5); return q; }
+vec3 rigN(vec3 p, vec3 n, float j){ vec3 t = normalize(abs(n.y) < .9 ? cross(n, vec3(0,1,0)) : cross(n, vec3(1,0,0))), b = cross(n,t), o = rig(p,j); const float e = .012;
+  vec3 r = cross(rig(p+t*e,j)-o, rig(p+b*e,j)-o); float l = length(r); return l > 1e-9 ? r/l : n; }
+`;
+
     // ---------- ВЕКИ ----------
     // Толстая складка кожи, которая катается по глазу. Верхнее и нижнее —
     // свои: прищур снизу — это уже другое чувство, чем сонное веко сверху.
@@ -267,15 +319,17 @@ const Worm3DHead = (() => {
         EAR.forEach((e, k) => {
             const set = k ? F.eaR : F.eaL, s = sw[k], up = clamp(set, -1, 1.2), NV = 18, NU = 12, o = e.out;
             // Корень смотрит вверх-вбок; дальше ухо гнётся под своим весом.
-            let th = 0.55 - 0.50 * max(up, 0) + 0.75 * max(-up, 0) + s[0] * 0.5, bend = (1.75 - 1.45 * clamp(up, -0.3, 1) + s[0] * 1.2) / NV, back = 0.10 + 0.9 * max(-up, 0) + s[1] * 0.4, p = e.at.slice(); const C = [];
+            let th = 0.55 - 0.50 * max(up, 0) + 0.75 * max(-up, 0) + s[0] * 0.5, bend = (1.75 - 1.45 * clamp(up, -0.3, 1) - 1.05 * max(-up, 0) + s[0] * 1.2) / NV, back = 0.10 + 0.9 * max(-up, 0) + s[1] * 0.4, p = e.at.slice(), wide = null; const C = [];
+            // Прижатое ухо уходит корнем в череп: иначе торчал срез, как у обрубка.
+            p = V.sub(p, V.mul(V.norm([o * sin(th), cos(th), -back + 0.22]), 0.17 * max(-up, 0)));
             for (let j = 0; j <= NV; j++) {
-                const d = V.norm([o * sin(th), cos(th), -back * (1 - j / NV * 0.6) + (up < 0.5 ? 0.22 : 0.05) * j / NV]), wide = V.norm(V.cross(d, [-o * 0.35 * cos(th), 0.15, 1]));
+                const d = V.norm([o * sin(th), cos(th), -back * (1 - j / NV * 0.6) + (up < 0.5 ? 0.22 : 0.05) * j / NV]), across = wide ? V.sub(wide, V.mul(d, V.dot(wide, d))) : V.cross(d, [-o * 0.35 * cos(th), 0.15, 1]); wide = V.norm(across);
                 C.push({ p, d, w: wide, n: V.norm(V.cross(wide, d)) }); p = V.mad(p, d, e.len / NV); th += bend * ease(0.12, 0.45, j / NV) * 1.25;
             }
             for (const face of [1, -1]) {
                 const start = B.nv;
                 for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
-                    const t = j / NV, u = i / NU * 2 - 1, c = C[j]; let w = e.wid * (Math.pow(max(0, sin(Math.PI * Math.pow(t * 0.988 + 0.006, 0.58))), 0.86) * (1 - 0.42 * t * t) + 0.34 * Math.pow(1 - t, 5));
+                    const t = j / NV, u = i / NU * 2 - 1, c = C[j]; let w = e.wid * (Math.pow(max(0, sin(Math.PI * Math.pow(t * 0.988 + 0.006, 0.58))), 0.86) * (1 - 0.42 * t * t) + (0.34 - 0.28 * max(-up, 0)) * Math.pow(1 - t, 5));
                     if (e.torn && u > 0) w *= 1 - 0.55 * Math.exp(-Math.pow((t - 0.66) / 0.045, 2)) - 0.18 * Math.exp(-Math.pow((t - 0.44) / 0.03, 2));
                     const cup = (0.20 * (1 - t * 0.75) + 0.05) * (u * u) + 0.02 * sin(u * 7 + t * 5) * u * u + 0.015 * sin(t * 15) * u, rim = Math.pow(1 - u * u, 0.35), th2 = 0.034 * rim * (1 - t * 0.5) + 0.004;
                     const q = V.add(V.mad(c.p, c.w, u * w * (1 - 0.22 * u * u * (1 - t))), V.mul(c.n, cup * o * (o) + face * th2));
@@ -301,6 +355,6 @@ const Worm3DHead = (() => {
         B.tube(pts, d.map(t => (0.145 - 0.030 * ease(0, 0.45, t) + 0.010 * ease(0.5, 0.75, t)) * sqrt(max(0, 1 - pow(max(0, (t - 0.76) / 0.24), 2.2))) + 0.003), 14, t => [0, 0.35 + 0.65 * ease(0.3, 0.75, t), t, 0], [1, 0, 0], 0.38);
         const hang = [], dr = [0.040, 0.030, 0.026, 0.034, 0.030, 0.002]; for (let i = 0; i < 6; i++) hang.push(V.add(UVULA, [sw[0] * i * 0.006, 0.02 - i * 0.026, sw[1] * i * 0.004])); B.tube(hang, dr, 8, t => [1, 0.8, t, 0]);
     }
-    return { OPEN, HINGE, NOSE, RING, BROW, EYES, EAR, BASE, MOODS, mood, bake, clay: { sm, ell, cap, skinOf, ray }, root, teeth, lids, ears, tongue, swing, head };
+    return { OPEN, HINGE, NOSE, RING, BROW, EYES, EAR, BASE, MOODS, mood, RIG, bake, clay: { sm, ell, cap, skinOf, ray }, root, teeth, lids, ears, tongue, swing, head };
 })();
 if (typeof window !== 'undefined') window.Worm3DHead = Worm3DHead;
