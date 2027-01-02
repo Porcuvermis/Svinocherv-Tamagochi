@@ -1,6 +1,6 @@
 // ================= 3D-ЧЕРВЬ: ТЕЛО, НУТРО, КОСТИ =================
 // Физику считает worm3d-sim.js. Здесь то, что на неё надето: кожа, мышцы,
-// органы, скелет. Всё строится заново на каждый рисунок (12 раз в секунду) —
+// скелет (органы — worm3d-guts.js). Всё строится заново на каждый рисунок (12 раз в секунду) —
 // тогда кожа знает, что под ней:
 //
 //   • сжалось тело на сгибе — складки кольцами сходятся и набухают, растянулось —
@@ -55,8 +55,9 @@ const Worm3DBody = (() => {
 
     // Где кожа тонкая: вся передняя сторона, от груди до начала хвоста, гуще
     // всего — брюхо. 0 — глухая, 1 — плёнка. Черви сюда не заходят, и складок
-    // здесь почти нет: сквозь гладкое видно лучше.
-    const thinAt = (s, th) => { const under = ease(0.35, 0.90, -sin(th) * 0.5 + 0.5 + 0.06 * sin(s * 2.3) - 0.03 * sin(s * 6.1)); return under * ease(1.6, 7.2, s) * (1 - ease(13.6, 16.4, s)); };
+    // здесь почти нет: сквозь гладкое видно лучше. Верх окна — аркой: прямой
+    // край резал сердце по линейке.
+    const thinAt = (s, th) => { const under = ease(0.35, 0.90, -sin(th) * 0.5 + 0.5 + 0.06 * sin(s * 2.3) - 0.03 * sin(s * 6.1)); return under * ease(1.3, 5.0, s - 1.3 * cos(th) * cos(th)) * (1 - ease(13.6, 16.4, s)); };
     // Где кожа кишит: спина и бока, у горла ниже, на хвосте — кругом. Край
     // широкий и мягкий: к животу кишение сходит на нет, а не обрывается.
     const coverAt = (s, th) => { const edge = -0.34 - 1.0 * ease(13, 16.5, s) - 1.0 * (1 - ease(1, 6, s)); return ease(edge - 0.36, edge + 0.46, sin(th)); };
@@ -89,7 +90,7 @@ const Worm3DBody = (() => {
             for (let j = 1; j <= M; j++) for (let i = 0; i < S; i++) tight[j * S + i] = min(tight[j * S + i], tight[(j - 1) * S + i] + 0.028);
             for (let j = M - 1; j >= 0; j--) for (let i = 0; i < S; i++) tight[j * S + i] = min(tight[j * S + i], tight[(j + 1) * S + i] + 0.028);
             for (let j = 0; j <= M; j++) {
-                const s = S0 + j * du, a = ax[j], p = ax[max(0, j - 1)], q = ax[min(M, j + 1)], span = (q === ax[j] ? 1 : 2) * (p === ax[j] ? 1 : 2) >= 4 ? 2 : 1, rest = DS * du * span, near = [];
+                const s = S0 + j * du, a = ax[j], p = ax[max(0, j - 1)], q = ax[min(M, j + 1)], span = (q === ax[j] ? 1 : 2) * (p === ax[j] ? 1 : 2) >= 4 ? 2 : 1, rest = DS * du * span, near = [], lump = B.swell(s);
                 if (org && s > 3 && s < 17) for (const g of org) if (abs(g.s - s) < 1.6 + g.r * 2) near.push(g);
                 const fold = s < 0.2 ? 0 : sin(PI * (s / 0.44 + wob(s) * 0.35)), bulge = pow(abs(fold), 0.55) - 0.62, tip = 1 - ease(N - 3, N - 0.4, s), low = max(0, a.r - a.c[1]);
                 for (let i = 0; i < S; i++) {
@@ -99,6 +100,8 @@ const Worm3DBody = (() => {
                     const dx = q.c[0] - p.c[0] + (q.X[0] - p.X[0]) * c * a.r + (q.Y[0] - p.Y[0]) * e * a.r, dy = q.c[1] - p.c[1] + (q.X[1] - p.X[1]) * c * a.r + (q.Y[1] - p.Y[1]) * e * a.r, dz = q.c[2] - p.c[2] + (q.X[2] - p.X[2]) * c * a.r + (q.Y[2] - p.Y[2]) * e * a.r;
                     const sq = clamp(sqrt(dx * dx + dy * dy + dz * dz) / rest, 0.3, 1.6), fat = clamp(1.5 - sq, 0.15, 1.1);
                     let r = max(0.014, a.r - inset);
+                    // Комок еды в горле выпирает вперёд, в хвосте — кругом.
+                    if (lump > 0) r += lump * (s < 9 ? 0.25 + 0.75 * max(0, -e) : 1);
                     r *= tight[j * S + i];
                     if (!bare) r += (bulge * (0.020 + 0.042 * fat) * (1 - thin * 0.85) * (1 - cov * 0.35) + 0.010 * sin(th * 5 + s * 1.3)) * tip * (0.4 + a.r);
                     else r += (0.020 * sin(th * 9) + 0.05 * a.act * a.r) * tip;
@@ -119,40 +122,9 @@ const Worm3DBody = (() => {
         B.M = M; B.S = S; B.S0 = S0; B.S1 = S1;
 
         // ---------- ОРГАНЫ ----------
-        // Кишка — верёвка из сорока бусин, желудок, печень и сердце — мешки
-        // на связках. Болтаются, толкаются, лежат друг на друге. Держит их
-        // только полость живота, а она — те же кольца.
-        const G = 46, gut = [], sacs = [{ s: 8.2, at: [-0.10, -0.32], r: 0.30, k: 'желудок' }, { s: 6.5, at: [0.14, -0.20], r: 0.27, k: 'печень' }, { s: 4.3, at: [0.05, -0.28], r: 0.17, k: 'сердце' }];
-        const seat = (s, x, y) => { const a = B.axis(s, {}); return V.add(a.c, V.add(V.mul(a.X, x), V.mul(a.Y, y))); };
-        const gr = i => 0.150 + 0.022 * sin(i * 0.9);
-        for (let i = 0; i < G; i++) { const t = i / (G - 1), s = 8.8 + 5.8 * t, w = i * 0.95, k = 0.42 * (1 - t * 0.55); const p = seat(s, cos(w) * k, -0.12 + sin(w) * k * 0.9); gut.push({ p, o: p.slice(), r: gr(i) }); }
-        sacs.forEach(o => { o.p = seat(o.s, ...o.at); o.o = o.p.slice(); });
-        const all = [...gut, ...sacs];
-        const inside = g => { let best = 1e9, bi = 0; for (let i = 3; i < 17; i++) { const R = sim.ring[i], d = V.len(V.sub(g.p, V.mad(R.c, R.Y, -0.05 * R.r))) - R.r * 0.90; if (d < best) { best = d; bi = i; } } g.s = bi; if (best > -g.r) { const R = sim.ring[bi], c = V.mad(R.c, R.Y, -0.05 * R.r), d = V.norm(V.sub(g.p, c)); g.p = V.mad(c, d, max(0.01, R.r * 0.90 - g.r)); } };
-        function settle(h) {
-            for (const g of all) { const v = V.mul(V.sub(g.p, g.o), 0.965); g.o = g.p; g.p = [g.p[0] + v[0], g.p[1] + v[1] - 7 * h * h, g.p[2] + v[2]]; }
-            for (const o of sacs) { const t = seat(o.s, ...o.at); g3(o, t, o.k === 'сердце' ? 0.35 : 0.10); }
-            for (let it = 0; it < 2; it++) {
-                for (let i = 1; i < G; i++) link(gut[i - 1], gut[i], 0.205, 0.5, 0);
-                g3(gut[0], sacs[0].p, 0.12); g3(gut[G - 1], seat(15.2, 0, 0.02), 0.15);
-                for (let i = 0; i < G; i++) for (let j = i + 2; j < G + 2; j++) { const a = all[i], b = all[j]; link(a, b, (a.r + b.r) * 0.96, 0.4, 1, j >= G ? 0.15 : 0.5); }
-                for (const g of all) inside(g);
-            }
-        }
-        const g3 = (o, t, k) => { o.p = V.mix(o.p, t, k); };
-        const link = (a, b, l, k, push, wb = 0.5) => { const d = V.sub(b.p, a.p), n = V.len(d) || 1e-6; if (push && n > l) return; const f = (n - l) / n * k * 2; a.p = V.mad(a.p, d, f * (1 - wb)); b.p = V.mad(b.p, d, -f * wb); };
-        for (let i = 0; i < 160; i++) settle(1 / 60);
-        B.organs = all; B.gut = gut; B.sacs = sacs;
-        B.live = dt => { const n = clamp(Math.round(dt * 48), 1, 5); for (let i = 0; i < n; i++) settle(1 / 48); };
-        B.buildOrgans = (b, t) => {
-            const pts = [], rad = []; for (let i = 0; i < (G - 1) * 3 + 1; i++) { const k = min(G - 2, (i / 3) | 0), f = i / 3 - k, P = [-1, 0, 1, 2].map(o => gut[clamp(k + o, 0, G - 1)].p); pts.push([0, 1, 2].map(j => cr(P[0][j], P[1][j], P[2][j], P[3][j], f))); const w = sin(i * 0.5 - t * 2.4); rad.push(gr(i / 3) * (1.02 + 0.10 * w + 0.05 * sin(i * 2.1))); }
-            b.tube(pts, rad, 10, u => [0, 1, u, 0]);
-            const [st, li, he] = sacs, f = s => { const a = B.axis(s, {}); return [a.X, a.Y, V.cross(a.X, a.Y)]; }; let [X, Y, Z] = f(st.s), ch = 1 + 0.04 * sin(t * 1.7);
-            b.sac(st.p, V.mul(X, 0.33 * ch), V.mul(Y, 0.25 / ch), V.mul(Z, 0.40), [1, 1, 0, 0], d => 1 + 0.18 * d[2] * d[0]); [X, Y, Z] = f(li.s);
-            b.sac(li.p, V.mul(X, 0.40), V.mul(Y, 0.15), V.mul(Z, 0.30), [2, 1, 0, 0], d => 1 - 0.28 * exp(-d[0] * d[0] * 30) * max(0, d[2])); [X, Y, Z] = f(he.s);
-            const bt = pow(max(0, sin(t * 5.2)), 6) + 0.6 * pow(max(0, sin(t * 5.2 - 0.9)), 8); B.beat = bt;
-            b.sac(he.p, V.mul(X, 0.16 + 0.02 * bt), V.mul(Y, 0.15 + 0.02 * bt), V.mul(Z, 0.21 - 0.02 * bt), [3, 1, 0, 0], d => 1 + 0.15 * d[0] * (d[2] > 0 ? 1 : -1));
-        };
+        // Живут отдельно (worm3d-guts.js) и дописывают себя сюда: organs, live,
+        // buildMass, buildCore, buildFood, swell.
+        B.swell = () => 0; Worm3DGuts.attach(B, sim, cr);
 
         // ---------- СКЕЛЕТ ----------
         // Позвонки стоят там, где в физике суставы, рёбра обнимают живот.

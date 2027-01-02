@@ -60,7 +60,7 @@ const Worm3D = (() => {
         const live = (nv, ni) => { const b = new Builder(nv, ni), m = mesh(b.v, b.i, true); m.b = b; m.make = f => { b.reset(); f(b); m.sync(b); }; return m; };
         const ME = {
             head: mesh(CLAY.skin.v, CLAY.skin.i, false, rough(CLAY.skin.v, CLAY.skin.i, 0.05)), skull: mesh(CLAY.skull.v, CLAY.skull.i), teeth: once(b => H.teeth(b)), eye: once(b => b.sac([0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 1, 0, 0], null, 36, 24)), pad: once(b => { for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.put([x * 6, 0, z * 6], [0, 1, 0], [x, 0, z], [0, 0, 0, 0]); b.i.set([0, 2, 1, 1, 2, 3]); b.ni = 6; }),
-            skin: live(11000, 62000), flesh: live(11000, 62000), organs: live(4000, 20000), bones: live(9000, 50000), lids: live(1400, 7000), ears: live(1200, 6000), tongue: live(440, 2400), drool: live(260, 1100)
+            skin: live(11000, 62000), flesh: live(11000, 62000), organs: live(5200, 29000), core: live(6600, 37000), food: live(2200, 12000), bones: live(9000, 50000), lids: live(1400, 7000), ears: live(1200, 6000), tongue: live(440, 2400), drool: live(260, 1100)
         };
 
         // ---------- КИШЕНИЕ ----------
@@ -97,7 +97,7 @@ const Worm3D = (() => {
 
         const flat = a => new Float32Array(a.flatMap(rgb)), INK = rgb(P.ink);
         const FINE = rgb(P.flesh[700]).map((x, i) => x * 0.75 + rgb(P.flesh[900])[i] * 0.25);      // мелочь обводится кожей, а не тушью
-        const COL = { uF: flat([900, 700, 500, 300, 100].map(k => P.flesh[k])), uG: flat([700, 500, 300].map(k => P.viscera[k])), uBile: flat([600, 400, 200].map(k => P.bile[k])), uBone: flat([P.plaster[200], P.bile[200], P.bile[600]]), uWood: flat([700, 500, 300, 100].map(k => P.timber[k])) };
+        const COL = { uBrood: flat(P.brood.flat()), uF: flat([900, 700, 500, 300, 100].map(k => P.flesh[k])), uG: flat([700, 500, 300].map(k => P.viscera[k])), uBile: flat([600, 400, 200].map(k => P.bile[k])), uBone: flat([P.plaster[200], P.bile[200], P.bile[600]]), uWood: flat([700, 500, 300, 100].map(k => P.timber[k])) };
 
         // Лист: кадр рисуется сюда сглаженным, а на экран попадает уже через
         // бумагу (FS_PAGE). Своё сглаживание у холста поэтому выключено —
@@ -140,7 +140,7 @@ const Worm3D = (() => {
             if (S.mood === 'joy') want.jaw += 0.10 * Math.max(0, Math.sin(t * 9)) * (Math.sin(t * 1.1) > -0.2 ? 1 : 0);
             if (S.mood === 'greed') want.gx = Math.sin(t * 1.3) > 0 ? 0.75 : -0.6;
             if (S.mood === 'calm') want.sniff += Math.max(0, Math.sin(t * 0.8) - 0.8) * 5 * Math.sin(t * 16);
-            S.crept = (S.crept || 0) + dt * (0.5 + F.stir * 1.5) * (0.4 + 0.6 * sim.tone); const limp = 1 - sim.tone; want.upL *= 1 - limp; want.upR *= 1 - limp; want.jaw += 0.22 * limp; want.tongue += limp;
+            body.mimic(want, t); S.crept = (S.crept || 0) + dt * (0.5 + F.stir * 1.5) * (0.4 + 0.6 * sim.tone); const limp = 1 - sim.tone; want.upL *= 1 - limp; want.upR *= 1 - limp; want.jaw += 0.22 * limp; want.tongue += limp;
             for (const k in F) [F[k], FV[k]] = spring(F[k], FV[k], want[k] || 0, 13 * (pace[k] || 1), 0.62, dt);
             F.jaw = Math.max(0, F.jaw); F.tongue = Math.max(0, F.tongue); F.blink = S.blink;
             // Инерция висячего: брыли, уши, язык тянет за разгоном головы.
@@ -184,8 +184,8 @@ const Worm3D = (() => {
         S.render = now => {
             const st = STYLES[S.style], W = canvas.width, HH = canvas.height, q = (st.q || 1) * S.q, w = Math.round(W * q), h = Math.round(HH * q), peel = S.peel, [fps, k] = beat(now);
             if (S.due(now)) {
-                const dt = clamp((k - drawn) / fps, 1 / 60, 0.15); drawn = k; const t = k / fps; S.t = t; S.hot = false; S.drawings++; sim.run(dt); act(t, dt); body.live(dt); HEAD_M = headM(); hold = tempo(dt);
-                ME.organs.make(b => body.buildOrgans(b, t)); if (peel !== 1) ME.bones.make(b => body.buildBones(b));
+                const dt = clamp((k - drawn) / fps, 1 / 60, 0.15); drawn = k; const t = k / fps; S.t = t; S.hot = false; S.drawings++; sim.run(dt); act(t, dt); body.live(dt, t); HEAD_M = headM(); hold = tempo(dt);
+                ME.organs.make(b => body.buildMass(b, t)); ME.core.make(b => body.buildCore(b, t)); ME.food.make(b => body.buildFood(b)); if (peel !== 1) ME.bones.make(b => body.buildBones(b));
                 if (peel !== 1) { ME.skin.make(b => body.skin(b)); kin.sync(ME.skin.b, S.crept || 0, clamp(F.stir, 0, 1.1)); } else ME.flesh.make(b => body.skin(b, 0.055, true));
                 ME.lids.make(b => H.lids(b, F)); ME.ears.make(b => H.ears(b, F, earS)); ME.tongue.make(b => H.tongue(b, F, tg));
                 ME.drool.make(b => { for (const d of drip) { const p = [], r = [], top = H.swing([d.x, -0.245, 0.97], F.jaw); for (let i = 0; i <= 20; i++) { const q = i / 20; p.push([top[0] + tg[0] * q * 0.05, top[1] - d.l * q, top[2] + 0.03]); r.push(0.016 * Math.pow(1 - q, 2) + 0.005 + 0.024 * Math.exp(-Math.pow((q - 0.93) / 0.05, 2)) * (q > 0.99 ? 0 : 1)); } b.tube(p, r, 8, () => [0, 1, 0, 0]); } });
@@ -199,8 +199,10 @@ const Worm3D = (() => {
 
             const px = w / 390, flick = F.glow * 0.10 * Math.sin(S.t * 3.1) * Math.sin(S.t * 1.7), E = new Float32Array([F.jaw, F.jx, F.jf, F.sniff, F.smL, F.smR, F.snL, F.snR, F.biL, F.biR, F.boL, F.boR, F.puff, F.wide, clamp(F.flush, 0, 1.2), clamp(F.sick, 0, 1), ...jowl, sq, clamp(F.glow + flick, 0, 1.1), F.stir, F.lift, F.long]), EC = new Float32Array(H.EYES.flatMap(e => e.c));
             let zero = 0;                                    // глубина середины; 0 — в альфе обычная кроющая
-            const use = pr => { gl.useProgram(pr.p); const u = pr.u, s = (n, f) => u[n] !== undefined && f(u[n]); s('uV', l => gl.uniformMatrix4fv(l, false, VV)); s('uPj', l => gl.uniformMatrix4fv(l, false, PM)); s('uRes', l => gl.uniform2f(l, ...res)); s('uNoise', l => gl.uniform1i(l, 4)); s('uPaper', l => gl.uniform1i(l, 5)); s('uE', l => gl.uniform4fv(l, E)); s('uOpen', l => gl.uniform1f(l, H.OPEN)); s('uEyeC', l => gl.uniform3fv(l, EC)); s('uLair', l => gl.uniform1f(l, S.lair ? 1 : 0)); s('uHinge', l => gl.uniform3fv(l, H.HINGE)); s('uTime', l => gl.uniform1f(l, S.twos ? (Math.floor(S.t * 6) % 3) * 7.3 : 0)); s('uInk', l => gl.uniform3fv(l, INK)); s('uWhite', l => gl.uniform3fv(l, rgb(P.plaster[200]))); s('uAcid', l => gl.uniform3fv(l, rgb(P.acid[200]))); s('uSoft', l => gl.uniform1f(l, st.soft)); s('uDraw', l => gl.uniform1f(l, st.draw || 0)); s('uPic', l => gl.uniform1i(l, 0)); s('uD', l => gl.uniform1f(l, zero)); s('uCast', l => gl.uniform1f(l, cast)); s('uGap', l => gl.uniform1f(l, 0)); s('uWorld', l => gl.uniform1f(l, st.world || 0)); s('uIn', l => gl.uniform1i(l, 0)); for (const c in COL) s(c, l => gl.uniform3fv(l, COL[c])); s('uFog0', l => gl.uniform1f(l, fog)); s('uFar', l => gl.uniform1f(l, 0)); s('uPull', l => gl.uniform1f(l, 0)); s('uHull', l => gl.uniform1f(l, 0)); s('uSee', l => gl.uniform1f(l, 1)); s('uSkin', l => gl.uniform1i(l, 1)); s('uSpan', l => gl.uniform4f(l, body.S0, body.S1, body.M, body.S)); s('uKin', l => gl.uniform1i(l, 2)); s('uCrown', l => gl.uniform1i(l, 3)); s('uClock', l => gl.uniform1f(l, S.crept || 0)); s('uStir', l => gl.uniform1f(l, clamp(F.stir, 0, 1.1))); s('uR', l => gl.uniform1fv(l, Kin.R)); s('uRoot', l => gl.uniform3fv(l, kin.root)); s('uBoil', l => gl.uniform1f(l, peel === 0 ? 1 : 0)); return u; };
+            const use = pr => { gl.useProgram(pr.p); const u = pr.u, s = (n, f) => u[n] !== undefined && f(u[n]); s('uV', l => gl.uniformMatrix4fv(l, false, VV)); s('uPj', l => gl.uniformMatrix4fv(l, false, PM)); s('uRes', l => gl.uniform2f(l, ...res)); s('uNoise', l => gl.uniform1i(l, 4)); s('uPaper', l => gl.uniform1i(l, 5)); s('uE', l => gl.uniform4fv(l, E)); s('uOpen', l => gl.uniform1f(l, H.OPEN)); s('uEyeC', l => gl.uniform3fv(l, EC)); s('uLair', l => gl.uniform1f(l, S.lair ? 1 : 0)); s('uHinge', l => gl.uniform3fv(l, H.HINGE)); s('uTime', l => gl.uniform1f(l, S.twos ? (Math.floor(S.t * 6) % 3) * 7.3 : 0)); s('uInk', l => gl.uniform3fv(l, INK)); s('uWhite', l => gl.uniform3fv(l, rgb(P.plaster[200]))); s('uAcid', l => gl.uniform3fv(l, rgb(P.acid[200]))); s('uSoft', l => gl.uniform1f(l, st.soft)); s('uDraw', l => gl.uniform1f(l, st.draw || 0)); s('uPic', l => gl.uniform1i(l, 0)); s('uD', l => gl.uniform1f(l, zero)); s('uCast', l => gl.uniform1f(l, cast)); s('uGap', l => gl.uniform1f(l, 0)); s('uWorld', l => gl.uniform1f(l, st.world || 0)); s('uIn', l => gl.uniform1i(l, 0)); for (const c in COL) s(c, l => gl.uniform3fv(l, COL[c])); s('uFog0', l => gl.uniform1f(l, fog)); s('uHeart', l => gl.uniform4f(l, ...lamp)); s('uFar', l => gl.uniform1f(l, 0)); s('uPull', l => gl.uniform1f(l, 0)); s('uHull', l => gl.uniform1f(l, 0)); s('uSee', l => gl.uniform1f(l, 1)); s('uSkin', l => gl.uniform1i(l, 1)); s('uSpan', l => gl.uniform4f(l, body.S0, body.S1, body.M, body.S)); s('uKin', l => gl.uniform1i(l, 2)); s('uCrown', l => gl.uniform1i(l, 3)); s('uClock', l => gl.uniform1f(l, S.crept || 0)); s('uStir', l => gl.uniform1f(l, clamp(F.stir, 0, 1.1))); s('uR', l => gl.uniform1fv(l, Kin.R)); s('uRoot', l => gl.uniform3fv(l, kin.root)); s('uBoil', l => gl.uniform1f(l, peel === 0 ? 1 : 0)); return u; };
             const bc = sim.ring[ROOT].c, fog = V4[2] * bc[0] + V4[6] * bc[1] + V4[10] * bc[2] + V4[14] + 0.35;
+            // Сердце светит сквозь кожу: где оно на экране, как велико и бьётся ли.
+            const lamp = (() => { const c = body.sacs[2].p, q = M4.mul(PM, VF), x = i => q[i] * c[0] + q[4 + i] * c[1] + q[8 + i] * c[2] + q[12 + i]; return [(x(0) / x(3) * 0.5 + 0.5) * w, (x(1) / x(3) * 0.5 + 0.5) * h, 0.42 * ppu, 0.25 + 0.75 * clamp(body.beat || 0, 0, 1)]; })();
             const draw = (m, thin) => { if (!m.n) return; gl.bindVertexArray(m.vao); if (thin && m.rn) gl.drawElements(gl.TRIANGLES, m.rn, m.type, m.n * (m.type === gl.UNSIGNED_INT ? 4 : 2)); else gl.drawElements(gl.TRIANGLES, m.n, m.type, 0); };
             // Часть: сетка, краска, оболочка мимики, матрица, черты головы.
             const part = (u, m, mat, rig, M, hd) => { if (u.uMat) gl.uniform1i(u.uMat, mat); if (u.uHead) gl.uniform1i(u.uHead, hd || 0); gl.uniform1i(u.uRig, rig); gl.uniformMatrix4fv(u.uM, false, M); draw(m, u.uHull); };
@@ -210,7 +212,11 @@ const Worm3D = (() => {
             fit(Math.ceil(w / 2), Math.ceil(h / 2)); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.depthMask(true); gl.activeTexture(gl.TEXTURE0);
             if (peel < 2) { gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, inn.f); gl.viewport(0, 0, inn.w, inn.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); const u = use(PAINT); part(u, ME.organs, 8, 0, ID); if (peel === 0) part(u, ME.bones, 9, 0, ID);
                 // В рисунке и нутро обведено: плоским пятнам без линии не разойтись.
-                if (st.draw) { const k = use(HULL); gl.uniform1f(k.uHull, 2.2 * px); gl.uniform1f(k.uFar, 0); gl.uniform1f(k.uGap, 0.02); gl.uniform1f(k.uPull, 0.00002); gl.uniform3fv(k.uInk, COL.uF.slice(0, 3)); gl.uniform1f(k.uCut, -99); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); part(k, ME.organs, 8, 0, ID); if (peel === 0) part(k, ME.bones, 9, 0, ID); gl.disable(gl.CULL_FACE); } }
+                const line = (w, c, list) => { if (!st.draw) return; const k = use(HULL); gl.uniform1f(k.uHull, w * px); gl.uniform3fv(k.uInk, c); gl.uniform1f(k.uFar, 0); gl.uniform1f(k.uGap, 0.02); gl.uniform1f(k.uPull, 0.00002); gl.uniform1f(k.uCut, -99); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); for (const [m, mat] of list) part(k, m, mat, 0, ID); gl.disable(gl.CULL_FACE); };
+                line(1.5, COL.uF.slice(0, 3), peel === 0 ? [[ME.organs, 8], [ME.bones, 9]] : [[ME.organs, 8]]);
+                // Сердце и желудок — поверх остального, что бы их ни заслоняло:
+                // кишка и рёбра резали их на куски, и формы было не узнать.
+                gl.clear(gl.DEPTH_BUFFER_BIT); part(use(PAINT), ME.core, 8, 0, ID); line(3.2, INK, [[ME.core, 8]]); }
             if (peel < 2) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); sheet(w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, pg.f); gl.viewport(0, 0, w, h); gl.clearColor(...S.bg, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.bindTexture(gl.TEXTURE_2D, inn.t); zero = dist;
 
             if (S.lair) { use(SKY); gl.depthMask(false); draw(ME.pad); gl.depthMask(true); }
@@ -220,16 +226,16 @@ const Worm3D = (() => {
             const HM = HEAD_M, soft = peel < 2, skin = [];
             if (peel === 0) skin.push([ME.head, 0, 1, HM], [ME.ears, 2, 0, HM], [ME.lids, 4, 0, HM]);
             if (peel === 1) skin.push([ME.flesh, 10, 0, ID, 0], [ME.head, 10, 1, HM, 1]);
-            if (peel >= 2) skin.push([ME.bones, 9, 0, ID, 0], [ME.skull, 9, 1, HM, 1]); if (peel === 2) skin.push([ME.organs, 8, 0, ID]);
+            if (peel >= 2) skin.push([ME.bones, 9, 0, ID, 0], [ME.skull, 9, 1, HM, 1]); if (peel === 2) skin.push([ME.core, 8, 0, ID], [ME.organs, 8, 0, ID]);
             // Закрытый рот зубов не кажет: кончики прошли бы сквозь губу.
-            if (peel || F.jaw > 0.03 || Math.max(F.snL, F.snR) > 0.5) skin.push([ME.teeth, 5, 1, HM, peel ? 1 : 0]); if (peel < 3) skin.push([ME.tongue, 6, 0, HM]); 
+            if (peel || F.jaw > 0.03 || Math.max(F.snL, F.snR) > 0.5) skin.push([ME.teeth, 5, 1, HM, peel ? 1 : 0]); if (peel < 3) skin.push([ME.tongue, 6, 0, HM]); if (ME.food.n) skin.push([ME.food, 8, 0, ID]);
             // 2. Толстый контур.
             // Зазор (uGap): линия внутри фигуры ложится только там, где за краем
             // и правда обрыв, — голова на шее, хвост на теле. Бугор в пару
             // сантиметров тушью не обводится. Пловцы — своей линией, цветом кожи.
             const GAP = new Map([[ME.head, 0.13], [ME.ears, 0.03], [ME.lids, 0.012], [ME.teeth, 0.008], [ME.tongue, 0.02]]), fine = st.draw && peel === 0;
             const ink = (far, wd) => {
-                const set = (k, wide, gap, c) => { gl.uniform1f(k.uHull, wide * px); gl.uniform1f(k.uFar, far); gl.uniform1f(k.uPull, far ? 0 : 0.00002); gl.uniform1f(k.uGap, fine && !far ? gap : 0); gl.uniform3fv(k.uInk, c); gl.uniform1f(k.uCut, -99); };
+                const set = (k, wide, gap, c) => { gl.uniform1f(k.uHull, wide * px); gl.uniform1f(k.uFar, far); gl.uniform1f(k.uPull, far ? 0 : 0.00002); gl.uniform1f(k.uGap, far ? 0 : fine ? gap : Math.min(gap, 0.03)); gl.uniform3fv(k.uInk, c); gl.uniform1f(k.uCut, -99); };
                 gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT);
                 if (peel === 0) for (const pr of [KHULL, SHULL]) { const k = use(pr), sw = pr === SHULL && fine && !far; set(k, sw ? 1.45 : wd, sw ? 0.012 : 0.15, sw ? FINE : INK); gl.uniformMatrix4fv(k.uM, false, HM); if (pr === KHULL) draw(kin, true); else kin.swim(true); }
                 const H1 = peel === 0 ? HEADHULL : HULL; for (const pr of [H1, HULL]) { const mine = skin.filter(s => pr === H1 ? s[0] === ME.head : s[0] !== ME.head); if (!mine.length) continue; const u = use(pr); for (const s of mine) { set(u, wd, GAP.get(s[0]) || 0, INK); gl.uniform1f(u.uCut, -0.5); part(u, s[0], 0, s[2], s[3]); } }

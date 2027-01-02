@@ -9,7 +9,7 @@
 // экране, червь косится на него.
 
 const Worm3DLab = {
-    PARTS: ['worm3d-sim', 'worm3d-head', 'worm3d-body', 'worm3d-glsl', 'worm3d-kin', 'worm3d-gl'],
+    PARTS: ['worm3d-sim', 'worm3d-head', 'worm3d-guts', 'worm3d-body', 'worm3d-glsl', 'worm3d-kin', 'worm3d-gl'],
     // Метка сборки — с собственного адреса: деплой ставит её только в index.html.
     VER: (() => { const s = document.currentScript; return s && s.src.includes('?') ? s.src.slice(s.src.indexOf('?')) : ''; })(),
     on: false, worm: null, spin: false, vel: 0, full: false, auto: true,
@@ -59,7 +59,7 @@ const Worm3DLab = {
     MOODS: [ ['lust', 'Похоть'], ['gluttony', 'Обжорство'], ['sloth', 'Лень'], ['greed', 'Алчность'], ['pride', 'Гордыня'], ['wrath', 'Гнев'], ['envy', 'Зависть']],
     STYLES: [['draw', 'Рисунок'], ['paint', 'Живопись'], ['plain', 'Просто 3D']],
     LAYERS: [[0, 'Кожа'], [1, 'Мышцы'], [2, 'Органы'], [3, 'Скелет']],
-    ACTS: [['crawl', 'Ползти'], ['jump', 'Прыжок'], ['full', 'Раздуть'], ['limp', 'Обмяк'], ['spin', 'Крутить']],
+    ACTS: [['feed', 'Кормить'], ['crawl', 'Ползти'], ['jump', 'Прыжок'], ['full', 'Раздуть'], ['limp', 'Обмяк'], ['spin', 'Крутить']],
     LAIR: [['lair', 'Логово'], ['twos', 'Пропуск']],
 
     build() {
@@ -83,6 +83,7 @@ const Worm3DLab = {
         if (d.mood) w.mood = d.mood;
         if (d.act === 'crawl') { w.sim.crawlOn = !w.sim.crawlOn; if (w.sim.crawlOn) w.sim.want = 1; }
         if (d.act === 'jump' && w.sim.tone > 0.5) w.sim.kick(5);
+        if (d.act === 'feed') w.body.feed();
         if (d.act === 'full') this.full = !this.full;
         // Мышцы отпущены — дальше всё делает вес.
         if (d.act === 'limp') { w.sim.want = w.sim.want ? 0 : 1; w.sim.crawlOn = false; }

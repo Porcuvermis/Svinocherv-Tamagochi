@@ -198,7 +198,7 @@ const Worm3DSim = (() => {
         }
         function read() {
             for (let i = 0; i < N; i++) {
-                const r = R0[i] * S.fat[i] * (1 + S.full * 0.25 * Math.exp(-Math.pow((i - ROOT - 0.6) / 2.3, 2)));
+                const r = R0[i] * S.fat[i] * (1 + S.full * 0.25 * Math.exp(-Math.pow((i - ROOT - 0.6) / 2.3, 2)) + (S.meal || 0) * 0.32 * Math.exp(-Math.pow((i - ROOT + 2.0) / 1.9, 2)));
                 S.ring[i] = { c: p[i], X: K.rot(q[i], [1, 0, 0]), Y: K.rot(q[i], [0, 1, 0]), Z: K.rot(q[i], [0, 0, 1]), r, o: S.flesh[i].o, act: S.act[i] };
             }
             S.head = { c: p[HEAD], q: q[HEAD], X: K.rot(q[HEAD], [1, 0, 0]), Y: K.rot(q[HEAD], [0, 1, 0]), Z: K.rot(q[HEAD], [0, 0, 1]), v: V.mul(V.sub(p[HEAD], p0[HEAD]), 1 / H) };

@@ -301,6 +301,6 @@ const Worm3DHead = (() => {
         B.tube(pts, d.map(t => (0.145 - 0.030 * ease(0, 0.45, t) + 0.010 * ease(0.5, 0.75, t)) * sqrt(max(0, 1 - pow(max(0, (t - 0.76) / 0.24), 2.2))) + 0.003), 14, t => [0, 0.35 + 0.65 * ease(0.3, 0.75, t), t, 0], [1, 0, 0], 0.38);
         const hang = [], dr = [0.040, 0.030, 0.026, 0.034, 0.030, 0.002]; for (let i = 0; i < 6; i++) hang.push(V.add(UVULA, [sw[0] * i * 0.006, 0.02 - i * 0.026, sw[1] * i * 0.004])); B.tube(hang, dr, 8, t => [1, 0.8, t, 0]);
     }
-    return { OPEN, HINGE, NOSE, RING, BROW, EYES, EAR, BASE, MOODS, mood, bake, root, teeth, lids, ears, tongue, swing, head };
+    return { OPEN, HINGE, NOSE, RING, BROW, EYES, EAR, BASE, MOODS, mood, bake, clay: { sm, ell, cap, skinOf, ray }, root, teeth, lids, ears, tongue, swing, head };
 })();
 if (typeof window !== 'undefined') window.Worm3DHead = Worm3DHead;

@@ -8,7 +8,7 @@ const harness = require('./harness');
   const out = process.argv[2] || '/tmp/worm3d-';
   const b = await chromium.launch({ executablePath: require('./chrome-path'), args: ['--enable-unsafe-swiftshader'] });
   const p = await b.newPage(harness.viewport({ deviceScaleFactor: 2 })); await harness.prepare(p); p.setDefaultTimeout(8000);
-  const asked = [], errors = []; p.on('request', r => { if (/worm3d-(sim|head|body|gl)/.test(r.url())) asked.push(r.url()); }); p.on('pageerror', e => errors.push(e.message));
+  const asked = [], errors = []; p.on('request', r => { if (/worm3d-(sim|head|guts|body|gl)/.test(r.url())) asked.push(r.url()); }); p.on('pageerror', e => errors.push(e.message));
   let bad = 0; const ok = (c, t) => { console.log((c ? '  ✓ ' : '  ✗ ') + t); if (!c) bad++; };
   await p.goto('http://127.0.0.1:8777/index.html'); await p.waitForTimeout(2600);
   ok(!asked.length, 'при запуске игры модель не грузится');
@@ -118,6 +118,22 @@ const harness = require('./harness');
   ok(pose.down < 1.2 && pose.again > 3, `отпустил мышцы — осел (${pose.down.toFixed(2)}), вернул — поднялся (${pose.again.toFixed(2)})`);
   ok(pose.way > 0.5 && pose.fly > 1.3 && pose.land > 3, `ползёт (${pose.way.toFixed(2)}), прыгает (${pose.fly.toFixed(2)}) и приземляется на место`);
   await p.evaluate(() => { Worm3DLab.press({ act: 'crawl' }); Worm3DLab.press({ act: 'full' }); Worm3DLab.press({ act: 'jump' }); Worm3DLab.press({ mood: 'gluttony' }); }); await p.waitForTimeout(1500);
+  // Еда: съел — прошла весь путь. Гоняем без рисования: важны не кадры, а то,
+  // что комок раздвигает место, где он сейчас, живот растёт и всё выходит.
+  const ate = await p.evaluate(() => {
+    const w = Worm3DLab.worm, b = w.body, s = w.sim, r = { zones: [], neck: 0, tail: 0, gut: 0, fill: 0, belly: 0, bag: 0 }; cancelAnimationFrame(Worm3DLab.raf); let t = w.t; b.meals.length = b.drops.length = 0; s.crawlOn = false; s.want = 1;
+    const go = n => { for (let i = 0; i < n; i++) { t += 1 / 12; s.run(1 / 12); b.live(1 / 12, t); } }, top = k => Math.max(...b.gut.map(g => g.r)); go(36); const r0 = s.ring[8].r, g0 = top(), b0 = b.sacs[0].r, f0 = b.fill; Worm3DLab.press({ act: 'feed' }); r.pressed = b.meals.length;
+    const all = Object.values(b.PACE).reduce((a, x) => a + x, 0); for (let i = 0; i < all * 12 + 14; i++) { go(1); const m = b.meals[0]; if (m && m.w && r.zones[r.zones.length - 1] !== m.w.zone) r.zones.push(m.w.zone); for (let q = 0.5; q < 4; q += 0.25) r.neck = Math.max(r.neck, b.swell(q)); for (let q = 16; q < 23; q += 0.25) r.tail = Math.max(r.tail, b.swell(q)); r.gut = Math.max(r.gut, top() / g0); r.belly = Math.max(r.belly, s.ring[8].r / r0); r.bag = Math.max(r.bag, b.sacs[0].r / b0); r.fill = Math.max(r.fill, b.fill); }
+    r.drops = b.drops.length; go(24); r.floor = b.drops.every(d => d.p[1] < 0.01); r.left = b.fill - f0; r.fin = b.gut.every(g => g.p.every(isFinite)) && b.sacs.every(o => o.p.every(isFinite));
+    // Закрыл игру и вернулся через час: место куска — формула от времени.
+    const W = Worm3DGuts.where; r.later = W(3600).zone; r.same = W(5).u === W(5).u && W(5).zone === 'cook'; b.drops.length = 0;
+    Worm3DLab.past = t; Worm3DLab.t0 = performance.now() - t * 1000; Worm3DLab.dirty = true; Worm3DLab.raf = requestAnimationFrame(x => Worm3DLab.tick(x)); return r;
+  });
+  ok(ate.pressed === 1 && ate.zones.join() === 'fly,chew,gullet,cook,gut,tail,out', `яблоко прошло весь путь (${ate.zones.join(' → ')})`);
+  ok(ate.neck > 0.1 && ate.gut > 1.3 && ate.tail > 0.1, `комок раздвигает горло, кишку и хвост (+${ate.neck.toFixed(2)}, ×${ate.gut.toFixed(2)}, +${ate.tail.toFixed(2)})`);
+  ok(ate.bag > 1.2 && ate.belly > 1.08, `желудок вырос (×${ate.bag.toFixed(2)}), живот за ним (×${ate.belly.toFixed(2)})`);
+  ok(ate.drops === 1 && ate.floor && ate.left < 0.02 && ate.fin, 'вышло сзади, лежит на полу, желудок снова пуст');
+  ok(ate.later === 'out' && ate.same, 'место куска — формула от времени, а не счётчик');
   const live = await p.evaluate(() => { const w = Worm3DLab.worm, s = w.sim; return { fin: s.ring.every(r => r.c.every(isFinite)) && s.head.c.every(isFinite) && w.body.gut.every(g => g.p.every(isFinite)) && Object.values(w.face).every(isFinite), err: w.gl.getError() }; });
   ok(live.fin, 'ползёт, раздут, прыгает и кривляется — физика цела'); ok(live.err === 0, 'видеокарта без ошибок');
   await p.screenshot({ path: out + 'crawl.png' });
