@@ -79,7 +79,18 @@ const Worm3DHead = (() => {
         return sm(d, cap(X, y, z, 0.17, -0.262, 0.80, 0.41, -0.275, 0.27, 0.062, 0.085), 0.07);
     };
     const jowl = (x, y, z) => { const X = abs(x); let d = ell(X, y, z, 0.33, -0.33, -0.04, 0.28, 0.32, 0.42); return sm(d, ell(x, y, z, 0, -0.44, -0.16, 0.44, 0.25, 0.52), 0.18); };
-    const maw = (x, y, z) => { const p = swing([x, y, z], -OPEN / 2); return ell(p[0], p[1], p[2], 0, -0.185, 0.42, 0.39, 0.085, 0.60); };
+    // ---------- ПАСТЬ ----------
+    // Щель между челюстями, а в ней три простых выема: свод нёба, ложе языка
+    // и горло. Валик десны вокруг них остаётся сам — в него садятся зубы.
+    const slit = (x, y, z) => { const p = swing([x, y, z], -OPEN / 2); return ell(p[0], p[1], p[2], 0, -0.185, 0.42, 0.39, 0.085, 0.60); };
+    const maw = (x, y, z) => {
+        const d = slit(x, y, z); if (d > 0.4) return d;
+        const p = swing([x, y, z], -OPEN);
+        return [ell(x, y, z, 0, -0.10, 0.35, 0.205, 0.115, 0.47), ell(p[0], p[1], p[2], 0, -0.275, 0.38, 0.195, 0.085, 0.43), cap(x, y, z, 0, -0.19, -0.02, 0, -0.33, -0.24, 0.165, 0.12)].reduce((a, b) => sm(a, b, 0.07), d);
+    };
+    // Зубная дуга: t 0 — резцы, 1 — последний коренной. По ней же шейдер
+    // делит пасть на зоны (FS, arch).
+    const arc = t => [0.004 + 0.312 * pow(t, 0.70), 0.90 - 0.57 * t * (1 + 0.1 * t)];
     const low = (x, y, z) => { const p = swing([x, y, z], -OPEN); return lower(p[0], p[1], p[2]); };
     const head = (x, y, z) => { const a = upper(x, y, z), b = low(x, y, z), j = jowl(x, y, z); return cut(sm(sm(a, j, 0.16), b, 0.06), maw(x, y, z), 0.04); };
 
@@ -120,8 +131,9 @@ const Worm3DHead = (() => {
         }
         return { v, i: n > 65535 ? new Uint32Array(I) : new Uint16Array(I) };
     }
-    // Чья это кожа: верха (0), челюсти (1) или брылей (посередине).
-    const jawOf = (x, y, z) => { const t = 0.045, a = Math.exp(-max(0, upper(x, y, z)) / t), b = Math.exp(-max(0, low(x, y, z)) / t), j = Math.exp(-max(0, jowl(x, y, z)) / t); return (b + j * 0.45 * ease(-0.2, 0.25, z + 0.25)) / (a + b + j + 1e-9); };
+    // Чья это кожа: верха (0), челюсти (1) или брылей (посередине). В глубине
+    // пасти переход шире: у самого сустава резкий складывал сетку гармошкой.
+    const jawOf = (x, y, z) => { const t = 0.045 + 0.09 * (1 - ease(0.02, 0.34, z)) * (1 - ease(0.0, 0.10, maw(x, y, z))), a = Math.exp(-max(0, upper(x, y, z)) / t), b = Math.exp(-max(0, low(x, y, z)) / t), j = Math.exp(-max(0, jowl(x, y, z)) / t); return (b + j * 0.45 * ease(-0.2, 0.25, z + 0.25)) / (a + b + j + 1e-9); };
 
     // ---------- ЧЕРЕП ----------
     // Тот, что внутри и виден в слое «Скелет»: свиной, длинный клин морды,
@@ -149,15 +161,36 @@ const Worm3DHead = (() => {
     const root = (from, dir) => ray(head, from, dir);
 
     // ---------- ЗУБЫ ----------
-    // Мелкие, частые и неровные — целая гребёнка. Закрыта пасть — ни одного не
-    // видно; открыл — и становится не по себе. [корень, кончик, толщина, челюсть]
-    const TEETH = [];
-    { let seed = 77; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-        for (const low of [0, 1]) for (const o of [-1, 1]) for (let i = 0; i < 8; i++) { const t = (i + 0.3) / 8, z = 0.955 - 0.62 * t * (1 + 0.1 * t), x = o * (0.028 + 0.30 * pow(t, 0.72)), l = (0.10 + 0.075 * rnd()) * (1 - 0.30 * t); TEETH.push(low ? [[x, -0.255, z - 0.02], [x * 0.98, -0.235 + l * 0.75, z + 0.01], 0.026 + 0.010 * rnd(), 1] : [[x, -0.115, z - 0.035], [x * 1.01, -0.150 - l, z - 0.01], 0.028 + 0.012 * rnd(), 0]); } }
+    // Четыре породы, как у живой свиньи: резцы лопаткой, клык, острые и
+    // бугристые коренные. Ряд из одинаковых шипов читался заглушкой. Клык чуть
+    // длиннее соседей и только: бивней нет (игрок отверг).
+    // Сажает зуб луч — прямо в десну; манжета десны — первые два кольца трубки.
+    // [ширина, длина, толщина к ширине, профиль от шейки к кончику]
+    const KIND = {
+        i: [0.062, 0.105, 0.50, [0.84, 1.00, 1.06, 0.96, 0.62]], c: [0.060, 0.165, 0.80, [0.98, 0.94, 0.74, 0.46, 0.16]],
+        p: [0.060, 0.104, 0.66, [0.98, 1.04, 0.80, 0.50, 0.20]], m: [0.050, 0.074, 1.20, [1.00, 1.10, 1.06, 0.88, 0.50]]
+    };
+    const ROW = ['i', 'i', 'c', 'p', 'p', 'm', 'm'], NECK = [0, 0.14, 0.17, 0.40, 0.68, 0.90, 1, 1.02];
     function teeth(B) {
-        for (const [a, b, r, w] of TEETH) {
-            const pts = [], rad = []; for (let i = 0; i <= 4; i++) { const t = i / 4; let p = V.mix(a, b, t); p[2] += 0.02 * t * (1 - t); if (w) p = swing(p, OPEN); pts.push(p); rad.push(r * (i === 4 ? 0.02 : 1 - t * t * 0.75)); }
-            B.tube(pts, rad, 7, t => [w, 0.35 + 0.65 * ease(0, 0.6, t), t, 1]);
+        let seed = 77; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        const one = (at, side, dir, w, l, flat, prof, jaw, hue) => {
+            const pts = NECK.map(t => V.mad(V.mad(at, dir, l * t - 0.012), side, 0.10 * l * t * t * (hue - 0.5))), rad = [1.22, 1.24, ...prof, 0.02].map(k => k * w / 2);
+            B.tube(pts, rad, 8, t => { const j = Math.round(t * 7); return [jaw, j < 2 ? 0.8 : 0.55 + 0.45 * ease(1, 4, j), j < 2 ? 0 : 0.2 + 0.8 * (j - 1) / 6, hue]; }, side, flat);
+        };
+        for (const jaw of [0, 1]) for (const o of [-1, 1]) {
+            let t = 0.0005; const go = d => { for (let k = 0; k < 8; k++) { const a = arc(t), b = arc(t + 0.01), L = hypot(b[0] - a[0], b[1] - a[1]); t += 0.01 * d / 8 / L; } };
+            ROW.forEach((k, n) => {
+                const [w0, l0, flat, prof] = KIND[k], big = 0.88 + 0.26 * rnd(), w = w0 * big * (jaw ? 0.92 : 1), wide = k === 'm' ? w * 1.75 : w; go(wide / 2 + (n ? 0.004 + 0.012 * rnd() : 0));
+                const a = arc(t), b = arc(t + 0.01), q = V.norm([(b[0] - a[0]) * o, 0, b[1] - a[1]]), x = a[0] * o * (jaw ? 0.96 : 1.03), hue = rnd();
+                let l = l0 * (0.86 + 0.30 * rnd()) * (jaw ? 0.90 : 1); if (o > 0 && !jaw && n === 1) l *= 0.58;                     // этот сколот
+                // Луч — из щели в свою челюсть; наклон чуть наружу и вразнобой.
+                const up = swing([0, jaw ? 1 : -1, 0], jaw ? OPEN : 0), ax = jaw ? V.sub(up, swing([0, 0, 0], OPEN)) : [0, -1, 0], from = swing([x, -0.185, a[1]], OPEN / 2), at = ray(head, from, V.mul(ax, -1)), dir = V.norm(V.add(ax, [o * 0.10 + 0.16 * (rnd() - 0.5), 0, 0.10 + 0.14 * (rnd() - 0.5)]));
+                if (!(o < 0 && jaw && n === 3)) {                                                                                // а этого нет
+                    if (k === 'm') for (const e of [-1, 1]) one(V.mad(at, q, e * w * 0.42), q, dir, w, l * (e > 0 ? 1 : 0.88), flat, prof, jaw, hue);
+                    else one(at, q, dir, w, l, flat, prof, jaw, hue);
+                }
+                go(wide / 2);
+            });
         }
     }
 
@@ -197,7 +230,7 @@ const Worm3DHead = (() => {
         sad: { jaw: 0.02, jf: 0.03, smL: -1.7, smR: -1.6, biL: 1.7, biR: 1.6, boL: -1.0, boR: -0.9, upL: 0.46, upR: 0.48, loL: 0.35, loR: 0.3, tlL: -0.26, tlR: -0.26, gy: -0.45, pup: 1.5, eaL: -0.2, eaR: -0.1, tilt: 0.16, nod: 0.34, glow: 0, stir: 0.1, wide: -0.5, lift: -0.5 },
         fear: { jaw: 0.26, smL: -1.5, smR: -1.5, biL: 1.7, biR: 1.7, boL: 0.2, boR: 0.2, upL: 1.08, upR: 1.1, loL: 0, loR: 0, tlL: -0.10, tlR: -0.10, pup: 0.35, eaL: -1, eaR: -1, tilt: 0, nod: 0.02, flush: -0.6, glow: 0, stir: 0.9, wide: 1.0, lift: 0.2, long: -0.5 },
         awe: { jaw: 0.52, smL: -0.2, smR: -0.2, biL: 1.5, biR: 1.6, boL: 1.5, boR: 1.7, upL: 1.05, upR: 1.1, loL: 0, loR: 0, gy: 0.1, pup: 1.0, eaL: 1.1, eaR: 1.2, nod: -0.06, glow: 0, stir: 0.3, wide: -1.2, long: 0.5, lift: 0.2 },
-        disgust: { jaw: 0.10, smL: -1.3, smR: -0.9, snL: 2.0, snR: 1.4, biL: -1.1, biR: -0.5, boL: -0.4, boR: 0.5, upL: 0.34, upR: 0.46, loL: 0.80, loR: 0.65, gx: 0.4, pup: 0.8, tongue: 0.45, eaL: -0.6, eaR: -0.3, tilt: -0.16, turn: -0.20, nod: -0.06, sick: 0.35, glow: 0, stir: 0.4, lift: 1.1, long: -1.0 },
+        disgust: { jaw: 0.19, smL: -1.3, smR: -0.9, snL: 2.0, snR: 1.4, biL: -1.1, biR: -0.5, boL: -0.4, boR: 0.5, upL: 0.34, upR: 0.46, loL: 0.80, loR: 0.65, gx: 0.4, pup: 0.8, tongue: 0.62, eaL: -0.6, eaR: -0.3, tilt: -0.16, turn: -0.20, nod: -0.06, sick: 0.35, glow: 0, stir: 0.4, lift: 1.1, long: -1.0 },
         menace: { jaw: 0.03, smL: 1.3, smR: 1.3, snL: 0.5, snR: 0.5, biL: -1.3, biR: -1.3, boL: -0.1, boR: -0.1, upL: 0.60, upR: 0.60, loL: 0.45, loR: 0.45, tlL: 0.22, tlR: 0.22, gy: 0.55, pup: 0.3, eaL: 0.2, eaR: 0.4, tilt: 0, nod: 0.44, glow: 1, stir: 1, wide: 0.9, lift: -0.4 }
     };
     const mood = k => Object.assign({}, BASE, MOODS[k] || {});
@@ -257,10 +290,16 @@ const Worm3DHead = (() => {
     }
 
     // ---------- ЯЗЫК ----------
+    // Растёт из горла, посередине борозда, к кончику круглый. За ним с нёба
+    // свисает язычок — по нему видно, что глубже начинается глотка.
+    // До трети хода кончик остаётся за резцами, дальше перелезает через них:
+    // на полпути зубы торчали бы сквозь язык.
+    const UVULA = ray(head, [0, -0.16, 0.0], [0, 1, 0]);
     function tongue(B, F, sw) {
-        const out = F.tongue, a = F.jaw, pts = [], N = 20, L = 0.66 + 0.60 * out; let p = [0, -0.25, 0.20], th = 0.10 + 0.14 * out; const d = [];
-        for (let i = 0; i <= N; i++) { const t = 1 - pow(1 - i / N, 1.7), step = L * (1 - pow(1 - (i + 1) / N, 1.7) - t || 0); pts.push(swing([p[0], p[1], p[2]], a)); const s = p[2] > 0.90 ? 1 : 0; th -= s * (4.6 + sw[1] * 3) * step * max(0, 1 + th / 1.5); p = [p[0] + sw[0] * t * 0.035, p[1] + sin(th) * step, p[2] + cos(th) * step]; if (p[2] < 0.96 && p[2] > 0.5) p[1] = max(p[1], -0.235 + (0.045 + 0.04 * min(1, out * 2)) * ease(0.5, 0.86, p[2])); d.push(t); }
-        B.tube(pts, d.map(t => 0.118 * sqrt(max(0, 1 - pow(max(0, (t - 0.74) / 0.26), 2))) + 0.004), 14, t => [0, 0.35 + 0.65 * ease(0.3, 0.75, t), t, 0], [1, 0, 0], 0.36);
+        const out = F.tongue, a = F.jaw, pts = [], N = 20, L = 0.70 + 0.05 * min(1, out * 3) + 0.62 * ease(0.28, 1, out); let p = [0, -0.29, 0.03], th = 0.13 + 0.10 * out; const d = [];
+        for (let i = 0; i <= N; i++) { const t = 1 - pow(1 - i / N, 1.7), step = L * (1 - pow(1 - (i + 1) / N, 1.7) - t || 0); pts.push(swing([p[0], p[1], p[2]], a)); const s = p[2] > 0.90 ? 1 : 0; th -= s * (4.6 + sw[1] * 3) * step * max(0, 1 + th / 1.5); p = [p[0] + sw[0] * t * 0.035, p[1] + sin(th) * step, p[2] + cos(th) * step]; if (p[2] < 0.96 && p[2] > 0.5) p[1] = max(p[1], -0.245 + (0.030 + (0.125 + 0.035 * ease(0.25, 0.55, a)) * min(1, out * 2)) * ease(0.42, 0.84, p[2])); d.push(t); }
+        B.tube(pts, d.map(t => (0.145 - 0.030 * ease(0, 0.45, t) + 0.010 * ease(0.5, 0.75, t)) * sqrt(max(0, 1 - pow(max(0, (t - 0.76) / 0.24), 2.2))) + 0.003), 14, t => [0, 0.35 + 0.65 * ease(0.3, 0.75, t), t, 0], [1, 0, 0], 0.38);
+        const hang = [], dr = [0.040, 0.030, 0.026, 0.034, 0.030, 0.002]; for (let i = 0; i < 6; i++) hang.push(V.add(UVULA, [sw[0] * i * 0.006, 0.02 - i * 0.026, sw[1] * i * 0.004])); B.tube(hang, dr, 8, t => [1, 0.8, t, 0]);
     }
     return { OPEN, HINGE, NOSE, RING, BROW, EYES, EAR, BASE, MOODS, mood, bake, root, teeth, lids, ears, tongue, swing, head };
 })();

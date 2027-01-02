@@ -48,7 +48,7 @@ const Worm3D = (() => {
         const live = (nv, ni) => { const b = new Builder(nv, ni), m = mesh(b.v, b.i, true); m.b = b; m.make = f => { b.reset(); f(b); m.sync(b); }; return m; };
         const ME = {
             head: mesh(CLAY.skin.v, CLAY.skin.i), skull: mesh(CLAY.skull.v, CLAY.skull.i), teeth: once(b => H.teeth(b)), eye: once(b => b.sac([0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 1, 0, 0], null, 36, 24)), pad: once(b => { for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.put([x * 6, 0, z * 6], [0, 1, 0], [x, 0, z], [0, 0, 0, 0]); b.i.set([0, 2, 1, 1, 2, 3]); b.ni = 6; }),
-            skin: live(11000, 62000), flesh: live(11000, 62000), organs: live(4000, 20000), bones: live(9000, 50000), lids: live(1400, 7000), ears: live(1200, 6000), tongue: live(400, 2000), drool: live(260, 1100)
+            skin: live(11000, 62000), flesh: live(11000, 62000), organs: live(4000, 20000), bones: live(9000, 50000), lids: live(1400, 7000), ears: live(1200, 6000), tongue: live(440, 2400), drool: live(260, 1100)
         };
 
         // ---------- КИШЕНИЕ ----------
@@ -181,7 +181,7 @@ const Worm3D = (() => {
             if (peel === 1) skin.push([ME.flesh, 10, 0, ID, 0], [ME.head, 10, 1, HM, 1]);
             if (peel >= 2) skin.push([ME.bones, 9, 0, ID, 0], [ME.skull, 9, 1, HM, 1]); if (peel === 2) skin.push([ME.organs, 8, 0, ID]);
             // Закрытый рот зубов не кажет: кончики прошли бы сквозь губу.
-            if (peel || F.jaw > 0.03 || Math.max(F.snL, F.snR) > 0.5) skin.push([ME.teeth, 5, 1, HM]); if (peel < 3) skin.push([ME.tongue, 6, 0, HM]); 
+            if (peel || F.jaw > 0.03 || Math.max(F.snL, F.snR) > 0.5) skin.push([ME.teeth, 5, 1, HM, peel ? 1 : 0]); if (peel < 3) skin.push([ME.tongue, 6, 0, HM]); 
             // 2. Толстый контур.
             // Зазор (uGap): линия внутри фигуры ложится только там, где за краем
             // и правда обрыв, — голова на шее, хвост на теле. Бугор в пару
@@ -190,7 +190,7 @@ const Worm3D = (() => {
             const ink = (far, wd) => {
                 const set = (k, wide, gap, c) => { gl.uniform1f(k.uHull, wide * px); gl.uniform1f(k.uFar, far); gl.uniform1f(k.uPull, far ? 0 : 0.00002); gl.uniform1f(k.uGap, fine && !far ? gap : 0); gl.uniform3fv(k.uInk, c); gl.uniform1f(k.uCut, -99); };
                 gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT);
-                if (peel === 0) for (const pr of [KHULL, SHULL]) { const k = use(pr), sw = pr === SHULL && fine && !far; set(k, sw ? 1.7 : wd, sw ? 0.012 : 0.15, sw ? FINE : INK); gl.uniformMatrix4fv(k.uM, false, HM); if (pr === KHULL) draw(kin); else kin.swim(); }
+                if (peel === 0) for (const pr of [KHULL, SHULL]) { const k = use(pr), sw = pr === SHULL && fine && !far; set(k, sw ? 1.45 : wd, sw ? 0.012 : 0.15, sw ? FINE : INK); gl.uniformMatrix4fv(k.uM, false, HM); if (pr === KHULL) draw(kin); else kin.swim(); }
                 const u = use(HULL); for (const s of skin) { set(u, wd, GAP.get(s[0]) || 0, INK); gl.uniform1f(u.uCut, peel === 0 && s[0] === ME.head ? -0.5 : -99); part(u, s[0], 0, s[2], s[3]); }
                 gl.disable(gl.CULL_FACE);
             };
