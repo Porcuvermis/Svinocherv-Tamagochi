@@ -9,7 +9,7 @@
 // экране, червь косится на него.
 
 const Worm3DLab = {
-    PARTS: ['worm3d-sim', 'worm3d-head', 'worm3d-body', 'worm3d-glsl', 'worm3d-gl'],
+    PARTS: ['worm3d-sim', 'worm3d-head', 'worm3d-body', 'worm3d-glsl', 'worm3d-kin', 'worm3d-gl'],
     // Метка сборки — с собственного адреса: деплой ставит её только в index.html.
     VER: (() => { const s = document.currentScript; return s && s.src.includes('?') ? s.src.slice(s.src.indexOf('?')) : ''; })(),
     on: false, worm: null, spin: false, vel: 0, full: false,
@@ -40,7 +40,7 @@ const Worm3DLab = {
             if (!this.worm) return;
         }
         // Внизу кнопки — червя поднимаем в середину свободного места.
-        Object.assign(this.worm.cam, { yaw: 0.5, zoom: 1.16, rise: 0.95 });
+        Object.assign(this.worm.cam, { yaw: 0.5, zoom: 1.12, rise: 1.12 });
         this.sync(); this.t0 = performance.now() - (this.past || 0) * 1000; this.dirty = true;
         this.raf = requestAnimationFrame(t => this.tick(t));
     },
@@ -54,19 +54,21 @@ const Worm3DLab = {
         if (this.worm) { this.worm.destroy(); this.worm = null; this.root.remove(); this.root = null; this.past = 0; }
     },
 
-    // Семь грехов и спокойное лицо: выражения мешаются, а не сменяются.
-    MOODS: [['calm', 'Спокоен'], ['lust', 'Похоть'], ['gluttony', 'Обжорство'], ['sloth', 'Лень'], ['greed', 'Алчность'], ['pride', 'Гордыня'], ['wrath', 'Гнев'], ['envy', 'Зависть']],
-    STYLES: [['paint', 'Живопись'], ['comic', 'Комикс'], ['plain', 'Просто 3D']],
+    // Семь грехов и просто чувства: выражения мешаются, а не сменяются.
+    FEELS: [['calm', 'Спокоен'], ['joy', 'Радость'], ['sad', 'Грусть'], ['awe', 'Изумлён'], ['fear', 'Страх'], ['disgust', 'Мерзко'], ['menace', 'Жуть']],
+    MOODS: [ ['lust', 'Похоть'], ['gluttony', 'Обжорство'], ['sloth', 'Лень'], ['greed', 'Алчность'], ['pride', 'Гордыня'], ['wrath', 'Гнев'], ['envy', 'Зависть']],
+    STYLES: [['draw', 'Рисунок'], ['paint', 'Живопись'], ['plain', 'Просто 3D']],
     LAYERS: [[0, 'Кожа'], [1, 'Мышцы'], [2, 'Органы'], [3, 'Скелет']],
     ACTS: [['crawl', 'Ползти'], ['jump', 'Прыжок'], ['full', 'Раздуть'], ['limp', 'Обмяк'], ['spin', 'Крутить']],
+    LAIR: [['lair', 'Логово']],
 
     build() {
         if (this.root) return;
         const r = this.root = document.createElement('div'); r.id = 'w3-root';
-        r.style.setProperty('--w3-ink', PALETTE.ink); r.style.setProperty('--w3-paper', PALETTE.plaster[200]); r.style.background = PALETTE.plaster[400];
+        r.style.setProperty('--w3-ink', PALETTE.ink); r.style.setProperty('--w3-paper', PALETTE.plaster[200]); r.style.setProperty('--w3-hot', PALETTE.bile[400]); r.style.background = PALETTE.plaster[400];
         const row = (k, list) => `<div>${list.map(([v, n]) => `<button data-${k}="${v}">${n}</button>`).join('')}</div>`;
         r.innerHTML = `<div id="w3-wait">Собираю червя…</div><canvas></canvas><button id="w3-x" aria-label="Закрыть">✕</button>
-            <div id="w3-bar">${row('mood', this.MOODS.slice(0, 4))}${row('mood', this.MOODS.slice(4))}${row('act', this.ACTS)}${row('layer', this.LAYERS)}${row('style', this.STYLES)}</div>`;
+            <div id="w3-bar">${row('mood', this.FEELS.slice(0, 4))}${row('mood', this.FEELS.slice(4))}${row('mood', this.MOODS.slice(0, 4))}${row('mood', this.MOODS.slice(4))}${row('act', this.ACTS)}${row('layer', this.LAYERS)}${row('style', this.STYLES).replace('</div>', row('act', this.LAIR).slice(5))}</div>`;
         document.getElementById('game-container').appendChild(r);
         this.cv = r.querySelector('canvas'); this.wait = r.querySelector('#w3-wait');
         r.querySelector('#w3-x').addEventListener('click', () => this.close());
@@ -84,11 +86,12 @@ const Worm3DLab = {
         if (d.act === 'full') this.full = !this.full;
         // Мышцы отпущены — дальше всё делает вес.
         if (d.act === 'limp') { w.sim.want = w.sim.want ? 0 : 1; w.sim.crawlOn = false; }
+        if (d.act === 'lair') w.lair = !w.lair;
         if (d.act === 'spin') this.spin = !this.spin;
         this.dirty = true; this.sync();
     },
     sync() {
-        const w = this.worm, is = { crawl: w.sim.crawlOn, full: this.full, limp: !w.sim.want, spin: this.spin };
+        const w = this.worm, is = { crawl: w.sim.crawlOn, full: this.full, limp: !w.sim.want, spin: this.spin, lair: w.lair };
         this.root.querySelectorAll('#w3-bar button').forEach(b => { const d = b.dataset; b.classList.toggle('on', d.style ? d.style === w.style : d.mood ? d.mood === w.mood : d.layer ? +d.layer === w.peel : !!is[d.act]); });
     },
 

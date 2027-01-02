@@ -37,17 +37,19 @@ const Worm3DSim = (() => {
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
     // ---------- ЧЕРТЁЖ ТЕЛА ----------
-    // Толщина по кольцам, от шеи к хвосту. Ни одного «шара»: шея вырастает
-    // из брылей, дальше грудь, мешок живота (лежит на полу) и долгий хвост.
-    const R0 = [0.47, 0.45, 0.46, 0.50, 0.57, 0.66, 0.77, 0.84, 0.83, 0.74, 0.63, 0.54, 0.465, 0.395, 0.33, 0.27, 0.215, 0.165, 0.12, 0.085];
-    const N = R0.length, ROOT = 7, DS = 0.315, HEAD = N;
-    // Изгиб суставов в покое: вверх и вбок.
-    const UP = [-0.26, -0.26, -0.18, 0.06, 0.46, 0.62, 0.54, 0.04, -0.03, -0.03, -0.02, -0.02, -0.01, 0, 0, 0.10, 0.46, 0.72, 0.80];
-    const SIDE = [0, 0, 0, 0, 0, 0, 0.02, 0.10, 0.17, 0.23, 0.26, 0.26, 0.20, 0.10, -0.04, -0.16, -0.28, -0.40, -0.44];
-    // Голова: шар столкновений и где он от шейного сустава.
-    const SKULL = 0.80, NECK = [0, -0.62, -0.20];
-    // Как голова сидит на шее: её верх — продолжение тела, рыло — в сторону брюха.
-    const NAPE = K.axis(0, Math.SQRT1_2, -Math.SQRT1_2, Math.PI);
+    // Толщина по кольцам, от затылка к хвосту. Шеи нет: голова — продолжение
+    // червя, такой же ширины, как он сам. Дальше мешок живота и долгий хвост.
+    const R0 = [0.55, 0.57, 0.59, 0.61, 0.63, 0.66, 0.70, 0.75, 0.80, 0.84, 0.86, 0.82, 0.73, 0.63, 0.54, 0.465, 0.395, 0.33, 0.27, 0.215, 0.168, 0.126, 0.09, 0.06];
+    const N = R0.length, ROOT = 10, DS = 0.315, HEAD = N;
+    // Изгиб суставов в покое: вверх и вбок. Осанка владыки: низ отклонён
+    // назад, верх навис вперёд — он смотрит на тебя сверху. Хвост подобран
+    // кольцом вокруг себя.
+    const UP = [-0.30, -0.34, -0.34, -0.30, -0.16, 0.06, 0.32, 0.50, 0.52, 0.42, 0.04, -0.03, -0.03, -0.02, -0.02, -0.01, 0, 0, 0, 0.05, 0.16, 0.30, 0.36];
+    const SIDE = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.02, 0.12, 0.24, 0.30, 0.32, 0.33, 0.33, 0.33, 0.33, 0.34, 0.36, 0.40, 0.42, 0.44];
+    // Голова: шар столкновений, шейный сустав и кончик рыла в её осях.
+    const SKULL = 0.62, NECK = [0, -0.14, -0.60], SNOUT = [0, -0.06, 1.16];
+    // Голова продолжает тело: рыло — туда же, куда смотрит хребет, верх — к спине.
+    const NAPE = K.axis(0, 1, 0, Math.PI);
     const H = 1 / 360, G = 9.5;
 
     function create() {
@@ -56,7 +58,7 @@ const Worm3DSim = (() => {
             N, R0, t: 0, tone: 1, want: 1, crawl: 0, crawlOn: false, full: 0, air: 0, act: new Float64Array(N), len: new Float64Array(N).fill(DS), fat: new Float64Array(N).fill(1),
             touch: new Float64Array(n), up: new Float64Array(N), side: new Float64Array(N), look: [0, 0, 0], ring: [], head: null, strain: new Float64Array(N), flesh: [], lean: [0, 0]
         };
-        const anchor = [], cur = [];                                     // чего мышца добилась: [вверх, вбок]
+        const anchor = [], cur = [], post = [];                                     // чего мышца добилась: [вверх, вбок]
         // Первая поза: от живота в обе стороны по заданным изгибам.
         const bend = (u, s) => K.mul(K.axis(1, 0, 0, -u), K.axis(0, 1, 0, s));
         const z0 = V.norm([-0.70, 0, -0.72]), y0 = [0, 1, 0];
@@ -66,8 +68,10 @@ const Worm3DSim = (() => {
         // Голова смотрит вперёд: «вперёд» — куда обращено горло.
         const facing = () => { const a = K.rot(q[ROOT + 1], [0, 0, -1]), l = Math.hypot(a[0], a[2]) || 1; return Math.atan2(a[0] / l, a[2] / l); };
         q[HEAD] = K.axis(0, 1, 0, facing()); p[HEAD] = V.sub(V.mad(p[0], K.rot(q[0], [0, 0, -1]), DS / 2), K.rot(q[HEAD], NECK));
-        for (let i = 0; i < n; i++) { const r = i === HEAD ? 0.5 : R0[i]; m[i] = i === HEAD ? 0.55 : r * r * DS * 3.2 * (i >= ROOT - 1 && i < ROOT + 4 ? 1.35 : 1); I[i] = m[i] * (0.4 * r * r + DS * DS / 12); p0[i] = p[i].slice(); q0[i] = q[i].slice(); }
+        for (let i = 0; i < n; i++) { const r = i === HEAD ? 0.6 : R0[i]; m[i] = i === HEAD ? 0.50 : r * r * DS * 3.2 * (i >= ROOT - 1 && i < ROOT + 5 ? 1.5 : i < ROOT - 3 ? 0.6 : 1); I[i] = m[i] * (0.4 * r * r + DS * DS / 12); p0[i] = p[i].slice(); q0[i] = q[i].slice(); }
         for (let i = 0; i < N - 1; i++) cur[i] = [UP[i], SIDE[i]];
+        // Где груди быть над животом — из самого чертежа: [вперёд, вбок].
+        { const f = facing(), b = p[ROOT + 1]; for (const i of [0, 1, 2, 3, 4, HEAD]) { const x = p[i][0] - b[0], z = p[i][2] - b[2]; post[i] = [x * Math.sin(f) + z * Math.cos(f), x * Math.cos(f) - z * Math.sin(f)]; } }
         for (let i = 0; i < N; i++) S.flesh[i] = { o: [0, 0, 0], v: [0, 0, 0], pv: [0, 0, 0] };
 
         // Сдвиг двух точек друг к другу с учётом массы и плеча.
@@ -97,7 +101,7 @@ const Worm3DSim = (() => {
             }
             // Волна сокращения бежит по телу: червь ползёт ею и только ею.
             for (let i = 0; i < N; i++) {
-                S.act[i] = Math.pow(0.5 + 0.5 * Math.sin(t * 4.4 + i * 0.68), 2) * S.crawl * ease(3, 7, i);
+                S.act[i] = Math.pow(0.5 + 0.5 * Math.sin(t * 6 + i * 0.68), 2) * S.crawl * ease(ROOT - 4, ROOT, i);
                 S.len[i] += (DS * (1 - 0.30 * S.act[i]) - S.len[i]) * H * 24; S.fat[i] = Math.sqrt(DS / S.len[i]);
             }
             const breath = Math.sin(t * 1.75);
@@ -106,12 +110,12 @@ const Worm3DSim = (() => {
                     // Мышца не сокращается мгновенно: изгиб догоняет приказ. А
                     // без тонуса она такая, какой её согнуло, — поэтому червь
                     // встаёт из того положения, в котором лёг.
-                    const c = cur[i], u = UP[i] + S.up[i] + (i < ROOT ? breath * 0.012 : 0), s = SIDE[i] + S.side[i] + (i > ROOT ? Math.sin(t * 0.8 - i * 0.5) * 0.012 * (i - ROOT) : 0) * (1 - S.crawl);
+                    const c = cur[i], u = UP[i] + S.up[i] + (i < ROOT ? breath * 0.012 : 0), s = (SIDE[i] + S.side[i]) * (i > ROOT ? 1 - 0.8 * S.crawl : 1) + (i > ROOT ? Math.sin(t * 0.8 - i * 0.5) * 0.010 * (i - ROOT) : 0) * (1 - S.crawl);
                     if (!it) {
                         const sp = 1.1 * H; c[0] += clamp(u - c[0], -sp, sp); c[1] += clamp(s - c[1], -sp, sp);
                         if (slack > 0.02) { const r = K.vec(K.mul(K.conj(q[i]), q[i + 1])), k = slack * slack * 0.2; c[0] += (-r[0] - c[0]) * k; c[1] += (r[1] - c[1]) * k; }
                     }
-                    const thick = Math.pow(R0[i] / 0.6, 3), alpha = (2.2e-3 + 1.6 * Math.pow(slack, 3) + S.crawl * 0.002) / thick * (i > 9 ? 2.5 : 1) * (1 + S.crawl * (i > ROOT ? 14 : 0));
+                    const thick = Math.pow(R0[i] / 0.6, 3), alpha = (1.3e-3 + 1.6 * Math.pow(slack, 3) + S.crawl * 0.002) / thick * (i > ROOT + 2 ? 2.5 : 1) * (1 + S.crawl * (i > ROOT ? 14 : 0));
                     S.strain[i] = flex(i, i + 1, bend(c[0], c[1]), alpha, 0.85);
                     const ra = K.rot(q[i], [0, 0, S.len[i] / 2]), rb = K.rot(q[i + 1], [0, 0, -S.len[i + 1] / 2]), d = V.sub(V.add(p[i + 1], rb), V.add(p[i], ra)); join(i, ra, i + 1, rb, d, V.len(d), 0);
                 }
@@ -123,7 +127,7 @@ const Worm3DSim = (() => {
                 // Сам сквозь себя не проходит.
                 for (let i = 0; i < n; i++) for (let j = 0; j < N; j++) {
                     const hd = i === HEAD; if (hd ? j < 4 : j < i + 5) continue;
-                    const need = (hd ? SKULL : R0[i] * S.fat[i]) + R0[j] * S.fat[j] - 0.06, e = V.sub(p[j], p[i]), l = V.len(e); if (l >= need || (!hd && (j - i) * DS < (R0[i] + R0[j]) * 1.15)) continue;
+                    const need = (hd ? SKULL * 0.9 : R0[i] * S.fat[i]) + R0[j] * S.fat[j] - 0.06, e = V.sub(p[j], p[i]), l = V.len(e); if (l >= need || (!hd && (j - i) * DS < (R0[i] + R0[j]) * 1.15)) continue;
                     const k = (need - l) / (l + 1e-6) * 0.5 / (1 / m[i] + 1 / m[j]); const a = V.mul(e, -k / m[i]), b = V.mul(e, k / m[j]); p[i] = V.add(p[i], a); p0[i] = V.mad(p0[i], a, 0.85); p[j] = V.add(p[j], b); p0[j] = V.mad(p0[j], b, 0.85);
                 }
             }
@@ -132,8 +136,8 @@ const Worm3DSim = (() => {
             // нельзя, и держит только опора: нет касания — нет рефлекса.
             let grip = 0; for (let i = ROOT - 1; i < ROOT + 6; i++) grip = Math.max(grip, S.touch[i]);
             const b = p[ROOT + 1], fw = facing(), kb = 30 * tone * grip * H * H; let px = 0, pz = 0, ty = 0, J = 0; const c = [0, 0]; for (let i = ROOT; i < ROOT + 6; i++) { c[0] += p[i][0] / 6; c[1] += p[i][2] / 6; } for (let i = ROOT; i < ROOT + 6; i++) J += m[i] * (Math.pow(p[i][0] - c[0], 2) + Math.pow(p[i][2] - c[1], 2));
-            for (const i of [0, 1, 2, 3, HEAD]) {
-                const reach = (i === HEAD ? 0.95 : 0.72 + 0.05 * (3 - i)) + S.lean[0] - 0.55 * S.crawl, gx = Math.sin(fw) * reach + Math.cos(fw) * S.lean[1], gz = Math.cos(fw) * reach - Math.sin(fw) * S.lean[1];
+            for (const i of [0, 1, 2, 3, 4, HEAD]) {
+                const reach = post[i][0] + S.lean[0] - 0.35 * S.crawl, off = post[i][1] + S.lean[1], gx = Math.sin(fw) * reach + Math.cos(fw) * off, gz = Math.cos(fw) * reach - Math.sin(fw) * off;
                 const ex = clamp(gx - p[i][0] + b[0], -0.4, 0.4) * kb - (p[i][0] - p0[i][0] - b[0] + p0[ROOT + 1][0]) * 6 * H * tone * grip, ez = clamp(gz - p[i][2] + b[2], -0.4, 0.4) * kb - (p[i][2] - p0[i][2] - b[2] + p0[ROOT + 1][2]) * 6 * H * tone * grip;
                 p[i] = [p[i][0] + ex, p[i][1], p[i][2] + ez]; px += ex * m[i]; pz += ez * m[i]; ty += ((p[i][2] - c[1]) * ex - (p[i][0] - c[0]) * ez) * m[i];
             }
@@ -149,10 +153,10 @@ const Worm3DSim = (() => {
             for (let i = 0; i < n; i++) {
                 S.touch[i] *= 1 - 6 * H;
                 const r = i === HEAD ? SKULL * 0.86 : R0[i] * S.fat[i] * 0.97;
-                for (const sx of i === HEAD ? [0] : [-0.5, 0.5]) {
+                for (const sx of i === HEAD ? [0, 1] : [-0.5, 0.5]) {
                     // Опирается брюхо двумя точками, а не одной: лежащий мешок
                     // расплющен и сам не катится.
-                    const a = i === HEAD ? [0, -r, 0] : (() => { const X = K.rot(q[i], [1, 0, 0]), Y = K.rot(q[i], [0, 1, 0]), k = Y[1] > 0 ? -0.866 : 0.866; return Y[1] * Y[1] > 0.1 ? V.mad(V.mul(X, sx * r), Y, k * r) : [0, -r, 0]; })();
+                    const a = i === HEAD ? (sx ? V.add(K.rot(q[i], SNOUT), [0, -0.25, 0]) : [0, -r, 0]) : (() => { const X = K.rot(q[i], [1, 0, 0]), Y = K.rot(q[i], [0, 1, 0]), k = Y[1] > 0 ? -0.866 : 0.866; return Y[1] * Y[1] > 0.1 ? V.mad(V.mul(X, sx * r), Y, k * r) : [0, -r, 0]; })();
                     const low = p[i][1] + a[1];
                     // Щетинки: лежащая часть держится за пол.
                     if (low > 0 && low < 0.25 && i >= ROOT && i < N && !S.air) p[i] = V.mad(p[i], [0, 1, 0], -Math.min(low * 0.05, (6 + 16 * S.crawl) * tone * H * H));
@@ -164,7 +168,7 @@ const Worm3DSim = (() => {
                     // значит стоит), сильный притормаживает. Вперёд червь
                     // скользит, назад цепляется щетинками — на этом и едет.
                     const v = V.add(V.sub(p[i], p0[i]), V.cross(K.vec(K.mul(q[i], K.conj(q0[i]))), a)), l = Math.hypot(v[0], v[2]); if (l < 1e-10) continue;
-                    const z = K.rot(q[i], [0, 0, 1]), ahead = -(v[0] * z[0] + v[2] * z[2]) > 0, mu = 2.2 * G * H * H * (1 - S.crawl + S.crawl * (ahead ? 0.07 : 0.38)), k = Math.min(1, mu / l + (ahead ? 4 * S.crawl * H : 0)) * 0.5;
+                    const z = K.rot(q[i], [0, 0, 1]), ahead = -(v[0] * z[0] + v[2] * z[2]) > 0, mu = 2.2 * G * H * H * (1 - S.crawl + S.crawl * (ahead ? 0.05 : 0.70)), k = Math.min(1, mu / l + (ahead ? 1.5 * S.crawl * H : 0)) * 0.5;
                     p[i] = [p[i][0] - v[0] * k, p[i][1], p[i][2] - v[2] * k]; const d = [-v[0] * k, 0, -v[2] * k]; q[i] = K.turn(q[i], V.mul(V.cross(a, d), 0.4 * m[i] / I[i]));
                 }
             }
@@ -183,13 +187,13 @@ const Worm3DSim = (() => {
             { const wa = K.vec(K.mul(q[0], K.conj(q0[0]))), wb = K.vec(K.mul(q[HEAD], K.conj(q0[HEAD]))), d = V.mul(V.sub(wb, wa), 0.08), s = I[0] + I[HEAD]; q[0] = K.turn(q[0], V.mul(d, I[HEAD] / s)); q[HEAD] = K.turn(q[HEAD], V.mul(d, -I[0] / s)); }
             // Плоть на костях: отстаёт, догоняет, проскакивает и провисает.
             for (let i = 0; i < N; i++) {
-                const f = S.flesh[i], v = V.mul(V.sub(p[i], p0[i]), 1 / H), soft = R0[i] / 0.79, k = 260 - 120 * soft, a = V.sub(v, f.pv); f.pv = v;
+                const f = S.flesh[i], v = V.mul(V.sub(p[i], p0[i]), 1 / H), soft = R0[i] / 0.86, k = 260 - 120 * soft, a = V.sub(v, f.pv); f.pv = v;
                 for (let j = 0; j < 3; j++) { f.v[j] += -a[j] * 0.75 - (k * f.o[j] + 7.5 * f.v[j] + (j === 1 ? 4 * soft : 0)) * H; f.o[j] = clamp(f.o[j] + f.v[j] * H, -0.22, 0.22); }
             }
         }
         function read() {
             for (let i = 0; i < N; i++) {
-                const r = R0[i] * S.fat[i] * (1 + S.full * 0.25 * Math.exp(-Math.pow((i - 7.6) / 2.1, 2)));
+                const r = R0[i] * S.fat[i] * (1 + S.full * 0.25 * Math.exp(-Math.pow((i - ROOT - 0.6) / 2.3, 2)));
                 S.ring[i] = { c: p[i], X: K.rot(q[i], [1, 0, 0]), Y: K.rot(q[i], [0, 1, 0]), Z: K.rot(q[i], [0, 0, 1]), r, o: S.flesh[i].o, act: S.act[i] };
             }
             S.head = { c: p[HEAD], q: q[HEAD], X: K.rot(q[HEAD], [1, 0, 0]), Y: K.rot(q[HEAD], [0, 1, 0]), Z: K.rot(q[HEAD], [0, 0, 1]), v: V.mul(V.sub(p[HEAD], p0[HEAD]), 1 / H) };

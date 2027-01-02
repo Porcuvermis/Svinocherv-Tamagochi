@@ -23,21 +23,45 @@ const harness = require('./harness');
   await p.waitForTimeout(900);
   ok(Math.abs(await p.evaluate(() => Worm3DLab.worm.cam.yaw) - y0) > 0.5, 'палец обводит червя кругом');
   // Тычок ищем по самому червю: точка живота на экране.
-  const hit = await p.evaluate(() => { for (let y = .3; y < .75; y += .02) for (let x = .2; x < .9; x += .05) { const h = Worm3DLab.worm.pick(x, y); if (h && h.i >= 6 && h.i <= 8) return [x, y]; } return null; });
+  // Берём середину живота: на краю силуэта червь успевает качнуться мимо.
+  const hit = await p.evaluate(() => { const on = []; for (let y = .3; y < .75; y += .02) for (let x = .1; x < .95; x += .05) { const h = Worm3DLab.worm.pick(x, y); if (h && h.i >= Worm3DSim.ROOT - 2 && h.i <= Worm3DSim.ROOT + 1) on.push([x, y]); } return on.length ? [0, 1].map(c => on.reduce((a, q) => a + q[c], 0) / on.length) : null; });
   ok(!!hit, 'живот находится под пальцем');
   if (hit) {
-    await p.evaluate(() => { const f = Worm3DLab.worm.sim.flesh[7]; window.__m = 0; window.__i = setInterval(() => { window.__m = Math.max(window.__m, Math.hypot(...f.o)); }, 8); });
-    await p.mouse.click(box.x + box.w * hit[0], box.y + box.h * hit[1]); await p.waitForTimeout(700);
-    const m = await p.evaluate(() => { clearInterval(window.__i); return window.__m; }); ok(m > 0.03, `от тычка живот колышется (${m.toFixed(3)})`);
+    // Оба события за один вызов: под нагрузкой между настоящими нажал и
+    // отпустил проходит больше полсекунды, а это уже не тычок.
+    const got = await p.evaluate(([x, y]) => { const s = Worm3DLab.worm.sim, f = s.push, c = Worm3DLab.cv; let n = 0; s.push = (...a) => { n++; f(...a); }; c.setPointerCapture = () => {}; for (const t of ['pointerdown', 'pointerup']) c.dispatchEvent(new PointerEvent(t, { pointerId: 7, clientX: x, clientY: y, bubbles: true, cancelable: true })); s.push = f; return n; }, [box.x + box.w * hit[0], box.y + box.h * hit[1]]);
+    ok(got === 1, 'тычок дошёл до тела');
+    // Сколько качается — считаем на отдельном теле: в кадре пик зависит от
+    // загрузки машины.
+    const m = await p.evaluate(() => { const { V, create, ROOT } = Worm3DSim, s = create(); for (let i = 0; i < 36; i++) s.run(1 / 12); const r = s.ring[ROOT], o = s.ring.map(q => q.o.slice()); s.push(V.mad(r.c, r.Y, -r.r), V.norm([r.Y[0], 0.15, r.Y[2]]), 3.2); let m = 0; for (let i = 0; i < 24; i++) { s.run(1 / 24); s.ring.forEach((q, k) => { m = Math.max(m, V.len(V.sub(q.o, o[k]))); }); } return m; });
+    ok(m > 0.04, `живот от тычка колышется (${m.toFixed(3)})`);
   }
   for (const [i, n] of ['skin', 'muscle', 'organs', 'bones'].entries()) { await p.evaluate(i => Worm3DLab.press({ layer: String(i) }), i); await p.waitForTimeout(350); if (i) await p.screenshot({ path: out + n + '.png' }); }
-  for (const s of ['comic', 'plain', 'paint']) { await p.evaluate(s => Worm3DLab.press({ style: s, layer: '0' }), s); await p.waitForTimeout(250); }
+  for (const s of ['paint', 'plain', 'draw']) { await p.evaluate(s => Worm3DLab.press({ style: s, layer: '0' }), s); await p.waitForTimeout(250); }
   // Мимика: каждое выражение по-своему двигает лицо, два одинаковых — ошибка.
-  const faces = await p.evaluate(() => { const H = Worm3DHead, k = Object.keys(H.MOODS).map(m => H.mood(m)); let near = 9; for (let i = 0; i < k.length; i++) for (let j = i + 1; j < k.length; j++) near = Math.min(near, Math.hypot(...Object.keys(H.BASE).map(q => k[i][q] - k[j][q]))); return { n: k.length, near }; });
-  ok(faces.n === 8 && faces.near > 0.8, `восемь разных лиц (самые похожие — на ${faces.near.toFixed(1)})`);
+  // Различать их должен глаз, а не таблица, поэтому сравниваем КАРТИНКИ: лицо
+  // мелко (48 точек), как его видно в игре. Прошлая версия на этом и погорела —
+  // числа у эмоций были разные, а лица одинаково мрачные.
+  const faces = await p.evaluate(async () => {
+    const w = Worm3DLab.worm, H = Worm3DHead, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), pic = {}, N = 48; c.width = c.height = N; cancelAnimationFrame(Worm3DLab.raf); const cam = { ...w.cam }, rnd = Math.random; Math.random = () => 0.3; Object.assign(w.cam, { yaw: 0.5, zoom: 2.1, rise: 0, at: [0.42, 3.1, 0.42] });
+    let t = w.t; const all = ['drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'blitFramebuffer'];
+    for (const k of Object.keys(H.MOODS)) { w.mood = k; for (let i = 0; i < 22; i++) { t += 1 / 12; for (const q of all) if (i < 21) w.gl[q] = () => {}; else delete w.gl[q]; w.render(t); } const cv = Worm3DLab.cv; g.drawImage(cv, 0, (cv.height - cv.width) / 2, cv.width, cv.width, 0, 0, N, N); pic[k] = g.getImageData(0, 0, N, N).data.slice(); }
+    Math.random = rnd; w.mood = 'calm'; Object.assign(w.cam, cam); Worm3DLab.past = t; Worm3DLab.t0 = performance.now() - t * 1000; Worm3DLab.dirty = true; Worm3DLab.raf = requestAnimationFrame(x => Worm3DLab.tick(x));
+    let near = [999]; const K = Object.keys(pic); for (let i = 0; i < K.length; i++) for (let j = i + 1; j < K.length; j++) { const a = pic[K[i]], b = pic[K[j]]; let d = 0; for (let q = 0; q < a.length; q += 4) d += Math.abs(a[q] + a[q + 1] + a[q + 2] - b[q] - b[q + 1] - b[q + 2]) / 3; d /= N * N; if (d < near[0]) near = [d, K[i], K[j]]; } return { n: K.length, near };
+  });
+  ok(faces.n === 14 && faces.near[0] > 7, `${faces.n} лиц различимы мелко (ближе всех ${faces.near[1]} и ${faces.near[2]}: ${faces.near[0].toFixed(1)})`);
+  // Кишение: часть червей наружу, через две секунды — уже другие. Брюхо чистое.
+  const kin = await p.evaluate(async () => {
+    const w = Worm3DLab.worm, up = () => { const a = w.kin.peek(), o = new Uint8Array(a.length / 4); for (let i = 0; i < o.length; i++) o[i] = a[i * 4 + 2] > 128 ? 1 : 0; return o; }, a = up(), t = w.t; while (w.t < t + 2) await new Promise(r => setTimeout(r, 50));
+    const b = up(); let n = 0, moved = 0; for (let i = 0; i < a.length; i++) { n += a[i]; if (a[i] && !b[i]) moved++; }
+    const C = Worm3DBody.coverAt; let belly = 0, back = 1; for (let s = 7; s < 12; s += 0.5) { belly = Math.max(belly, C(s, -Math.PI / 2)); back = Math.min(back, C(s, Math.PI / 2)); } return { part: n / a.length, moved: moved / n, belly, back, count: w.kin.count };
+  });
+  ok(kin.part > 0.04 && kin.part < 0.5, `черви вылезли на ${(kin.part * 100).toFixed(0)}% кожи (всего их ${kin.count})`);
+  ok(kin.moved > 0.1, `за две секунды сменилось ${(kin.moved * 100).toFixed(0)}% — кишит`);
+  ok(kin.belly < 0.02 && kin.back > 0.98, 'спина кишит вся, брюхо чистое');
   // Тело держат мышцы. Физику гоняем без рисования: программная видеокарта
   // рисует в сотни раз дольше, чем считает.
-  const pose = await p.evaluate(() => { const s = Worm3DSim.create(), go = t => { for (let i = 0; i < t * 12; i++) s.run(1 / 12); return s.head.c[1]; }, r = {}; r.up = go(3); const a = s.ring[7].c.slice(); go(12); r.still = Math.hypot(s.ring[7].c[0] - a[0], s.ring[7].c[2] - a[2]); s.want = 0; r.down = go(3); s.want = 1; r.again = go(6); const b = s.ring[7].c.slice(); s.crawlOn = true; go(6); r.way = Math.hypot(s.ring[7].c[0] - b[0], s.ring[7].c[2] - b[2]); s.crawlOn = false; s.kick(5); r.fly = 0; for (let i = 0; i < 20; i++) { s.run(1 / 24); r.fly = Math.max(r.fly, s.ring[7].c[1]); } r.land = go(4); return r; });
+  const pose = await p.evaluate(() => { const s = Worm3DSim.create(), go = t => { for (let i = 0; i < t * 12; i++) s.run(1 / 12); return s.head.c[1]; }, r = {}; r.up = go(3); const a = s.ring[Worm3DSim.ROOT].c.slice(); go(12); r.still = Math.hypot(s.ring[Worm3DSim.ROOT].c[0] - a[0], s.ring[Worm3DSim.ROOT].c[2] - a[2]); s.want = 0; r.down = go(3); s.want = 1; r.again = go(6); const b = s.ring[Worm3DSim.ROOT].c.slice(); s.crawlOn = true; go(6); r.way = Math.hypot(s.ring[Worm3DSim.ROOT].c[0] - b[0], s.ring[Worm3DSim.ROOT].c[2] - b[2]); s.crawlOn = false; s.kick(5); r.fly = 0; for (let i = 0; i < 20; i++) { s.run(1 / 24); r.fly = Math.max(r.fly, s.ring[Worm3DSim.ROOT].c[1]); } r.land = go(4); return r; });
   ok(pose.up > 3 && pose.still < 0.1, `стоит сам и не уползает (голова ${pose.up.toFixed(2)}, сдвиг за 12 с ${pose.still.toFixed(3)})`);
   ok(pose.down < 1.2 && pose.again > 3, `отпустил мышцы — осел (${pose.down.toFixed(2)}), вернул — поднялся (${pose.again.toFixed(2)})`);
   ok(pose.way > 0.5 && pose.fly > 1.3 && pose.land > 3, `ползёт (${pose.way.toFixed(2)}), прыгает (${pose.fly.toFixed(2)}) и приземляется на место`);

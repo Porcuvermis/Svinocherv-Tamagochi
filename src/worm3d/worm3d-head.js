@@ -1,5 +1,13 @@
 // ================= 3D-ЧЕРВЬ: ГОЛОВА =================
-// Голова вылеплена как глина: череп, щёки, рыло, брыли, нижняя челюсть —
+// Свиная и настоящая: длинное рыло в поперечных кольцах (те же кольца, что у
+// червя), маленькие глаза глубоко в складках, острые уши. Шеи нет — затылок
+// той же ширины, что тело, и по нему уже идут черви (worm3d-kin.js).
+//
+// НЕ ДЕЛАТЬ (игрок отверг): клыки кабана, глаза навыкате, щётки бровей — с
+// ними вышел «бык из бара»; мрак, вылепленный навсегда, — сквозь него не видно
+// ни одной эмоции.
+//
+// Вылеплена она как глина: череп, щёки, рыло, губы, нижняя челюсть —
 // объёмы, которые сливаются друг с другом (поле расстояний), и с этого
 // «куска» один раз, при сборке, снимается сетка.
 //
@@ -14,7 +22,11 @@
 
 const Worm3DHead = (() => {
     const { V, clamp, ease } = Worm3DSim;
-    const OPEN = 0.34, HINGE = [0, -0.14, 0.02];
+    const OPEN = 0.34, HINGE = [0, -0.12, 0.02];
+    // Пятак: середина, наклон, ноздря [вбок, вверх, полуширина, полувысота].
+    const NOSE = { y: 0.045, z: 1.13, tilt: 0.20, r: 0.215, hole: [0.092, 0.005, 0.050, 0.082] };
+    // Кольца рыла: одна формула и на лепку, и на краску.
+    const RING = 8.2;
     const { sqrt, abs, max, min, sin, cos, hypot, pow } = Math;
 
     // ---------- ГЛИНА ----------
@@ -24,39 +36,48 @@ const Worm3DHead = (() => {
     const cap = (x, y, z, ax, ay, az, bx, by, bz, ra, rb) => { const px = x - ax, py = y - ay, pz = z - az, dx = bx - ax, dy = by - ay, dz = bz - az, t = clamp((px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz), 0, 1); return hypot(px - dx * t, py - dy * t, pz - dz * t) - ra - (rb - ra) * t; };
     const swing = (p, a) => { const c = cos(a), s = sin(a), y = p[1] - HINGE[1], z = p[2] - HINGE[2]; return [p[0], HINGE[1] + y * c - z * s, HINGE[2] + y * s + z * c]; };
 
-    // Глаза: большие, разного размера, сидят тесно и навыкате — на них
-    // держится всё выражение. Чуть врозь: вместе они никогда не смотрят.
-    const EYES = [{ c: [-0.262, 0.415, 0.50], r: 0.275, yaw: -0.20, pitch: 0.06 }, { c: [0.245, 0.385, 0.53], r: 0.232, yaw: 0.17, pitch: 0.02 }];
+    const upper0 = (x, y, z) => {
+        const X = abs(x);
+        let d = ell(x, y, z, 0, 0.05, -0.20, 0.56, 0.52, 0.60);                                  // череп
+        d = sm(d, cap(x, y, z, 0, -0.06, -0.30, 0, -0.14, -0.82, 0.53, 0.50), 0.16);             // затылок: продолжение тела
+        d = sm(d, ell(X, y, z, 0.27, -0.06, 0.10, 0.30, 0.35, 0.44), 0.20);                      // скулы
+        d = sm(d, cap(x / 1.06, y, z, 0, 0.06, 0.28, 0, 0.02, 1.02, 0.33, 0.185), 0.24);         // рыло: долгий конус
+        d = sm(d, cap(X, y, z, 0.05, -0.115, 0.98, 0.20, -0.125, 0.80, 0.075, 0.085), 0.10);      // верхняя губа
+        d = sm(d, cap(X, y, z, 0.20, -0.125, 0.80, 0.41, -0.115, 0.26, 0.085, 0.10), 0.10);
+        d = sm(d, cap(X, y, z, 0.09, 0.365, 0.40, 0.44, 0.300, 0.22, 0.062, 0.075), 0.12);       // мягкий валик брови
+        d = sm(d, cap(X, y, z, 0.20, 0.035, 0.56, 0.47, 0.06, 0.26, 0.05, 0.07), 0.09);          // мешок под глазом
+        // Кольца рыла: борозды поперёк, сверху и с боков.
+        const m = ease(0.36, 0.52, z) * (1 - ease(1.00, 1.06, z)) * ease(-0.10, 0.02, y);
+        if (m > 0 && abs(d) < 0.2) d += 0.013 * m * pow(1 - abs(sin(Math.PI * (z + 0.42 * X * X - 0.12 * y) * RING)), 2.2);
+        return d;
+    };
+    // Глаза: маленькие, утоплены под складку брови, смотрят чуть в стороны —
+    // как у свиньи. Место на поверхности находит луч, а не глаз художника.
+    const ray = (f, p, d) => { p = p.slice(); for (let i = 0; i < 60; i++) { const q = f(p[0], p[1], p[2]); if (q < 0.003) break; p = V.mad(p, d, q * 0.7); } return p; };
+    const EYES = [{ x: -0.285, y: 0.205, r: 0.150, yaw: -0.46, pitch: 0.05 }, { x: 0.285, y: 0.195, r: 0.136, yaw: 0.46, pitch: 0.03 }];
+    EYES.forEach(e => { e.f = [sin(e.yaw) * cos(e.pitch), sin(e.pitch), cos(e.yaw) * cos(e.pitch)]; e.s = V.norm(V.cross([0, 1, 0], e.f)); e.u = V.cross(e.f, e.s); const q = ray(upper0, V.mad([e.x, e.y, 0.30], e.f, 1), V.mul(e.f, -1)); e.c = V.mad(q, e.f, -e.r * 0.60); });
 
     const upper = (x, y, z) => {
-        const X = abs(x);
-        let d = ell(x, y, z, 0, 0.40, -0.14, 0.54, 0.50, 0.56);                                  // череп: маленький и покатый
-        d = sm(d, ell(X, y, z, 0.40, -0.02, 0.10, 0.40, 0.40, 0.48), 0.22);                      // скулы
-        d = sm(d, cap(x / 1.14, y, z, 0, 0.07, 0.25, 0, 0.09, 0.78, 0.38, 0.235), 0.22);         // рыло
-        d = sm(d, cap(x, y, z, 0, 0.02, -0.34, 0, -0.84, -0.24, 0.47, 0.40), 0.20);             // загривок: прячет стык с телом
-        d = sm(d, cap(X, y, z, 0.20, -0.145, 0.80, 0.53, -0.25, 0.34, 0.115, 0.15), 0.12);        // брыля над губой
-        d = sm(d, cap(X, y, z, 0.07, 0.66, 0.44, 0.47, 0.64, 0.20, 0.105, 0.10), 0.14);          // надбровье
-        d = sm(d, cap(X, y, z, 0.16, 0.20, 0.66, 0.46, 0.22, 0.40, 0.07, 0.10), 0.12);           // мешки под глазами
-        for (const e of EYES) d = cut(d, hypot(x - e.c[0], y - e.c[1], z - e.c[2]) - e.r * 1.04, 0.05);
-        // Пятак: толстая шайба, задранная кверху, с валиком по краю.
-        const t = 0.20, cy = cos(t), sy = sin(t), ny = y - 0.115, nz = z - 1.03, v = ny * cy - nz * sy, w = ny * sy + nz * cy, rr = hypot(x / 1.20, v), q0 = rr - 0.245, q1 = abs(w) - 0.055;
-        let n = min(max(q0, q1), 0) + hypot(max(q0, 0), max(q1, 0)) - 0.06;
-        n = cut(n, ell(x, v, w, 0, 0.0, 0.155, 0.27, 0.22, 0.075), 0.05);
-        n = cut(n, ell(X + v * 0.25, v, w, 0.125, 0.0, 0.10, 0.064, 0.105, 0.17), 0.05);         // ноздри-запятые
-        return sm(d, n, 0.07);
+        const X = abs(x); let d = upper0(x, y, z);
+        for (const e of EYES) d = cut(d, hypot(x - e.c[0], y - e.c[1], z - e.c[2]) - e.r * 1.10, 0.05);
+        // Пятак: шайба с валиком по краю и большими ноздрями.
+        const cy = cos(NOSE.tilt), sy = sin(NOSE.tilt), ny = y - NOSE.y, nz = z - NOSE.z, v = ny * cy - nz * sy, w = ny * sy + nz * cy, rr = hypot(x / 1.14, v), q0 = rr - NOSE.r + 0.045, q1 = abs(w) - 0.05;
+        let n = min(max(q0, q1), 0) + hypot(max(q0, 0), max(q1, 0)) - 0.045;
+        n = cut(n, ell(x, v, w, 0, 0, 0.125, 0.20, 0.165, 0.055), 0.04);
+        const [hx, hy, ha, hb] = NOSE.hole; n = cut(n, ell(X + v * 0.25, v, w, hx, hy, 0.09, ha, hb, 0.16), 0.035);
+        return sm(d, n, 0.06);
     };
     // Нижняя челюсть — в закрытом положении, поле поворачивает её само.
     const lower = (x, y, z) => {
         const X = abs(x);
-        let d = cap(x / 1.34, y, z, 0, -0.47, 0.16, 0, -0.45, 0.76, 0.31, 0.215);
-        d = sm(d, cap(X, y, z, 0, -0.325, 1.00, 0.28, -0.305, 0.86, 0.095, 0.095), 0.07);       // нижняя губа — вперёд верхней
-        d = sm(d, cap(X, y, z, 0.28, -0.305, 0.86, 0.54, -0.33, 0.42, 0.095, 0.09), 0.07);
-        return sm(d, ell(x, y, z, 0, -0.57, 0.88, 0.16, 0.10, 0.12), 0.10);                      // подбородок пуговкой
+        let d = cap(x / 1.22, y, z, 0, -0.37, 0.08, 0, -0.315, 0.84, 0.235, 0.115);
+        d = sm(d, cap(X, y, z, 0, -0.255, 0.955, 0.17, -0.262, 0.80, 0.058, 0.062), 0.06);      // нижняя губа
+        return sm(d, cap(X, y, z, 0.17, -0.262, 0.80, 0.41, -0.275, 0.27, 0.062, 0.085), 0.07);
     };
-    const jowl = (x, y, z) => { const X = abs(x); let d = ell(X, y, z, 0.56, -0.44, 0.08, 0.35, 0.44, 0.43); return sm(d, ell(x, y, z, 0, -0.74, 0.02, 0.56, 0.27, 0.46), 0.16); };
-    const maw = (x, y, z) => { const p = swing([x, y, z], -OPEN / 2); return ell(p[0], p[1], p[2], 0, -0.235, 0.46, 0.50, 0.105, 0.64); };
+    const jowl = (x, y, z) => { const X = abs(x); let d = ell(X, y, z, 0.33, -0.33, -0.04, 0.28, 0.32, 0.42); return sm(d, ell(x, y, z, 0, -0.44, -0.16, 0.44, 0.25, 0.52), 0.18); };
+    const maw = (x, y, z) => { const p = swing([x, y, z], -OPEN / 2); return ell(p[0], p[1], p[2], 0, -0.185, 0.42, 0.39, 0.085, 0.60); };
     const low = (x, y, z) => { const p = swing([x, y, z], -OPEN); return lower(p[0], p[1], p[2]); };
-    const head = (x, y, z) => { const a = upper(x, y, z), b = low(x, y, z), j = jowl(x, y, z); return cut(sm(sm(a, j, 0.16), b, 0.07), maw(x, y, z), 0.045); };
+    const head = (x, y, z) => { const a = upper(x, y, z), b = low(x, y, z), j = jowl(x, y, z); return cut(sm(sm(a, j, 0.16), b, 0.06), maw(x, y, z), 0.04); };
 
     // ---------- СЕТКА С ГЛИНЫ ----------
     // «Поверхностные сети»: по вершине на каждую клетку, которую режет
@@ -99,41 +120,39 @@ const Worm3DHead = (() => {
     const jawOf = (x, y, z) => { const t = 0.045, a = Math.exp(-max(0, upper(x, y, z)) / t), b = Math.exp(-max(0, low(x, y, z)) / t), j = Math.exp(-max(0, jowl(x, y, z)) / t); return (b + j * 0.45 * ease(-0.2, 0.25, z + 0.25)) / (a + b + j + 1e-9); };
 
     // ---------- ЧЕРЕП ----------
-    // Тот, что внутри и виден в слое «Скелет»: свиной, с клиновидной мордой,
-    // скуловыми дугами и пустыми глазницами под те же глаза.
+    // Тот, что внутри и виден в слое «Скелет»: свиной, длинный клин морды,
+    // скуловые дуги и глазницы под те же глаза.
     const skullUp = (x, y, z) => {
         const X = abs(x);
-        let d = ell(x, y, z, 0, 0.36, -0.20, 0.44, 0.40, 0.46);
-        d = sm(d, cap(x / 1.1, y, z, 0, 0.14, 0.15, 0, 0.02, 0.88, 0.25, 0.155), 0.14);
-        d = sm(d, cap(X, y, z, 0.28, 0.02, 0.48, 0.52, 0.06, -0.02, 0.055, 0.06), 0.07);
-        d = sm(d, cap(X, y, z, 0.10, 0.58, 0.40, 0.44, 0.54, 0.16, 0.055, 0.05), 0.08);
-        for (const e of EYES) d = cut(d, hypot(x - e.c[0], y - e.c[1], z - e.c[2]) - e.r * 0.98, 0.05);
-        return cut(d, ell(X, y, z, 0.07, 0.06, 1.02, 0.055, 0.10, 0.16), 0.03);
+        let d = ell(x, y, z, 0, 0.10, -0.22, 0.42, 0.38, 0.46);
+        d = sm(d, cap(x / 1.05, y, z, 0, 0.08, 0.12, 0, -0.01, 1.00, 0.24, 0.105), 0.16);
+        d = sm(d, cap(X, y, z, 0.22, -0.02, 0.50, 0.44, 0.0, -0.04, 0.05, 0.055), 0.07);
+        d = sm(d, cap(X, y, z, 0.10, 0.30, 0.36, 0.38, 0.25, 0.18, 0.055, 0.05), 0.08);
+        for (const e of EYES) d = cut(d, hypot(x - e.c[0], y - e.c[1], z - e.c[2]) - e.r * 1.05, 0.05);
+        return cut(d, ell(X, y, z, 0.055, 0.03, 1.08, 0.040, 0.065, 0.15), 0.03);
     };
-    const skullLow = (x, y, z) => { const X = abs(x); let d = cap(X, y, z, 0.09, -0.37, 0.80, 0.36, -0.44, 0.16, 0.085, 0.085); d = sm(d, cap(X, y, z, 0.36, -0.44, 0.16, 0.42, 0.0, -0.02, 0.075, 0.05), 0.10); return sm(d, ell(x, y, z, 0, -0.37, 0.80, 0.16, 0.08, 0.10), 0.06); };
+    const skullLow = (x, y, z) => { const X = abs(x); let d = cap(X, y, z, 0.07, -0.285, 0.86, 0.28, -0.36, 0.14, 0.060, 0.075); d = sm(d, cap(X, y, z, 0.28, -0.36, 0.14, 0.34, -0.02, -0.02, 0.07, 0.05), 0.10); return sm(d, ell(x, y, z, 0, -0.285, 0.86, 0.12, 0.06, 0.09), 0.06); };
     const skull = (x, y, z) => { const p = swing([x, y, z], -OPEN); return min(skullUp(x, y, z), skullLow(p[0], p[1], p[2])); };
 
     function bake() {
         return {
-            skin: skinOf(head, [-1.0, -1.16, -0.86], [1.0, 1.0, 1.30], 0.031, (x, y, z) => [jawOf(x, y, z), 1 - ease(0.005, 0.05, maw(x, y, z))]),
-            skull: skinOf(skull, [-0.7, -0.86, -0.78], [0.7, 0.86, 1.14], 0.042, (x, y, z) => { const p = swing([x, y, z], -OPEN); return [skullLow(p[0], p[1], p[2]) < skullUp(x, y, z) ? 1 : 0, 0]; })
+            skin: skinOf(head, [-0.72, -0.98, -1.42], [0.72, 0.68, 1.30], 0.027, (x, y, z) => [jawOf(x, y, z), 1 - ease(0.005, 0.05, maw(x, y, z))]),
+            skull: skinOf(skull, [-0.56, -0.80, -0.78], [0.56, 0.60, 1.20], 0.036, (x, y, z) => { const p = swing([x, y, z], -OPEN); return [skullLow(p[0], p[1], p[2]) < skullUp(x, y, z) ? 1 : 0, 0]; })
         };
     }
     // Точка кожи по лучу снаружи — чтобы посадить волос.
-    function root(from, dir) { let p = from.slice(); for (let i = 0; i < 40; i++) { const d = head(p[0], p[1], p[2]); if (d < 0.004) break; p = V.mad(p, dir, d * 0.8); } return p; }
+    const root = (from, dir) => ray(head, from, dir);
 
     // ---------- ЗУБЫ ----------
-    // Клыки растут из нижней челюсти наружу, один обломан. Передние зубы —
-    // вразнобой: прикус тут никому не ставили. [корень, кончик, изгиб, толщина, челюсть]
-    const TEETH = [
-        [[-0.40, -0.33, 0.72], [-0.50, 0.06, 0.84], [-0.10, 0.02, 0.03], 0.068, 1], [[0.40, -0.33, 0.72], [0.49, -0.09, 0.80], [0.07, 0, 0.02], 0.072, 1, 0.55],
-        [[-0.12, -0.33, 0.93], [-0.125, -0.185, 0.95], [0, 0, 0], 0.045, 1, 0.7], [[0.015, -0.335, 0.945], [0.03, -0.205, 0.965], [0, 0, 0], 0.050, 1, 0.7], [[0.16, -0.33, 0.915], [0.175, -0.215, 0.935], [0, 0, 0], 0.040, 1, 0.7],
-        [[-0.20, -0.17, 0.80], [-0.21, -0.30, 0.83], [0, 0, 0], 0.048, 0, 0.7], [[-0.065, -0.155, 0.86], [-0.06, -0.325, 0.885], [0, 0, 0], 0.056, 0, 0.75], [[0.08, -0.155, 0.86], [0.085, -0.30, 0.88], [0, 0, 0], 0.052, 0, 0.75], [[0.22, -0.17, 0.78], [0.235, -0.285, 0.80], [0, 0, 0], 0.046, 0, 0.7]
-    ];
+    // Мелкие, частые и неровные — целая гребёнка. Закрыта пасть — ни одного не
+    // видно; открыл — и становится не по себе. [корень, кончик, толщина, челюсть]
+    const TEETH = [];
+    { let seed = 77; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        for (const low of [0, 1]) for (const o of [-1, 1]) for (let i = 0; i < 8; i++) { const t = (i + 0.3) / 8, z = 0.955 - 0.62 * t * (1 + 0.1 * t), x = o * (0.028 + 0.30 * pow(t, 0.72)), l = (0.10 + 0.075 * rnd()) * (1 - 0.30 * t); TEETH.push(low ? [[x, -0.255, z - 0.02], [x * 0.98, -0.235 + l * 0.75, z + 0.01], 0.026 + 0.010 * rnd(), 1] : [[x, -0.115, z - 0.035], [x * 1.01, -0.150 - l, z - 0.01], 0.028 + 0.012 * rnd(), 0]); } }
     function teeth(B) {
-        for (const [a, b, c, r, w, blunt] of TEETH) {
-            const pts = [], rad = []; for (let i = 0; i <= 7; i++) { const t = i / 7; let p = V.add(V.mix(a, b, t), V.mul(c, 4 * t * (1 - t))); if (w) p = swing(p, OPEN); pts.push(p); const k = blunt || 0; rad.push(r * (i === 7 ? 0.02 : (1 - t * (1 - k)) * (i === 6 && k ? 0.8 : 1))); }
-            B.tube(pts, rad, 9, t => [w, 0.35 + 0.65 * ease(0, 0.5, t), t, 1]);
+        for (const [a, b, r, w] of TEETH) {
+            const pts = [], rad = []; for (let i = 0; i <= 4; i++) { const t = i / 4; let p = V.mix(a, b, t); p[2] += 0.02 * t * (1 - t); if (w) p = swing(p, OPEN); pts.push(p); rad.push(r * (i === 4 ? 0.02 : 1 - t * t * 0.75)); }
+            B.tube(pts, rad, 7, t => [w, 0.35 + 0.65 * ease(0, 0.6, t), t, 1]);
         }
     }
 
@@ -144,24 +163,43 @@ const Worm3DHead = (() => {
     //   upL/upR верхнее веко · loL/loR нижнее · tlL/tlR наклон века
     //   gx/gy взгляд · cross косоглазие · pup зрачок · puff щёки · tongue язык
     //   eaL/eaR уши: −1 прижаты, 0 висят, 1 торчком · tilt/nod/turn голова
-    //   flush краснота · drool слюна · sick зелень · sniff нос
-    const BASE = { jaw: 0.02, jx: 0.015, jf: 0.02, smL: -0.1, smR: 0.35, snL: 0, snR: 0.1, biL: 0.0, biR: -0.15, boL: 0.55, boR: -0.1, upL: 0.66, upR: 0.46, loL: 0.25, loR: 0.35, tlL: 0.02, tlR: 0.05, gx: 0, gy: 0, cross: 0, pup: 1, puff: 0, tongue: 0, eaL: 0.1, eaR: 0.9, tilt: 0.05, nod: 0, turn: 0, flush: 0, drool: 0, sick: 0, sniff: 0 };
+    //   flush краснота · drool слюна · sick зелень · sniff нос · glow свет глаз
+    //   stir черви: 0 дремлют, 1 кишат
+    //   wide рот: −1 дудочкой, 1 растянут · lift рыло вверх/вниз
+    //   long рыло: −1 сморщено гармошкой, 1 вытянуто
+    //
+    // ---------- ПОКОЙ ОБЯЗАН БЫТЬ ПУСТЫМ ----------
+    // В BASE нет никакого чувства: рот прямой, брови на месте, веки ровно.
+    // Всё, что «вылеплено» в покое навсегда (мрачные складки, ухмылка),
+    // просвечивает сквозь любую эмоцию, и восемь лиц становятся одним — на
+    // этом игрок завернул прошлую версию: «какую эмоцию ни помести, это
+    // всегда будет мрак». Серьёзность персонажа — в осанке и ровном взгляде.
+    //
+    // Каждое чувство берёт СВОЁ сочетание пяти вещей, видных издали: уши,
+    // брови, глаза, рот, наклон головы. Проверять листом мелких лиц.
+    const BASE = { jaw: 0, jx: 0, jf: 0, smL: 0.05, smR: 0.18, snL: 0, snR: 0, biL: -0.15, biR: -0.10, boL: 0, boR: 0.15, upL: 0.70, upR: 0.73, loL: 0.22, loR: 0.20, tlL: 0, tlR: 0, gx: 0, gy: -0.04, cross: 0, pup: 1.1, puff: 0, tongue: 0, eaL: 0.35, eaR: 0.75, tilt: 0.03, nod: 0.12, turn: 0, flush: 0, drool: 0, sick: 0, sniff: 0, glow: 0.10, stir: 0.35, wide: 0, lift: 0, long: 0 };
     const MOODS = {
         calm: {},
-        lust: { jaw: 0.10, smL: 0.95, smR: 1.1, biL: 0.55, biR: 0.45, boL: 0.35, boR: 0.9, upL: 0.34, upR: 0.38, loL: 0.55, loR: 0.5, tlL: -0.16, tlR: -0.18, pup: 1.45, tongue: 0.42, eaL: 0.5, eaR: 0.8, tilt: 0.20, nod: 0.06, flush: 0.85, turn: 0.1 },
-        gluttony: { jaw: 0.56, smL: 0.35, smR: 0.35, biL: 0.8, biR: 0.8, boL: 0.5, boR: 0.5, upL: 1.05, upR: 1.05, loL: 0.05, loR: 0.05, gy: -0.25, cross: 0.12, pup: 1.5, tongue: 1, drool: 1, eaL: 0.5, eaR: 1, tilt: -0.05, nod: 0.10, flush: 0.2 },
-        sloth: { jaw: 0.20, smL: -0.5, smR: -0.3, biL: 0.45, biR: 0.35, boL: -0.35, boR: 0.1, upL: 0.10, upR: 0.24, loL: 0.2, loR: 0.15, tlL: -0.14, tlR: -0.12, gy: -0.35, gx: 0.1, pup: 0.9, tongue: 0.3, drool: 0.7, eaL: -0.3, eaR: -0.25, tilt: 0.26, nod: 0.24 },
-        greed: { jaw: 0.06, smL: 1.0, smR: 0.7, snL: 0.5, snR: 0.7, biL: -0.55, biR: -0.35, boL: 0.15, boR: 0.55, upL: 0.40, upR: 0.62, loL: 0.75, loR: 0.45, tlL: 0.14, tlR: 0.05, gx: 0.5, gy: -0.05, pup: 0.55, eaL: 0.2, eaR: 1, tilt: -0.12, turn: -0.28, nod: 0.08 },
-        pride: { jaw: 0.0, jf: 0.05, smL: -0.15, smR: 0.75, snL: 0.0, snR: 0.15, biL: 0.55, biR: 0.25, boL: 0.35, boR: 1.15, upL: 0.30, upR: 0.38, loL: 0.35, loR: 0.3, tlL: -0.02, tlR: 0.02, gy: -0.42, pup: 0.85, puff: 0.15, eaL: 0.6, eaR: 1, tilt: 0.02, nod: -0.24, turn: 0.10 },
-        wrath: { jaw: 0.20, jf: 0.07, smL: -0.75, smR: -0.85, snL: 1.1, snR: 1.2, biL: -1.25, biR: -1.2, boL: 0.25, boR: 0.3, upL: 0.62, upR: 0.56, loL: 0.6, loR: 0.65, tlL: 0.42, tlR: 0.44, cross: 0.10, pup: 0.42, puff: 0.25, eaL: -0.9, eaR: -0.9, nod: 0.18, flush: 1, sniff: 0.6 },
-        envy: { jaw: 0.0, jx: -0.05, smL: -0.9, smR: -0.45, snL: 0.35, snR: 0.0, biL: -0.45, biR: 0.1, boL: -0.25, boR: 0.45, upL: 0.36, upR: 0.52, loL: 0.62, loR: 0.5, tlL: 0.12, tlR: 0.06, gx: -0.95, gy: 0.05, pup: 0.7, puff: 0.35, eaL: -0.3, eaR: 0.2, tilt: 0.06, turn: 0.26, nod: 0.05, sick: 1 }
+        lust: { jaw: 0.14, smL: 1.5, smR: 0.9, biL: 0.7, biR: 0.5, boL: 0.5, boR: 1.1, upL: 0.34, upR: 0.38, loL: 0.55, loR: 0.5, tlL: -0.14, tlR: -0.16, pup: 1.7, tongue: 0.75, eaL: 0.1, eaR: 0.3, tilt: 0.30, nod: 0.10, flush: 1, turn: 0.14, glow: 0.15, stir: 0.5, wide: 0.3 },
+        gluttony: { jaw: 0.80, smL: 0.5, smR: 0.6, snL: 0.9, snR: 1.0, biL: 1.0, biR: 0.9, boL: 0.5, boR: 0.6, upL: 0.95, upR: 1.0, loL: 0.1, loR: 0.1, gy: -0.35, cross: 0.22, pup: 1.9, tongue: 0.8, drool: 1, eaL: 0.9, eaR: 1.1, nod: -0.06, flush: 0.35, glow: 0.1, stir: 0.7, wide: 0.5, lift: 0.5 },
+        sloth: { jaw: 0.20, smL: -0.5, smR: -0.3, biL: 0.8, biR: 0.6, boL: -0.9, boR: -0.7, upL: 0.06, upR: 0.20, loL: 0.15, loR: 0.1, tlL: -0.12, tlR: -0.14, gy: -0.5, pup: 1.1, tongue: 0.35, drool: 0.8, eaL: -0.25, eaR: -0.15, tilt: 0.34, nod: 0.50, glow: 0, stir: 0, lift: -0.5, long: 0.3 },
+        greed: { jaw: 0.07, smL: 1.9, smR: 1.5, snL: 0.9, snR: 0.7, biL: -1.0, biR: -0.8, boL: 0.5, boR: 0.9, upL: 0.40, upR: 0.56, loL: 0.75, loR: 0.6, tlL: 0.16, tlR: 0.14, gx: 0.6, pup: 0.55, eaL: 1, eaR: 1.15, tilt: -0.18, turn: -0.26, nod: 0.26, glow: 0.45, stir: 0.5, wide: 1.0, lift: -0.3, long: 0.35 },
+        pride: { jaw: 0, smL: -0.5, smR: 0.5, biL: 0.5, biR: 0.5, boL: 1.0, boR: 1.4, upL: 0.26, upR: 0.28, loL: 0.15, loR: 0.15, tlL: -0.04, tlR: -0.04, gy: -0.7, pup: 0.9, eaL: 1.0, eaR: 1.15, tilt: 0.04, nod: -0.30, turn: 0.14, glow: 0.1, stir: 0.3, wide: -0.5, lift: 0.9 },
+        wrath: { jaw: 0.42, smL: -0.9, smR: -1.0, snL: 2.1, snR: 2.2, biL: -1.7, biR: -1.65, boL: 0.5, boR: 0.55, upL: 0.74, upR: 0.70, loL: 0.45, loR: 0.5, tlL: 0.36, tlR: 0.38, pup: 0.35, eaL: -0.95, eaR: -0.9, nod: 0.28, flush: 1.1, sniff: 0.6, glow: 0.9, stir: 1, wide: 0.7, lift: 0.35, long: -0.8 },
+        envy: { jaw: 0, jx: -0.06, smL: -1.3, smR: 0.3, snL: 1.0, biL: -1.3, biR: 0.5, boL: -0.5, boR: 1.0, upL: 0.34, upR: 0.66, loL: 0.75, loR: 0.45, tlL: 0.18, tlR: 0.02, gx: -1.0, pup: 0.6, eaL: -0.5, eaR: 0.5, tilt: -0.10, turn: 0.30, nod: 0.22, sick: 1, glow: 0.6, stir: 0.6, wide: -0.4, lift: -0.2 },
+        // Не грехи: проверка, что лицо потянет любое чувство.
+        joy: { jaw: 0.34, smL: 2.1, smR: 2.1, biL: 0.35, biR: 0.35, boL: 0.9, boR: 1.1, upL: 0.62, upR: 0.62, loL: 0.95, loR: 0.95, pup: 1.5, eaL: 0.8, eaR: 1.05, tilt: 0.10, nod: -0.04, flush: 0.4, glow: 0, stir: 0.4, wide: 0.8, tongue: 0.25, lift: 0.3 },
+        sad: { jaw: 0.02, jf: 0.03, smL: -1.7, smR: -1.6, biL: 1.7, biR: 1.6, boL: -1.0, boR: -0.9, upL: 0.46, upR: 0.48, loL: 0.35, loR: 0.3, tlL: -0.26, tlR: -0.26, gy: -0.45, pup: 1.5, eaL: -0.2, eaR: -0.1, tilt: 0.16, nod: 0.34, glow: 0, stir: 0.1, wide: -0.5, lift: -0.5 },
+        fear: { jaw: 0.26, smL: -1.5, smR: -1.5, biL: 1.7, biR: 1.7, boL: 0.2, boR: 0.2, upL: 1.08, upR: 1.1, loL: 0, loR: 0, tlL: -0.10, tlR: -0.10, pup: 0.35, eaL: -1, eaR: -1, tilt: 0, nod: 0.02, flush: -0.6, glow: 0, stir: 0.9, wide: 1.0, lift: 0.2, long: -0.5 },
+        awe: { jaw: 0.52, smL: -0.2, smR: -0.2, biL: 1.5, biR: 1.6, boL: 1.5, boR: 1.7, upL: 1.05, upR: 1.1, loL: 0, loR: 0, gy: 0.1, pup: 1.0, eaL: 1.1, eaR: 1.2, nod: -0.06, glow: 0, stir: 0.3, wide: -1.2, long: 0.5, lift: 0.2 },
+        disgust: { jaw: 0.10, smL: -1.3, smR: -0.9, snL: 2.0, snR: 1.4, biL: -1.1, biR: -0.5, boL: -0.4, boR: 0.5, upL: 0.34, upR: 0.46, loL: 0.80, loR: 0.65, gx: 0.4, pup: 0.8, tongue: 0.45, eaL: -0.6, eaR: -0.3, tilt: -0.16, turn: -0.20, nod: -0.06, sick: 0.35, glow: 0, stir: 0.4, lift: 1.1, long: -1.0 },
+        menace: { jaw: 0.03, smL: 1.3, smR: 1.3, snL: 0.5, snR: 0.5, biL: -1.3, biR: -1.3, boL: -0.1, boR: -0.1, upL: 0.60, upR: 0.60, loL: 0.45, loR: 0.45, tlL: 0.22, tlR: 0.22, gy: 0.55, pup: 0.3, eaL: 0.2, eaR: 0.4, tilt: 0, nod: 0.44, glow: 1, stir: 1, wide: 0.9, lift: -0.4 }
     };
     const mood = k => Object.assign({}, BASE, MOODS[k] || {});
 
     // ---------- ВЕКИ ----------
     // Толстая складка кожи, которая катается по глазу. Верхнее и нижнее —
     // свои: прищур снизу — это уже другое чувство, чем сонное веко сверху.
-    EYES.forEach(e => { e.f = [sin(e.yaw) * cos(e.pitch), sin(e.pitch), cos(e.yaw) * cos(e.pitch)]; e.s = V.norm(V.cross([0, 1, 0], e.f)); e.u = V.cross(e.f, e.s); });
     function lids(B, F) {
         EYES.forEach((e, k) => {
             const inner = k ? -1 : 1, up = k ? F.upR : F.upL, lo = k ? F.loR : F.loL, tl = k ? F.tlR : F.tlL, shut = F.blink, tw = F.gy * 0.18;
@@ -173,7 +211,7 @@ const Worm3DHead = (() => {
                     // В уголках веки сходятся в точку — иначе там щель.
                     const join = pow(abs(side), 6), eT = edgeT + (-0.24 - edgeT) * join, eL = min(edgeL + (-0.14 - edgeL) * join, eT - 0.02 + 0.12 * join), edge = top ? eT : eL, back = top ? 2.1 : -1.9, t = min(1, v / 0.82), ph = back + (edge - back) * Math.pow(t, 0.8);
                     // Последние ряды заворачиваются внутрь: у века есть толщина.
-                    const lip = max(0, (v - 0.82) / 0.18), fat = top ? 0.16 : 0.13, bag = top ? 0.05 * Math.exp(-Math.pow((t - 0.55) / 0.2, 2)) : 0.10 * Math.exp(-Math.pow((t - 0.62) / 0.22, 2)), R = e.r * (1.045 + fat * Math.pow(t, 0.7) * cos(lip * 1.5) + bag), roll = (top ? -1 : 1) * 0.10 * sin(lip * 1.5);
+                    const lip = max(0, (v - 0.82) / 0.18), fat = top ? 0.16 : 0.13, bag = top ? 0.03 * Math.exp(-Math.pow((t - 0.55) / 0.2, 2)) : 0.05 * Math.exp(-Math.pow((t - 0.62) / 0.22, 2)), R = e.r * (1.045 + fat * Math.pow(t, 0.7) * cos(lip * 1.5) + bag), roll = (top ? -1 : 1) * 0.10 * sin(lip * 1.5);
                     const P = ph + roll, d = [side, cos(a) * sin(P), cos(a) * cos(P)], p = V.add(e.c, V.mul(V.add(V.add(V.mul(e.s, d[0]), V.mul(e.u, d[1])), V.mul(e.f, d[2])), R));
                     B.put(p, [0, 0, 1], [e.c[0] + side * 0.3, top ? t : -t, v], [0, 0.55 + 0.45 * ease(0, 0.6, t), lip, top ? 1 : 0]);
                 }
@@ -183,14 +221,15 @@ const Worm3DHead = (() => {
     }
 
     // ---------- УШИ ----------
-    // Лопух на двух суставах. Левое висит, правое стоит и надорвано. Сами
+    // Острый лист на двух суставах, правое надорвано. Сами
     // уши ничего не решают: мышца у корня тянет, остальное — инерция.
-    const EAR = [{ at: [-0.43, 0.66, -0.16], out: -1, len: 1.02, wid: 0.36 }, { at: [0.40, 0.70, -0.16], out: 1, len: 0.98, wid: 0.35, torn: true }];
+    const EAR = [{ x: -0.30, out: -1, len: 0.80, wid: 0.27 }, { x: 0.30, out: 1, len: 0.82, wid: 0.265, torn: true }];
+    EAR.forEach(e => { e.at = ray(upper0, [e.x, 1.2, -0.10], [0, -1, 0]); e.at[1] -= 0.05; });
     function ears(B, F, sw) {
         EAR.forEach((e, k) => {
             const set = k ? F.eaR : F.eaL, s = sw[k], up = clamp(set, -1, 1.2), NV = 18, NU = 12, o = e.out;
             // Корень смотрит вверх-вбок; дальше ухо гнётся под своим весом.
-            let th = 0.55 - 0.50 * max(up, 0) + 0.75 * max(-up, 0) + s[0] * 0.5, bend = (2.15 - 1.65 * clamp(up, -0.3, 1) + s[0] * 1.3) / NV, back = 0.10 + 0.9 * max(-up, 0) + s[1] * 0.4, p = e.at.slice(); const C = [];
+            let th = 0.55 - 0.50 * max(up, 0) + 0.75 * max(-up, 0) + s[0] * 0.5, bend = (1.75 - 1.45 * clamp(up, -0.3, 1) + s[0] * 1.2) / NV, back = 0.10 + 0.9 * max(-up, 0) + s[1] * 0.4, p = e.at.slice(); const C = [];
             for (let j = 0; j <= NV; j++) {
                 const d = V.norm([o * sin(th), cos(th), -back * (1 - j / NV * 0.6) + (up < 0.5 ? 0.22 : 0.05) * j / NV]), wide = V.norm(V.cross(d, [-o * 0.35 * cos(th), 0.15, 1]));
                 C.push({ p, d, w: wide, n: V.norm(V.cross(wide, d)) }); p = V.mad(p, d, e.len / NV); th += bend * ease(0.12, 0.45, j / NV) * 1.25;
@@ -198,23 +237,26 @@ const Worm3DHead = (() => {
             for (const face of [1, -1]) {
                 const start = B.nv;
                 for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
-                    const t = j / NV, u = i / NU * 2 - 1, c = C[j]; let w = e.wid * (Math.pow(max(0, sin(Math.PI * Math.pow(t * 0.985 + 0.008, 0.62))), 0.72) * (1 - 0.28 * t) + 0.30 * Math.pow(1 - t, 5));
+                    const t = j / NV, u = i / NU * 2 - 1, c = C[j]; let w = e.wid * (Math.pow(max(0, sin(Math.PI * Math.pow(t * 0.988 + 0.006, 0.58))), 0.86) * (1 - 0.42 * t * t) + 0.34 * Math.pow(1 - t, 5));
                     if (e.torn && u > 0) w *= 1 - 0.55 * Math.exp(-Math.pow((t - 0.66) / 0.045, 2)) - 0.18 * Math.exp(-Math.pow((t - 0.44) / 0.03, 2));
                     const cup = (0.20 * (1 - t * 0.75) + 0.05) * (u * u) + 0.02 * sin(u * 7 + t * 5) * u * u + 0.015 * sin(t * 15) * u, rim = Math.pow(1 - u * u, 0.35), th2 = 0.034 * rim * (1 - t * 0.5) + 0.004;
                     const q = V.add(V.mad(c.p, c.w, u * w * (1 - 0.22 * u * u * (1 - t))), V.mul(c.n, cup * o * (o) + face * th2));
                     B.put(q, V.mul(c.n, face), [u, t, k], [0, 0.45 + 0.55 * ease(0, 0.28, t), face > 0 ? 1 : 0, 1 - abs(u)]);
                 }
                 B.grid(start, NU + 1, NV + 1, face > 0 ? 0 : 1);
+                // Край смотрит наружу: иначе с вогнутой стороны контур уходит
+                // внутрь листа, и со спины ухо остаётся без линии.
+                for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) { const u = i / NU * 2 - 1, t = j / NV, e = max(ease(0.6, 1, abs(u)), ease(0.85, 1, t)), c = C[j], a = (start + j * (NU + 1) + i) * 13 + 3; if (e <= 0) continue; const s = V.mad(V.mul(c.w, Math.sign(u)), c.d, ease(0.7, 1, t) * 1.5), q = V.norm(V.add(V.mul([B.v[a], B.v[a + 1], B.v[a + 2]], 1 - e * 0.8), V.mul(s, e))); B.v[a] = q[0]; B.v[a + 1] = q[1]; B.v[a + 2] = q[2]; }
             }
         });
     }
 
     // ---------- ЯЗЫК ----------
     function tongue(B, F, sw) {
-        const out = F.tongue, a = F.jaw, pts = [], N = 20, L = 0.62 + 0.62 * out; let p = [0, -0.31, 0.20], th = 0.10 + 0.14 * out; const d = [];
-        for (let i = 0; i <= N; i++) { const t = 1 - pow(1 - i / N, 1.7), step = L * (1 - pow(1 - (i + 1) / N, 1.7) - t || 0); pts.push(swing([p[0], p[1], p[2]], a)); const s = p[2] > 0.94 ? 1 : 0; th -= s * (4.6 + sw[1] * 3) * step * max(0, 1 + th / 1.5); p = [p[0] + sw[0] * t * 0.035, p[1] + sin(th) * step, p[2] + cos(th) * step]; if (p[2] < 1.0 && p[2] > 0.5) p[1] = max(p[1], -0.285 + (0.05 + 0.04 * min(1, out * 2)) * ease(0.5, 0.9, p[2])); d.push(t); }
-        B.tube(pts, d.map(t => 0.165 * sqrt(max(0, 1 - pow(max(0, (t - 0.74) / 0.26), 2))) + 0.004), 14, t => [0, 0.35 + 0.65 * ease(0.3, 0.75, t), t, 0], [1, 0, 0], 0.36);
+        const out = F.tongue, a = F.jaw, pts = [], N = 20, L = 0.66 + 0.60 * out; let p = [0, -0.25, 0.20], th = 0.10 + 0.14 * out; const d = [];
+        for (let i = 0; i <= N; i++) { const t = 1 - pow(1 - i / N, 1.7), step = L * (1 - pow(1 - (i + 1) / N, 1.7) - t || 0); pts.push(swing([p[0], p[1], p[2]], a)); const s = p[2] > 0.90 ? 1 : 0; th -= s * (4.6 + sw[1] * 3) * step * max(0, 1 + th / 1.5); p = [p[0] + sw[0] * t * 0.035, p[1] + sin(th) * step, p[2] + cos(th) * step]; if (p[2] < 0.96 && p[2] > 0.5) p[1] = max(p[1], -0.235 + (0.045 + 0.04 * min(1, out * 2)) * ease(0.5, 0.86, p[2])); d.push(t); }
+        B.tube(pts, d.map(t => 0.118 * sqrt(max(0, 1 - pow(max(0, (t - 0.74) / 0.26), 2))) + 0.004), 14, t => [0, 0.35 + 0.65 * ease(0.3, 0.75, t), t, 0], [1, 0, 0], 0.36);
     }
-    return { OPEN, HINGE, EYES, EAR, BASE, MOODS, mood, bake, root, teeth, lids, ears, tongue, swing, head };
+    return { OPEN, HINGE, NOSE, RING, EYES, EAR, BASE, MOODS, mood, bake, root, teeth, lids, ears, tongue, swing, head };
 })();
 if (typeof window !== 'undefined') window.Worm3DHead = Worm3DHead;

@@ -53,10 +53,13 @@ const Worm3DBody = (() => {
     const cr = (a, b, c, d, t) => { const t2 = t * t, t3 = t2 * t; return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3); };
     const wob = s => 0.35 * sin(s * 1.9) + 0.22 * sin(s * 4.3 + 1);
 
-    // Где кожа тонкая: брюхо от груди до начала хвоста. 0 — глухая, 1 — плёнка.
-    const thinAt = (s, th) => { const under = ease(0.15, 0.85, -sin(th) * 0.5 + 0.5 + 0.10 * sin(s * 2.3) - 0.04 * sin(s * 6.1)); return under * ease(4.3, 6.2, s) * (1 - ease(10.2, 13.5, s)); };
-    // Поясок — гладкая муфта, по которой дождевого червя ни с кем не спутать.
-    const beltAt = (s, th) => ease(2.35, 2.62, s) * (1 - ease(4.25, 4.5, s))  * (0.8 + 0.2 * sin(th));
+    // Где кожа тонкая: вся передняя сторона, от груди до начала хвоста, гуще
+    // всего — брюхо. 0 — глухая, 1 — плёнка. Черви сюда не заходят, и складок
+    // здесь почти нет: сквозь гладкое видно лучше.
+    const thinAt = (s, th) => { const under = ease(0.35, 0.90, -sin(th) * 0.5 + 0.5 + 0.06 * sin(s * 2.3) - 0.03 * sin(s * 6.1)); return under * ease(1.6, 7.2, s) * (1 - ease(13.6, 16.4, s)); };
+    // Где кожа кишит: спина и бока, у горла ниже, на хвосте — кругом. Край
+    // широкий и мягкий: к животу кишение сходит на нет, а не обрывается.
+    const coverAt = (s, th) => { const edge = -0.34 - 1.0 * ease(13, 16.5, s) - 1.0 * (1 - ease(1, 6, s)); return ease(edge - 0.36, edge + 0.46, sin(th)); };
 
     function create(sim) {
         const B = { Builder, sim };
@@ -71,6 +74,7 @@ const Worm3DBody = (() => {
 
         // ---------- КОЖА ----------
         const M = 228, S = 45, S0 = -0.9, S1 = N - 1 + 0.86, ax = Array.from({ length: M + 1 }, () => ({})), tight = new Float32Array((M + 1) * S), cs = Array.from({ length: S }, (_, i) => [cos(i / (S - 1) * 2 * PI), sin(i / (S - 1) * 2 * PI), i / (S - 1) * 2 * PI]);
+        B.sheet = new Float32Array((M + 1) * 2 * S * 4);
         // inset — насколько вглубь (мышцы лежат под кожей), bare — без складок.
         B.skin = (b, inset = 0, bare = false) => {
             const st = b.nv, org = B.organs, v = b.v, du = (S1 - S0) / M;
@@ -86,17 +90,17 @@ const Worm3DBody = (() => {
             for (let j = M - 1; j >= 0; j--) for (let i = 0; i < S; i++) tight[j * S + i] = min(tight[j * S + i], tight[(j + 1) * S + i] + 0.028);
             for (let j = 0; j <= M; j++) {
                 const s = S0 + j * du, a = ax[j], p = ax[max(0, j - 1)], q = ax[min(M, j + 1)], span = (q === ax[j] ? 1 : 2) * (p === ax[j] ? 1 : 2) >= 4 ? 2 : 1, rest = DS * du * span, near = [];
-                if (org && s > 4.4 && s < 13) for (const g of org) if (abs(g.s - s) < 1.6 + g.r * 2) near.push(g);
+                if (org && s > 3 && s < 17) for (const g of org) if (abs(g.s - s) < 1.6 + g.r * 2) near.push(g);
                 const fold = s < 0.2 ? 0 : sin(PI * (s / 0.44 + wob(s) * 0.35)), bulge = pow(abs(fold), 0.55) - 0.62, tip = 1 - ease(N - 3, N - 0.4, s), low = max(0, a.r - a.c[1]);
                 for (let i = 0; i < S; i++) {
-                    const c = cs[i][0], e = cs[i][1], th = cs[i][2], thin = thinAt(s, th), belt = beltAt(s, th);
+                    const c = cs[i][0], e = cs[i][1], th = cs[i][2], thin = thinAt(s, th), cov = coverAt(s, th);
                     // Настоящее сжатие ткани в этой точке: во сколько раз
                     // соседние кольца здесь ближе, чем в покое.
                     const dx = q.c[0] - p.c[0] + (q.X[0] - p.X[0]) * c * a.r + (q.Y[0] - p.Y[0]) * e * a.r, dy = q.c[1] - p.c[1] + (q.X[1] - p.X[1]) * c * a.r + (q.Y[1] - p.Y[1]) * e * a.r, dz = q.c[2] - p.c[2] + (q.X[2] - p.X[2]) * c * a.r + (q.Y[2] - p.Y[2]) * e * a.r;
                     const sq = clamp(sqrt(dx * dx + dy * dy + dz * dz) / rest, 0.3, 1.6), fat = clamp(1.5 - sq, 0.15, 1.1);
                     let r = max(0.014, a.r - inset);
                     r *= tight[j * S + i];
-                    if (!bare) r += (bulge * (0.020 + 0.042 * fat) * (1 - thin * 0.45) * (1 - belt) + belt * 0.055 + 0.012 * sin(th * 5 + s * 1.3)) * tip * (0.4 + a.r);
+                    if (!bare) r += (bulge * (0.020 + 0.042 * fat) * (1 - thin * 0.85) * (1 - cov * 0.35) + 0.010 * sin(th * 5 + s * 1.3)) * tip * (0.4 + a.r);
                     else r += (0.020 * sin(th * 9) + 0.05 * a.act * a.r) * tip;
                     // Живот тяжелее снизу: мешок, а не труба.
                     const sag = 1 + 0.07 * thin; let x = a.c[0] + (a.X[0] * c + a.Y[0] * e * sag) * r + a.o[0] * (0.35 + 0.65 * thin), y = a.c[1] + (a.X[1] * c + a.Y[1] * e * sag) * r + a.o[1] * (0.35 + 0.65 * thin), z = a.c[2] + (a.X[2] * c + a.Y[2] * e * sag) * r + a.o[2] * (0.35 + 0.65 * thin), poke = 0;
@@ -106,29 +110,31 @@ const Worm3DBody = (() => {
                     // Пол: расплющиться и раздаться вбок.
                     if (low > 0) { const k = exp(-pow(max(0, y) / (a.r * 0.55), 2)) * low * 0.5, hx = a.X[0] * c, hz = a.X[2] * c; x += hx * k * 1.6; z += hz * k * 1.6; }
                     const ground = y; if (y < 0.012) y = 0.012 + inset * 0.5;
-                    b.put([x, y, z], [0, 1, 0], [s, th, sq], [thin * clamp(0.55 + sq * 0.5, 0.5, 1.15), (0.45 + 0.55 * ease(-0.02, 0.45, ground)) * (s < 0.9 ? 0.35 + 0.65 * ease(-0.6, 0.9, s) : 1), belt, a.act + (bare ? 0 : poke * 4)]);
+                    b.put([x, y, z], [0, 1, 0], [s, th, sq], [thin * clamp(0.55 + sq * 0.5, 0.5, 1.15), (0.45 + 0.55 * ease(-0.02, 0.45, ground)) * (s < 1.2 ? 1 - 0.55 * (1 - ease(0, 1.2, s)) * ease(0.1, 0.8, -e) : 1), cov, a.act + (bare ? 0 : poke * 4)]);
                 }
             }
             b.grid(st, S, M + 1, 0, true);
         };
+        // Размер полотна кожи: по нему черви находят своё место (worm3d-kin.js).
+        B.M = M; B.S = S; B.S0 = S0; B.S1 = S1;
 
         // ---------- ОРГАНЫ ----------
         // Кишка — верёвка из сорока бусин, желудок, печень и сердце — мешки
         // на связках. Болтаются, толкаются, лежат друг на друге. Держит их
         // только полость живота, а она — те же кольца.
-        const G = 46, gut = [], sacs = [{ s: 5.7, at: [-0.10, -0.30], r: 0.30, k: 'желудок' }, { s: 4.6, at: [0.16, -0.12], r: 0.27, k: 'печень' }, { s: 2.9, at: [0.05, -0.16], r: 0.17, k: 'сердце' }];
+        const G = 46, gut = [], sacs = [{ s: 8.2, at: [-0.10, -0.32], r: 0.30, k: 'желудок' }, { s: 6.5, at: [0.14, -0.20], r: 0.27, k: 'печень' }, { s: 4.3, at: [0.05, -0.28], r: 0.17, k: 'сердце' }];
         const seat = (s, x, y) => { const a = B.axis(s, {}); return V.add(a.c, V.add(V.mul(a.X, x), V.mul(a.Y, y))); };
         const gr = i => 0.150 + 0.022 * sin(i * 0.9);
-        for (let i = 0; i < G; i++) { const t = i / (G - 1), s = 6.2 + 5.6 * t, w = i * 0.95, k = 0.42 * (1 - t * 0.55); const p = seat(s, cos(w) * k, -0.12 + sin(w) * k * 0.9); gut.push({ p, o: p.slice(), r: gr(i) }); }
+        for (let i = 0; i < G; i++) { const t = i / (G - 1), s = 8.8 + 5.8 * t, w = i * 0.95, k = 0.42 * (1 - t * 0.55); const p = seat(s, cos(w) * k, -0.12 + sin(w) * k * 0.9); gut.push({ p, o: p.slice(), r: gr(i) }); }
         sacs.forEach(o => { o.p = seat(o.s, ...o.at); o.o = o.p.slice(); });
         const all = [...gut, ...sacs];
-        const inside = g => { let best = 1e9, bi = 0; for (let i = 2; i < 13; i++) { const R = sim.ring[i], d = V.len(V.sub(g.p, V.mad(R.c, R.Y, -0.05 * R.r))) - R.r * 0.90; if (d < best) { best = d; bi = i; } } g.s = bi; if (best > -g.r) { const R = sim.ring[bi], c = V.mad(R.c, R.Y, -0.05 * R.r), d = V.norm(V.sub(g.p, c)); g.p = V.mad(c, d, max(0.01, R.r * 0.90 - g.r)); } };
+        const inside = g => { let best = 1e9, bi = 0; for (let i = 3; i < 17; i++) { const R = sim.ring[i], d = V.len(V.sub(g.p, V.mad(R.c, R.Y, -0.05 * R.r))) - R.r * 0.90; if (d < best) { best = d; bi = i; } } g.s = bi; if (best > -g.r) { const R = sim.ring[bi], c = V.mad(R.c, R.Y, -0.05 * R.r), d = V.norm(V.sub(g.p, c)); g.p = V.mad(c, d, max(0.01, R.r * 0.90 - g.r)); } };
         function settle(h) {
             for (const g of all) { const v = V.mul(V.sub(g.p, g.o), 0.965); g.o = g.p; g.p = [g.p[0] + v[0], g.p[1] + v[1] - 7 * h * h, g.p[2] + v[2]]; }
             for (const o of sacs) { const t = seat(o.s, ...o.at); g3(o, t, o.k === 'сердце' ? 0.35 : 0.10); }
             for (let it = 0; it < 2; it++) {
                 for (let i = 1; i < G; i++) link(gut[i - 1], gut[i], 0.205, 0.5, 0);
-                g3(gut[0], sacs[0].p, 0.12); g3(gut[G - 1], seat(12.4, 0, 0.02), 0.15);
+                g3(gut[0], sacs[0].p, 0.12); g3(gut[G - 1], seat(15.2, 0, 0.02), 0.15);
                 for (let i = 0; i < G; i++) for (let j = i + 2; j < G + 2; j++) { const a = all[i], b = all[j]; link(a, b, (a.r + b.r) * 0.96, 0.4, 1, j >= G ? 0.15 : 0.5); }
                 for (const g of all) inside(g);
             }
@@ -158,20 +164,14 @@ const Worm3DBody = (() => {
                 b.tube([0, 1, 2, 3].map(i => V.add(c, V.add(V.mul(a.Y, k * (0.05 + i * 0.065)), V.mul(T, i * i * 0.012)))), [0.042, 0.034, 0.028, 0.012].map(x => x * k), 6, () => [0, 0.9, 0, 0]);
                 for (const o of [-1, 1]) b.tube([0, 1, 2].map(i => V.add(c, V.add(V.mul(a.X, o * k * (0.06 + i * 0.06)), V.mul(a.Y, k * (0.02 - i * 0.015))))), [0.035, 0.028, 0.014].map(x => x * k), 6, () => [0, 0.9, 0, 0]);
             }
-            for (let s = 1.6; s < 10.2; s += 0.95) {
-                const a = B.axis(s, {}), c = V.mad(a.c, a.Y, a.r * 0.06), reach = 2.25 - 0.10 * abs(s - 5), R = a.r * 0.84;
+            for (let s = 2.2; s < 13.4; s += 0.93) {
+                const a = B.axis(s, {}), c = V.mad(a.c, a.Y, a.r * 0.06), reach = 2.15 - 0.08 * abs(s - 7), R = a.r * 0.84;
                 for (const o of [-1, 1]) { const p = [], r = []; for (let i = 0; i <= 12; i++) { const t = i / 12, an = PI / 2 + o * (0.16 + t * reach); p.push(V.add(c, V.add(V.mul(a.X, cos(an) * R * (1 - 0.05 * t)), V.add(V.mul(a.Y, sin(an) * R), V.mul(V.cross(a.X, a.Y), 0.10 * sin(t * PI)))))); r.push(0.036 * (1 - 0.45 * t) * (i === 12 ? 0.3 : 1)); } b.tube(p, r, 6, t => [0, 1, t, 0]); }
             }
         };
 
-        // ---------- ЩЕТИНА ----------
-        // Гребень по хребту и редкие волоски по бокам. Сидит на коже — ездит
-        // и топорщится вместе с ней.
-        const rnd = (() => { let s = 90210; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
-        const hairs = []; for (let i = 0; i < 150; i++) { const ridge = i < 104, s = ridge ? 0.5 + 15 * pow(rnd(), 1.1) : 1 + rnd() * 15; hairs.push({ s, th: PI / 2 + (rnd() - 0.5) * (ridge ? 0.42 : 2.9), l: (ridge ? 0.10 + 0.17 * rnd() * (1 - s / 22) : 0.06 + 0.06 * rnd()), a: (rnd() - 0.5) * 0.9, w: ridge ? 0.0085 : 0.006 }); }
-        B.hairs = (add, up) => { for (const h of hairs) { const a = B.axis(h.s, {}), T = V.cross(a.X, a.Y), d = V.add(V.mul(a.X, cos(h.th)), V.mul(a.Y, sin(h.th))), p = V.add(V.mad(a.c, d, a.r + 0.005 + beltAt(h.s, h.th) * 0.05), a.o.map(x => x * 0.35)); if (beltAt(h.s, h.th) > 0.4) continue; add(p, V.norm(V.add(V.mul(d, 0.8 + 0.5 * up), V.add(V.mul(T, 0.55 * (1 - up)), V.mul(a.X, h.a * 0.5)))), h.l * (1 + 0.5 * up), h.w, V.mul(T, 0.35)); } };
         return B;
     }
-    return { create, Builder, thinAt, beltAt };
+    return { create, Builder, thinAt, coverAt };
 })();
 if (typeof window !== 'undefined') window.Worm3DBody = Worm3DBody;
