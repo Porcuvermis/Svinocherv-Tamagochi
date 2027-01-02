@@ -201,7 +201,7 @@ const Worm3DHead = (() => {
     //   upL/upR верхнее веко · loL/loR нижнее · tlL/tlR наклон века
     //   gx/gy взгляд · cross косоглазие · pup зрачок · puff щёки · tongue язык
     //   eaL/eaR уши: −1 прижаты, 0 висят, 1 торчком · tilt/nod/turn голова
-    //   flush краснота · drool слюна · sick зелень · sniff нос · glow свет глаз
+    //   flush краснота · drool слюна · sniff нос · glow свет глаз
     //   stir черви: 0 дремлют, 1 кишат · fire пламя из глазниц
     //   wide рот: −1 дудочкой, 1 растянут · lift рыло вверх/вниз
     //   long рыло: −1 сморщено гармошкой, 1 вытянуто
@@ -215,7 +215,7 @@ const Worm3DHead = (() => {
     //
     // Каждое чувство берёт СВОЁ сочетание пяти вещей, видных издали: уши,
     // брови, глаза, рот, наклон головы. Проверять листом мелких лиц.
-    const BASE = { jaw: 0, jx: 0, jf: 0, smL: 0.05, smR: 0.18, snL: 0, snR: 0, biL: -0.15, biR: -0.10, boL: 0, boR: 0.15, upL: 0.70, upR: 0.73, loL: 0.22, loR: 0.20, tlL: 0, tlR: 0, gx: 0, gy: -0.04, cross: 0, pup: 1.1, puff: 0, tongue: 0, eaL: 0.35, eaR: 0.75, tilt: 0.03, nod: 0.12, turn: 0, flush: 0, drool: 0, sick: 0, sniff: 0, glow: 0.10, stir: 0.35, wide: 0, lift: 0, long: 0, fire: 0 };
+    const BASE = { jaw: 0, jx: 0, jf: 0, smL: 0.05, smR: 0.18, snL: 0, snR: 0, biL: -0.15, biR: -0.10, boL: 0, boR: 0.15, upL: 0.70, upR: 0.73, loL: 0.22, loR: 0.20, tlL: 0, tlR: 0, gx: 0, gy: -0.04, cross: 0, pup: 1.1, puff: 0, tongue: 0, eaL: 0.35, eaR: 0.75, tilt: 0.03, nod: 0.12, turn: 0, flush: 0, drool: 0, sniff: 0, glow: 0.10, stir: 0.35, wide: 0, lift: 0, long: 0, fire: 0 };
     const MOODS = {
         calm: {},
         lust: { jaw: 0.14, smL: 1.5, smR: 0.9, biL: 0.7, biR: 0.5, boL: 0.5, boR: 1.1, upL: 0.34, upR: 0.38, loL: 0.55, loR: 0.5, tlL: -0.14, tlR: -0.16, pup: 1.7, tongue: 0.75, eaL: 0.1, eaR: 0.3, tilt: 0.30, nod: 0.10, flush: 1, turn: 0.14, glow: 0.15, stir: 0.5, wide: 0.3 },
@@ -230,7 +230,7 @@ const Worm3DHead = (() => {
         sad: { jaw: 0.02, jf: 0.03, smL: -1.7, smR: -1.6, biL: 1.7, biR: 1.6, boL: -1.0, boR: -0.9, upL: 0.46, upR: 0.48, loL: 0.35, loR: 0.3, tlL: -0.26, tlR: -0.26, gy: -0.45, pup: 1.5, eaL: -0.2, eaR: -0.1, tilt: 0.16, nod: 0.34, glow: 0, stir: 0.1, wide: -0.5, lift: -0.5 },
         fear: { jaw: 0.26, smL: -1.5, smR: -1.5, biL: 1.7, biR: 1.7, boL: 0.2, boR: 0.2, upL: 1.08, upR: 1.1, loL: 0, loR: 0, tlL: -0.10, tlR: -0.10, pup: 0.35, eaL: -1, eaR: -1, tilt: 0, nod: 0.02, flush: -0.6, glow: 0, stir: 0.9, wide: 1.0, lift: 0.2, long: -0.5 },
         awe: { jaw: 0.52, smL: -0.2, smR: -0.2, biL: 1.5, biR: 1.6, boL: 1.5, boR: 1.7, upL: 1.05, upR: 1.1, loL: 0, loR: 0, gy: 0.1, pup: 1.0, eaL: 1.1, eaR: 1.2, nod: -0.06, glow: 0, stir: 0.3, wide: -1.2, long: 0.5, lift: 0.2 },
-        disgust: { jaw: 0.19, smL: -1.3, smR: -0.9, snL: 2.0, snR: 1.4, biL: -1.1, biR: -0.5, boL: -0.4, boR: 0.5, upL: 0.34, upR: 0.46, loL: 0.80, loR: 0.65, gx: 0.4, pup: 0.8, tongue: 0.62, eaL: -0.6, eaR: -0.3, tilt: -0.16, turn: -0.20, nod: -0.06, sick: 0.35, glow: 0, stir: 0.4, lift: 1.1, long: -1.0 },
+        disgust: { jaw: 0.19, smL: -1.3, smR: -0.9, snL: 2.0, snR: 1.4, biL: -1.1, biR: -0.5, boL: -0.4, boR: 0.5, upL: 0.34, upR: 0.46, loL: 0.80, loR: 0.65, gx: 0.4, pup: 0.8, tongue: 0.62, eaL: -0.6, eaR: -0.3, tilt: -0.16, turn: -0.20, nod: -0.06, glow: 0, stir: 0.4, lift: 1.1, long: -1.0 },
         menace: { jaw: 0.03, smL: 1.3, smR: 1.3, snL: 0.5, snR: 0.5, biL: -1.3, biR: -1.3, boL: -0.1, boR: -0.1, upL: 0.60, upR: 0.60, loL: 0.45, loR: 0.45, tlL: 0.22, tlR: 0.22, gy: 0.55, pup: 0.3, eaL: 0.2, eaR: 0.4, tilt: 0, nod: 0.44, glow: 1, stir: 1, wide: 0.9, lift: -0.4 }
     };
     const mood = k => Object.assign({}, BASE, MOODS[k] || {});

@@ -48,11 +48,12 @@ const harness = require('./harness');
     for (const k of Object.keys(H.MOODS)) { w.mood = k; for (let i = 0; i < 22; i++) { t += 1 / 12; for (const q of all) if (i < 21) w.gl[q] = () => {}; else delete w.gl[q]; w.render(t); } const cv = Worm3DLab.cv; g.drawImage(cv, 0, (cv.height - cv.width) / 2, cv.width, cv.width, 0, 0, N, N); pic[k] = g.getImageData(0, 0, N, N).data.slice(); }
     Math.random = rnd; w.mood = 'calm'; Object.assign(w.cam, cam); Worm3DLab.past = t; Worm3DLab.t0 = performance.now() - t * 1000; Worm3DLab.dirty = true; Worm3DLab.raf = requestAnimationFrame(x => Worm3DLab.tick(x));
     let near = [999]; const K = Object.keys(pic); for (let i = 0; i < K.length; i++) for (let j = i + 1; j < K.length; j++) { const a = pic[K[i]], b = pic[K[j]]; let d = 0; for (let q = 0; q < a.length; q += 4) d += Math.abs(a[q] + a[q + 1] + a[q + 2] - b[q] - b[q + 1] - b[q + 2]) / 3; d /= N * N; if (d < near[0]) near = [d, K[i], K[j]]; } // Зависть красит не кожу, а глаза: сколько сочной зелени и сколько розового против покоя.
-    const part = (k, f) => { const a = pic[k]; let n = 0; for (let q = 0; q < a.length; q += 4) if (f(a[q], a[q + 1], a[q + 2])) n++; return n / (N * N); }, green = (r, g, b) => g > r + 50 && g > b + 50, pink = (r, g, b) => r > g + 30;
-    return { n: K.length, near, fire: [part('envy', green), part('calm', green)], skin: part('envy', pink) / part('calm', pink) };
+    const part = (k, f) => { const a = pic[k]; let n = 0; for (let q = 0; q < a.length; q += 4) if (f(a[q], a[q + 1], a[q + 2])) n++; return n / (N * N); }, green = (r, g, b) => g > r + 50 && g > b + 50, pink = (r, g, b) => r > g + 30 && b > g - 12; // второе отсекает охру
+    return { n: K.length, near, fire: [part('envy', green), part('calm', green)], skin: part('envy', pink) / part('calm', pink), ill: part('disgust', pink) / part('calm', pink) };
   });
   ok(faces.n === 14 && faces.near[0] > 7, `${faces.n} лиц различимы мелко (ближе всех ${faces.near[1]} и ${faces.near[2]}: ${faces.near[0].toFixed(1)})`);
   ok(faces.fire[0] > 0.03 && faces.fire[1] < 0.005 && faces.skin > 0.6, `зависть: глаза полыхают зелёным, кожа остаётся розовой (огня ${(faces.fire[0] * 100).toFixed(1)}% кадра, розового ${(faces.skin * 100).toFixed(0)}% от покоя)`);
+  ok(faces.ill > 0.75, `отвращение: кожа не желтеет (розового ${(faces.ill * 100).toFixed(0)}% от покоя)`);
   // Кожа лица не проходит сквозь себя и не сминается (worm3d-folds.js). На этом
   // игрок поймал прошлую мимику: складки проваливались друг в друга. Второй
   // заход — с запасом силы: пружины лица на смене чувства перелетают цель.

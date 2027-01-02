@@ -123,7 +123,7 @@ float edge(float a, float x){ float w = fwidth(x)*.8+1e-5; return smoothstep(a-w
 vec3 bump(vec3 n, float h, float k){ vec3 dx = dFdx(vP), dy = dFdy(vP), r1 = cross(dy,n), r2 = cross(n,dx); float det = dot(dx,r1); vec3 g = sign(det)*(dFdx(h)*r1 + dFdy(h)*r2); return normalize(abs(det)*n - k*g); }
 void main(){
   vec3 N = normalize(vN), V = normalize(-vP); if (uMat != 3 && dot(N,V) < -.25 && uMat != 1 && uMat != 11) N = -N;
-  vec3 P = vB; float ao = vQ.y, h = 0., line = 0., wet = .25, blush = 0., tint = 0., maw = 0., thin = 0., dark = 0., gl = 24., glow = 0., tone = 0., see_ = 0., lk = 0., key = 0., band = 0., nos = 0., blot = 0.;
+  vec3 P = vB; float ao = vQ.y, h = 0., line = 0., wet = .25, blush = 0., maw = 0., thin = 0., dark = 0., gl = 24., glow = 0., tone = 0., see_ = 0., lk = 0., key = 0., band = 0., nos = 0., blot = 0.;
   float fr = 1. - max(dot(N,V),0.); bool dr = uDraw > .5;
   if (uMat == 0){
     float X = abs(P.x), R = smoothstep(-.1,.1,P.x), sn = max(mix(uE[1].z,uE[1].w,R),0.), sm = max(mix(uE[1].x,uE[1].y,R),0.), fw = max(-mix(uE[2].x,uE[2].y,R),0.), ra = max(mix(uE[2].x,uE[2].y,R),0.), w = noise(P*5.); vec3 M = vec3(X,P.yz);
@@ -149,7 +149,7 @@ void main(){
     // Губы: влажный край вдоль всей пасти.
     float lips = smoothstep(.075,.02,abs(P.y+.20))*smoothstep(mix(.1,.34,uDraw),mix(.3,.46,uDraw),P.z)*(1.-nose)*(1.-maw); blush += lips*mix(.45,.25,uDraw); wet += lips*.7; h += lips*crease(P.z*13.+w*1.5)*.25;
     h += (noise(P*30.)*.13+noise(P*60.)*.05)*(1.-nose*.7); dark += (w-.5)*.10;
-    tint = uE[3].w; thin = .15 + nose*.3;
+    thin = .15 + nose*.3;
     glow = exp(-er*er*48.)*uE[5].x;
     if (dr){
       // Лицо раскрашено, а не освещено: глазницы в сливу, щёки горят, морда
@@ -171,19 +171,18 @@ void main(){
     float c2 = crease(s*6.4 + w*1.6 + sin(P.y*3.)*.25); line += (1.-c2)*fat*.16; h += c2*fat*.18;
     h += noise(vec3(s*16.,cos(P.y)*9.,sin(P.y)*9.))*.09*(1.-thin*.7);
     blush += thin*.24; wet += thin*.75 + .2; dark += cover*.03 + (w-.5)*.12*(1.-thin*.5);
-    tint = uE[3].w*max(smoothstep(8.,-1.,s),cover);
     // Кольца большого червя: ровный ритм поперёк тела от шеи до хвоста. Они и
     // держат форму — по ним глаз читает объём и куда хвост повернул.
     if (dr){ float a = s*1.55+.10*sin(P.y*2.+s*.6), f1 = fract(a); band = smoothstep(.55,1.,f1)*smoothstep(1.02,.97,f1)*(1.-thin*.85)*smoothstep(-.6,.6,s); lk = groove(a,.045)*(1.-thin*.80)*smoothstep(-.6,.6,s)*.62; dark = 0.; }
     // Жилки под тонкой кожей.
     float ve = abs(noise(vec3(s*1.7,cos(P.y)*2.6,sin(P.y)*2.6)+2.)-.5); line += thin*smoothstep(.020,.0,ve)*.28;
   } else if (uMat == 13){                                   // червь-пловец
-    float g = crease(P.x*16.55), be = vQ.z; line += (1.-g)*(.30-.18*be)*(1.-smoothstep(.5,1.,fr)*.6); lk = groove(P.x*9.6,.050)*.32; h += g*.42; wet = 1.05; tone = (vQ.x-.5)*mix(.62,.46,uDraw) + be*.16; blush += .22+.3*be; thin = .45; tint = uE[3].w*.9; dark += -.05;
+    float g = crease(P.x*16.55), be = vQ.z; line += (1.-g)*(.30-.18*be)*(1.-smoothstep(.5,1.,fr)*.6); lk = groove(P.x*9.6,.050)*.32; h += g*.42; wet = 1.05; tone = (vQ.x-.5)*mix(.62,.46,uDraw) + be*.16; blush += .22+.3*be; thin = .45; dark += -.05;
   } else if (uMat == 2){
-    float in_ = vQ.z, u = P.x, t = P.y, w = fbm(vec3(u*3.,t*4.,P.z*9.)); blush += in_*(.50-.30*u*u)+.10; thin = .9; tint = uE[3].w*.75; dark += -.06*in_ + .08*(1.-in_); wet += .1;
+    float in_ = vQ.z, u = P.x, t = P.y, w = fbm(vec3(u*3.,t*4.,P.z*9.)); blush += in_*(.50-.30*u*u)+.10; thin = .9; dark += -.06*in_ + .08*(1.-in_); wet += .1;
     float ve = abs(noise(vec3(u*3.+t*1.5,t*3.4,P.z*5.))-.5); line += in_*smoothstep(.035,.0,ve)*.34*smoothstep(.05,.3,t); h += in_*crease(u*3.2+t*.6+w)*.35*(1.-t) + noise(vec3(u*14.,t*20.,1.))*.10;
   } else if (uMat == 4){
-    float w = fbm(P*7.), c = crease(P.y*3.6+w*.7); float body = smoothstep(.98,.80,abs(P.y)); line += (1.-c)*body*.12; h += c*body*.14; blush += .25 + .5*vQ.z; wet += .2+vQ.z*.9; dark += .03*(1.-vQ.w); glow = uE[5].x*.55*vQ.z; h += noise(P*40.)*.08; tint = uE[3].w; blush += uE[3].z*.2;
+    float w = fbm(P*7.), c = crease(P.y*3.6+w*.7); float body = smoothstep(.98,.80,abs(P.y)); line += (1.-c)*body*.12; h += c*body*.14; blush += .25 + .5*vQ.z; wet += .2+vQ.z*.9; dark += .03*(1.-vQ.w); glow = uE[5].x*.55*vQ.z; h += noise(P*40.)*.08; blush += uE[3].z*.2;
   }
   if (uMat == 4 && uEye.w > 0.){ o = vec4(uF[0],smoothstep(.90,.95,abs(P.y))); return; }      // одна кромка века — поверх огня
   if (uMat == 3){
@@ -281,7 +280,7 @@ void main(){
     if (uHead==0 && uSee > 0. && uDraw < .5){ vec4 i = texture(uIn,gl_FragCoord.xy/uRes); c = mix(c,mix(uF[1],i.rgb,i.a),smoothstep(.55,1.,vQ.x)*(1.-fr)*.9*smoothstep(.72,.45,band)); }
     if (uHead==1) { c = mix(c,uG[0]*.6,vQ.z); vec2 nq = (vec2(abs(P.x)+(P.y-${f(NOSE.y)})*.25,P.y-${f(NOSE.y)})-vec2(${f(NOSE.hole[0])},${f(NOSE.hole[1])}))/vec2(${f(NOSE.hole[2])},${f(NOSE.hole[3])}); c = mix(c,uF[0]*.6,smoothstep(1.05,.6,length(nq))*step(1.02,P.z)); } }
   else {
-    vec3 ring = mix(uF[1],uF[2],.22); c = ramp(t); c = mix(c,mix(uG[1],uG[2],t),clamp(blush,0.,1.3)*mix(.26,.44,uDraw)*smoothstep(.02,.35,t)); c = mix(c,mix(uBile[0],mix(uBile[1],uAcid,.42),smoothstep(.1,.7,t)),tint*.56);
+    vec3 ring = mix(uF[1],uF[2],.22); c = ramp(t); c = mix(c,mix(uG[1],uG[2],t),clamp(blush,0.,1.3)*mix(.26,.44,uDraw)*smoothstep(.02,.35,t));
     c = mix(c,tone > 0. ? mix(uF[2],uF[4],t) : mix(uG[0],mix(uF[2],uBile[2],.25),t),clamp(abs(tone)*3.0,0.,.62));
     // ---------- ВЫЛЕЗ — СТАЛ ОТДЕЛЬНЫМ ----------
     // Внутри червь цвета тела, снаружи — сам по себе: чем выше над кожей, тем
