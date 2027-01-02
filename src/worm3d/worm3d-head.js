@@ -202,7 +202,7 @@ const Worm3DHead = (() => {
     //   gx/gy взгляд · cross косоглазие · pup зрачок · puff щёки · tongue язык
     //   eaL/eaR уши: −1 прижаты, 0 висят, 1 торчком · tilt/nod/turn голова
     //   flush краснота · drool слюна · sick зелень · sniff нос · glow свет глаз
-    //   stir черви: 0 дремлют, 1 кишат
+    //   stir черви: 0 дремлют, 1 кишат · fire пламя из глазниц
     //   wide рот: −1 дудочкой, 1 растянут · lift рыло вверх/вниз
     //   long рыло: −1 сморщено гармошкой, 1 вытянуто
     //
@@ -215,7 +215,7 @@ const Worm3DHead = (() => {
     //
     // Каждое чувство берёт СВОЁ сочетание пяти вещей, видных издали: уши,
     // брови, глаза, рот, наклон головы. Проверять листом мелких лиц.
-    const BASE = { jaw: 0, jx: 0, jf: 0, smL: 0.05, smR: 0.18, snL: 0, snR: 0, biL: -0.15, biR: -0.10, boL: 0, boR: 0.15, upL: 0.70, upR: 0.73, loL: 0.22, loR: 0.20, tlL: 0, tlR: 0, gx: 0, gy: -0.04, cross: 0, pup: 1.1, puff: 0, tongue: 0, eaL: 0.35, eaR: 0.75, tilt: 0.03, nod: 0.12, turn: 0, flush: 0, drool: 0, sick: 0, sniff: 0, glow: 0.10, stir: 0.35, wide: 0, lift: 0, long: 0 };
+    const BASE = { jaw: 0, jx: 0, jf: 0, smL: 0.05, smR: 0.18, snL: 0, snR: 0, biL: -0.15, biR: -0.10, boL: 0, boR: 0.15, upL: 0.70, upR: 0.73, loL: 0.22, loR: 0.20, tlL: 0, tlR: 0, gx: 0, gy: -0.04, cross: 0, pup: 1.1, puff: 0, tongue: 0, eaL: 0.35, eaR: 0.75, tilt: 0.03, nod: 0.12, turn: 0, flush: 0, drool: 0, sick: 0, sniff: 0, glow: 0.10, stir: 0.35, wide: 0, lift: 0, long: 0, fire: 0 };
     const MOODS = {
         calm: {},
         lust: { jaw: 0.14, smL: 1.5, smR: 0.9, biL: 0.7, biR: 0.5, boL: 0.5, boR: 1.1, upL: 0.34, upR: 0.38, loL: 0.55, loR: 0.5, tlL: -0.14, tlR: -0.16, pup: 1.7, tongue: 0.75, eaL: 0.1, eaR: 0.3, tilt: 0.30, nod: 0.10, flush: 1, turn: 0.14, glow: 0.15, stir: 0.5, wide: 0.3 },
@@ -224,7 +224,7 @@ const Worm3DHead = (() => {
         greed: { jaw: 0.07, smL: 1.9, smR: 1.5, snL: 0.9, snR: 0.7, biL: -1.0, biR: -0.8, boL: 0.5, boR: 0.9, upL: 0.40, upR: 0.56, loL: 0.75, loR: 0.6, tlL: 0.16, tlR: 0.14, gx: 0.6, pup: 0.55, eaL: 1, eaR: 1.15, tilt: -0.18, turn: -0.26, nod: 0.26, glow: 0.45, stir: 0.5, wide: 1.0, lift: -0.3, long: 0.35 },
         pride: { jaw: 0, smL: -0.5, smR: 0.5, biL: 0.5, biR: 0.5, boL: 1.0, boR: 1.4, upL: 0.26, upR: 0.28, loL: 0.15, loR: 0.15, tlL: -0.04, tlR: -0.04, gy: -0.7, pup: 0.9, eaL: 1.0, eaR: 1.15, tilt: 0.04, nod: -0.30, turn: 0.14, glow: 0.1, stir: 0.3, wide: -0.5, lift: 0.9 },
         wrath: { jaw: 0.42, smL: -0.9, smR: -1.0, snL: 2.1, snR: 2.2, biL: -1.7, biR: -1.65, boL: 0.5, boR: 0.55, upL: 0.74, upR: 0.70, loL: 0.45, loR: 0.5, tlL: 0.36, tlR: 0.38, pup: 0.35, eaL: -0.95, eaR: -0.9, nod: 0.28, flush: 1.1, sniff: 0.6, glow: 0.9, stir: 1, wide: 0.7, lift: 0.35, long: -0.8 },
-        envy: { jaw: 0, jx: -0.06, smL: -1.3, smR: 0.3, snL: 1.0, biL: -1.3, biR: 0.5, boL: -0.5, boR: 1.0, upL: 0.34, upR: 0.66, loL: 0.75, loR: 0.45, tlL: 0.18, tlR: 0.02, gx: -1.0, pup: 0.6, eaL: -0.5, eaR: 0.5, tilt: -0.10, turn: 0.30, nod: 0.22, sick: 1, glow: 0.6, stir: 0.6, wide: -0.4, lift: -0.2 },
+        envy: { jaw: 0, jx: -0.06, smL: -1.3, smR: 0.3, snL: 1.0, biL: -1.3, biR: 0.5, boL: -0.5, boR: 1.0, upL: 0.34, upR: 0.66, loL: 0.75, loR: 0.45, tlL: 0.18, tlR: 0.02, gx: -1.0, pup: 0.6, eaL: -0.5, eaR: 0.5, tilt: -0.10, turn: 0.30, nod: 0.22, fire: 1, glow: 0.9, stir: 0.6, wide: -0.4, lift: -0.2 },
         // Не грехи: проверка, что лицо потянет любое чувство.
         joy: { jaw: 0.34, smL: 2.1, smR: 2.1, biL: 0.35, biR: 0.35, boL: 0.9, boR: 1.1, upL: 0.62, upR: 0.62, loL: 0.95, loR: 0.95, pup: 1.5, eaL: 0.8, eaR: 1.05, tilt: 0.10, nod: -0.04, flush: 0.4, glow: 0, stir: 0.4, wide: 0.8, tongue: 0.25, lift: 0.3 },
         sad: { jaw: 0.02, jf: 0.03, smL: -1.7, smR: -1.6, biL: 1.7, biR: 1.6, boL: -1.0, boR: -0.9, upL: 0.46, upR: 0.48, loL: 0.35, loR: 0.3, tlL: -0.26, tlR: -0.26, gy: -0.45, pup: 1.5, eaL: -0.2, eaR: -0.1, tilt: 0.16, nod: 0.34, glow: 0, stir: 0.1, wide: -0.5, lift: -0.5 },

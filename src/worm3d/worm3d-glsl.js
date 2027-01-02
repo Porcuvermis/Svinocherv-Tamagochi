@@ -185,6 +185,7 @@ void main(){
   } else if (uMat == 4){
     float w = fbm(P*7.), c = crease(P.y*3.6+w*.7); float body = smoothstep(.98,.80,abs(P.y)); line += (1.-c)*body*.12; h += c*body*.14; blush += .25 + .5*vQ.z; wet += .2+vQ.z*.9; dark += .03*(1.-vQ.w); glow = uE[5].x*.55*vQ.z; h += noise(P*40.)*.08; tint = uE[3].w; blush += uE[3].z*.2;
   }
+  if (uMat == 4 && uEye.w > 0.){ o = vec4(uF[0],smoothstep(.90,.95,abs(P.y))); return; }      // одна кромка века — поверх огня
   if (uMat == 3){
     // Глаз зверя: белка почти не видно, радужка во весь глаз и тлеет изнутри,
     // зрачок лежачий. Зрачок ищем по углу от взгляда — он честно едет по шару.
@@ -196,6 +197,7 @@ void main(){
     c = mix(ic,c,smoothstep(ir-.02,ir+.04,a)); c *= mix(mix(uF[1],vec3(1),.25),vec3(1),smoothstep(.15,.75,d)*.8+.2*gw);
     c = mix(c,mix(uBile[2],uAcid,.45),gw*gw*.85*smoothstep(ir*1.1,pu,a)); c = mix(uInk,c,smoothstep(pu-.03,pu+.03,pa)); c = mix(c,uAcid,gw*gw*smoothstep(.09,.0,abs(pa-pu-.05))*.5);
     c = mix(c,uF[0],(1.-smoothstep(.05,.50,uEye.y-dot(q,uEyeM[1])))*(.70-.45*gw));      // тень от века
+    if (uEye.z > 0.){ vec3 hot = mix(uAcid*mix(.72,1.,smoothstep(1.15,.5,a)),uWhite,smoothstep(.75,.20,a)*.55); c = mix(c,mix(uInk,hot,smoothstep(pu*.75-.03,pu*.75+.03,pa)),uEye.z); }      // горит изнутри, зрачок цел
     vec3 H = normalize(L+V); float s = pow(max(dot(N,H),0.),90.); c = mix(c,uWhite,smoothstep(.25,.5,s)); float s2 = (1.-uDraw)*pow(max(dot(N,normalize(vec3(.55,-.45,.7)+V)),0.),40.); c = mix(c,uWhite,smoothstep(.35,.9,s2)*.25);
     o = vec4(c,deep(vP)); return; }
   if (uMat == 12){ vec3 H2 = normalize(normalize(vec3(-.46,.74,.56))+V); float s = pow(max(dot(N,H2),0.),30.); o = vec4(mix(mix(uF[4],uAcid,.25),uWhite,smoothstep(.3,.7,s)),.38+.5*fr+.5*smoothstep(.3,.7,s)); return; }
