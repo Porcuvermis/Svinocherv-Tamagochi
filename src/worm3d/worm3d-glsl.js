@@ -195,6 +195,7 @@ void main(){
     float fib = noise(vec3(an*9.,a*3.,uEye.x+9.)); vec3 ic = mix(mix(uBile[2],uBile[1],.45),uBile[1],smoothstep(pu,ir,a)*.9); ic = mix(ic,uBile[2],fib*.35*smoothstep(ir,pu,a)); ic = mix(ic,uInk,smoothstep(ir*.84,ir,a)*.85);
     c = mix(ic,c,smoothstep(ir-.02,ir+.04,a)); c *= mix(mix(uF[1],vec3(1),.25),vec3(1),smoothstep(.15,.75,d)*.8+.2*gw);
     c = mix(c,mix(uBile[2],uAcid,.45),gw*gw*.85*smoothstep(ir*1.1,pu,a)); c = mix(uInk,c,smoothstep(pu-.03,pu+.03,pa)); c = mix(c,uAcid,gw*gw*smoothstep(.09,.0,abs(pa-pu-.05))*.5);
+    if (uCoal.x > 0.) c = coal(c,q,a,an);      // гнев: глаз залит и тлеет
     c = mix(c,uF[0],(1.-smoothstep(.05,.50,uEye.y-dot(q,uEyeM[1])))*(.70-.45*gw));      // тень от века
     if (uEye.z > 0.){ vec3 hot = mix(uAcid*mix(.72,1.,smoothstep(1.15,.5,a)),uWhite,smoothstep(.75,.20,a)*.55); c = mix(c,mix(uInk,hot,smoothstep(pu*.75-.03,pu*.75+.03,pa)),uEye.z); }      // горит изнутри, зрачок цел
     vec3 H = normalize(L+V); float s = pow(max(dot(N,H),0.),90.); c = mix(c,uWhite,smoothstep(.25,.5,s)); float s2 = (1.-uDraw)*pow(max(dot(N,normalize(vec3(.55,-.45,.7)+V)),0.),40.); c = mix(c,uWhite,smoothstep(.35,.9,s2)*.25);
@@ -331,7 +332,7 @@ void main(){
   if (uMat == 11){ o = vec4(mix(uF[2],uF[4],pow(fr,1.5)),.06+.46*pow(fr,2.2)); return; }
   // В картинке нутра альфа — метка: 1 — герой (сердце, желудок), меньше —
   // массовка. По ней кожа решает, сколько мути положить сверху (uHero).
-  o = vec4(c,uD <= 0. && (uMat == 9 || uMat == 8 && (vQ.x < .5 || vQ.x > 1.5 && vQ.x < 2.5 || vQ.x > 3.6 && vQ.x < 3.9)) ? .78 : deep(vP)); }`.replace('void main(){', 'float bell_(vec3 p, vec3 c, float r){ vec3 d = p-c; return exp(-dot(d,d)/(r*r)); }\nvoid main(){');
+  o = vec4(c,uD <= 0. && (uMat == 9 || uMat == 8 && (vQ.x < .5 || vQ.x > 1.5 && vQ.x < 2.5 || vQ.x > 3.6 && vQ.x < 3.9)) ? .78 : deep(vP)); }`.replace('void main(){', () => Worm3DFire.COAL + 'float bell_(vec3 p, vec3 c, float r){ vec3 d = p-c; return exp(-dot(d,d)/(r*r)); }\nvoid main(){');
 
     // ---------- ПОЛ ----------
     // Доски комнаты, пятно света и тень, собранная из колец тела.

@@ -9,7 +9,7 @@
 // экране, червь косится на него.
 
 const Worm3DLab = {
-    PARTS: ['worm3d-sim', 'worm3d-head', 'worm3d-guts', 'worm3d-body', 'worm3d-glsl', 'worm3d-kin', 'worm3d-fire', 'worm3d-gl'],
+    PARTS: ['worm3d-sim', 'worm3d-head', 'worm3d-guts', 'worm3d-body', 'worm3d-fire', 'worm3d-glsl', 'worm3d-kin', 'worm3d-gl'],
     // Метка сборки — с собственного адреса: деплой ставит её только в index.html.
     VER: (() => { const s = document.currentScript; return s && s.src.includes('?') ? s.src.slice(s.src.indexOf('?')) : ''; })(),
     on: false, worm: null, spin: false, vel: 0, full: false, auto: true,

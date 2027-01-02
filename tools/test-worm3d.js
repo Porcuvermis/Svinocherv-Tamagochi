@@ -49,16 +49,27 @@ const harness = require('./harness');
     // Угасание: глаз — источник. Закрыли вентиль — низ пустеет первым, остаток
     // догорает вверху. Втягиваться обратно огню нельзя (так было, игрок поймал).
     const burn = [], shoot = () => { const cv = Worm3DLab.cv; g.drawImage(cv, 0, (cv.height - cv.width) / 2, cv.width, cv.width, 0, 0, N, N); const a = g.getImageData(0, 0, N, N).data; let n = 0, y = 0; for (let q = 0; q < a.length; q += 4) if (a[q + 1] > a[q] + 50 && a[q + 1] > a[q + 2] + 50) { n++; y += Math.floor(q / 4 / N); } return [n, n ? y / n : 0]; };
+    // Камера дальше, чем для лиц: срежь кадр верх огня — и середина зелени стоит на месте.
+    const near_ = { zoom: w.cam.zoom, at: w.cam.at }; Object.assign(w.cam, { zoom: 1.5, at: [0.42, 3.9, 0.42] });
     w.mood = 'envy'; for (let i = 0; i < 40; i++) { t += 1 / 24; for (const q of all) if (i < 39) w.gl[q] = () => {}; else delete w.gl[q]; w.render(t); } burn.push(shoot()); w.mood = 'calm'; let dry = false;
-    for (let i = 1; i <= 36; i++) { t += 1 / 24; const see = i === 4 || i === 7 || i === 36; for (const q of all) if (!see) w.gl[q] = () => {}; else delete w.gl[q]; w.render(t); if (i === 4) { const m = w.fire.table(); dry = m[0] === 0 && m[1] === 0 && m[5] > 0.5; } if (see) burn.push(shoot()); }
+    for (let i = 1; i <= 36; i++) { t += 1 / 24; const see = i === 3 || i === 5 || i === 36; for (const q of all) if (!see) w.gl[q] = () => {}; else delete w.gl[q]; w.render(t); if (i === 3) { const m = w.fire.table(); dry = m[0] === 0 && m[1] === 0 && m[5] > 0.5; } if (see) burn.push(shoot()); }
+    Object.assign(w.cam, near_);
+    // Гнев: глаза залиты углём, огонь стоит отвесно; ушёл гнев — уголь остыл и сошёл.
+    const go = (m, n) => { w.mood = m; for (let i = 1; i <= n; i++) { t += 1 / 24; for (const q of all) if (i < n) w.gl[q] = () => {}; else delete w.gl[q]; w.render(t); } }, row = [];
+    go('wrath', 8); row.push([w.coal.fill, w.camp.live]); go('wrath', 40); row.push([w.coal.fill, w.camp.live, w.coal.heat]); const up = Worm3DFire.rise(w.V4, { v: [0, 0, 0] }), rage = { row, tilt: Math.abs(up[0]), red: 0, green: 0 };
+    { const cv = Worm3DLab.cv; g.drawImage(cv, 0, (cv.height - cv.width) / 2, cv.width, cv.width, 0, 0, N, N); const a = g.getImageData(0, 0, N, N).data; for (let q = 0; q < a.length; q += 4) { if (a[q] > 200 && a[q] > a[q + 2] + 130) rage.red++; if (a[q + 1] > a[q] + 20) rage.green++; } }
+    go('calm', 10); row.push([w.coal.heat, w.camp.table()[0]]); go('calm', 44); row.push([w.coal.fill, w.camp.live]);
     Math.random = rnd; w.mood = 'calm'; Object.assign(w.cam, cam); Worm3DLab.past = t; Worm3DLab.t0 = performance.now() - t * 1000; Worm3DLab.dirty = true; Worm3DLab.raf = requestAnimationFrame(x => Worm3DLab.tick(x));
     let near = [999]; const K = Object.keys(pic); for (let i = 0; i < K.length; i++) for (let j = i + 1; j < K.length; j++) { const a = pic[K[i]], b = pic[K[j]]; let d = 0; for (let q = 0; q < a.length; q += 4) d += Math.abs(a[q] + a[q + 1] + a[q + 2] - b[q] - b[q + 1] - b[q + 2]) / 3; d /= N * N; if (d < near[0]) near = [d, K[i], K[j]]; } // Зависть красит не кожу, а глаза: сколько сочной зелени и сколько розового против покоя.
     const part = (k, f) => { const a = pic[k]; let n = 0; for (let q = 0; q < a.length; q += 4) if (f(a[q], a[q + 1], a[q + 2])) n++; return n / (N * N); }, green = (r, g, b) => g > r + 50 && g > b + 50, pink = (r, g, b) => r > g + 30 && b > g - 12; // второе отсекает охру
-    return { n: K.length, near, burn, dry, live: w.fire.live, fire: [part('envy', green), part('calm', green)], skin: part('envy', pink) / part('calm', pink), ill: part('disgust', pink) / part('calm', pink) };
+    return { n: K.length, near, burn, dry, rage, live: w.fire.live, fire: [part('envy', green), part('calm', green)], skin: part('envy', pink) / part('calm', pink), ill: part('disgust', pink) / part('calm', pink) };
   });
   ok(faces.n === 14 && faces.near[0] > 7, `${faces.n} лиц различимы мелко (ближе всех ${faces.near[1]} и ${faces.near[2]}: ${faces.near[0].toFixed(1)})`);
   ok(faces.fire[0] > 0.03 && faces.fire[1] < 0.005 && faces.skin > 0.6, `зависть: глаза полыхают зелёным, кожа остаётся розовой (огня ${(faces.fire[0] * 100).toFixed(1)}% кадра, розового ${(faces.skin * 100).toFixed(0)}% от покоя)`);
-  const [b0, b1, b2, b3] = faces.burn; ok(faces.dry && b1[0] > 5 && b1[1] < b0[1] - 2 && b2[1] < b1[1] - 1 && b3[0] === 0 && !faces.live, `огонь гаснет снизу и догорает вверху (высота от верха кадра ${[b0, b1, b2].map(b => b[1].toFixed(0)).join(' → ')} из 48, в конце пусто)`);
+  const [b0, b1, b2, b3] = faces.burn; ok(faces.dry && b2[0] > 2 && b1[1] < b0[1] && b2[1] < b1[1] - 1 && b2[1] < b0[1] - 5 && b3[0] === 0 && !faces.live, `огонь гаснет снизу и догорает вверху (высота от верха кадра ${[b0, b1, b2].map(b => `${b[1].toFixed(0)} (${b[0]} точек)`).join(' → ')}, в конце пусто)`);
+  const { row: [r0, r1, r2, r3], red, green: gr, tilt } = faces.rage;
+  ok(r0[0] > 0.3 && r0[0] < 1 && !r0[1] && r1[0] === 1 && r1[1] && r1[2] === 1 && red > 60 && gr < 4 && tilt < 0.01, `гнев: глаза заливает углём, потом отвесно горит огонь (жара ${(red / 23.04).toFixed(1)}% кадра, наклон ${tilt.toFixed(3)})`);
+  ok(r2[0] < 0.6 && r2[1] === 0 && r3[0] === 0 && !r3[1], 'гнев ушёл: огню нечего гореть, уголь остыл и сошёл');
   ok(faces.ill > 0.75, `отвращение: кожа не желтеет (розового ${(faces.ill * 100).toFixed(0)}% от покоя)`);
   // Кожа лица не проходит сквозь себя и не сминается (worm3d-folds.js). На этом
   // игрок поймал прошлую мимику: складки проваливались друг в друга. Второй
