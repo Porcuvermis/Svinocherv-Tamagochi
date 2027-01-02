@@ -128,7 +128,7 @@ void main(){
     //       8 органы · 9 кость · 10 мышцы · 11 призрак кожи · 12 слюна · 13 червь-пловец
     const FS = HEAD + NOISE + KUV + DEEP + `
 in vec3 vN, vP, vB, vW, vF; in vec4 vQ; out vec4 o;
-uniform int uMat, uHead; uniform vec4 uHeart; uniform vec3 uBrood[15], uF[5], uG[3], uBile[3], uBone[3], uInk, uWhite, uAcid; uniform vec2 uRes; uniform float uTime, uSee, uSoft, uWorld, uFog0;
+uniform int uMat, uHead; uniform vec4 uHeart; uniform float uHero; uniform vec3 uBrood[15], uF[5], uG[3], uBile[3], uBone[3], uInk, uWhite, uAcid; uniform vec2 uRes; uniform float uTime, uSee, uSoft, uWorld, uFog0;
 uniform vec4 uE[6], uGaze, uEye; uniform vec3 uEyeC[2], uRoot; uniform float uLair, uBoil, uDraw; uniform sampler2D uKin; uniform mat3 uEyeM; uniform sampler2D uIn; uniform mat4 uV;
 //@
 vec3 ramp(float t){ t = clamp(t,0.,1.)*4.; return t<1.?mix(uF[0],uF[1],t):t<2.?mix(uF[1],uF[2],t-1.):t<3.?mix(uF[2],uF[3],t-2.):mix(uF[3],uF[4],t-3.); }
@@ -267,24 +267,23 @@ void main(){
     float k = vQ.x, far = smoothstep(.0,1.3,-(vP.z-uFog0)); vec3 mud = mix(uBile[0],uG[0],.42);
     if (k < .5){ c = mix(ramp(t*.75+.18),uG[2],.30); if (k > .2) c = mix(c,uF[3],.30); float seg = crease(vQ.z*58.); c = mix(c,uF[1],(1.-seg)*.55); c = mix(c,mix(mix(uBile[2],uBile[1],.45),mud,k > .35 ? 1. : k > .2 ? 0. : smoothstep(.1,.85,vQ.z))*(.60+.85*t),vQ.w*.92*(.60+.40*seg)); }
     else if (k < 1.5){
-      // Желудок: бледная стенка, а в ней сок того же зелёного, что его глаза.
-      // Он и голодный не пуст — сок на донышке; сытый полон и бродит. Приглушён
-      // нарочно: ярче (чистый кислотный, без дымки) он спорил с сердцем.
+      // Желудок: мешок в цвет тела, в нём сок — у голодного на донышке. Ручка
+      // uHero ведёт его от «как соседние кишки» до бледной стенки с кислотным соком.
       float ru = noise(vec3(cos(vB.x)*3.2,sin(vB.x)*3.2,vB.y*2.4)), fo = crease(vB.x*1.27+ru*1.4), in_ = vQ.w, dp = smoothstep(.0,.35,in_), ed = pow(fr,1.6); vec2 bq = vec2(vB.x*2.6,vW.y*9.-uTime*.35), bc = fract(bq)-.5; float bu = smoothstep(.055,.03,abs(length(bc+(hash(vec3(floor(bq),3.))-.5)*.5)-.13-.10*hash(vec3(floor(bq),5.))))*step(.55,hash(vec3(floor(bq),9.)));
-      c = mix(mix(uF[2],uBile[2],.16),mix(uF[3],uBile[2],.28),smoothstep(.46,.72,t)); c = mix(c,uF[2],(1.-fo)*.55*smoothstep(.06,.2,vB.y));
-      vec3 ju = mix(mix(uBile[0],uAcid,.10),mix(uBile[1],uAcid,.34),clamp(t*.9+.25*vQ.y,0.,1.)); ju = mix(ju,uBile[2],bu*.35); c = mix(c,ju,dp*(.78-.42*ed)); c = mix(c,mix(uBile[2],uAcid,.25),smoothstep(.5,.0,abs(in_-.5))*.42);
-      c = mix(c,uF[4],ed*.25*step(.5,t)); far *= .3; }
+      c = mix(mix(uF[2],uBile[2],mix(.06,.34,uHero)),mix(uF[3],uBile[2],mix(.06,.56,uHero))*mix(.90,1.,uHero),smoothstep(.46,.72,t)); c = mix(c,uF[2],(1.-fo)*.55*smoothstep(.06,.2,vB.y));
+      vec3 ju = mix(mix(uBile[0],uAcid,.34*uHero),mix(mix(uBile[1],uF[2],.34*(1.-uHero)),uAcid,.78*uHero),clamp(t*.9+.25*vQ.y,0.,1.)); ju = mix(ju,uBile[2],bu*mix(.18,.55,uHero)); c = mix(c,ju,dp*(mix(.62,.84,uHero)-.42*ed)); c = mix(c,mix(uBile[2],mix(uAcid,uWhite,.45),uHero),smoothstep(.5,.0,abs(in_-.5))*mix(.22,.75,uHero));
+      c = mix(c,uF[4],ed*.45*uHero*step(.5,t)); far *= mix(1.,.3,uHero); }
     else if (k < 2.5){ c = mix(mix(uF[0],uG[0],.55),mix(uF[1],uG[0],.30+.25*vQ.w),smoothstep(.44,.72,t)); far = 0.; }
     else if (k < 3.5){
       // Сердце: мышца с косым волокном, жир в бороздах, сосуды каждый своего тона.
       float pt = smoothstep(.2,.8,vQ.z), fb = noise(vec3(P.x*9.+P.y*16.,P.y*7.-P.x*9.,P.z*9.)), fat = smoothstep(.62,.40,abs(P.y-.085+P.x*.35)*13.+noise(P*26.)*.9)*(1.-pt); int id = int(vQ.w+.5);
-      c = mix(mix(uG[0],uG[1],.35),mix(uG[1],uG[2],.55),smoothstep(.46,.72,t)); far *= .2; c = mix(c,uG[0],smoothstep(.56,.74,fb)*.40); c = mix(c,mix(uF[3],uBile[2],.45)*(.5+.75*t),fat*.80);
+      c = mix(mix(mix(uG[0],uF[1],.35),mix(uG[0],uG[1],.35),uHero),mix(mix(uG[1],uF[2],.42),mix(uG[1],uG[2],.55),uHero),smoothstep(.46,.72,t)); far *= mix(1.,.2,uHero); c = mix(c,uG[0],smoothstep(.56,.74,fb)*.40); c = mix(c,mix(uF[3],uBile[2],.45)*(.5+.75*t),fat*mix(.45,.80,uHero));
       vec3 ve = id == 0 ? mix(mix(uF[1],uG[0],.4),mix(uBrood[1],uG[1],.4),t*1.3) : id == 1 ? mix(uBrood[6],uBrood[7],t*1.45) : id == 2 ? mix(uBrood[9],uBrood[10],t*1.35) : mix(uF[0],uBrood[9],t*1.5);
-      c = mix(c,ve,pt); c *= mix(.58,1.,vQ.y); c = mix(c,mix(uG[2],uF[4],.45),pow(fr,2.2)*.55*step(.5,t)); }
-    else if (k < 4.5){ int f = int(vQ.w+.5)*3, g = (f+6)%15; float u = vQ.z, seg = crease(u); c = mix(uBrood[f],uBrood[f+1],t*1.45); c = mix(c,uBrood[f+2],smoothstep(.62,.72,t)*.35+.30*smoothstep(.45,.75,noise(vec3(u*.7,vQ.w*9.,3.)))); c = mix(c,uBrood[g+1]*(.6+.6*t),smoothstep(.052,.040,abs(vB.y-.27))*.8); c = mix(c,uBrood[f]*.62,(1.-seg)*.62); c = mix(mix(uG[0],uF[1],.55),c,vQ.y*(k < 3.9 ? .62 : 1.)); }
+      c = mix(c,mix(ve,mix(uF[1],uF[2],t*1.5),.38*(1.-uHero)),pt); c *= mix(.58,1.,vQ.y); c = mix(c,mix(uG[2],uF[4],.45),pow(fr,2.2)*.55*uHero*step(.5,t)); }
+    else if (k < 4.5){ int f = int(vQ.w+.5)*3, g = (f+6)%15; float u = vQ.z, seg = crease(u); c = mix(uBrood[f],uBrood[f+1],t*1.45); c = mix(c,uBrood[f+2],smoothstep(.62,.72,t)*.35+.30*smoothstep(.45,.75,noise(vec3(u*.7,vQ.w*9.,3.)))); c = mix(c,uBrood[g+1]*(.6+.6*t),smoothstep(.052,.040,abs(vB.y-.27))*.8); c = mix(c,uBrood[f]*.62,(1.-seg)*.62); c = mix(mix(uG[0],uF[1],.55),c,vQ.y*(k < 3.9 ? .62 : mix(.60,1.,uHero))); }
     else if (k < 5.5){ float sd = smoothstep(.10,.34,sin(vB.x+.6)*.5+.5-.30*noise(vec3(cos(vB.x)*2.,sin(vB.x)*2.,vB.y*1.5))+.06*sin(vB.x*23.)*smoothstep(.2,.9,vB.y))*smoothstep(.30,.75,vB.y)*smoothstep(2.9,2.3,vB.y); c = mix(mix(uBile[0],uAcid,.42),mix(uBile[1],uAcid,.62),smoothstep(.45,.72,t)); c = mix(c,mix(uG[0],mix(uG[1],uBrood[4],.25),smoothstep(.40,.66,t)),sd*.94); c = mix(c,uBile[0],smoothstep(.34,.08,vB.y)*.7); far = 0.; }
     else { c = k < 6.5 ? mix(uF[0],uBile[0],t) : mix(mix(uF[0],uG[0],.35),mix(mud,mix(uBile[1],uG[1],.35),.45),t*1.4); far = 0.; }
-    if (k < .5) c = mix(c,mix(uG[0],uF[1],.45),.34*(1.-vQ.w)); c = mix(c,uWhite,smoothstep(.4,.9,pow(nh,46.))*(k > 6.5 ? .25 : k < .5 ? .25 : k > 1.5 && k < 2.5 ? .06 : .62)); c = mix(c,uF[1],far*.55); }
+    if (k < .5) c = mix(c,mix(uG[0],uF[1],.45),.34*(1.-vQ.w)); c = mix(c,uWhite,smoothstep(.4,.9,pow(nh,46.))*(k > 6.5 ? .25 : k < .5 ? .25 : k > 1.5 && k < 2.5 ? .06 : k < 4.5 ? mix(.16,.62,uHero) : .62)); c = mix(c,uF[1],far*.55); }
   else if (uMat == 9){ c = mix(uBone[2],uBone[0],t*1.25); if (uD <= 0. && uHead == 0) c = mix(c,mix(uG[0],uF[1],.45),.46); c = mix(uF[1],c,smoothstep(.02,.45,t)); if (uHead==1) { c = mix(c,uF[0],(1.-vQ.y)*.8); c = mix(c,uBone[2],smoothstep(.02,.0,abs(noise(vB*5.)-.5))*.5); } c = mix(c,uF[2],uFog0 < 90. ? smoothstep(.0,1.3,-(vP.z-uFog0))*.5 : 0.); c = mix(c,uWhite,sp*.5); }
   else if (uMat == 10){
     // Мышцы. Волокна тянутся вдоль тела, между ними видны кольцевые, а
@@ -324,7 +323,7 @@ void main(){
       // Живот-плёнка: чем круче к нам повёрнут, тем глубже видно. Картинку
       // нутра чуть сдвигает рельеф кожи — как через мокрый целлофан.
       vec2 uv = gl_FragCoord.xy/uRes + N.xy*vec2(.010,.006); vec4 i = texture(uIn,uv); float see = smoothstep(.12,.95,thin)*pow(max(dot(normalize(vN),V),0.),.55)*uSee*(1.-line*.5);
-      float own = smoothstep(.80,.97,i.a)*smoothstep(.12,.55,see); vec2 hq = (gl_FragCoord.xy-uHeart.xy)/uHeart.z; float lamp = exp(-dot(hq,hq)*1.1)*uHeart.w;
+      float own = smoothstep(.80,.97,i.a)*smoothstep(.12,.55,see)*uHero; vec2 hq = (gl_FragCoord.xy-uHeart.xy)/uHeart.z; float lamp = exp(-dot(hq,hq)*1.1)*uHeart.w*uHero;
       vec3 deep = mix(uG[0],uF[1],.45), in_ = mix(deep,i.rgb,clamp(i.a*1.25,0.,1.)*.94); in_ = mix(in_,mix(uF[2],uG[2],.25),(.18+.10*t)*(1.-own*.80)); in_ *= mix(.74+.42*t,1.04,own*.75); in_ += uG[2]*lamp*(.34-.16*own); c = mix(c,in_,see*mix(.86,.97,own)); c += (uG[2]-c*.4)*lamp*.20*(1.-see); see_ = see; sp *= .55; }
     if (uMat == 0 && dr && nos > 0.){ c = mix(c,uF[0]*.6,nos*.85); sp *= 1.-nos; }
     // Только там, где рот: остальной голове этот счёт ни к чему.
@@ -351,8 +350,8 @@ void main(){
     vec3 wn = N*mat3(uV); float top = smoothstep(-.55,.85,wn.y*.75+N.z*.25)*smoothstep(-.6,3.2,vW.y); c = mix(c*mix(uF[0],uF[1],.35)*1.1,c*mix(vec3(1),uF[4],.35)*1.12,clamp(max(top*1.15+glow,see_*.80),0.,1.)); c += uG[2]*see_*.06; if (uMat == 8 || uMat == 9) c = c0; c += mix(uBile[1],uAcid,.3)*pow(fr,3.)*smoothstep(-.1,.8,N.x*.8+N.y*.3)*.42*(1.-line*.6); }
   if (uMat == 11){ o = vec4(mix(uF[2],uF[4],pow(fr,1.5)),.06+.46*pow(fr,2.2)); return; }
   // В картинке нутра альфа — метка: 1 — герой (сердце, желудок), меньше —
-  // массовка. По ней кожа решает, сколько мути положить сверху.
-  o = vec4(c,uD <= 0. && (uMat == 9 || uMat == 8 && (vQ.x < .5 || vQ.x > 1.5 && vQ.x < 2.5 || vQ.x > 3.6 && vQ.x < 3.9)) ? .78 : uD <= 0. && uMat == 8 && vQ.x < 1.5 ? .875 : deep(vP)); }`.replace('void main(){', 'float bell_(vec3 p, vec3 c, float r){ vec3 d = p-c; return exp(-dot(d,d)/(r*r)); }\nvoid main(){');
+  // массовка. По ней кожа решает, сколько мути положить сверху (uHero).
+  o = vec4(c,uD <= 0. && (uMat == 9 || uMat == 8 && (vQ.x < .5 || vQ.x > 1.5 && vQ.x < 2.5 || vQ.x > 3.6 && vQ.x < 3.9)) ? .78 : deep(vP)); }`.replace('void main(){', 'float bell_(vec3 p, vec3 c, float r){ vec3 d = p-c; return exp(-dot(d,d)/(r*r)); }\nvoid main(){');
 
     // ---------- ПОЛ ----------
     // Доски комнаты, пятно света и тень, собранная из колец тела.
