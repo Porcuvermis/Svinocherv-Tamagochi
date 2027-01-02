@@ -118,6 +118,7 @@
 | Шрамы и наряд не видны | `loadWormModel()` / `refreshWormMarks()` (traps, п. 98) |
 | Имена частей червя для человека | `src/core/worm-parts.js` |
 | Смотрю на червя, не понимаю что не так | `src/core/worm-inspect.js` (🐞 → «Инспектор») |
+| 3D-червь (опыт, 🐞 → «3D-червь»): скелет, мышцы, органы, прозрачная кожа, рисованный вид | `docs/bench/worm3d.md`, код — `src/worm3d/` |
 | Почему рендер червя так устроен | `docs/worm-render-audit.md`, `docs/worm-visual-control.md` |
 | Поменять размер, объём, свет червя | `src/core/worm-look.js` (пульт) |
 | Показать трату или начисление | `src/core/wallet-fx.js` — само, сообщений не заводить |

@@ -61,6 +61,7 @@ const DebugState = {
             <button data-act="gear">Жетоны</button>
             <button data-act="greed-machine">Аппарат</button>
             <button data-act="wrath-room">Казарма</button>
+            <button data-act="worm3d">3D-червь</button>
             <button data-act="fps-badge">Кадры</button>
             <button data-act="kill">Уморить</button>
             <button data-act="revive">Оживить</button>
@@ -349,6 +350,12 @@ const DebugState = {
         // (greed-debug.js), без перезагрузки игры.
         if (act === 'greed-machine') {
             if (typeof GreedJunkLit !== 'undefined') GreedJunkLit.preview();
+            return;
+        }
+
+        // Опытная трёхмерная модель на отдельном стенде (src/worm3d/).
+        if (act === 'worm3d') {
+            if (typeof Worm3DLab !== 'undefined') Worm3DLab.open();
             return;
         }
 

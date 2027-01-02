@@ -1,0 +1,22 @@
+<!doctype html><html><head><meta charset="utf-8">
+<!-- 3D-червь отдельно от игры (src/worm3d/). Снимает tools/shot-worm3d.js.
+       window.shot({style, peel, yaw, pitch, zoom, t, …}) — один кадр -->
+<style>body{margin:0;background:#222}canvas{display:block}</style></head><body>
+<canvas id="cv"></canvas>
+<script src="../src/core/palette.js"></script>
+<script src="../src/worm3d/worm3d-geo.js"></script>
+<script src="../src/worm3d/worm3d-body.js"></script>
+<script src="../src/worm3d/worm3d-glsl.js"></script>
+<script src="../src/worm3d/worm3d-gl.js"></script>
+<script>
+const cv = document.getElementById('cv'); let W = null, now = 0;
+window.shot = o => {
+  const w = o.w || 390, h = o.h || 500, d = devicePixelRatio; cv.style.cssText = `width:${w}px;height:${h}px`; cv.width = w * d; cv.height = h * d;
+  if (!W) W = Worm3D.create(cv);
+  W.style = o.style || 'draw'; W.peel = o.peel || 0; Object.assign(W.cam, { yaw: o.yaw || 0, pitch: o.pitch == null ? 0.1 : o.pitch, zoom: o.zoom || 1 });
+  if (o.target) W.cam.target = o.target; if (o.crawl != null) W.sim.crawlOn = o.crawl; if (o.jump) W.sim.jump(o.jump); if (o.poke) W.sim.poke(...o.poke); if (o.disc != null) W.disc = o.disc;
+  const n = o.steps == null ? 1 : o.steps; for (let i = 0; i < n; i++) { now += 1 / 12; W.render(now); }
+  W.gl.finish(); return now;
+};
+document.title = 'READY';
+</script></body></html>
